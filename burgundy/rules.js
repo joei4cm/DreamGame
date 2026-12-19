@@ -346,9 +346,12 @@ export function act(g, m, discard = 0) {
     skip: '跳过奖励',
   }
   g.log.unshift({
+    ...(m.op === 'place' ? { cell: m.i } : {}),
+    ...(['get', 'buy'].includes(m.op) ? { warehouse: m.h, slot: p.hand.length - 1 } : {}),
     r: g.round,
     id: p.id,
     text:
+      (m.op === 'get' ? m.h + 1 + ' 号仓库 · ' : m.op === 'buy' && m.h === 6 ? '黑市 · ' : '') +
       desc[m.op] +
       (m.t ? title(m.t) : '') +
       (p.score > before ? '  +' + (p.score - before) + ' 分' : ''),

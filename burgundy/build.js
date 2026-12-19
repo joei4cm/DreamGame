@@ -11,4 +11,11 @@ const html = read('index.html', 'utf8')
   .replace(/<link.*?>/, () => '<style>' + css + '</style>')
   .replace(/<script.*script>/, () => '<script>' + js.text + '</script>')
 mkdirSync('dist', { recursive: true })
-writeFileSync('dist/burgundy.html', html + '<!-- ' + read('node_modules/three/LICENSE', 'utf8') + ' -->')
+writeFileSync(
+  'dist/burgundy.html',
+  html +
+    '<!-- ' +
+    read('node_modules/three/LICENSE', 'utf8') +
+    read('node_modules/peerjs/LICENSE', 'utf8') +
+    ' -->',
+)

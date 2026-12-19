@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { cells } from './rules.js'
-const colors = [0x479468, 0xa7acb2, 0x49b1ce, 0xa6c957, 0xe4b882, 0xf4cf52]
+const colors = [0x479468, 0xa7acb2, 0x2daccb, 0x9abe4d, 0xe7b074, 0xf4cf52]
 const cream = 0xffe5af,
   dark = 0x492a23,
   red = 0xb83329,
@@ -13,7 +13,42 @@ function rnd() {
   seed = (seed * 16807) % 2147483647
   return seed / 2147483647
 }
-const mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.83 })
+const mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.71 })
+const tide = { value: 0 }
+// One shared shader keeps the flags, sails, trees and river animated without extra draw calls.
+mat.onBeforeCompile = (shader) => {
+  shader.uniforms.clockTime = tide
+  shader.vertexShader =
+    'uniform float clockTime; attribute vec3 motion; varying vec3 river;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    vec3 wp=(modelMatrix*vec4(position,1.)).xyz;
+    float wave=sin(3.2*clockTime - wp.x*9. + wp.z);
+    transformed.z += motion.x * wave * .082;
+    transformed.y += motion.x * wave * .032;
+    transformed.x += motion.y * .028 * sin(1.7*clockTime+wp.z*4.+wp.x);
+    transformed.y += max(0.,motion.z) * .039*sin(2.3*clockTime + wp.x*2.);
+    river=vec3(wp.xz, motion.z < 0. ? 1. : 0.);
+  `,
+    )
+  shader.fragmentShader =
+    'uniform float clockTime; varying vec3 river;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+    #include <color_fragment>
+    if(river.z>.5){
+      float u=river.x*6.-clockTime*1.6;
+      float v=river.y*32.+sin(u)*1.1;
+      float ripple=sin(v+sin(u*.7))*cos(v*.49-u*.37);
+      diffuseColor.rgb*=.85+.22*ripple;
+      diffuseColor.rgb+=vec3(.55,.8,.9)*smoothstep(.81,1.,ripple);
+    }
+  `,
+    )
+}
 // Bake the small elements of each diorama into one colored mesh.
 let parts = []
 function shape(geo, c, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -25,9 +60,17 @@ function shape(geo, c, x, y, z, rx = 0, ry = 0, rz = 0) {
   const color = new T.Color(c),
     arr = new Float32Array(g.attributes.position.count * 3)
   for (let i = 0; i < arr.length; i += 3) color.toArray(arr, i)
+  const motion = new Float32Array(arr.length)
+  g.setAttribute('motion', new T.BufferAttribute(motion, 3))
   g.setAttribute('color', new T.BufferAttribute(arr, 3))
   g.deleteAttribute('uv')
   parts.push(g)
+}
+function animateParts(from, axis, weight) {
+  for (const part of parts.slice(from)) {
+    const { motion, position } = part.attributes
+    for (let i = 0; i < motion.count; i++) motion.setComponent(i, axis, weight(position, i))
+  }
 }
 function bake() {
   const m = new T.Mesh(mergeGeometries(parts), mat)
@@ -63,6 +106,7 @@ function ring(radius, y, width, color, n = 6) {
   }
 }
 function tree(x, z, h) {
+  const start = parts.length
   cyl(x, h * 0.22, z, h * 0.07, h * 0.44, 0x67422a, 5)
   const c = [0x377535, 0x4c943e, 0x759f31, 0x23684b][Math.floor(rnd() * 4)]
   if (rnd() < 0.48) {
@@ -72,6 +116,7 @@ function tree(x, z, h) {
     rock(x, h * 0.59, z, 0.35 * h, c, 1.2)
     rock(x - 0.07 * h, h * 0.74, z, 0.28 * h, 0x8eaf3b)
   }
+  animateParts(start, 1, (p, i) => p.getY(i))
 }
 function die(n, k) {
   shape(new RoundedBoxGeometry(0.57, 0.076, 0.57, 3, 0.038), 0x9e7348, 0, 0.039, 0)
@@ -91,11 +136,14 @@ function die(n, k) {
 function terrain(c, full, lit, mini = false) {
   const k = c.k
   seed = (c.i + 1) * 327
-  cyl(0, -0.32, 0, 0.92, 0.16, 0x51291c, 6, 0.97)
+  cyl(0, -0.52, 0, 0.95, 0.12, 0x301822, 6, 0.982)
+  cyl(0, -0.452, 0, 0.982, 0.038, 0xd19343, 6, 0.976)
+  cyl(0, -0.34, 0, 0.976, 0.2, 0x63301c, 6, 0.97)
   cyl(0, -0.235, 0, 0.97, 0.034, 0xe9aa55, 6)
   cyl(0, -0.13, 0, 0.974, 0.19, 0x9a5936, 6, 0.986)
   cyl(0, -0.041, 0, 0.986, 0.055, lit ? 0xffd35a : 0xf9de9d, 6, 0.96)
   cyl(0, -0.013, 0, 0.96, 0.035, colors[k], 6, 0.939)
+  if (k === 2) animateParts(parts.length - 1, 2, () => -1)
   ring(0.89, 0.008, lit ? 0.048 : 0.024, lit ? 0xffe769 : 0xffe7a6)
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3
@@ -140,13 +188,36 @@ function terrain(c, full, lit, mini = false) {
     for (let j = 0; j < 3; j++)
       rock(-side * (0.58 - j * 0.08), 0.04, 0.12 + j * 0.085, 0.09, [0x6b9132, 0x89ab44, 0x5f8738][j])
   }
+  if (k === 3) {
+    for (let i = 0; i < 4; i++)
+      cyl(-0.24 + i * 0.16, 0.093, 0.685 - Math.abs(i - 1.5) * 0.07, 0.027, 0.19, 0x865330, 5)
+    box(0, 0.12, 0.616, 0.55, 0.036, 0.033, 0xffd587)
+  }
+  if (k === 5 || k === 3) {
+    for (let j = 0; j < 7; j++) {
+      const x = side * (0.43 + rnd() * 0.21),
+        z = 0.11 + rnd() * 0.27
+      cyl(x, 0.059, z, 0.012, 0.095, 0x35672c, 4)
+      rock(x, 0.112, z, 0.039, j % 2 ? 0xfffbcd : 0xe65236)
+    }
+  }
   if (!full) die(c.d, k)
 }
 function flag(x, y, z) {
   cyl(x, y + 0.13, z, 0.016, 0.4, dark)
   cyl(x, y + 0.35, z, 0.034, 0.067, gold, 6, 0)
-  shape(new T.BoxGeometry(0.28, 0.15, 0.02), red, x + 0.14, y + 0.23, z, 0, 0.18, -0.1)
-  box(x + 0.105, y + 0.23, z - 0.005, 0.024, 0.118, 0.03, gold)
+  const start = parts.length
+  for (let i = 0; i < 10; i++) {
+    const a = 0.042 * i
+    shape(
+      new T.BoxGeometry(0.043, 0.192 - i * 0.004, 0.025),
+      i === 3 || i === 9 ? gold : red,
+      x + a + 0.021,
+      y + 0.235 - 0.055 * Math.sin(a * 7),
+      z,
+    )
+  }
+  animateParts(start, 0, (p, i) => (p.getX(i) - x) * 2.5)
 }
 function tower(x, z, h, r, c, banner = false) {
   cyl(x, h / 2, z, r, h, cream, 12)
@@ -297,6 +368,13 @@ function model(t, scale = 1) {
       box(0, 1.05, 0, 0.05, 0.4, 0.05, dark)
       box(0, 1.14, 0, 0.22, 0.045, 0.05, dark)
   }
+  if (t.k === 2) animateParts(startIndex, 2, () => 1)
+  if (t.k === 0) {
+    for (let i = -1; i <= 1; i++) {
+      box(i * 0.14, 0.78, -0.02, 0.058, 0.115, 0.04, blue)
+      line(i * 0.15, 0.025, 0.64, 0.134, 0.235, 0xffd397, 0)
+    }
+  }
   for (let i = startIndex; i < parts.length; i++) parts[i].scale(scale, scale, scale)
 }
 export function scene(host, pick, hover) {
@@ -306,11 +384,11 @@ export function scene(host, pick, hover) {
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   const view = renderer.domElement
   host.append(view)
-  const world = new T.Scene(),
-    camera = new T.OrthographicCamera(-7, 7, 6, -6, 0.1, 80)
-  world.add(new T.HemisphereLight(0xfffaff, 0xffe1d1, 1.29))
+  const world = new T.Scene()
+  let camera = new T.OrthographicCamera(-7, 7, 6, -6, 0.1, 80)
+  world.add(new T.HemisphereLight(0xfffaff, 0xffe1d1, 1.0))
   const sun = new T.DirectionalLight(0xfff2de, 2.6)
-  sun.position.set(-7, 11, 6)
+  sun.position.set(-8, 10, 5)
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(software ? 1024 : 2048)
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 })
@@ -341,45 +419,81 @@ export function scene(host, pick, hover) {
   for (let k = 0; k < 6; k++)
     for (let v = 0; v < [1, 1, 1, 4, 8, 1][k]; v++)
       for (let n = 2; n <= (k === 3 ? 4 : 2); n++) icon({ k, v, n: k === 3 ? n : undefined })
+  camera = new T.PerspectiveCamera(23, 1, 0.2, 80)
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  const edge = new T.DirectionalLight(0xffce85, 1.08)
+  edge.position.set(3, 3, -6)
+  world.add(edge)
   mat.needsUpdate = true
   sun.shadow.camera.updateProjectionMatrix()
   renderer.setPixelRatio(software ? 1 : Math.min(Math.max(1.5, devicePixelRatio), 2))
-  let angle = 0,
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const live = !software && !reduced
+  const meshes = [],
+    marks = []
+  const restingAngle = -0.105,
+    restingPitch = 0.757
+  let angle = restingAngle,
+    pitch = restingPitch,
     zoom = 1,
-    pitch = 0.815,
     down,
     over = -1,
-    meshes = [],
-    marks = [],
-    frame = 0
+    frame,
+    last = 0
+  const levels = [0.102, 0.2, -0.095, 0.053, 0.014, 0.075]
+  const flash = new T.Mesh(
+    new T.RingGeometry(0.91, 1, 6, 1, Math.PI / 6),
+    new T.MeshBasicMaterial({
+      color: 0xffed78,
+      transparent: true,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
+  )
+  flash.rotation.x = -Math.PI / 2
+  flash.visible = false
+  world.add(flash)
+  const sparks = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.05),
+    new T.MeshBasicMaterial({ color: 0xffdf68 }),
+    26,
+  )
+  sparks.visible = false
+  sparks.frustumCulled = false
+  world.add(sparks)
+  const dummy = new T.Object3D()
+  let impact = null
   function draw() {
+    renderer.shadowMap.needsUpdate = true
     renderer.render(world, camera)
   }
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight
-    renderer.setSize(w, h)
-    const size = Math.max(6.38, (4.87 * w) / h) / zoom
-    Object.assign(camera, {
-      left: -size,
-      right: size,
-      top: (size * h) / w,
-      bottom: (-size * h) / w,
-      zoom: 1,
-    })
+    if (!w || !h) return
+    const distance = 26
+    camera.aspect = w / h
+    const span = Math.max(6.58 / camera.aspect, 5.08, 5.96 * Math.sin(pitch))
+    camera.fov = (2 * Math.atan(span / distance) * 180) / Math.PI
+    camera.zoom = zoom
     camera.position.set(
-      22 * Math.cos(pitch) * Math.sin(angle),
-      22 * Math.sin(pitch),
-      22 * Math.cos(pitch) * Math.cos(angle),
+      distance * Math.cos(pitch) * Math.sin(angle),
+      distance * Math.sin(pitch),
+      distance * Math.cos(pitch) * Math.cos(angle),
     )
-    camera.lookAt(0, 0, 0)
+    camera.lookAt(0, 0, 0.5)
     camera.updateProjectionMatrix()
     draw()
   }
-  new ResizeObserver(resize).observe(host)
+  new ResizeObserver(() => {
+    renderer.setSize(host.clientWidth, host.clientHeight)
+    resize()
+  }).observe(host)
   function update(board, setup, highlight, drop) {
     let changed = false
+    const time = performance.now()
     for (const a of cells) {
       const site = setup && !a.k,
         t = board[a.i],
@@ -389,36 +503,90 @@ export function scene(host, pick, hover) {
       changed = true
       marks[a.i] = sig
       let m = meshes[a.i]
+      const intro = !m
       if (m) {
         world.remove(m)
         m.geometry.dispose()
       }
       terrain(a, site || t, lit)
       if (lit) {
-        ring(0.972, 0.052, 0.052, 0xffed62)
+        ring(0.972, 0.052, 0.063, 0xffed62)
         ring(0.82, 0.032, 0.023, 0xfff8bc)
       }
-      if (site || t) model(t || { k: 0 }, site ? 0.96 : t.k === 0 ? 0.76 : 0.89)
+      if (site || t) model(t || { k: 0 }, site ? 0.97 : t.k === 0 ? 0.82 : 0.93)
       m = bake()
-      m.position.set(a.x, lit ? 0.12 : 0, a.z)
-      m.userData = { id: a.i, y: m.position.y }
+      const y = levels[a.k] + (lit ? 0.115 : 0)
+      m.position.set(a.x, y, a.z)
+      m.userData = {
+        id: a.i,
+        y,
+        lit,
+        born: live && intro ? time + (a.z + 4.5) * 39 + Math.abs(a.x) * 23 : null,
+      }
       meshes[a.i] = m
       world.add(m)
     }
-    if (!changed && drop == null) return
-    cancelAnimationFrame(frame)
-    const start = performance.now()
-    function animate() {
-      const u = software ? 1 : Math.min(1, (performance.now() - start) / 380)
-      for (const m of meshes)
-        m.position.y =
-          m.userData.y +
-          (m.userData.id === over ? 0.12 : 0) +
-          (drop === m.userData.id ? 1.3 * (1 - u) ** 3 : 0)
-      draw()
-      if (u < 1 && drop != null) frame = requestAnimationFrame(animate)
+    if (drop != null && !reduced) {
+      impact = { id: drop, time }
     }
-    animate()
+    if (changed || drop != null) {
+      renderer.shadowMap.needsUpdate = true
+      if (!live || !frame) animate(time)
+    }
+  }
+  // Stagger the opening, then use a short free fall and damped bounce for placements.
+  function animate(now) {
+    frame = null
+    if (live) frame = requestAnimationFrame(animate)
+    if (live && (document.hidden || now - last < 30)) return
+    last = now
+    tide.value = now * 0.001
+    const elapsed = impact ? (now - impact.time) / 1000 : 10
+    for (const m of meshes) {
+      const { id, y, born, lit } = m.userData
+      const start = born === null ? 1 : T.MathUtils.clamp((now - born) / 520, 0, 1)
+      const fall = impact?.id === id && live ? elapsed : 10
+      const hoverHeight = id === over ? 0.155 : 0
+      m.userData.hover = T.MathUtils.lerp(m.userData.hover || 0, hoverHeight, 0.26)
+      const pulse = live && lit ? 0.038 * Math.sin(now * 0.003 + id) : 0
+      const bounce =
+        fall < 0.38
+          ? 1.42 * (1 - (fall / 0.38) ** 2)
+          : 0.16 * Math.abs(Math.sin((fall - 0.38) * 19)) * Math.exp(-8 * (fall - 0.38))
+      m.position.y = y + m.userData.hover + pulse + bounce - 1.25 * (1 - start) ** 3
+      m.scale.setScalar(1 - 0.75 * (1 - start) ** 3)
+      m.rotation.y = fall < 0.38 ? 0.36 * (1 - fall / 0.38) : 0
+      if (start < 1 || fall < 0.85 || Math.abs(m.userData.hover - hoverHeight) > 0.004)
+        renderer.shadowMap.needsUpdate = true
+    }
+    flash.visible = sparks.visible = false
+    if (impact) {
+      const m = meshes[impact.id],
+        t = (elapsed - (live ? 0.38 : 0)) / 0.92
+      if (t >= 0 && t < 1) {
+        flash.visible = sparks.visible = true
+        flash.position.copy(m.position)
+        flash.position.y += 0.16
+        flash.scale.setScalar(0.76 + 0.53 * t)
+        flash.material.opacity = 1 - t * t
+        for (let i = 0; i < sparks.count; i++) {
+          const a = i * 2.4,
+            d = 0.46 + t * (0.7 + (i % 4) * 0.19)
+          dummy.position.copy(m.position)
+          dummy.position.x += Math.cos(a) * d
+          dummy.position.z += Math.sin(a) * d
+          dummy.position.y += 0.16 + (2.6 + (i % 5) * 0.55) * t - 4 * t * t
+          dummy.scale.setScalar((1 - t) * 1.35)
+          dummy.rotation.set(t * 8, a, t * 5)
+          dummy.updateMatrix()
+          sparks.setMatrixAt(i, dummy.matrix)
+        }
+        sparks.instanceMatrix.needsUpdate = true
+      }
+      if (t >= 1) impact = null
+      else if (!live) frame = requestAnimationFrame(animate)
+    }
+    renderer.render(world, camera)
   }
   const ray = new T.Raycaster()
   function hit(e) {
@@ -434,12 +602,7 @@ export function scene(host, pick, hover) {
     view.setPointerCapture(e.pointerId)
   }
   function point(i, e) {
-    if (i !== over && !software) {
-      if (meshes[over]) meshes[over].position.y = meshes[over].userData.y
-      over = i
-      if (meshes[i]) meshes[i].position.y += 0.12
-      draw()
-    }
+    if (live) over = i
     hover(i, e)
   }
   view.onpointermove = (e) => {
@@ -463,9 +626,9 @@ export function scene(host, pick, hover) {
   }
   const change = (d) => {
     if (!d) {
-      angle = 0
+      angle = restingAngle
       zoom = 1
-      pitch = 0.815
+      pitch = restingPitch
     } else zoom = T.MathUtils.clamp(zoom + d, 0.72, 1.45)
     resize()
   }

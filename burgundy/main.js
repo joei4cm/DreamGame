@@ -16,8 +16,15 @@ import { scene } from './scene.js'
 const ui = document.querySelector('#ui'),
   tip = document.querySelector('#tip'),
   dialog = document.querySelector('dialog')
-const names = ['你', '阿黛尔', '路易', '伊莎贝尔']
+import { multiplayer } from './multiplayer.js'
+const party = multiplayer(receive)
+let me = 0,
+  follow = true,
+  lastEvent
+let names = ['你', '阿黛尔', '路易', '伊莎贝尔']
 const icons = {
+  people:
+    '<circle cx="9" cy="8" r="4"/><path d="M2 20v-2q0-5 7-5t7 5v2M16 5a4 4 0 0 1 0 7m2 2q4 1 4 6"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3v.2"/>',
   sound: '<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
   mute: '<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
@@ -104,8 +111,29 @@ ui.onpointermove = (e) => {
   else tip.hidden = true
 }
 ui.onpointerout = () => (tip.hidden = true)
+function pips(n) {
+  return [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]][n]
+    .map((i) => '<i style="grid-area:' + Math.ceil(i / 3) + '/' + (((i - 1) % 3) + 1) + '"></i>')
+    .join('')
+}
 function roll(n, cl = '', id = '') {
-  return `<button ${id ? 'data-id="' + id + '"' : 'disabled'} class="roll ${cl}" aria-label="${n || '已使用'} 点">${[[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]][n].map((x) => '<i style="grid-area:' + Math.ceil(x / 3) + '/' + (((x - 1) % 3) + 1) + '"></i>').join('')}</button>`
+  if (!id) return '<span class="roll" aria-label="' + n + ' 点">' + pips(n) + '</span>'
+  const side = n < 3 ? 3 : n < 5 ? 1 : 4
+  const top = [1, 2, 3].find((i) => ![n, side, 7 - n, 7 - side].includes(i))
+  const faces = [n, 7 - n, side, 7 - side, top, 7 - top]
+    .map((x) => '<span class="roll">' + pips(n ? x : 0) + '</span>')
+    .join('')
+  return (
+    '<button data-id="' +
+    id +
+    '" class="cube ' +
+    cl +
+    '" aria-label="' +
+    (n || '已使用') +
+    ' 点"><span class="faces">' +
+    faces +
+    '</span></button>'
+  )
 }
 function good(i) {
   return `<span class="good" style="--c:${['', '#307451', '#71487d', '#ac4351', '#cb683b', '#876442', '#bc892e'][i]}">${i}</span>`
@@ -117,10 +145,62 @@ function tile(t, id, cl) {
 const control = (id, name, label) =>
   `<button class="round" data-id="${id}" aria-label="${label}" data-tip="${label}">${icon(name)}</button>`
 const btn = (id, label) => `<button class="primary" data-id="${id}">${label}</button>`
-const yours = () => !watch && !g.over && active(g).id === 0
+const yours = () => watch === me && !g.over && (party.online ? party.canPlay() : active(g).id === 0)
+function isBot(id) {
+  return party.online ? party.seats[id].ai : id !== 0
+}
+function receive(state, previous) {
+  const old = previous?.game
+  me = state.id
+  g = state.game
+  names = state.seats.map((s, i) => (i === me ? '你' : s.name))
+  if (!old || g.over || g.setup) watch = me
+  if (!g.setup && !g.over && (!old || old.setup || active(old).id !== active(g).id))
+    watch = follow ? active(g).id : me
+  if (!old || previous.version !== state.version) {
+    dialog.close()
+    clear()
+  }
+  let drop
+  if (old) {
+    const placed = g.players[watch].board.findIndex((t, i) => t && !old.players[watch].board[i])
+    if (placed >= 0) drop = placed
+    if (old.log.length !== g.log.length) {
+      const event = g.log[0]
+      if (!old.setup) lastEvent = event
+      if (drop != null) chime([330, 494, 660])
+    }
+    if (!g.over && active(g).id === me && (active(old).id !== me || (old.setup && !g.setup))) {
+      notify('轮到你行动')
+      chime([523, 659, 784])
+    }
+  }
+  render(drop)
+  if (g.over && !old?.over) showResults()
+}
+function notify(text) {
+  const msg = document.createElement('div')
+  msg.className = 'notice'
+  msg.textContent = text
+  document.querySelector('.notice')?.remove()
+  document.body.append(msg)
+  setTimeout(() => msg.remove(), 2050)
+}
 const available = () => all.filter((m) => die < 0 || m.j == null || m.j === die)
 function instruction() {
-  if (watch) return names[watch] + ' 的庄园 <button data-id="player0">返回我的庄园</button>'
+  if (party.online && !g.setup && !g.over && !party.seats[active(g).id].online && !isBot(active(g).id))
+    return '等待离线玩家重连 · 房主可在好友房间安排 AI 接管'
+  if (watch !== me) {
+    const recent = g.log.find((x) => x.id === watch && x.text !== '奠基')
+    const label = active(g).id === watch && !g.over ? '正在行动' : '查看中'
+    const action = recent?.r === g.round ? recent.text : label
+    return (
+      '<b>' + names[watch] + ' 的庄园</b>　' + action + '<button data-id="mine">回到我的庄园</button>'
+    )
+  }
+  if (!follow && !g.setup && !g.over && active(g).id !== me)
+    return names[active(g).id] + ' 正在行动 <button data-id="follow">跟随对手</button>'
+  if (party.online && g.setup && party.seats[me].ready) return '已选定城堡 · 等待其他领主选址'
   if (g.over) return btn('result', '查看结算')
   if (g.setup) return '<b>选择起始城堡</b>　点击棋盘上的任一城堡，建立庄园'
   if (!yours()) return names[active(g).id] + ' 正在行动…'
@@ -136,15 +216,15 @@ function instruction() {
     place: '市政厅 · 免费放置暂存板块',
   }
   if (sel >= 0)
-    return '点击高亮格放置' + title(g.players[0].hand[sel]) + '<button data-id="cancel">取消</button>'
+    return '点击高亮格放置' + title(g.players[me].hand[sel]) + '<button data-id="cancel">取消</button>'
   if (b)
     return hint[b] + (all.some((m) => m.op === 'skip') ? '<button data-id="skip">跳过</button>' : '')
-  if (!g.players[0].dice.some(Boolean))
+  if (!g.players[me].dice.some(Boolean))
     return '骰子已用完，可以结束回合' + (all.some((m) => m.op === 'buy') ? '或购买板块' : '')
   return (
     '<b>你的回合</b>　' +
     (die >= 0
-      ? '已选 ' + g.players[0].dice[die] + ' 点 · 再点取消'
+      ? '已选 ' + g.players[me].dice[die] + ' 点 · 再点取消'
       : '点击仓库拿取、暂存区放置或货物出售')
   )
 }
@@ -152,7 +232,7 @@ function render(drop) {
   tip.hidden = true
   clearTimeout(timer)
   try {
-    localStorage.setItem(key, JSON.stringify(g))
+    if (!party.online) localStorage.setItem(key, JSON.stringify(g))
   } catch {}
   all = yours() ? moves(g) : []
   const options = available(),
@@ -164,16 +244,16 @@ function render(drop) {
   ui.innerHTML = `
  <header class="flex">${logo}<div><h1>勃艮第城堡</h1><small>THE CASTLES OF BURGUNDY</small></div></header>
  <div class="phase paper"><div class="flex">${join([...'ABCDE'].map((v, i) => '<i class="' + (i === Math.floor(round / 5) ? 'on' : '') + '">' + v + '</i>'))}</div><b>第 <strong>${(round % 5) + 1}</strong> / 5 轮</b></div>
- <div class="controls">${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
+ <div class="controls"><button data-id="party" class="primary online">${icon('people')}${party.label}</button>${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
  <div class="left">
  ${join(
    g.order.map((id) => {
      const a = g.players[id]
-     return `<button class="paper player ${active(g) === a ? 'current' : ''}" data-id="player${id}" data-tip="查看庄园 · 第 ${g.order.indexOf(id) + 1} 位行动">${shield(id)}<span><strong>${names[id]}</strong>${id ? ' · AI' : ''}<small>${icon('ship')} ${a.board.filter((t) => t?.k === 2).length}　${id ? '电脑' : '领主'}</small></span><b>${a.score}</b>分</button>`
+     return `<button class="paper player ${active(g) === a ? 'current' : ''}" data-id="player${id}" data-tip="查看庄园 · 第 ${g.order.indexOf(id) + 1} 位行动">${shield(id)}<span><strong>${names[id]}</strong>${isBot(id) ? ' · AI' : ''}<small>${icon('ship')} ${a.board.filter((t) => t?.k === 2).length}　${isBot(id) ? '电脑' : party.online ? (party.seats[id].online ? (id === 0 ? '房主' : '在线') : '离线') : '领主'}</small></span><b>${a.score}</b>分</button>`
    }),
  )}
  <div class="stats paper"><div class="resource"><span data-tip="工人 · 可调整骰点">${icon('worker')} ${p.workers}</span><span data-tip="银币 · 两枚可购买一块黑市板块"><i class="coin">✦</i> ${p.coins}</span></div>
- <div class="rule">${watch ? names[watch] : '我的'}货物</div>
+ <div class="rule">${watch !== me ? names[watch] : '我的'}货物</div>
  <div class="flex cargo">${join(p.cargo.map((n, i) => (n ? `<button data-id="sell${i}" data-tip="卖出全部 ${i} 号货物" class="${options.some((m) => m.op === 'sell' && m.i === i) ? 'valid' : ''}">${good(i)} ×${n}</button>` : ''))) || '暂无货物'}</div></div>
  </div>
  <div class="right paper"><h2>公共仓库</h2>
@@ -186,22 +266,69 @@ function render(drop) {
  <div class="hand flex">${join([0, 1, 2].map((s) => `<div class="slot ${p.hand[s] ? '' : 'empty'}" data-tip="暂存区 · 最多三块">${p.hand[s] ? tile(p.hand[s], 'slot' + s, sel === s ? 'selected' : '') : ''}</div>`))}</div>
  <button class="work" data-id="work">${icon('worker')}领工人 +${p.board.some((t) => t?.k === 5 && t.v === 8) ? 4 : 2}</button>
  <button class="primary" data-id="end" ${ready ? '' : 'disabled'}>结束回合 ${icon('arrow')}</button></div>`
+  if (watch !== me) ui.querySelector('[data-id="player' + watch + '"]')?.classList.add('viewing')
   if (lastRound !== g.round) {
     ui.querySelector('.dice').classList.add('rolling')
     lastRound = g.round
   }
   game.update(
-    p.board,
-    g.setup,
-    options.filter((m) => m.op === 'place' && m.s === sel).map((m) => m.i),
+    g.setup && party.online && party.seats[me].ready
+      ? p.board.map((t, i) => (i === party.chosen ? { k: 0 } : t))
+      : p.board,
+    g.setup && (!party.online || !party.seats[me].ready || party.chosen == null),
+    watch === me
+      ? options.filter((m) => m.op === 'place' && m.s === sel).map((m) => m.i)
+      : [g.log.find((event) => event.id === watch && event.cell != null)?.cell],
     drop,
   )
-  if (!g.over && active(g).id !== 0)
+  if (lastEvent) {
+    const event = lastEvent
+    lastEvent = null
+    if (event.id !== me || event.text.includes('分')) notify(names[event.id] + ' · ' + event.text)
+    if (event.warehouse != null) {
+      const row =
+        event.warehouse === 6
+          ? ui.querySelector('.market')
+          : ui.querySelectorAll('.supply')[event.warehouse]
+      row.classList.add('taken')
+      const tile = event.id === watch && ui.querySelectorAll('.slot')[event.slot]?.querySelector('img')
+      if (tile && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = row.getBoundingClientRect(),
+          to = tile.parentElement.getBoundingClientRect()
+        const copy = tile.cloneNode()
+        copy.className = 'flying'
+        Object.assign(copy.style, { width: to.width + 'px', left: to.x + 'px', top: to.y + 'px' })
+        document.body.append(copy)
+        const dx = from.x + from.width / 2 - to.x,
+          dy = from.y - to.y
+        const fly = copy.animate(
+          [
+            { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+            {
+              transform: 'translate(' + dx / 2 + 'px,' + (dy / 2 - 70) + 'px) scale(1.7) rotate(-16deg)',
+            },
+            { transform: 'none' },
+          ],
+          { duration: 690, easing: 'ease-in-out' },
+        )
+        fly.onfinish = () => copy.remove()
+        tile.animate([{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 1 }], 690)
+      }
+    }
+  }
+  if (!party.online && !g.over && active(g).id !== 0)
     timer = setTimeout(() => {
+      if (party.online) return
+      const before = g.log.length,
+        old = g.players[watch].board.slice(),
+        actor = active(g).id
       bot(g)
-      render()
+      if (g.log.length !== before) lastEvent = g.log[0]
+      if (active(g).id !== actor || g.over) watch = follow && !g.over ? active(g).id : me
+      const drop = g.players[watch].board.findIndex((t, i) => t && !old[i])
+      render(drop >= 0 && actor === watch ? drop : null)
       if (g.over) showResults()
-    }, 340)
+    }, 1250)
 }
 let actions = []
 function modal(heading, body = '', opts = []) {
@@ -222,15 +349,21 @@ function clear() {
 }
 function commit(m, index) {
   if (!m) return
-  if (index == null && ['get', 'buy'].includes(m.op) && g.players[0].hand.length === 3) {
+  if (index == null && ['get', 'buy'].includes(m.op) && g.players[me].hand.length === 3) {
     modal(
       '暂存区已满',
       '请先选择弃掉的板块',
-      g.players[0].hand.map((t, i) => ['弃掉' + title(t), () => commit(m, i)]),
+      g.players[me].hand.map((t, i) => ['弃掉' + title(t), () => commit(m, i)]),
     )
     return
   }
+  if (party.online) {
+    const moveIndex = all.findIndex((option) => JSON.stringify(option) === JSON.stringify(m))
+    if (moveIndex >= 0) party.submit(moveIndex, index, m.i)
+    return
+  }
   act(g, m, index)
+  if (m.op !== 'start') lastEvent = g.log[0]
   clear()
   chime(m.op === 'place' || m.op === 'start' ? [330, 494, 660] : [390, 520])
   render(['place', 'start'].includes(m.op) ? m.i : null)
@@ -250,7 +383,7 @@ function choose(label, desc, options) {
     options.map((m) => [
       labels[m.op] +
         (m.j != null
-          ? ' · ' + g.players[0].dice[m.j] + ' 点' + (m.cost ? ' / ' + m.cost + ' 工人' : '')
+          ? ' · ' + g.players[me].dice[m.j] + ' 点' + (m.cost ? ' / ' + m.cost + ' 工人' : '')
           : '') +
         (m.take ? ' ' + m.take.map((i) => i + ' 号 ×' + g.ports[m.h][i]).join('、') : ''),
       () => commit(m),
@@ -265,7 +398,7 @@ function pick(i) {
     return
   }
   const c = cells[i],
-    t = g.players[0].board[i]
+    t = g.players[me].board[i]
   const list = available().filter((m) => m.op === 'place' && m.i === i && (sel < 0 || sel === m.s))
   if (list.length) {
     if (sel < 0 && new Set(list.map((m) => m.s)).size > 1)
@@ -273,7 +406,7 @@ function pick(i) {
         '选择板块',
         '',
         Array.from(new Set(list.map((m) => m.s)), (s) => [
-          title(g.players[0].hand[s]),
+          title(g.players[me].hand[s]),
           () => {
             sel = s
             pick(i)
@@ -301,13 +434,15 @@ function showResults() {
         ),
       ) +
       '</table>',
-    [['新对局', menu]],
+    [[party.online ? '好友房间' : '新对局', menu]],
   )
 }
 function menu() {
-  const home = location.protocol === 'file:' || location.pathname === '/'
-    ? ''
-    : '<p style="text-align:center"><a href="../" style="color:var(--wine)">← 返回游戏大厅</a></p>'
+  if (party.online) return party.open()
+  const home =
+    location.protocol === 'file:' || location.pathname === '/'
+      ? ''
+      : '<p style="text-align:center"><a href="../" style="color:var(--wine)">← 返回游戏大厅</a></p>'
   modal(
     '对局菜单',
     '<p>所有领主使用 1 号庄园。选择人数将替换当前自动存档。</p>' + home,
@@ -332,7 +467,7 @@ function help() {
  <p>③ 点左侧货物，同号一次卖光，每件得人数等值分，另得一银币。船从港口取货，下轮船多者先手，同数后来者优先。</p>
  <p>④ 任意骰可领两名工人。用完两骰并结清奖励后结束回合。</p>
  <p>区域完工得格数的三角数，另加阶段分 10 / 8 / 6 / 4 / 2。单色铺满前两名各得人数加三、人数等值分。每阶段五轮，E 阶段结束后结算余货、银币、工人和修道院。</p>
- <p>拖动棋盘旋转，滚轮缩放。点击领主查看庄园。右上菜单可重开 2–4 人局。书本中可查看颜色奖励与行动历史。进度保存在本机。</p><p>本版共用 1 号庄园，仓库与黑市统一随机发牌，修道院 1–14 号使用暂定效果。</p>`,
+ <p>拖动棋盘旋转，滚轮缩放。点击领主查看庄园。点击在线联机创建房间，右上菜单可重开单机对局。书本中可查看颜色奖励与行动历史。单机进度保存在本机。对手行动时自动切换庄园，金边标示最近一次落子，点击回到我的庄园可暂停跟随。</p><p>本版共用 1 号庄园，仓库与黑市统一随机发牌，修道院 1–14 号使用暂定效果。</p>`,
   )
 }
 ui.onclick = (e) => {
@@ -341,6 +476,7 @@ ui.onclick = (e) => {
   const j = Number(id.at(-1))
   if (['plus', 'minus', 'reset'].includes(id))
     return game.change(id === 'plus' ? 0.1 : id === 'minus' ? -0.1 : 0)
+  if (id === 'party') return party.open()
   if (id === 'menu') return menu()
   if (id === 'audio') {
     sound = !sound
@@ -372,19 +508,28 @@ ui.onclick = (e) => {
           ),
         ) || '尚未开始',
     )
+  if (id === 'follow' || id === 'mine') {
+    follow = id === 'follow'
+    watch = follow ? active(g).id : me
+    clear()
+    return render()
+  }
   if (id === 'result') return showResults()
   if (id.startsWith('player') && !g.setup) {
-    watch = watch === j ? 0 : j
+    watch = watch === j ? me : j
+    follow = true
     clear()
     return render()
   }
   if (!yours()) return
   if (g.setup) return modal('选择起始城堡', '点击棋盘上的四座城堡之一开始。可在右上菜单调整人数。')
   const list = available(),
-    p = g.players[0]
+    p = g.players[me]
   if (id === 'end') {
     clear()
+    if (party.online) return party.submit(-1)
     finish(g)
+    watch = follow && !g.over ? active(g).id : me
     chime([294, 392, 494])
     render()
     if (g.over) showResults()
@@ -433,4 +578,5 @@ ui.onclick = (e) => {
   }
 }
 render()
-if (g.over) showResults()
+if (g.over && !location.hash.startsWith('#room=')) showResults()
+party.init()
