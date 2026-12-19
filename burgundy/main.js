@@ -12,6 +12,7 @@ import {
   detail,
   total,
 } from './rules.js'
+import { steps, practiceGame, practiceOptions, practiceNextRound } from './tutorial.js'
 import { scene } from './scene.js'
 const ui = document.querySelector('#ui'),
   tip = document.querySelector('#tip'),
@@ -135,8 +136,78 @@ function roll(n, cl = '', id = '') {
     '</span></button>'
   )
 }
+const colors = ['', '#307451', '#71487d', '#ac4351', '#b95526', '#876442', '#a27119']
 function good(i) {
-  return `<span class="good" style="--c:${['', '#307451', '#71487d', '#ac4351', '#cb683b', '#876442', '#bc892e'][i]}">${i}</span>`
+  return `<span class="good" style="--c:${colors[i]}">${i}</span>`
+}
+const kinds = (row) => row.flatMap((n, i) => (n ? [i] : []))
+function stack(i, n) {
+  return `${good(i)}<b class="amount">×${n}</b>`
+}
+function cargo(row, options) {
+  const ids = kinds(row)
+  return join(
+    [0, 1, 2].map((slot) => {
+      const i = ids[slot]
+      if (!i) return '<span class="vacant" aria-label="空货位"></span>'
+      const label = i + ' 号货物 · ' + row[i] + ' 件'
+      const valid = options.some((m) => m.op === 'sell' && m.i === i)
+      return `<button data-id="sell${i}" aria-label="${label}" data-tip="${label}${valid ? ' · 点击全部出售' : ''}" class="${valid ? 'valid' : ''}">${stack(i, row[i])}</button>`
+    }),
+  )
+}
+function port(row, h) {
+  const ids = kinds(row)
+  const label = h + 1 + ' 号港 · ' + (ids.map((i) => i + ' 号 ×' + row[i]).join('、') || '暂无货物')
+  const content =
+    ids.length > 1
+      ? `<span class="bundle">${icon('anchor')}<span>${join(ids.map((i) => `<i style="background:${colors[i]}"></i>`))}</span></span>`
+      : ids.length
+        ? good(ids[0])
+        : icon('anchor')
+  return `<button class="port ${all.some((m) => m.h === h && m.op === 'load') ? 'open' : ''}" data-id="port${h}" aria-label="${label}" data-tip="${label}">${content}${ids.length ? '<b class="amount">×' + total(row) + '</b>' : ''}</button>`
+}
+function manifest(h, selected = []) {
+  const row = g.ports[h],
+    ids = kinds(row)
+  const options = all.filter((m) => m.op === 'load' && m.h === h)
+  const fixed = ids.filter((i) => options.length && options.every((m) => m.take.includes(i)))
+  const count = options.length ? options[0].take.length - fixed.length : 0
+  const chosen = options.find(
+    (m) => m.take.length === fixed.length + selected.length && selected.every((i) => m.take.includes(i)),
+  )
+  const items = ids.map((i) => {
+    const marked = fixed.includes(i) || selected.includes(i)
+    const canSelect = count && options.some((m) => m.take.includes(i)) && !fixed.includes(i)
+    const label = i + ' 号货物 共 ' + row[i] + ' 件'
+    return canSelect
+      ? `<button data-good="${i}" aria-pressed="${marked}" aria-label="${label}">${stack(i, row[i])}</button>`
+      : `<span class="${marked ? 'included' : ''}" aria-label="${label}">${stack(i, row[i])}</span>`
+  })
+  const hint = !ids.length
+    ? '港口暂无货物。'
+    : count
+      ? `已持有的货种会自动装船。请选择 ${count} 种新货物（已选 ${selected.length} 种）。`
+      : chosen
+        ? '货物将装入你的货仓，不消耗骰子。'
+        : g.bonus === 'ship' && yours()
+          ? '货仓已满，请选择有同种货物的港口。'
+          : '放置船后可从一个港口取货，货仓最多容纳三种货物。'
+  modal(
+    h + 1 + ' 号港口 · ' + total(row) + ' 件',
+    `<div class="manifest">${join(items)}</div><p>${hint}</p>`,
+    chosen ? [[`取货 · ${chosen.amount} 件`, () => commit(chosen)]] : [],
+  )
+  for (const item of dialog.querySelectorAll('[data-good]')) {
+    item.onclick = (e) => {
+      e.stopPropagation()
+      const i = +item.dataset.good
+      manifest(
+        h,
+        selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i].slice(-count),
+      )
+    }
+  }
 }
 const join = (a) => a.join('')
 function tile(t, id, cl) {
@@ -187,6 +258,71 @@ function notify(text) {
   setTimeout(() => msg.remove(), 2050)
 }
 const available = () => all.filter((m) => die < 0 || m.j == null || m.j === die)
+let lesson
+function startLesson() {
+  if (party.online) return
+  lesson ??= { saved: g, watch, sel, die }
+  lesson.index = 0
+  g = practiceGame()
+  watch = 0
+  lastRound = -1
+  clear()
+  game.change(0)
+  render()
+}
+function leaveLesson() {
+  ;({ saved: g, watch, sel, die } = lesson)
+  lesson = null
+  const url = new URL(location.href)
+  if (url.searchParams.has('tutorial')) {
+    url.searchParams.delete('tutorial')
+    history.replaceState(null, '', url)
+  }
+  game.change(0)
+  render()
+  if (g.over) showResults()
+}
+function lessonSummary() {
+  modal(
+    '教学完成 · ' + g.players[0].score + ' 分',
+    `<p>你用船运回 1 件货物，和原有的 2 件一起卖了 6 分。卖货所得的银币帮你买到了瞭望塔。</p>
+  <p>建塔再得 15 分，其中瞭望塔 4 分，单格城镇 1 分，A 阶段奖励 10 分。越早完成区域，奖励越高。</p>
+  <p>正式对局共 25 轮，总分最高者获胜。你的原对局已保留。</p>`,
+    [
+      ['返回正式对局', leaveLesson],
+      ['再练一次', startLesson],
+    ],
+  )
+}
+function advanceLesson(drop) {
+  lesson.index++
+  render(drop)
+  if (!steps[lesson.index]) lessonSummary()
+}
+function guide() {
+  const step = steps[lesson.index]
+  if (!step)
+    return '<b>教学完成</b><button data-id="summary">查看得分</button><button data-id="exit">返回对局</button>'
+  return `<b>教学 ${lesson.index + 1}/${steps.length} · ${step.name}</b><span>${step.tip}</span><button data-id="exit">退出教学</button>`
+}
+function showTarget() {
+  const step = steps[lesson.index]
+  if (!step) return
+  const target = step.target
+    ? ui.querySelector('[data-id="' + step.target + '"]')
+    : document.querySelector('#board')
+  if (step.target) target.classList.add('objective')
+  if (matchMedia('(max-aspect-ratio:6/5)').matches) {
+    const box = target.getBoundingClientRect()
+    if (box.top < 85 || box.bottom > innerHeight - 65) target.scrollIntoView({ block: 'center' })
+  }
+}
+function remind() {
+  const step = steps[lesson.index]
+  if (!step) return lessonSummary()
+  showTarget()
+  notify(step.tip)
+}
 function instruction() {
   if (party.online && !g.setup && !g.over && !party.seats[active(g).id].online && !isBot(active(g).id))
     return '等待离线玩家重连 · 房主可在好友房间安排 AI 接管'
@@ -202,7 +338,11 @@ function instruction() {
     return names[active(g).id] + ' 正在行动 <button data-id="follow">跟随对手</button>'
   if (party.online && g.setup && party.seats[me].ready) return '已选定城堡 · 等待其他领主选址'
   if (g.over) return btn('result', '查看结算')
-  if (g.setup) return '<b>选择起始城堡</b>　点击棋盘上的任一城堡，建立庄园'
+  if (g.setup)
+    return (
+      '<b>选择起始城堡</b>　点击棋盘上的任一城堡' +
+      (party.online ? '' : '<button data-id="learn">教学关卡</button>')
+    )
   if (!yours()) return names[active(g).id] + ' 正在行动…'
   const b = g.bonus
   const hint = {
@@ -232,19 +372,24 @@ function render(drop) {
   tip.hidden = true
   clearTimeout(timer)
   try {
-    if (!party.online) localStorage.setItem(key, JSON.stringify(g))
+    if (!party.online && !lesson) localStorage.setItem(key, JSON.stringify(g))
   } catch {}
-  all = yours() ? moves(g) : []
+  all = lesson ? practiceOptions(g, lesson.index) : yours() ? moves(g) : []
   const options = available(),
     p = g.players[watch],
     round = Math.min(g.round, 24)
   const choice = (h, i) => (options.some((m) => m.h === h && m.i === i) ? 'valid' : '')
   const supply = (h) => join(g.supply[h].map((t, i) => tile(t, 't' + h + '-' + i, choice(h, i))))
-  const ready = yours() && !g.setup && !g.bonus && !p.dice.some(Boolean)
+  const ready =
+    (!lesson || steps[lesson.index]?.target === 'end') &&
+    yours() &&
+    !g.setup &&
+    !g.bonus &&
+    !p.dice.some(Boolean)
   ui.innerHTML = `
  <header class="flex">${logo}<div><h1>勃艮第城堡</h1><small>THE CASTLES OF BURGUNDY</small></div></header>
  <div class="phase paper"><div class="flex">${join([...'ABCDE'].map((v, i) => '<i class="' + (i === Math.floor(round / 5) ? 'on' : '') + '">' + v + '</i>'))}</div><b>第 <strong>${(round % 5) + 1}</strong> / 5 轮</b></div>
- <div class="controls"><button data-id="party" class="primary online">${icon('people')}${party.label}</button>${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
+ <div class="controls">${lesson ? '' : `<button data-id="party" class="primary online">${icon('people')}${party.label}</button>`}${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
  <div class="left">
  ${join(
    g.order.map((id) => {
@@ -254,14 +399,14 @@ function render(drop) {
  )}
  <div class="stats paper"><div class="resource"><span data-tip="工人 · 可调整骰点">${icon('worker')} ${p.workers}</span><span data-tip="银币 · 两枚可购买一块黑市板块"><i class="coin">✦</i> ${p.coins}</span></div>
  <div class="rule">${watch !== me ? names[watch] : '我的'}货物</div>
- <div class="flex cargo">${join(p.cargo.map((n, i) => (n ? `<button data-id="sell${i}" data-tip="卖出全部 ${i} 号货物" class="${options.some((m) => m.op === 'sell' && m.i === i) ? 'valid' : ''}">${good(i)} ×${n}</button>` : ''))) || '暂无货物'}</div></div>
+ <div class="cargo">${cargo(p.cargo, options)}</div></div>
  </div>
  <div class="right paper"><h2>公共仓库</h2>
- ${join(g.ports.map((row, h) => `<section class="supply">${roll(h + 1)}<div>${supply(h)}</div><button class="port ${all.some((m) => m.h === h && m.op === 'load') ? 'open' : ''}" data-id="port${h}" data-tip="${h + 1} 号港 · ${total(row)} 件货物">${join(row.map((n, i) => (n ? good(i) + (n > 1 ? '×' + n : '') : ''))) || icon('anchor')}</button></section>`))}
+ ${join(g.ports.map((row, h) => `<section class="supply">${roll(h + 1)}<div>${supply(h)}</div>${port(row, h)}</section>`))}
  <div class="market"><div class="flex label">黑市　<i class="coin">✦</i> 2　${p.bought ? '已购买' : '每回合一次'}</div><div class="flex">${supply(6)}</div></div>
- <div class="delivery flex" data-tip="白骰决定本轮货物送往几号港口">${roll(g.white)} ${icon('arrow')} ${good(g.delivery)}　待投放 ${join(g.queue.map(good)) || '—'}</div></div>
+ <div class="delivery flex" data-tip="白骰决定本轮货物送往几号港口">${roll(g.white)} ${icon('arrow')} ${good(g.delivery)}<span class="queue-label">待投放</span>${join(g.queue.map(good)) || '—'}</div></div>
  <div class="camera flex">${control('minus', 'minus', '缩小') + control('reset', 'reset', '重置视角') + control('plus', 'plus', '放大')}</div>
- <div class="hint">${instruction()}</div>
+ <div class="hint ${lesson ? 'guide' : ''}" aria-live="polite">${lesson ? guide() : instruction()}</div>
  <div class="bottom paper"><div class="dice">${join(p.dice.map((d, j) => roll(d, (d ? '' : 'used') + (die === j ? ' chosen' : ''), 'die' + j)))}</div>
  <div class="hand flex">${join([0, 1, 2].map((s) => `<div class="slot ${p.hand[s] ? '' : 'empty'}" data-tip="暂存区 · 最多三块">${p.hand[s] ? tile(p.hand[s], 'slot' + s, sel === s ? 'selected' : '') : ''}</div>`))}</div>
  <button class="work" data-id="work">${icon('worker')}领工人 +${p.board.some((t) => t?.k === 5 && t.v === 8) ? 4 : 2}</button>
@@ -281,6 +426,8 @@ function render(drop) {
       : [g.log.find((event) => event.id === watch && event.cell != null)?.cell],
     drop,
   )
+  game.mark(lesson ? steps[lesson.index]?.cell : null)
+  if (lesson) showTarget()
   if (lastEvent) {
     const event = lastEvent
     lastEvent = null
@@ -331,10 +478,13 @@ function render(drop) {
     }, 1250)
 }
 let actions = []
-function modal(heading, body = '', opts = []) {
+function modal(heading, body = '', opts = [], optionsFirst = false) {
   tip.hidden = true
   actions = opts
-  dialog.innerHTML = `<button class="close" aria-label="关闭">×</button><h2>${heading}</h2>${body}<div class="options">${join(opts.map(([s], i) => btn(i, s)))}</div>`
+  const buttons = opts.length
+    ? `<div class="options">${join(opts.map(([s], i) => btn(i, s)))}</div>`
+    : ''
+  dialog.innerHTML = `<button class="close" aria-label="关闭">×</button><h2>${heading}</h2>${optionsFirst ? buttons + body : body + buttons}`
   if (!dialog.open) dialog.showModal()
 }
 dialog.onclick = (e) => {
@@ -366,7 +516,9 @@ function commit(m, index) {
   if (m.op !== 'start') lastEvent = g.log[0]
   clear()
   chime(m.op === 'place' || m.op === 'start' ? [330, 494, 660] : [390, 520])
-  render(['place', 'start'].includes(m.op) ? m.i : null)
+  const drop = ['place', 'start'].includes(m.op) ? m.i : null
+  if (lesson) return advanceLesson(drop)
+  render(drop)
 }
 function choose(label, desc, options) {
   const labels = {
@@ -375,7 +527,6 @@ function choose(label, desc, options) {
     buy: '购买 · 2 银币',
     get: '拿取',
     place: '放置',
-    load: '取货',
   }
   modal(
     label,
@@ -384,14 +535,14 @@ function choose(label, desc, options) {
       labels[m.op] +
         (m.j != null
           ? ' · ' + g.players[me].dice[m.j] + ' 点' + (m.cost ? ' / ' + m.cost + ' 工人' : '')
-          : '') +
-        (m.take ? ' ' + m.take.map((i) => i + ' 号 ×' + g.ports[m.h][i]).join('、') : ''),
+          : ''),
       () => commit(m),
     ]),
   )
 }
 function pick(i) {
   if (i < 0 || !yours()) return
+  if (lesson && steps[lesson.index]?.cell !== i) return remind()
   if (g.setup) {
     const m = all.find((x) => x.i === i)
     if (m) commit(m)
@@ -443,10 +594,9 @@ function menu() {
     location.protocol === 'file:' || location.pathname === '/'
       ? ''
       : '<p style="text-align:center"><a href="../" style="color:var(--wine)">← 返回游戏大厅</a></p>'
-  modal(
-    '对局菜单',
-    '<p>所有领主使用 1 号庄园。选择人数将替换当前自动存档。</p>' + home,
-    [2, 3, 4].map((n) => [
+  modal('对局菜单', '<p>所有领主使用 1 号庄园。选择人数将替换当前自动存档。</p>' + home, [
+    ['教学关卡', startLesson],
+    ...[2, 3, 4].map((n) => [
       n + ' 人 · ' + (n - 1) + ' AI',
       () => {
         g = create(n)
@@ -456,7 +606,7 @@ function menu() {
         render()
       },
     ]),
-  )
+  ])
 }
 function help() {
   modal(
@@ -464,10 +614,12 @@ function help() {
     `<p>在四座城堡中点选一座作为起点。每轮两颗骰，先后顺序自定。点击目标后选用骰子，工人差额自动计算，1 与 6 相邻。</p>
  <p>① 点右侧仓库模型，按仓库编号拿取到暂存区。两枚银币可在黑市额外购买一次。</p>
  <p>② 点下方暂存板块，再点金边相邻格，用对应点数放置。城镇建筑不可重复。点已建板块查看效果。</p>
- <p>③ 点左侧货物，同号一次卖光，每件得人数等值分，另得一银币。船从港口取货，下轮船多者先手，同数后来者优先。</p>
+ <p>③ 点港口查看清单，彩条代表货物种类，× 后为件数。点左侧货物，同号一次卖光，每件得人数等值分，另得一银币。船从港口取货，下轮船多者先手，同数后来者优先。</p>
  <p>④ 任意骰可领两名工人。用完两骰并结清奖励后结束回合。</p>
  <p>区域完工得格数的三角数，另加阶段分 10 / 8 / 6 / 4 / 2。单色铺满前两名各得人数加三、人数等值分。每阶段五轮，E 阶段结束后结算余货、银币、工人和修道院。</p>
  <p>拖动棋盘旋转，滚轮缩放。点击领主查看庄园。点击在线联机创建房间，右上菜单可重开单机对局。书本中可查看颜色奖励与行动历史。单机进度保存在本机。对手行动时自动切换庄园，金边标示最近一次落子，点击回到我的庄园可暂停跟随。</p><p>本版共用 1 号庄园，仓库与黑市统一随机发牌，修道院 1–14 号使用暂定效果。</p>`,
+    party.online || lesson ? [] : [['教学关卡 · 跟着做一遍', startLesson]],
+    true,
   )
 }
 ui.onclick = (e) => {
@@ -476,6 +628,17 @@ ui.onclick = (e) => {
   const j = Number(id.at(-1))
   if (['plus', 'minus', 'reset'].includes(id))
     return game.change(id === 'plus' ? 0.1 : id === 'minus' ? -0.1 : 0)
+  if (id === 'learn') return startLesson()
+  if (lesson) {
+    if (id === 'exit') return leaveLesson()
+    if (id === 'summary') return lessonSummary()
+    if (id === 'menu')
+      return modal('教学关卡', '练习不会覆盖正式对局。', [
+        ['重新练习', startLesson],
+        ['退出教学', leaveLesson],
+      ])
+    if (!['help', 'audio', 'history'].includes(id) && steps[lesson.index]?.target !== id) return remind()
+  }
   if (id === 'party') return party.open()
   if (id === 'menu') return menu()
   if (id === 'audio') {
@@ -521,12 +684,17 @@ ui.onclick = (e) => {
     clear()
     return render()
   }
+  if (id.startsWith('port')) return manifest(j)
   if (!yours()) return
   if (g.setup) return modal('选择起始城堡', '点击棋盘上的四座城堡之一开始。可在右上菜单调整人数。')
   const list = available(),
     p = g.players[me]
   if (id === 'end') {
     clear()
+    if (lesson) {
+      practiceNextRound(g)
+      return advanceLesson()
+    }
     if (party.online) return party.submit(-1)
     finish(g)
     watch = follow && !g.over ? active(g).id : me
@@ -550,7 +718,13 @@ ui.onclick = (e) => {
   else if (id.startsWith('sell'))
     choose(
       '出售 ' + j + ' 号货物',
-      '卖出 ' + p.cargo[j] + ' 件，得到 ' + p.cargo[j] * g.players.length + ' 分。',
+      '卖出 ' +
+        p.cargo[j] +
+        ' 件，得到 ' +
+        p.cargo[j] * g.players.length +
+        ' 分和 ' +
+        (p.board.some((t) => t?.k === 5 && t.v === 3) ? 2 : 1) +
+        ' 枚银币。',
       list.filter((m) => m.op === 'sell' && m.i === j),
     )
   else if (id.startsWith('slot')) {
@@ -559,15 +733,10 @@ ui.onclick = (e) => {
       modal(title(t), detail(t) + '。暂无可放置的位置，请检查相邻地块、骰点与工人。')
     else {
       sel = sel === j ? -1 : j
+      if (lesson) return advanceLesson()
       render()
     }
-  } else if (id.startsWith('port'))
-    choose(
-      j + 1 + ' 号港口',
-      '放置船后可取货。货仓最多容纳三种货物。',
-      list.filter((m) => m.op === 'load' && m.h === j),
-    )
-  else if (id.startsWith('t')) {
+  } else if (id.startsWith('t')) {
     const h = +id[1],
       t = g.supply[h][j]
     choose(
@@ -577,6 +746,10 @@ ui.onclick = (e) => {
     )
   }
 }
-render()
-if (g.over && !location.hash.startsWith('#room=')) showResults()
+const invited = location.hash.startsWith('#room=')
+if (!invited && new URLSearchParams(location.search).get('tutorial') === '1') startLesson()
+else {
+  render()
+  if (g.over && !invited) showResults()
+}
 party.init()

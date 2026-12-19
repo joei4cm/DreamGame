@@ -259,14 +259,58 @@ dialog,
   box-shadow:
     inset 0 0 0 2px #fffc,
     0 1px 2px #6437;
-  padding: 0.19em 0.36em;
+  display: inline-grid;
+  place-items: center;
+  width: 1.72em;
+  height: 1.82em;
+  line-height: 1;
+  background-image: linear-gradient(145deg, #fff2, transparent 50%, #2103);
+  font-family: Georgia, serif;
 }
-.cargo {
+.cargo,
+.manifest {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.35em;
-  flex-wrap: wrap;
 }
-.cargo button {
-  font-size: 0.93em;
+.cargo > *,
+.manifest > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.45em;
+  background: #9760291a;
+  box-shadow: inset 0 1px 3px #6c381c55;
+  padding: 0.32em 0;
+  gap: 0.15em;
+  white-space: nowrap;
+}
+.cargo .vacant {
+  min-height: 2.46em;
+  background: none;
+  border: 1px dashed #b79261;
+  box-shadow: none;
+}
+.amount {
+  font:
+    bold 0.87em/1.2 Georgia,
+    serif;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.manifest {
+  margin: 1em auto;
+  max-width: 17em;
+  font-size: 1.23em;
+}
+.manifest button {
+  border: 1px solid #ae8548;
+  background: #fff5d9;
+}
+.manifest .included,
+.manifest [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #59742d;
+  background: #cada8e;
 }
 .right {
   right: 1.65%;
@@ -358,16 +402,35 @@ h2:after {
   outline: 2px solid #9c2735;
 }
 .port {
-  width: 2.24em;
-  font-size: 0.8em;
+  width: 2.48em;
+  flex: none;
+  min-height: 3.1em;
+  font-size: 0.94em;
   color: #987a59;
   display: grid;
-  gap: 0.24em;
-  max-height: 5em;
-  overflow: auto;
+  align-content: center;
+  justify-items: center;
+  gap: 0.15em;
+  border-radius: 0.45em;
+  background: #90673612;
 }
-.port .good {
-  font-size: 0.95em;
+.bundle {
+  width: 2.2em;
+  height: 1.82em;
+  background: #70452e;
+  border: 1px solid #754520;
+  border-radius: 0.3em;
+  color: #ffecc0;
+  display: grid;
+  justify-items: center;
+}
+.bundle > span {
+  width: 100%;
+  height: 0.39em;
+  display: flex;
+}
+.bundle i {
+  flex: 1;
 }
 .market {
   background: linear-gradient(125deg, #533427, #352327);
@@ -388,8 +451,15 @@ h2:after {
   max-width: 4em;
 }
 .delivery {
-  font-size: 0.83em;
   margin: 0.7em 0 0;
+  gap: 0.23em;
+  white-space: nowrap;
+}
+.queue-label {
+  border-left: 1px solid #b07e42;
+  margin-left: 0.25em;
+  padding-left: 0.44em;
+  font-size: 0.94em;
 }
 .delivery svg {
   width: 1.1em;
@@ -902,8 +972,19 @@ header small {
     0 0 0 0.26em #8c213d,
     0 0 20px #ffb838;
 }
+.stats,
+.right {
+  container-type: inline-size;
+  min-width: 0;
+}
+.left {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cargo {
+  font-size: min(1.04em, 9.15cqi);
+}
 .delivery {
-  white-space: nowrap;
+  font-size: min(0.89em, 6.1cqi);
 }
 @media (max-aspect-ratio: 6/5) {
   .bottom {
@@ -917,5 +998,93 @@ header small {
     max-width: 95vw;
     white-space: normal;
     top: 5%;
+  }
+}
+.hint button[data-id='learn'] {
+  padding: 0.17em 0.75em;
+  border-radius: 1em;
+  background: linear-gradient(#ffecab, #fdc368);
+  color: #652338;
+  text-decoration: none;
+}
+.hint.guide {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 0.18em 0.75em;
+  padding: 0.54em 1.12em;
+  border-radius: 0.85em;
+  background: linear-gradient(115deg, #552b21, #361b1c);
+  bottom: 13%;
+}
+.guide span {
+  grid-column: 1/-1;
+}
+.guide button {
+  grid-area: 1/2;
+  justify-self: end;
+  color: #ffe8c1;
+}
+.objective,
+.slot:has(.objective) {
+  background-color: #ffdd85;
+  border-radius: 0.45em;
+  outline: 0.18em solid #992337;
+  box-shadow:
+    0 0 0 0.3em #fffca1,
+    0 0 1em 0.4em #ffbc23;
+  position: relative;
+  z-index: 1;
+}
+.slot:has(.objective) {
+  clip-path: none;
+}
+.board-marker {
+  position: absolute;
+  margin-left: -1.2em;
+  margin-top: -2.31em;
+  filter: drop-shadow(0 0.2em 0.15em #351c16);
+}
+.board-marker:after {
+  content: '';
+  display: block;
+  width: 2.4em;
+  height: 2.1em;
+  background: linear-gradient(#fffce2, #ffd047 60%);
+  clip-path: polygon(0 0, 50% 28%, 100% 0, 50% 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board-marker:after {
+    animation: point 0.7s infinite alternate ease-in-out;
+  }
+  .objective {
+    animation: glow 0.85s infinite alternate ease-in-out;
+  }
+}
+@keyframes point {
+  to {
+    translate: 0 -0.6em;
+  }
+}
+@keyframes glow {
+  to {
+    box-shadow:
+      0 0 0 0.22em #ffef86,
+      0 0 0.57em 0.2em #ffac1b;
+  }
+}
+@media (max-aspect-ratio: 6/5) {
+  #ui > .guide {
+    position: sticky;
+    width: 100%;
+    font-size: 1.04em;
+    top: 0.55em;
+    bottom: auto;
+    z-index: 3;
+    left: auto;
+    margin-top: 72vw;
+  }
+  .objective {
+    scroll-margin-top: 6em;
   }
 }

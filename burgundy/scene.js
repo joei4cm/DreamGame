@@ -383,7 +383,22 @@ export function scene(host, pick, hover) {
   const debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   const view = renderer.domElement
-  host.append(view)
+  const marker = document.createElement('button')
+  marker.className = 'board-marker'
+  marker.hidden = true
+  marker.setAttribute('aria-label', '选择教学目标格')
+  marker.onclick = () => pick(target)
+  let target
+  function mark(i) {
+    target = i
+    marker.hidden = i == null
+    if (marker.hidden) return
+    const c = cells[i]
+    const v = new T.Vector3(c.x, levels[c.k] + (c.k === 0 ? 1 : 0.3), c.z).project(camera)
+    marker.style.left = (v.x + 1) * 50 + '%'
+    marker.style.top = (1 - v.y) * 50 + '%'
+  }
+  host.append(view, marker)
   const world = new T.Scene()
   let camera = new T.OrthographicCamera(-7, 7, 6, -6, 0.1, 80)
   world.add(new T.HemisphereLight(0xfffaff, 0xffe1d1, 1.0))
@@ -486,6 +501,7 @@ export function scene(host, pick, hover) {
     camera.lookAt(0, 0, 0.5)
     camera.updateProjectionMatrix()
     draw()
+    mark(target)
   }
   new ResizeObserver(() => {
     renderer.setSize(host.clientWidth, host.clientHeight)
@@ -636,5 +652,5 @@ export function scene(host, pick, hover) {
     e.preventDefault()
     change(e.deltaY > 0 ? -0.06 : 0.06)
   }
-  return { update, icon, change }
+  return { update, icon, change, mark }
 }
