@@ -66,3 +66,8 @@ python3 -m http.server 4173 --directory _site
 ```
 
 打开 http://localhost:4173/ ，验证大厅入口、游戏资源、返回大厅与刷新读档。每次构建都会重建 `_site/`，不要在其中存放源文件。
+
+## 新游戏试玩
+
+- [基顺河之歌](https://joei4cm.github.io/DreamGame/kishon/) · [战役、经文和考证说明](./kishon/README.md)
+- [松北往事](https://joei4cm.github.io/DreamGame/songbei/) · [角色、案件和操作说明](./songbei/README.md)
