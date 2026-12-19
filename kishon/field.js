@@ -1,358 +1,466 @@
 import * as T from 'three'
-import { batch, randomSequence } from './geometry.js'
-import { height, wet, river, flag, clamp } from './battle.js'
-export function field(canvas) {
-  const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }),
-    scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-42, 42, 27, -27, 0.1, 250)
-  const gl = r.getContext(),
-    debug = gl.getExtension('WEBGL_debug_renderer_info'),
-    software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  r.setPixelRatio(software ? 0.8 : Math.min(devicePixelRatio, 1.6))
-  r.shadowMap.enabled = !software
-  r.shadowMap.type = T.PCFSoftShadowMap
-  scene.background = new T.Color('#c8c9b6')
-  scene.fog = new T.Fog('#ffedc8', 99, 163)
-  const light = new T.DirectionalLight('#fff0c5', 2.45)
-  light.position.set(-42, 57, 24)
-  light.castShadow = true
-  Object.assign(light.shadow.camera, { left: -54, right: 54, bottom: -54, top: 54, far: 155 })
-  light.shadow.mapSize.set(2048, 2048)
-  light.shadow.normalBias = 0.035
-  scene.add(light, new T.HemisphereLight('#d6ebff', '#ecc280', 1.48))
-  const rand = randomSequence(43),
-    still = batch(scene, 10000),
-    moving = batch(scene, 3500),
-    put = still.put
-  const H = (x, z) =>
-    height(x, z) +
-    Math.max(0, Math.abs(z) - 25) * (0.45 + Math.sin(x * 0.2) * 0.19) +
-    Math.max(0, Math.abs(x) - 39) * 0.56
-  const land = new T.PlaneGeometry(155, 127, software ? 105 : 220, software ? 92 : 180).rotateX(
-      -Math.PI / 2,
-    ),
-    v = land.attributes.position,
+import { batch, randomSequence, flame } from './geometry.js'
+import { height, river, wet, width, clamp } from './terrain.js'
+import { battalions } from './models.js'
+
+const palettes = [
+  ['#bda75c', '#a08446', '#778047', '#74543b', '#79743b', '#605346', '#ebd198'],
+  ['#535655', '#51474c', '#474b52', '#5c4850', '#36414c', '#343a48', '#776963'],
+  ['#d4a463', '#a97442', '#b0854f', '#8b5839', '#957143', '#89624d', '#efd19b'],
+]
+function landscape(scene, i, software) {
+  const H = (x, z) => height(i, x, z),
+    seed = randomSequence(727 + i * 441),
+    staticLayer = batch(scene, 12000),
+    put = staticLayer.put
+  const land = new T.PlaneGeometry(192, 144, 192, 144).rotateX(-Math.PI / 2),
+    vertex = land.attributes.position,
     colors = []
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i),
-      z = v.getZ(i),
-      d = wet(x, z),
-      h = H(x, z)
-    v.setY(i, h + (rand() - 0.5) * (h > 7 ? 0.99 : 0.25))
-    const trail = Math.abs(z - 1.4 * Math.sin(x * 0.31))
-    const c = new T.Color(
-      d < 3.3
-        ? '#9d9268'
-        : trail < 1.35
-          ? '#d9b170'
-          : d < 6
-            ? '#899749'
-            : h > 6
-              ? '#94785c'
-              : Math.sin(x * 0.34 + z * 0.14) + Math.sin(z * 0.5) > 0.3
-                ? '#c39f4b'
-                : '#aeab58',
+  const palette = palettes[i].map((c) => new T.Color(c))
+  for (let k = 0; k < vertex.count; k++) {
+    const x = vertex.getX(k),
+      z = vertex.getZ(k),
+      h = H(x, z),
+      d = wet(i, x, z)
+    vertex.setY(k, h)
+    const patch =
+      Math.sin(x * 0.23 + z * 0.31 + Math.sin(z * 0.28)) + Math.sin(z * 0.6) + Math.cos(x * 0.42)
+    const slope = Math.hypot(H(x + 1, z) - h, H(x, z + 1) - h)
+    const color =
+      palette[
+        d < 1.95 ? 3 : d < 4 ? 4 : slope > 0.72 ? 5 : h > 5 ? 3 : patch > 1 ? 0 : patch < -0.7 ? 2 : 1
+      ].clone()
+    const trail = Math.abs(z - 1.5 * Math.sin(x * 0.24))
+    if (trail < 1.45) color.lerp(palette[6], 0.58)
+    if (i === 1) {
+      const camp = Math.hypot(x - 10, z * 0.65)
+      color.lerp(new T.Color('#bb6430'), Math.max(0, 1 - camp / 16) * 0.45)
+    }
+    color.multiplyScalar(
+      (0.86 + 0.24 * seed()) * (0.81 + 0.19 * clamp(h - H(x - 0.8, z + 1) + 0.78, 0, 1)),
     )
-    c.multiplyScalar(0.84 + 0.27 * rand())
-    colors.push(c.r, c.g, c.b)
+    colors.push(color.r, color.g, color.b)
   }
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   land.computeVertexNormals()
-  const ground = new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+  const lm = new T.MeshLambertMaterial({ vertexColors: true })
+  lm.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'varying vec2 soil;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nsoil=position.xz;')
+    s.fragmentShader =
+      'varying vec2 soil;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+    #include <color_fragment>
+    vec2 cell=floor(soil*7.);
+    float noise=fract(sin(dot(cell,vec2(41.17,153.27)))*2739.22);
+    float stripe=sin(soil.x*4.1+soil.y*2.+sin(soil.y*.7));
+    diffuseColor.rgb*=.94+.12*noise+.046*stripe;
+  `,
+      )
+  }
+  const ground = new T.Mesh(land, lm)
   ground.receiveShadow = true
   scene.add(ground)
-  const stream = new T.PlaneGeometry(1, 120, 4, 160).rotateX(-Math.PI / 2)
+  const tree = (x, z, y, b) => {
+    const pine = seed() < 0.35
+    put('pole', x, y + b * 0.42, z, 0.14 * b, b, 0.14 * b, 0x42291c)
+    if (pine) {
+      put('tip', x, y + b * 1.25, z, b * 0.82, b * 2.68, b * 0.82, 0x2d4937)
+      put('tip', x, y + b * 1.77, z, b * 0.6, b * 1.93, b * 0.6, 0x445535)
+    } else
+      for (let n = 0; n < 4; n++)
+        put(
+          'rock',
+          x + Math.cos(n * 1.84) * b * 0.38,
+          y + b * (0.88 + 0.32 * seed()),
+          z + Math.sin(n * 2) * b * 0.39,
+          b * 1.36,
+          b * 0.92,
+          b * 1.16,
+          [0x43502a, 0x67703a, 0x374925, 0x7c7d44][n],
+        )
+  }
+  const n = software ? 2750 : 7100
+  for (let k = 0; k < n; k++) {
+    const x = (seed() - 0.5) * 135,
+      z = (seed() - 0.5) * 104,
+      h = H(x, z),
+      d = wet(i, x, z)
+    const edge = Math.abs(x) > 34 || Math.abs(z) > 20,
+      away = Math.abs(z - 1.5 * Math.sin(x * 0.24)) > 1.5
+    if (!away || d < width(i) + 0.18) continue
+    const chance = seed()
+    if (chance < (edge ? 0.164 : 0.012) && Math.abs(x) > 4) {
+      tree(x, z, h, 0.83 + seed() * 1.47)
+    } else if (chance < 0.44) {
+      const b = (edge ? 2.3 : 0.46) * (0.26 + seed())
+      put('rock', x, h, z, b * 1.4, b * 0.77, b, seed() < 0.48 ? 0x9a7858 : 0x7c624e, seed() * 3)
+    } else {
+      const a = seed() * 0.45 + 0.16
+      for (let j = 0; j < 2; j++)
+        put(
+          'tip',
+          x + 0.1 * j,
+          h + a * 0.32,
+          z,
+          0.12,
+          a,
+          0.14,
+          i === 2 ? 0xe3b569 : d < 5 ? 0x71702f : 0xe2bf6e,
+          0,
+          0.34 - j * 0.59,
+        )
+    }
+  }
+  const fires = []
+  function tent(x, z, b, s) {
+    const h = H(x, z)
+    put('pole', x, h + 0.39 * b, z, b * 2.8, b, b * 2.8, s ? 0x87533c : 0x947255)
+    put('tip', x, h + 1.58 * b, z, b * 3.54, b * 1.64, b * 3.54, s ? 0x983e2b : 0xc9a773)
+    put('tip', x, h + 1.83 * b, z, b * 2.51, b * 1.26, b * 2.51, 0xf0ce8d)
+    put('box', x, h + 0.5 * b, z + 1.35 * b, 0.86 * b, 1.24 * b, 0.14 * b, 0x352218)
+    put('pole', x, h + 2.66 * b, z, 0.07, b, 0.07, 0x412d24)
+    put('box', x + 0.47 * b, h + 2.93 * b, z, b, 0.45 * b, 0.08, s ? 0xa62517 : 0x184674)
+  }
+  for (const side of [0, 1]) {
+    const dir = side ? 1 : -1
+    for (let j = -3; j <= 3; j++) {
+      const x = dir * (36 + seed() * 4),
+        z = j * 5.5
+      if (i === 0 && !side) {
+        const h = H(x, z)
+        put('box', x, h + 0.69, z, 3.4, 2.45, 3, 0xb69368)
+        put('box', x, h + 2, z, 3.74, 0.36, 3.4, 0xe9c184)
+        put('box', x, h + 0.61, z + 1.51, 0.82, 1.37, 0.11, 0x39261d)
+      } else tent(x, z, 0.68 + seed() * 0.52, side)
+      if (j % 2 === 0) fires.push([x - dir * 2.35, z])
+    }
+    const x = 31 * dir,
+      y = H(x, 0)
+    put('pole', x, y + 3, 0, 0.14, 6.1, 0.14, 0x55371d)
+    put('tip', x, y + 6.34, 0, 0.41, 0.81, 0.41, 0xffd975)
+    put('box', x + dir * 1.31, y + 4.91, 0, 2.6, 1.7, 0.07, side ? 0xa22d21 : 0x185889)
+    put('box', x + dir * 1.31, y + 4.92, 0, 0.7, 0.72, 0.11, 0xf6cb61, 0, 0.78)
+  }
+  if (i === 1)
+    for (let j = 0; j < 22; j++) {
+      const x = 4 + seed() * 18,
+        z = (j % 2 ? 1 : -1) * (9 + seed() * 12)
+      tent(x, z, 0.67 + seed() * 0.4, 1)
+      if (j % 3 === 0) fires.push([x - 1.7, z + 0.7])
+    }
+  if (i === 2)
+    for (let k = 0; k < 8; k++)
+      for (let j = 0; j < 26; j++) {
+        const x = (k % 2 ? -1 : 1) * (16 + k * 2 + 0.6 * Math.cos(j * 0.48)),
+          z = (k < 4 ? 18 : -20) + j * 0.53
+        put('rock', x, H(x, z) + 0.14, z, 1.25, 0.83, 0.94, 0xb68d69)
+      }
+  staticLayer.flush()
+  const stream = new T.PlaneGeometry(1, 100, 6, 210).rotateX(-Math.PI / 2)
   const water = new T.Mesh(
     stream,
     new T.MeshPhongMaterial({
-      color: '#369a9d',
-      flatShading: true,
-      shininess: 22,
-      transparent: true,
-      opacity: 0.9,
+      color: i === 0 ? 0x348995 : 0x619899,
+      shininess: 42,
+      specular: 0xd3eeee,
       side: T.DoubleSide,
     }),
   )
-  scene.add(water)
-  stream.computeBoundingSphere()
+  const pulse = { value: 0 }
+  water.material.onBeforeCompile = (shader) => {
+    shader.uniforms.pulse = pulse
+    shader.vertexShader =
+      'varying vec2 flowPos;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nflowPos=position.xz;',
+      )
+    shader.fragmentShader =
+      'uniform float pulse;varying vec2 flowPos;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+    #include <color_fragment>
+    float stream=sin(flowPos.x*11.+sin(flowPos.y*2.-pulse*3.))+cos(flowPos.y*5.-pulse*8.+flowPos.x*2.);
+    diffuseColor.rgb+=vec3(.46,.53,.47)*smoothstep(1.66,1.98,stream);
+  `,
+      )
+  }
+  water.visible = i !== 1
   water.frustumCulled = false
+  scene.add(water)
   const w = stream.attributes.position,
     base = w.array.slice()
-  for (let i = 0; i < (software ? 1500 : 4300); i++) {
-    const x = rand() * 108 - 54,
-      z = rand() * 83 - 41,
-      h = H(x, z),
-      d = wet(x, z)
-    if (d < 2.6 || Math.abs(z - 1.4 * Math.sin(x * 0.31)) < 1.2) continue
-    if (i < (software ? 240 : 600) && (Math.abs(z) > 19 || Math.abs(x) > 35 || rand() < 0.13)) {
-      const l = 0.8 + rand() * 1.6
-      put('pole', x, h + l * 0.5, z, 0.2, l, 0.2, 0x65402b)
-      if (rand() < 0.45) put('tip', x, h + l * 1.44, z, l * 0.7, l * 2, l * 0.7, 0x365638)
-      else
-        for (let j = 0; j < 4; j++)
-          put(
-            'rock',
-            x + (rand() - 0.5) * l,
-            h + l * 1.17 + rand() * 0.6,
-            z + (rand() - 0.5) * l,
-            l,
-            l * 0.79,
-            l,
-            [0x4b682e, 0x7d8b39, 0x62793e][i % 3],
-          )
-    } else if (i < 1800) {
-      const a = (0.16 + rand() * 0.66) * (Math.abs(z) > 22 || Math.abs(x) > 36 ? 4 : 1)
-      put('rock', x, h, z, a * 1.5, a, a, rand() < 0.44 ? 0xa28665 : 0xc3ab87, rand() * 4)
-    } else
-      for (let k = 0; k < 3; k++)
-        put(
-          'tip',
-          x + k * 0.12,
-          h + 0.13,
-          z,
-          0.14,
-          rand() * 0.53 + 0.18,
-          0.13,
-          rand() < 0.5 ? 0xe9bf59 : 0x7a8837,
-          0,
-          0.4 - rand() * 0.8,
-        )
-  }
-  for (const s of [0, 1]) {
-    const { x, z } = flag(s),
-      y = H(x, z)
-    put('pole', x, y + 3, z, 0.18, 6, 0.18, 0x543521)
-    put('tip', x, y + 6.3, z, 0.47, 0.78, 0.47, 0xffd660)
-    for (let j = 0; j < 6; j++) {
-      const a = x + (s ? 1 : -1) * (4 + (j % 2) * 2.5),
-        b = z + (Math.floor(j / 2) - 1) * 5,
-        h = H(a, b)
-      put('box', a, h + 0.6, b, 2.7, 1.8, 2.9, 0xb99263)
-      put('box', a, h + 1.6, b, 3, 0.26, 3.2, 0xf4d49e)
-      put('box', a, h + 0.54, b + 1.46, 0.7, 1.24, 0.1, 0x38221a)
-    }
-  }
-  still.flush()
-  const drops = new T.BufferGeometry(),
-    xyz = new Float32Array(850 * 6)
-  drops.setAttribute('position', new T.BufferAttribute(xyz, 3))
-  const rain = new T.LineSegments(
-    drops,
-    new T.LineBasicMaterial({ color: 0xd2edff, transparent: true, opacity: 0.5 }),
-  )
-  rain.frustumCulled = false
-  scene.add(rain)
-  const blue = 0x15508a,
-    red = 0xad2c1b,
-    gold = 0xfad375,
-    skin = 0xb76d42
-  function soldier(u, x, z, t, j) {
-    const angle = u.angle,
-      c = Math.cos(angle),
-      s = Math.sin(angle),
-      cart = u.kind === 'cart',
-      cloth = u.s ? red : blue
-    const y = height(x, z) + 0.06
-    function part(shape, X, Y, Z, W, L, D, C, tilt = 0, turn = 0) {
-      moving.put(shape, x + X * c + Z * s, y + Y, z + Z * c - X * s, W, L, D, C, angle + turn, tilt)
-    }
-    const foot = cart ? 0.54 : u.hero && u.s ? 0.32 : 0,
-      step = Math.sin(u.walk * 4 + j * 3) * 0.43
-    if (cart) {
-      part('box', 0, 0.6, 0, 1.5, 0.4, 1.55, 0x633822)
-      part('box', 0.6, 1, 0, 0.2, 0.73, 1.55, gold)
-      for (const k of [-1, 1]) {
-        part('wheel', 0, 0.6, k * 0.87, 1.39, 1.39, 1.39, 0x39261b)
-        for (let n = 0; n < 3; n++)
-          part('box', 0, 0.6, k * 0.87, 1.27, 0.09, 0.08, gold, (n * Math.PI) / 3 - u.walk)
-        const hair = j % 2 ? 0x673d2b : 0x4e3022
-        part('rock', 1.86, 1, k * 0.56, 1.77, 0.92, 0.65, hair)
-        part('box', 2.49, 1.48, k * 0.56, 0.47, 1.15, 0.48, hair, 0.39)
-        part('rock', 2.86, 1.91, k * 0.56, 0.88, 0.54, 0.51, hair, -0.35)
-        part('box', 2.63, 1.97, k * 0.56, 0.11, 0.52, 0.53, gold)
-        part('box', 1.31, 1.24, k * 0.56, 2.45, 0.1, 0.14, 0x2b201b)
-        for (const l of [-1, 1])
-          for (const m of [-1, 1])
-            part('box', 1.85 + l * 0.53, 0.5, k * 0.56 + 0.17 * m, 0.18, 1, 0.17, hair, step * l * m)
-      }
-    }
-    for (const k of [-1, 1]) {
-      part('box', 0, 0.29 + foot, k * 0.14, 0.19, 0.6, 0.19, 0x503426, k * step)
-      part(
-        'box',
-        0.05,
-        0.97 + foot,
-        k * 0.37,
-        0.25,
-        0.6,
-        0.2,
-        skin,
-        0.4 + Number(u.fighting) * Math.sin(t * 8) * 0.74,
-      )
-    }
-    part('pole', 0, 0.86 + foot, 0, 0.76, 0.84, 0.66, cloth)
-    part('pole', 0, 0.75 + foot, 0, 0.79, 0.12, 0.69, gold)
-    part('rock', 0, 1.49 + foot, 0, 0.55, 0.58, 0.53, skin)
-    part('pole', 0, 1.7 + foot, 0, 0.58, 0.21, 0.56, u.s ? 0xc89054 : 0xf2e7c4)
-    part('tip', 0, 1.86 + foot, 0, 0.5, 0.25, 0.52, u.s ? 0x925e34 : 0xebe1b6)
-    if (u.hero && !u.s) {
-      part('wheel', 0.31, 1.32, 0.42, 0.3, 0.56, 0.3, 0x4a291a)
-    } else if (u.kind === 'bow') {
-      part('wheel', 0.46, 1.14, 0.35, 0.65, 1.44, 0.6, 0x57291d)
-    } else {
-      const lean = u.fighting ? -1.1 + Math.sin(t * 6) * 0.18 : -0.33
-      part('pole', 0.41, 1.38 + foot, -0.42, 0.065, 2.73, 0.065, 0x452819, lean)
-      part(
-        'tip',
-        0.41 - Math.sin(lean) * 1.53,
-        1.38 + foot + Math.cos(lean) * 1.53,
-        -0.42,
-        0.2,
-        0.48,
-        0.2,
-        0xe2e2c9,
-        lean,
-      )
-      if (!cart) {
-        const d = u.kind === 'guard' ? 1.17 : 0.83
-        part('pole', 0.36, 0.92, 0.4, d, 0.14, d, gold, 1.57)
-        part('pole', 0.46, 0.92, 0.4, d * 0.84, 0.12, d * 0.84, cloth, 1.57)
-        part('rock', 0.55, 0.92, 0.4, 0.23, 0.32, 0.32, gold)
-      }
-    }
-  }
-  function flagCloth(x, y, z, side, t) {
-    for (let k = 0; k < 8; k++)
-      moving.put(
-        'box',
-        x + 0.16 + k * 0.28,
-        y - k * 0.025,
-        z + Math.sin(t * 3 - k * 0.48) * 0.18,
-        0.33,
-        1.47,
-        0.12,
-        k === 2 ? gold : side ? red : blue,
-      )
-  }
-  function spanForView() {
-    return innerWidth < innerHeight
-      ? Math.max(39, (19 * innerHeight) / innerWidth)
-      : Math.max(26, (42 * innerHeight) / innerWidth)
-  }
-  function draw(g, cx, cz, zoom) {
-    const t = g.time,
-      f = g.flood,
-      night = g.chapter === 1
-    const span = spanForView() / zoom
-    const half = (span * innerWidth) / innerHeight
-    Object.assign(camera, { left: -half, right: half, top: span, bottom: -span })
-    if (innerWidth < innerHeight) camera.position.set(cx - 80, 80, cz)
-    else camera.position.set(cx, 80, cz + 80)
-    camera.lookAt(cx, 0, cz)
-    camera.updateProjectionMatrix()
-    light.intensity = 2.45 - 1.87 * f + (f > 0.6 && t % 6 < 0.14 ? 3 : 0)
-    light.color.set('#fff0c5').lerp(new T.Color('#9fb9da'), f)
-    scene.fog.color.set('#ffedc8').lerp(new T.Color('#657994'), f)
-    scene.fog.near = 99 - 14 * f
-    water.visible = !night
-    scene.children.find((n) => n.isHemisphereLight).color.set(night ? 0x778ed5 : 0xd6ebff)
-    if (night) {
-      scene.fog.color.set('#162242')
-      light.color.set('#7781aa')
-      light.intensity = 0.78
-    }
-    for (let i = 0; i < w.count; i++) {
-      const z = base[3 * i + 2],
-        x = river(z) + base[3 * i] * (g.chapter === 2 ? 1.9 : 4.6 + 5 * f)
-      w.setXYZ(i, x, H(x, z) + 0.19 + 0.2 * f + 0.06 * Math.sin(t * 3 + z * 5 + x * 2), z)
+  function flow(f, t) {
+    if (i === 1) return
+    pulse.value = t
+    for (let k = 0; k < w.count; k++) {
+      const z = base[3 * k + 2],
+        mid = river(i, z),
+        x = mid + base[3 * k] * 2 * width(i, f)
+      w.setXYZ(k, x, H(x, z) + 0.15 + 0.08 * f + 0.045 * Math.sin(z * 5 + t * 2.3 + x * 3), z)
     }
     w.needsUpdate = true
     stream.computeVertexNormals()
-    rain.visible = f > 0
-    if (f) {
-      for (let i = 0; i < xyz.length; i += 6) {
-        const y = 25 - ((t * 27 + i * 1.08) % 26)
-        xyz[i] = ((i * 11.13) % 86) - 43 + y * 0.3
-        xyz[i + 1] = y
-        xyz[i + 2] = ((i * 1.78) % 70) - 35
-        xyz[i + 3] = xyz[i] - 0.4
-        xyz[i + 4] = y - 1.4
-        xyz[i + 5] = xyz[i + 2]
+  }
+  return { ground, fires, flow }
+}
+
+export function field(canvas) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+  })
+  const gl = renderer.getContext(),
+    ext = gl.getExtension('WEBGL_debug_renderer_info')
+  const software = !!(ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))
+  const scene = new T.Scene(),
+    ortho = new T.OrthographicCamera(-42, 42, 27, -27, 0.1, 300),
+    lens = new T.PerspectiveCamera(43, 1, 0.14, 190)
+  let camera = ortho,
+    level,
+    env,
+    index = -1
+  const sun = new T.DirectionalLight(0xffd29c, 2.2),
+    sky = new T.HemisphereLight(0xfff3e0, 0xf6c287, 1.5)
+  sun.position.set(-58, 61, -28)
+  Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 170 })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.normalBias = 0.035
+  sun.castShadow = true
+  renderer.shadowMap.enabled = !software
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  scene.add(sun, sky)
+  scene.fog = new T.Fog(0xf3cf95, 38, 127)
+  const skyDome = new T.Mesh(
+    new T.SphereGeometry(164, 38, 22),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: { phase: { value: 0 }, dark: { value: 0 }, storm: { value: 0 } },
+      vertexShader:
+        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec3 dir;uniform float dark;uniform float storm;uniform float phase;
+  float rand(vec2 p){return fract(sin(dot(p,vec2(71.37,91.13)))*16422.134);}
+  float mist(vec2 p){
+    vec2 u=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(rand(u),rand(u+vec2(1,0)),f.x),mix(rand(u+vec2(0,1)),rand(u+vec2(1,1)),f.x),f.y);
+  }
+  void main(){
+    vec3 n=normalize(dir);float h=max(0.,n.y);
+    float a=length(n-normalize(vec3(.96,.19,-.34)));
+    vec3 light=mix(vec3(1.,.61,.29),vec3(.13,.38,.61),smoothstep(.0,.64,h));
+    vec3 dusk=mix(vec3(.14,.13,.24),vec3(.013,.025,.107),smoothstep(.0,.45,h));
+    vec3 col=mix(light,dusk,dark);
+    col+=vec3(1.,.62,.29)*exp(-a*6.)*(1.-dark)+vec3(1.5)*(1.-smoothstep(.047,.052,a));
+    vec2 p=vec2(n.z*3.+n.x*4.,n.y*17.)+phase*.018;
+    float haze=mist(p)*.60+mist(p*2.3)*.25+mist(p*5.2)*.15;
+    col=mix(col,vec3(.91,.59,.41)*(1.-.87*dark),smoothstep(.37,.77,haze)*.55*smoothstep(.05,.15,h)*(1.-exp(-a*7.)));
+    float star=fract(sin(dot(floor(n.xy*390.),vec2(51.54,47.33)))*17399.);
+    col+=dark*step(.998,star)*.8;
+    gl_FragColor=vec4(mix(col,vec3(.17,.21,.27),storm*.84),1.);
+    #include <colorspace_fragment>
+  }`,
+    }),
+  )
+  scene.add(skyDome)
+  const drawArmy = battalions(scene, software)
+  const flames = batch(scene, 400, true)
+  const lights = Array.from({ length: 4 }, () => new T.PointLight(0xff8931, 0, 12, 1.35))
+  scene.add(...lights)
+  const span = () =>
+    innerWidth < innerHeight
+      ? Math.max(43, (22 * innerHeight) / innerWidth)
+      : Math.max(innerHeight < 540 ? 31 : 28, (43 * innerHeight) / innerWidth)
+  function prepare(i) {
+    if (i === index) return
+    if (level) {
+      scene.remove(level)
+      level.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose()
+          o.material.dispose()
+          if (o.isInstancedMesh) o.dispose()
+        }
+      })
+    }
+    level = new T.Group()
+    scene.add(level)
+    env = landscape(level, i, software)
+    index = i
+  }
+  function draw(g, { cx, cz, zoom, time, shot, progress, focus }) {
+    const i = g.chapter,
+      night = i === 1,
+      f = g.flood,
+      aspect = innerWidth / innerHeight
+    prepare(i)
+    const H = (x, z) => height(i, x, z)
+    env.flow(f, time)
+    sky.color.set(night ? 0x91b5ff : 0xfff5e3)
+    sky.groundColor.set(night ? 0x645690 : 0xf7be83)
+    sky.intensity = night ? 1.25 : 1.42 - 0.32 * f
+    sun.color.set(night ? 0xabbaff : 0xffd5a0)
+    sun.intensity = night ? 1.19 : 2.28 - 1.5 * f + (f > 0.55 && time % 5.8 < 0.13 ? 2.4 : 0)
+    scene.fog.color.set(night ? 0x4b5378 : i === 0 ? 0xffd6a1 : 0xf1bc89).lerp(new T.Color(0x7c8794), f)
+    scene.background = scene.fog.color
+    let target = { x: cx, z: cz }
+    if (shot) {
+      camera = lens
+      lens.aspect = aspect
+      const a = progress
+      const u = focus || g.units[0]
+      let x, z, tx, tz, eye, aim
+      if (shot === 'menu') {
+        x = (i === 1 ? -25 : -32) + a * 0.8
+        z = (i === 1 ? 14 : i === 2 ? 11 : 14) + a * 1.3
+        tx = i === 1 ? 10 : 5
+        tz = i === 1 ? 0 : -4
+        eye = H(x, z) + 6.2
+        aim = H(tx, tz) + 1.6
+      } else if (shot === 'fly') {
+        x = -30 + a * 14
+        z = 22 - a * 14
+        tx = 9
+        tz = -4
+        eye = H(x, z) + 12.5 - 6 * a
+        aim = H(tx, tz) + 1.4
+      } else if (shot === 'duel') {
+        const hero = g.units[0],
+          giant = g.units[6]
+        tx = (hero.x + giant.x) / 2
+        tz = (hero.z + giant.z) / 2
+        const reach = Math.hypot(giant.x - hero.x, giant.z - hero.z)
+        const d = Math.max(9, (reach * 1.94) / Math.min(aspect, 1.85))
+        x = tx + 0.1 * d
+        z = tz + d
+        aim = (H(hero.x, hero.z) + H(giant.x, giant.z)) / 2 + 1.38
+        eye = Math.max(H(x, z) + 1.8, aim + 0.33 * d)
+      } else if (shot === 'torrent') {
+        z = -16 + a * 15
+        x = river(0, z) - 6
+        tx = river(0, z + 9)
+        tz = z + 9
+        aim = H(tx, tz) + 0.82
+        eye = H(x, z) + 6.4
+      } else if (shot === 'end') {
+        const victor = g.units.filter((v) => v.s === g.winner && v.hp).sort((a, b) => b.hp - a.hp)[0]
+        tx = victor.x
+        tz = victor.z
+        aim = H(tx, tz) + 1.25
+        x = tx + (g.winner ? -1 : 1) * 12
+        z = tz + 9
+        eye = Math.max(H(x, z) + 6.1, aim + 5.3)
+      } else {
+        tx = u.x
+        tz = u.z
+        const d = u.hero ? 8.4 : 13.5
+        const yaw = a * 0.32 + 1.94 + (u.s ? Math.PI : 0)
+        x = tx + Math.cos(yaw) * d
+        z = tz + Math.sin(yaw) * d
+        eye = Math.max(H(x, z) + 5.4, H(tx, tz) + d * 0.56)
+        aim = H(tx, tz) + 1.3
       }
-      drops.attributes.position.needsUpdate = true
-      rain.material.opacity = 0.51 * f
-    }
-    moving.reset()
-    for (let s = 0; s < 2; s++) {
-      const { x, z } = flag(s)
-      flagCloth(x, height(x, z) + 5, z, s, t)
-    }
-    for (const u of g.units) {
-      if (u.hp <= 0) continue
-      const cart = u.kind === 'cart',
-        n = u.hero ? 1 : Math.ceil(((cart ? 3 : 14) * u.hp) / u.max)
-      for (let j = 0; j < n; j++) {
-        const x = u.x + (cart ? 0 : ((j % 3) - 1) * 1.16),
-          z = u.z + (cart ? (j - 1) * 2.43 : (Math.floor(j / 3) - 2) * 1.17)
-        soldier(u, u.hero ? u.x : x, u.hero ? u.z : z, t, j)
-        if (night && g.signal && !u.s) {
-          moving.put('pole', x + 0.4, height(x, z) + 1.6, z, 0.09, 2, 0.09, 0x452716)
-          moving.put(
-            'tip',
-            x + 0.4,
-            height(x, z) + 2.9,
-            z,
-            0.45,
-            1 + 0.45 * Math.sin(t * 7 + j),
-            0.46,
-            0xffd547,
-          )
+      // Keep intervening ridgelines clear of the view when tracking a moving regiment.
+      if (shot === 'track' || shot === 'duel' || shot === 'end') {
+        for (let k = 1; k <= 14; k++) {
+          const p = k / 14
+          const terrain = H(tx + (x - tx) * p, tz + (z - tz) * p)
+          eye = Math.max(eye, aim + (terrain - aim + 0.32) / p + (shot === 'track' ? 2.5 : 0))
         }
       }
-      if (u.hero) continue
-      const y = height(u.x, u.z)
-      moving.put('pole', u.x, y + 1.8, u.z, 0.08, 3.6, 0.08, 0x4d311b)
-      flagCloth(u.x, y + 3.3, u.z, u.s, t)
+      lens.position.set(x, eye, z)
+      lens.lookAt(tx, aim, tz)
+      target = { x, z }
+      scene.fog.near = shot === 'menu' ? 13 : 16
+      scene.fog.far = night ? 79 : 103
+      lens.fov = aspect < 0.9 ? 58 : 45
+    } else {
+      camera = ortho
+      const size = span() / zoom,
+        h = size * aspect
+      Object.assign(ortho, { left: -h, right: h, top: size, bottom: -size })
+      if (aspect < 1) ortho.position.set(cx - 80, 81, cz)
+      else ortho.position.set(cx, 81, cz + 80)
+      ortho.lookAt(cx, 1, cz)
+      scene.fog.near = 127
+      scene.fog.far = 185
     }
-    for (const a of g.arrows) {
-      const q = a.age / 0.62,
-        v = a.aim || a.v,
-        x = a.x + (v.x - a.x) * q,
-        z = a.z + (v.z - a.z) * q
-      if (a.aim) moving.put('rock', x, height(x, z) + 1.25 + q * (1 - q) * 18, z, 0.55, 0.55, 0.55, gold)
-      else
-        for (let i = -2; i <= 2; i++)
-          moving.put(
-            'box',
-            x,
-            height(x, z) + 1.25 + q * (1 - q) * 18,
-            z + i * 0.77,
-            1,
-            0.09,
-            0.09,
-            0xfff0a4,
-            Math.atan2(a.z - a.v.z, a.v.x - a.x),
-          )
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    skyDome.visible = !!shot
+    skyDome.position.copy(camera.position)
+    skyDome.material.uniforms.phase.value = time
+    skyDome.material.uniforms.dark.value = +night
+    skyDome.material.uniforms.storm.value = f
+    flames.reset()
+    const fireSites = env.fires.slice()
+    if (night) fireSites.push([12, 0], [7, 5], [6, -6])
+    for (const [x, z] of fireSites) {
+      const h = H(x, z)
+      flame(flames, x, h + 0.12, z, time, 1.49)
     }
-    moving.flush()
-    r.render(scene, camera)
+    flames.flush()
+    for (const [j, l] of lights.entries()) {
+      if (!night) {
+        l.intensity = 0
+        continue
+      }
+      const u = g.units[j]
+      const x = g.signal && j < 3 ? u.x : [7, 11, 10, 15][j],
+        z = g.signal && j < 3 ? u.z : [8, -7, 1, 13][j]
+      l.position.set(x, H(x, z) + 2.82, z)
+      l.intensity = (g.signal ? 37 : 22) * (1 + 0.12 * Math.sin(time * 14 + j))
+    }
+    drawArmy(g, time, !!shot || zoom > 1.5, target)
+    renderer.render(scene, camera)
   }
+  const vec = new T.Vector3()
+  function visibleScale(x, z, h) {
+    if (camera === ortho) return (camera.zoom * innerHeight) / (ortho.top - ortho.bottom)
+    const a = camera.position,
+      b = height(index, x, z) + h
+    const d = Math.hypot(a.x - x, a.z - z, a.y - b)
+    if (d > 55) return 0
+    for (let k = 1; k < 16; k++) {
+      const f = k / 16
+      if (height(index, x + (a.x - x) * f, z + (a.z - z) * f) > b + (a.y - b) * f) return 0
+    }
+    return innerHeight / (2 * d * Math.tan((lens.fov * Math.PI) / 360))
+  }
+
   function screen(x, z, h = 0) {
-    const p = new T.Vector3(x, height(x, z) + h, z).project(camera)
-    return [((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2]
+    vec.set(x, height(index, x, z) + h, z).project(camera)
+    if (vec.z > 1 || vec.z < -1) return [-999, -999]
+    return [((vec.x + 1) * innerWidth) / 2, ((1 - vec.y) * innerHeight) / 2]
   }
   function point(x, y) {
     const ray = new T.Raycaster()
     ray.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera)
-    const a = ray.intersectObject(ground)[0]?.point
-    return a && { x: a.x, z: a.z }
+    const p = ray.intersectObject(env.ground)[0]?.point
+    return p && { x: p.x, z: p.z }
+  }
+  function resize() {
+    renderer.setPixelRatio(software ? Math.min(1, 1050 / innerWidth) : Math.min(1.75, devicePixelRatio))
+    renderer.setSize(innerWidth, innerHeight)
   }
   return {
-    span: spanForView,
     software,
+    visibleScale,
     draw,
     screen,
     point,
-    resize: () => r.setSize(innerWidth, innerHeight),
+    resize,
+    span,
+    get fires() {
+      return env.fires
+    },
   }
 }

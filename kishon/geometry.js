@@ -1,6 +1,6 @@
 import * as T from 'three'
 // Batch repeated shapes into a small number of draws, with a separate moving layer.
-export function batch(scene, capacity) {
+export function batch(scene, capacity, luminous = false) {
   const meshes = {},
     matrix = new T.Matrix4(),
     quat = new T.Quaternion(),
@@ -20,13 +20,13 @@ export function batch(scene, capacity) {
     if (!m) {
       m = meshes[type] = new T.InstancedMesh(
         shapes[type],
-        new T.MeshLambertMaterial({ flatShading: true }),
+        luminous ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial({ flatShading: true }),
         capacity,
       )
       scene.add(m)
       m.frustumCulled = false
       m.count = 0
-      m.castShadow = m.receiveShadow = true
+      m.castShadow = m.receiveShadow = !luminous
     }
     if (m.count === capacity) throw Error('模型数量超出上限 ' + type)
     matrix.compose(
@@ -55,4 +55,47 @@ export function randomSequence(seed) {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 4294967296
   }
+}
+
+// A bright core and two moving tongues keep the silhouette readable from both cameras.
+export function flame(batch, x, y, z, t, size) {
+  const sway = Math.sin(t * 7.1 + x * 3)
+  const h = size * (1 + 0.21 * Math.cos(t * 9 + z))
+  batch.put('rock', x, y + h * 0.19, z, size * 0.43, h * 0.57, size * 0.43, 0xff7518)
+  batch.put(
+    'tip',
+    x + sway * size * 0.087,
+    y + h * 0.47,
+    z,
+    size * 0.32,
+    h * 0.87,
+    size * 0.32,
+    0xffb32b,
+    0,
+    -sway * 0.34,
+  )
+  batch.put(
+    'tip',
+    x + size * 0.075,
+    y + h * 0.25,
+    z,
+    size * 0.37,
+    h * 0.54,
+    size * 0.41,
+    0xffed88,
+    0,
+    sway * 0.41,
+  )
+  batch.put(
+    'tip',
+    x - size * 0.17,
+    y + h * 0.41,
+    z,
+    size * 0.17,
+    h * 0.49,
+    size * 0.24,
+    0xff9321,
+    0,
+    0.23,
+  )
 }

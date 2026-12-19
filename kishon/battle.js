@@ -1,225 +1,425 @@
 import { chapters } from './chapters.js'
+import { height, wet, mobility, width, clamp } from './terrain.js'
+export { clamp }
 export const troop = {
-  spear: { name: '长矛队', hp: 150, range: 3.8, power: 5.5, speed: 3.2 },
-  bow: { name: '弓手', hp: 86, range: 15, power: 5.9, speed: 3.6 },
-  cart: { name: '战车', hp: 136, range: 4.3, power: 9, speed: 6.5 },
-  guard: { name: '盾卫', hp: 192, range: 3.4, power: 5, speed: 2.9 },
+  spear: {
+    name: '长矛',
+    hp: 166,
+    range: 4.8,
+    power: 6,
+    speed: 2.5,
+    count: 40,
+    tip: '克制战车。坚守时抵御冲锋。',
+  },
+  guard: {
+    name: '盾卫',
+    hp: 214,
+    range: 4.2,
+    power: 5,
+    speed: 2.25,
+    count: 36,
+    tip: '大盾抵挡箭雨。坚守时减伤。',
+  },
+  bow: {
+    name: '弓手',
+    hp: 98,
+    range: 15,
+    power: 7,
+    speed: 2.75,
+    count: 32,
+    tip: '高处射程更远。小心近身战。',
+    shot: 'arrow',
+  },
+  sling: {
+    name: '投石',
+    hp: 107,
+    range: 12,
+    power: 6.2,
+    speed: 3.4,
+    count: 30,
+    tip: '机动投石，能猛击重盾。',
+    shot: 'stone',
+  },
+  axe: {
+    name: '斧兵',
+    hp: 145,
+    range: 4.1,
+    power: 8,
+    speed: 2.9,
+    count: 35,
+    tip: '劈开盾阵，擅长近身作战。',
+  },
+  javelin: {
+    name: '标枪',
+    hp: 132,
+    range: 9,
+    power: 8,
+    speed: 3.15,
+    count: 30,
+    tip: '中距投矛，近战仍能守住阵线。',
+    shot: 'dart',
+  },
+  cart: {
+    name: '战车',
+    hp: 170,
+    range: 5.4,
+    power: 9,
+    speed: 5.5,
+    count: 5,
+    tip: '直线冲锋重击步兵。避开长矛与泥地。',
+  },
+  torch: {
+    name: '持炬',
+    hp: 198,
+    range: 4.7,
+    power: 9,
+    speed: 4.1,
+    count: 48,
+    tip: '贴近营地，火把亮起时震慑近敌。',
+  },
 }
-export const river = (z) => 2 + 3.1 * Math.sin(z * 0.17) + 1.8 * Math.sin(z * 0.29)
-export const wet = (x, z) => Math.abs(x - river(z))
-export const height = (x, z) =>
-  0.45 * Math.sin(x * 0.29 + z * 0.19) +
-  0.22 * Math.cos(z * 0.42) +
-  6 * Math.exp(-((x + 34) ** 2 + (z + 3) ** 2) / 245) +
-  2.1 * Math.exp(-((x - 27) ** 2 + (z - 15) ** 2) / 117) -
-  1.3 * Math.exp(-(wet(x, z) ** 2) / 12)
+export const flag = (s) => ({ x: s ? 31 : -31, z: 0 })
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export const clamp = (x, l, r) => Math.max(l, Math.min(x, r))
+export const ranks = [
+  [
+    ['spear', 'guard', 'javelin', 'bow', 'sling', 'spear'],
+    ['cart', 'guard', 'cart', 'bow', 'axe', 'javelin'],
+  ],
+  [
+    ['torch', 'torch', 'torch'],
+    ['spear', 'guard', 'bow', 'axe', 'javelin'],
+  ],
+  [
+    ['sling', 'spear', 'guard', 'bow', 'javelin', 'axe'],
+    ['guard', 'guard', 'spear', 'bow', 'axe', 'sling'],
+  ],
+]
 export function create(side = 0, rng = Math.random, chapter = 0) {
-  const armies = [
-    ['spear', 'guard', 'bow', 'spear', 'bow'],
-    ['cart', 'guard', 'bow', 'cart', 'spear'],
-  ]
-  if (chapter === 1)
-    armies.splice(0, 2, ['spear', 'guard', 'spear'], ['spear', 'guard', 'bow', 'guard', 'spear'])
-  if (chapter === 2)
-    armies.splice(0, 2, ['bow', 'spear', 'bow', 'guard'], ['guard', 'guard', 'bow', 'spear'])
-  let serial = 0
-  const units = armies.flatMap((kinds, s) =>
-    kinds.map((kind, i) => {
-      const dir = s ? -1 : 1,
-        x = -dir * (kind === 'bow' ? 27 : 18),
-        z = [-12, 0, 8, 13, -7][i]
-      return {
-        id: serial++,
+  const units = []
+  for (const [s, kinds] of ranks[chapter].entries())
+    for (const [i, kind] of kinds.entries()) {
+      const cfg = troop[kind],
+        dir = s ? -1 : 1
+      let x = -dir * (i < 3 ? 18 : 27),
+        z = [-13, 0, 13, -7, 5, 16][i]
+      if (chapter === 1) {
+        x = s ? 8 + (i % 2) * 7 : -20 + Math.abs(i - 1) * 8
+        z = s ? (i - 2) * 6 : (i - 1) * 17
+      }
+      if (chapter === 2) {
+        x = -dir * [14, 22, 19, 27, 26, 24][i]
+        z = [0, -8, 6, -16, 15, 0][i]
+      }
+      const u = {
+        ...cfg,
+        id: units.length,
         s,
         kind,
-        ...troop[kind],
-        max: troop[kind].hp,
         x,
         z,
+        max: cfg.hp,
         angle: s ? Math.PI : 0,
-        cool: i * 0.14,
         walk: 0,
-        order: null,
+        charge: 0,
         stun: 0,
+        retreat: 0,
+        cool: i * 0.08,
+        order: null,
+        attackTime: -9,
+        hit: -9,
+        death: null,
       }
-    }),
-  )
-  if (chapter === 1) {
-    units.forEach((u) => {
-      if (u.s) {
-        u.x = 18 + (u.id % 2) * 6
-        u.z = (u.id - 5) * 4
-        u.order = { type: 'hold' }
-      } else {
-        u.x = -13
-        u.z = (u.id - 1) * 13
-        u.speed = 4.5
-        u.order = { type: 'move', x: 12, z: u.z * 0.67 }
+      if (chapter === 1) {
+        if (!s) {
+          u.name = ['左翼', '基甸', '右翼'][i]
+          u.order = { type: 'move', x: i === 1 ? 1 : 8, z: (i - 1) * 16 }
+        } else u.order = { type: 'hold' }
       }
-    })
-  }
-  if (chapter === 2) {
-    for (const u of units) {
-      u.x = u.s ? 25 : -25
-      u.z = ((u.id % 4) - 2) * 8
+      if (chapter === 2 && !i) {
+        Object.assign(
+          u,
+          s
+            ? { name: '歌利亚', power: 49, speed: 4.8, range: 3.6 }
+            : { name: '大卫', stones: 5, power: 245, speed: 4.3, range: 12 },
+        )
+        u.hero = true
+        u.count = 1
+      }
+      units.push(u)
     }
-    Object.assign(units[0], {
-      hero: true,
-      stones: 5,
-      name: '大卫',
-      x: -14,
-      z: 0,
-      range: 12,
-      power: 230,
-      speed: 5.4,
-      cool: 0,
-    })
-    Object.assign(units[4], { hero: true, name: '歌利亚', x: 14, z: 0, power: 52, speed: 5.1 })
-  }
-  return {
+  const g = {
     chapter,
     side,
     units,
     time: 0,
-    storm: chapter ? Infinity : 13 + rng() * 10,
+    storm: chapter === 0 ? 13 + rng() * 8 : Infinity,
     flood: 0,
+    horn: 7,
     signal: false,
     winner: null,
     arrows: [],
     capture: [0, 0],
-    message: chapters[chapter].event,
-    messageUntil: 5,
     duel: chapter === 2,
+    events: [],
+    effects: [],
+    fervor: [0, 0],
+    ability: [0, 0],
+  }
+  event(g, 0)
+  return g
+}
+function event(g, id, detail) {
+  const [title, desc, quote, ref] = chapters[g.chapter].events[id]
+  g.events.push({ id, title, desc: detail || desc, quote, ref, time: g.time })
+}
+function effect(g, kind, u) {
+  g.effects.push({ kind, x: u.x, z: u.z, time: g.time, angle: u.angle, id: u.id })
+}
+function hurt(g, v, power, kind) {
+  if (v.hp <= 0) return
+  v.hp = Math.max(
+    0,
+    v.hp - power * (v.order?.type === 'hold' && ['guard', 'spear'].includes(v.kind) ? 0.77 : 1),
+  )
+  v.hit = g.time
+  effect(g, kind, v)
+  if (!v.hp) {
+    v.death = g.time
+    effect(g, 'fall', v)
   }
 }
-export const flag = (s) => ({ x: s ? 31 : -31, z: 0 })
 export function command(g, ids, order) {
   const army = g.units.filter((u) => u.s === g.side && u.hp > 0 && ids.includes(u.id))
   army.forEach((u, i) => {
-    u.order =
-      order?.type === 'move'
-        ? {
-            ...order,
-            x: clamp(order.x, -36, 36),
-            z: clamp(order.z + (i - (army.length - 1) / 2) * 5, -19, 19),
-          }
-        : order
+    if (order?.type !== 'move') {
+      u.order = order
+      return
+    }
+    const row = Math.floor(i / 3),
+      len = Math.min(3, army.length - 3 * row)
+    if (order.raid) {
+      const a = (i * Math.PI * 2) / army.length
+      u.order = { type: 'move', x: order.x + 4 * Math.cos(a), z: order.z + 4 * Math.sin(a), raid: true }
+      return
+    }
+    u.order = {
+      type: 'move',
+      x: clamp(order.x + (u.s ? 1 : -1) * 6 * row, -36, 36),
+      z: clamp(order.z + ((i % 3) - (len - 1) / 2) * 6.5, -19, 19),
+    }
   })
+}
+export function rally(g, s = g.side) {
+  if (g.ability[s] > g.time || g.duel || g.winner !== null) return false
+  g.ability[s] = g.time + 27
+  g.fervor[s] = g.time + 7
+  for (const u of g.units.filter((u) => u.s === s && u.hp > 0)) {
+    u.stun *= 0.4
+    u.retreat = 0
+    effect(g, 'rally', u)
+  }
+  return true
+}
+export function blowHorn(g) {
+  if (g.chapter !== 1 || g.side || g.signal || g.time < 2 || g.time >= g.horn || g.winner !== null)
+    return false
+  g.horn = g.time
+  return true
+}
+// The defender can break the sling's predicted line while the stone is airborne.
+export function dodge(g) {
+  const a = g.arrows.find((a) => a.hero)
+  if (!g.duel || g.side !== 1 || !a || a.dodged) return false
+  const u = a.v
+  const dir = u.z > 0 ? -1 : 1
+  u.order = { type: 'move', x: u.x - 2, z: u.z + dir * 4.6 }
+  a.dodged = true
+  u.sprint = g.time + 1.5
+  return true
+}
+function story(g, living) {
+  const t = g.time - g.storm
+  g.flood = clamp(Math.min(t / 5, (34 - t) / 8), 0, 1)
+  if (!g.chapter) {
+    if (t >= 0 && !g.signal) {
+      g.signal = true
+      event(g, 1)
+    }
+    if (t >= 5 && g.events.length === 2) {
+      event(g, 2)
+      for (const u of living)
+        if (wet(0, u.x, u.z) < width(0, 1) + 2) {
+          const cart = u.kind === 'cart'
+          u.stun = cart ? 5 : 1.4
+          hurt(g, u, cart ? 39 : 8, 'splash')
+        }
+    }
+  }
+  if (g.chapter === 1) {
+    if (g.time >= g.horn && !g.signal) {
+      g.signal = true
+      event(g, 1)
+      for (const u of living) {
+        if (!u.s) {
+          effect(g, 'fire', u)
+          if (u.order?.type === 'move') u.order = null
+          continue
+        }
+        if (u.order?.type === 'hold') u.order = null
+        const nearby = living.filter((v) => !v.s && distance(v, u) < 13).length
+        if (nearby) {
+          u.stun = 3.5
+          u.panic = true
+          hurt(g, u, u.max * (nearby > 1 ? 0.46 : 0.29), 'hit')
+        }
+      }
+    }
+    if (g.time >= g.horn + 4 && g.events.length === 2) {
+      event(g, 2, living.some((u) => u.panic) ? null : '米甸军避开了火把，尚能维持阵线。')
+      for (const u of living)
+        if (u.panic) {
+          u.retreat = 3
+          if (living.some((v) => v !== u && v.s === 1 && distance(v, u) < 9)) hurt(g, u, 25, 'hit')
+        }
+    }
+  }
+  if (g.duel) {
+    if (g.time >= 3 && g.events.length === 1) {
+      event(g, 1)
+      g.signal = true
+    }
+    const lost = g.units.find((u) => u.hero && !u.hp)
+    if (lost || g.time >= 18) {
+      g.duel = false
+      g.units[0].power = 7
+      g.units.find((u) => u.hero && u.s).power = 11
+      event(
+        g,
+        2,
+        lost ? lost.name + '倒下，部众溃退。两军开始交锋。' : '勇士未分胜负，双方主力开始交锋。',
+      )
+      if (!lost || !lost.s) {
+        g.events.at(-1).quote = '因为争战的胜败全在乎耶和华。'
+        g.events.at(-1).ref = '撒母耳记上 17:47'
+      }
+      if (lost)
+        for (const u of living.filter((u) => u.s === lost.s)) {
+          u.retreat = 3
+          hurt(g, u, u.max * 0.23, 'hit')
+        }
+    }
+  }
+}
+function strike(g, u, v, d) {
+  const shot = u.shot && (!u.hero || u.stones > 0) && d > 3.4
+  u.cool = shot ? (u.hero ? 2.5 : u.kind === 'javelin' ? 1.62 : 1.38) : 1.13
+  u.attackTime = g.time
+  u.firing = !!shot
+  const counter = u.hero
+    ? 1
+    : u.kind === 'spear' && v.kind === 'cart'
+      ? 1.88
+      : v.kind === 'guard'
+        ? { bow: 0.45, axe: 1.56, sling: 1.32 }[u.kind] || 1
+        : 1
+  const charge = u.kind === 'cart' && u.charge > 6
+  const power =
+    (u.hero && !u.s && !shot ? 5 : u.power) *
+    counter *
+    (u.shot && !shot && !u.hero && u.kind !== 'javelin' ? 0.48 : 1) *
+    (u.kind === 'cart' && wet(g.chapter, u.x, u.z) < 5 ? 1 - 0.69 * g.flood : 1) *
+    (0.55 + (0.45 * u.hp) / u.max) *
+    (g.time < g.fervor[u.s] ? 1.35 : 1)
+  if (shot) {
+    const predict = u.hero && g.duel && v.order?.type !== 'hold' ? 4.75 : 0
+    g.arrows.push({
+      x: u.x,
+      z: u.z,
+      v,
+      time: g.time,
+      duration: u.hero ? 1.12 : 0.4 + d * 0.033,
+      power,
+      shot: u.shot,
+      hero: u.hero,
+      aim: u.hero
+        ? { x: v.x + Math.cos(v.angle) * predict, z: v.z - Math.sin(v.angle) * predict }
+        : null,
+    })
+    if (u.hero && --u.stones === 0) {
+      u.range = 3.5
+      u.power = 5
+    }
+  } else {
+    if (charge && v.kind === 'spear') hurt(g, u, 16, 'hit')
+    hurt(g, v, power * (charge && v.kind !== 'spear' ? 2.2 : 1), 'hit')
+  }
+  u.charge = 0
 }
 export function tick(g, dt) {
   if (g.winner !== null) return
   g.time += dt
-  const t = g.time - g.storm
-  g.flood = clamp(Math.min(t / 6, (38 - t) / 8), 0, 1)
   const living = g.units.filter((u) => u.hp > 0)
-  if (t >= 0 && !g.signal) {
-    g.signal = true
-    g.message = '基顺河涨水 · 浅滩变泥，战车减速。高地弓手占优。'
-    g.messageUntil = g.time + 7
-  }
-  if (g.chapter === 1 && !g.signal && g.time > 7) {
-    g.signal = true
-    g.message = '三队吹角，火把照亮营地！靠近火把的米甸人陷入惊乱。'
-    g.messageUntil = g.time + 6
-    for (const u of living.filter((a) => a.s)) {
-      if (living.some((a) => !a.s && distance(a, u) < 14)) {
-        u.stun = 6
-        u.hp *= 0.46
-      }
-      if (u.order?.type === 'hold') u.order = null
-    }
-  }
-  if (
-    g.duel &&
-    (!living.some((u) => u.hero && u.s === 0) || !living.some((u) => u.hero && u.s === 1) || g.time > 18)
-  ) {
-    g.duel = false
-    g.units[0].power = 7
-    const lost = g.units.find((u) => u.hero && u.hp <= 0)
-    g.message = lost ? lost.name + '倒下了！其余部队士气动摇。' : '两军加入战场！'
-    g.messageUntil = g.time + 6
-    if (lost)
-      for (const u of living.filter((a) => a.s === lost.s)) {
-        u.hp *= 0.65
-        u.stun = 3
-      }
-  }
+  g.effects = g.effects.filter((e) => g.time - e.time < 1.4)
+  story(g, living)
   for (const u of living) {
-    if (g.duel && !u.hero) continue
-    const enemies = living
-      .filter((v) => v.s !== u.s && (!g.duel || v.hero))
-      .sort((a, b) => distance(u, a) - distance(u, b))
-    const close = enemies[0]
-    if (!close) continue
-    const order = u.order
-    const locked = order?.type === 'attack' ? enemies.find((v) => v.id === order.id) : null
-    const move = order?.type === 'move'
-    const target = locked || close
-    const d = distance(u, target)
-    const ground = height(u.x, u.z),
-      mud = wet(u.x, u.z) < 6
-    const range =
-      u.range + (u.kind === 'bow' ? clamp((ground - height(target.x, target.z)) * 0.95, -2, 4) : 0)
+    u.moving = false
+    if (!u.hp || (g.duel && !u.hero)) continue
     u.cool -= dt
-    u.stun -= dt
+    u.stun = Math.max(0, u.stun - dt)
+    u.retreat = Math.max(0, u.retreat - dt)
     if (u.stun > 0) continue
-    u.fighting = false
-    if (!move && d <= range) {
+    const enemies = living.filter((v) => v.hp > 0 && v.s !== u.s && (!g.duel || v.hero))
+    if (!enemies.length) continue
+    const threatened =
+      u.s !== g.side &&
+      !g.duel &&
+      distance(u, flag(u.s)) < 21 &&
+      enemies.some((v) => distance(v, flag(u.s)) < 11)
+    const order = threatened ? null : u.order
+    const locked = order?.type === 'attack' && enemies.find((v) => v.id === order.id)
+    const priority = threatened ? flag(u.s) : u
+    const target =
+      locked || enemies.reduce((a, b) => (distance(priority, a) < distance(priority, b) ? a : b))
+    const d = distance(u, target),
+      move = order?.type === 'move'
+    const ground = height(g.chapter, u.x, u.z)
+    const range =
+      u.range +
+      (u.shot && !u.hero ? clamp((ground - height(g.chapter, target.x, target.z)) * 0.87, -2.2, 4) : 0)
+    const closing = g.duel && g.time < 3
+    const ambush = g.chapter === 1 && !g.signal && u.s && order?.type === 'hold'
+    if (!u.retreat && !move && d <= range && !closing && (!ambush || d < 6)) {
       u.angle = Math.atan2(u.z - target.z, target.x - u.x)
-      u.fighting = true
-      if (u.cool <= 0) {
-        u.cool = u.kind === 'bow' ? 1.4 : 1.05
-        const bonus = u.hero
-          ? 1
-          : u.kind === 'spear' && target.kind === 'cart'
-            ? 1.85
-            : target.kind === 'guard' && u.kind === 'bow'
-              ? 0.57
-              : 1
-        const power =
-          u.power *
-          bonus *
-          (u.kind === 'cart' && mud ? 1 - 0.65 * g.flood : 1) *
-          (0.55 + (0.45 * u.hp) / u.max)
-        if (u.kind === 'bow' && u.range > 4) {
-          // Lead the champion on his current heading. A change of direction can evade a stone.
-          const predict = u.hero && g.duel && target.order?.type !== 'hold' ? 2.6 : 0
-          const aim = u.hero
-            ? {
-                x: target.x + Math.cos(target.angle) * predict,
-                z: target.z - Math.sin(target.angle) * predict,
-              }
-            : null
-          g.arrows.push({ x: u.x, z: u.z, v: target, age: 0, power, aim })
-          if (u.hero && --u.stones === 0) {
-            u.range = 3.5
-            u.power = 5
-          }
-        } else {
-          target.hp -= power
-          target.hit = g.time
-        }
-      }
-    } else if (move || order?.type !== 'hold') {
-      const goal = move ? order : target
+      if (u.cool <= 0) strike(g, u, target, d)
+    } else if (u.retreat || move || order?.type !== 'hold') {
+      const goal = u.retreat ? flag(u.s) : move ? order : target
       const dist = distance(u, goal)
-      if (dist < 0.35) {
-        u.order = null
+      if (dist < 0.38) {
+        u.order = order?.raid ? { type: 'hold' } : null
         continue
       }
-      const speed = u.speed * (mud ? (u.kind === 'cart' ? 1 - 0.9 * g.flood : 0.86 - 0.28 * g.flood) : 1)
-      const s = Math.min(speed * dt, dist)
-      u.angle = Math.atan2(u.z - goal.z, goal.x - u.x)
-      u.x += s * Math.cos(u.angle)
-      u.z -= s * Math.sin(u.angle)
-      u.walk += s
+      const dx = (goal.x - u.x) / dist,
+        dz = (goal.z - u.z) / dist
+      const speed =
+        u.speed *
+        (u.sprint > g.time ? 1.95 : 1) *
+        mobility(g.chapter, u.x, u.z, dx, dz, u.kind, g.flood) *
+        (closing ? 0.37 : 1) *
+        (!g.chapter && !u.s && g.time < 7 ? 1.14 : 1) *
+        (g.time < g.fervor[u.s] ? 1.25 : 1)
+      const step = Math.min(speed * dt, dist)
+      u.angle = Math.atan2(-dz, dx)
+      u.x += step * dx
+      u.z += step * dz
+      u.walk += step
+      u.charge += step
+      u.moving = true
     }
     for (const v of living) {
       const a = distance(u, v)
-      if (v !== u && a < 4 && a > 0.01) {
-        const push = ((4 - a) * dt * 1.65) / a
+      const gap = u.s === v.s ? 5.4 : 3.55
+      if (a < gap && a > 0.01) {
+        const push = ((gap - a) * dt * 1.2) / a
         u.x += (u.x - v.x) * push
         u.z += (u.z - v.z) * push
       }
@@ -228,16 +428,17 @@ export function tick(g, dt) {
     u.z = clamp(u.z, -21, 21)
   }
   g.arrows = g.arrows.filter((a) => {
-    a.age += dt
-    if (a.age < 0.62) return true
-    if (a.aim && distance(a.aim, a.v) > 2.8) return false
-    a.v.hp -= a.power
-    a.v.hit = g.time
+    if (g.time - a.time < a.duration) return true
+    if (a.aim && distance(a.aim, a.v) > 2.2) return false
+    hurt(g, a.v, a.power, 'hit')
     return false
   })
   for (const s of [0, 1]) {
-    const near = living.filter((u) => u.hp > 0 && distance(u, flag(1 - s)) < 6)
+    const near = living.filter((u) => u.hp && distance(u, flag(1 - s)) < 6)
     g.capture[s] = clamp(g.capture[s] + (near.length && near.every((u) => u.s === s) ? dt : -dt), 0, 8)
-    if (g.capture[s] >= 8 || !g.units.some((u) => u.hp > 0 && u.s !== s)) g.winner = s
+    if (g.capture[s] >= 8 || !g.units.some((u) => u.hp && u.s !== s)) {
+      g.winner = s
+      break
+    }
   }
 }

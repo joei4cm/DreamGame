@@ -1,0 +1,234 @@
+import { flag } from './battle.js'
+import { river, width, height } from './terrain.js'
+export const color = ['#71e0ff', '#ff987c']
+const shapes = {
+  guard: 'M12 1 21 5V11Q21 18 12 23Q3 18 3 11V5Z M12 5V18 M6 10H18',
+  spear: 'M2 22 18 6 M14 6 22 2 18 10 14 6 M6 16 9 19',
+  bow: 'M3 20Q-1 3 21 3L3 20 M6 6 21 21 M16 21H21V16',
+  axe: 'M3 22 18 3 M10 4Q13 10 21 12L16 19Q15 13 4 10Z',
+  javelin: 'M2 17 16 3 15 7 M7 22 21 8 20 12 M4 19 19 4',
+  torch: 'M9 15 12 23 15 15Z M12 13Q4 12 8 4L11 7 14 1Q23 12 12 13Z',
+  sling: 'M2 20 10 12Q21 18 20 4Q6 4 10 12L6 22 M13 9 15 8',
+  cart: 'M4 10H16L15 4H21V9L18 8 17 16H13 M12 17A4 4 0 1 1 4 17A4 4 0 1 1 12 17 M4 17H12 M8 13V21 M4 15 2 7',
+}
+export const icon = (k) =>
+  '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="' +
+  shapes[k] +
+  '"/></svg>'
+
+export function overlay(canvas, view) {
+  const c = canvas.getContext('2d'),
+    project = view.screen
+  const circle = (x, y, r) => {
+    c.beginPath()
+    c.arc(x, y, r, 0, 2 * Math.PI)
+  }
+  function glow(x, y, r, col) {
+    if (x < -r || x > innerWidth + r || y < -r || y > innerHeight + r) return
+    const gradient = c.createRadialGradient(x, y, 0, x, y, r)
+    gradient.addColorStop(0, col)
+    gradient.addColorStop(1, col.slice(0, 7) + '00')
+    c.fillStyle = gradient
+    circle(x, y, r)
+    c.fill()
+  }
+  function line(x, y, u, v, col, l = 1) {
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.strokeStyle = col
+    c.lineWidth = l
+    c.stroke()
+  }
+  const pins = []
+  function draw(g, t, selected, tactical, zoom) {
+    const W = innerWidth,
+      H = innerHeight,
+      compact = W < 650 || H < 470,
+      k = tactical ? (H * zoom) / (2 * view.span()) : H / 24
+    c.clearRect(0, 0, W, H)
+    pins.length = 0
+    c.globalCompositeOperation = 'lighter'
+    const fire = (x, z, h, r) => {
+      const [a, b] = project(x, z, h)
+      if (a === -999) return
+      if (!tactical) {
+        r = Math.min(46, view.visibleScale(x, z, h) * 1.6)
+        if (!r) return
+      }
+      glow(a, b, r * (1 + 0.11 * Math.sin(15 * t + z)), '#ff63178a')
+      glow(a, b, r * 0.3, '#ffd05fdd')
+      for (let j = 0; j < 7; j++) {
+        const q = (j * 0.37 + t * 0.76) % 1
+        const u = a + Math.sin(j * 16 + t * 4) * r * 0.23 + q * r * 0.24,
+          v = b - q * r * 0.91
+        line(u, v, u + 1, v - 2, '#ffb338ae', 1.5)
+      }
+    }
+    if (g.chapter === 1) {
+      for (const [x, z] of [...view.fires, [12, 0], [7, 5], [6, -6]]) fire(x, z, 0.8, k * 2.8)
+      if (g.signal)
+        for (const u of g.units)
+          if (!u.s && u.hp)
+            for (let a = -1; a <= 1; a++) fire(u.x + a * 1.2, u.z + Math.sin(a * 7), 2.4, 1.85 * k)
+    }
+    for (const u of g.units)
+      if (u.hp && u.moving && !u.hero && !g.flood) {
+        for (let j = 0; j < 6; j++) {
+          const p = (t * 1.3 + j * 0.371) % 1,
+            m = Math.sin(j * 12 + u.id) * 2.16,
+            d = -p * (u.kind === 'cart' ? 6 : 3)
+          const [x, y] = project(
+            u.x + d * Math.cos(u.angle) + m * Math.sin(u.angle),
+            u.z - d * Math.sin(u.angle) + m * Math.cos(u.angle),
+            0.39 + p,
+          )
+          glow(x, y, k * (1.8 + p), g.chapter === 1 ? '#b9aed718' : '#e4b58333')
+        }
+      }
+    for (const e of g.effects) {
+      const p = (g.time - e.time) / (e.kind === 'hit' ? 0.58 : 1.32)
+      if (p < 0 || p >= 1) continue
+      const [x, y] = project(e.x, e.z, 1.6)
+      const wet = e.kind === 'splash',
+        horn = e.kind === 'rally',
+        big = e.kind === 'fall' || e.kind === 'fire'
+      const r = k * (big ? 5 : horn ? 4 : 2.3),
+        col = wet ? '#bcefff' : horn ? '#ffcc57' : '#ff963b'
+      c.globalAlpha = 1 - p
+      glow(x, y, r, col + 'b5')
+      if (horn || big) {
+        circle(x, y, r * p)
+        c.strokeStyle = col
+        c.lineWidth = 2
+        c.stroke()
+      }
+      for (let j = 0; j < 14; j++) {
+        const a = j * 2.4 + e.time,
+          d = p * (0.6 + 0.39 * Math.sin(j * 3)) * r * 1.84
+        const u = x + Math.cos(a) * d,
+          v = y + Math.sin(a) * d * 0.6 - p * (1 - p) * r * 2
+        line(u, v, u - Math.cos(a) * 0.27 * k, v - Math.sin(a) * 0.29 * k, col, 2)
+      }
+      c.globalAlpha = 1
+    }
+    if (g.flood > 0) {
+      c.globalAlpha = g.flood
+      for (let i = 0; i < 135; i++) {
+        const z = ((t * 6 + i * 1.13) % 50) - 25,
+          x = river(0, z) + width(0, g.flood) * Math.sin(i * 19)
+        const [a, b] = project(x, z, 0.27)
+        line(a, b, a + 3, b + 4, '#b1f4ffaa', 1.4)
+      }
+      for (let i = 0; i < W * 0.46; i++) {
+        const x = (i * 37.22 + W * 15 - ((t * 140) % W)) % W,
+          y = (i * 35.3 + t * 720) % H
+        line(x, y, x - 4, y + 18, '#c3deff65')
+      }
+      if (t % 5.8 < 0.15) {
+        c.fillStyle = '#d8e8ff5c'
+        c.fillRect(0, 0, W, H)
+      }
+      c.globalAlpha = 1
+    }
+    for (const a of g.arrows) {
+      const p = (g.time - a.time) / a.duration,
+        v = a.aim || a.v
+      let prev
+      for (let n = 0; n <= 6; n++) {
+        const q = Math.max(0, p - n * 0.023),
+          x = a.x + (v.x - a.x) * q,
+          z = a.z + (v.z - a.z) * q
+        const h =
+          1.42 +
+          (a.hero ? 1.68 * q + 7 * (1 - q) * q : 16 * (1 - q) * q) +
+          (1 - q) * height(g.chapter, a.x, a.z) +
+          q * height(g.chapter, v.x, v.z) -
+          height(g.chapter, x, z)
+        const pos = project(x, z, h)
+        if (!n) glow(...pos, k * (a.hero ? 0.65 : 0.38), '#ffe298db')
+        if (prev && prev[0] !== -999 && pos[0] !== -999)
+          line(...prev, ...pos, '#fff0be90', (7 - n) * (a.hero ? 0.56 : 0.28))
+        prev = pos
+      }
+    }
+    c.globalCompositeOperation = 'source-over'
+    if (!tactical) return
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = 'bold ' + (compact ? 11 : 12) + 'px system-ui'
+    function tag(x, y, label, col, active, hp) {
+      const w = c.measureText(label).width + 12
+      c.fillStyle = '#07121ede'
+      c.fillRect(x - w / 2, y - 10, w, 20)
+      if (active) {
+        c.strokeStyle = '#ffe694'
+        c.lineWidth = 1.7
+        c.strokeRect(x - w / 2, y - 10, w, 20)
+      }
+      c.fillStyle = col
+      c.fillText(label, x, y - 1)
+      c.fillRect(x - w / 2, y + 8, w * hp, 2.5)
+      return w
+    }
+    for (const s of [0, 1]) {
+      const p = flag(s),
+        [x, y] = project(p.x, p.z, 5)
+      const q = g.capture[1 - s]
+      if (q || !compact)
+        tag(
+          x,
+          y - 15,
+          q ? '夺旗 ' + Math.ceil(q) + ' / 8' : s === g.side ? '我营' : '敌营',
+          color[q ? 1 - s : s],
+          false,
+          q ? q / 8 : 1,
+        )
+    }
+    for (const u of g.units) {
+      if (!u.hp) continue
+      const active = selected.includes(u.id),
+        [x, y] = project(u.x, u.z, 1)
+      if (active) {
+        c.beginPath()
+        c.ellipse(x, y + k * 0.63, k * 3, k * 2.45, 0, 0, Math.PI * 2)
+        c.strokeStyle = '#ffe998df'
+        c.lineWidth = 1.6
+        c.stroke()
+        const o = u.order,
+          v = o?.type === 'attack' ? g.units[o.id] : o?.type === 'move' ? o : null
+        if (v && v.hp !== 0) {
+          const [dx, dy] = project(v.x, v.z, 0.38)
+          c.setLineDash([6, 4])
+          line(x, y, dx, dy, '#fff8bacc', 1.6)
+          c.setLineDash([])
+          circle(dx, dy, 7)
+          c.stroke()
+        }
+      }
+      let [a, b] = project(u.x, u.z, 4.5)
+      b -= 5
+      const label =
+        (u.stun > 0 ? '眩' : u.retreat > 0 ? '退' : u.order?.type === 'hold' ? '守' : '') + u.name
+      for (
+        let j = 0;
+        j < 6 && pins.some((p) => Math.abs(a - p.a) < (compact ? 40 : 54) && Math.abs(b - p.b) < 22);
+        j++
+      )
+        b -= 22
+      if (b < y - 46) line(a, b + 10, x, y, '#fff1bb99')
+      const w = tag(a, b, label, color[u.s], active, u.hp / u.max)
+      pins.push({ x, y, a, b, w, id: u.id })
+    }
+  }
+  return {
+    draw,
+    pins,
+    resize() {
+      const d = Math.min(2, devicePixelRatio)
+      canvas.width = innerWidth * d
+      canvas.height = innerHeight * d
+      c.setTransform(d, 0, 0, d, 0, 0)
+    },
+  }
+}
