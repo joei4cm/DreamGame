@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    基顺河之歌 · 士师记</title
+  ><link rel="stylesheet" href="style.css" />
+  <body>
+    <canvas id="field"></canvas><canvas id="map"></canvas>
+    <header>
+      <a href="../" aria-label="返回大厅">‹</a>
+      <div>
+        <small>士师记　IV – V</small>
+        <h1>基顺河之歌</h1>
+      </div>
+      <strong id="weather"></strong><button id="info">战史</button><button id="pause">暂停</button
+      ><button id="restart">重开</button>
+    </header>
+    <aside><button id="plus">＋</button><button id="home">◎</button><button id="minus">−</button></aside>
+    <section id="start">
+      <div class="chapters">
+        <button data-chapter="0">基顺河</button><button data-chapter="1">破瓶之夜</button
+        ><button data-chapter="2">以拉谷</button>
+      </div>
+      <h2 id="location"></h2>
+      <small id="scenario"></small>
+      <p>夺取敌旗并驻守 8 秒，或击溃敌军</p>
+      <div><button id="blue">以色列 · 巴拉</button><button id="red">迦南 · 西西拉</button></div>
+    </section>
+    <footer hidden>
+      <p id="msg"></p>
+      <div id="units"></div>
+      <nav>
+        <button id="all">全选</button><button id="hold">坚守</button><button id="advance">出击</button
+        ><button id="raid">夺旗</button><button id="speed">1×</button>
+      </nav>
+    </footer>
+    <dialog>
+      <article></article>
+      <button id="close">返回</button>
+    </dialog>
+    <script src="game.js"></script>
+  </body>
+</html>
