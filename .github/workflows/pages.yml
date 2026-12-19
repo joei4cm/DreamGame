@@ -15,27 +15,62 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: node lobby/build.mjs
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v6
         with:
+          name: site
           path: _site
+          if-no-files-found: error
+          retention-days: 3
 
-  deploy:
+  publish:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: pages
+      - uses: actions/download-artifact@v7
+        with:
+          name: site
+          path: site
+      - name: Sync static files to gh-pages
+        run: |
+          test -s site/index.html
+          touch site/.nojekyll
+          rsync -a --delete --exclude=.git/ site/ pages/
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      # A push authenticated with GITHUB_TOKEN does not trigger a Pages build.
+      - name: Request Pages build and verify the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/pages/builds"
+          commit=$(git -C pages rev-parse HEAD)
+          gh api -X POST "$api"
+          for i in {1..36}; do
+            result=$(gh api "$api/latest" --jq '.commit + " " + .status')
+            echo "$result"
+            if [[ "$result" == "$commit built" ]]; then exit 0; fi
+            if [[ "$result" == "$commit errored" ]]; then exit 1; fi
+            sleep 5
+          done
+          exit 1
