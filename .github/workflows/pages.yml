@@ -36,6 +36,7 @@ jobs:
     permissions:
       contents: write
       pages: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -58,19 +59,24 @@ jobs:
             git commit -m "Publish ${GITHUB_SHA}"
             git push origin HEAD:gh-pages
           fi
-      # A push authenticated with GITHUB_TOKEN does not trigger a Pages build.
-      - name: Request Pages build and verify the published commit
+      - name: Verify the Pages deployment for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          api="repos/$GITHUB_REPOSITORY/pages/builds"
           commit=$(git -C pages rev-parse HEAD)
-          gh api -X POST "$api"
-          for i in {1..36}; do
-            result=$(gh api "$api/latest" --jq '.commit + " " + .status')
-            echo "$result"
-            if [[ "$result" == "$commit built" ]]; then exit 0; fi
-            if [[ "$result" == "$commit errored" ]]; then exit 1; fi
+          for i in {1..60}; do
+            state=$(gh run list -R "$GITHUB_REPOSITORY" --branch gh-pages --commit "$commit" \
+              --json workflowName,status,conclusion \
+              --jq '[.[] | select(.workflowName == "pages-build-deployment")][0] | .conclusion // .status // "missing"')
+            echo "$commit: $state"
+            case "$state" in
+              success) exit 0 ;;
+              failure|timed_out|action_required) exit 1 ;;
+              missing|cancelled)
+                # Some repositories skip branch builds on pushes by GITHUB_TOKEN.
+                if [[ $i == 5 ]]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"; fi
+                ;;
+            esac
             sleep 5
           done
           exit 1
