@@ -39,3 +39,5 @@
 - `rules.js` 管理对局、合法行动、AI 与计分，`rules.test.js` 覆盖典型分支及完整模拟。
 - `scene.js` 通过 Three.js 0.180.0 生成地形、模型、阴影及缩略图。`main.js` 负责界面、交互、存档和合成音效。
 - 背景 `valley.png` 为本项目使用 AI 生成的原创插画。棋子、纹章和按钮图形由代码绘制。Three.js 采用 MIT 许可，构建时附带其许可证。
+
+[在线试玩](https://joei4cm.github.io/DreamGame/burgundy/) 时可从右上角菜单返回[游戏大厅](https://joei4cm.github.io/DreamGame/)。大厅封面 `cover.png` 为本项目使用 AI 生成的插画。

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>游戏大厅 · DreamGame</title>
+  <link rel="stylesheet" href="./style.css">
+  <script id="catalog" type="application/json">/*CATALOG*/</script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="./" aria-label="DreamGame 首页">
+        <svg viewBox="0 0 48 44" fill="none" aria-hidden="true">
+          <path fill="currentColor" d="M10 10Q13 8 19 10L24 12 30 10Q39 7 42 16L47 32Q49 44 39 40L31 33H17L9 40Q-1 44 1 32L6 16Q7 12 10 10"/>
+          <path stroke="var(--bg)" stroke-width="3.5" stroke-linecap="round" d="M11 22h10m-5-5v10"/>
+          <g fill="var(--bg)"><circle cx="30" cy="24" r="2.4"/><circle cx="36" cy="19" r="2.4"/></g>
+          <path fill="currentColor" d="M25 0Q25 5 30 5Q25 5 25 10Q25 5 20 5Q25 5 25 0"/>
+        </svg>DreamGame
+      </a>
+      <nav>
+        <button id="all" aria-pressed="true"><i data-icon="grid"></i>游戏大厅</button>
+        <button id="favorites" aria-pressed="false"><i data-icon="heart"></i>我的收藏</button>
+      </nav>
+      <div class="tools">
+        <button id="theme" aria-label="切换主题"></button>
+        <a href="https://github.com/joei4cm/DreamGame" target="_blank" rel="noopener" aria-label="GitHub 仓库"><i data-icon="code"></i>GitHub<i data-icon="out"></i></a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row">
+      <h1><span>游戏大厅</span><svg viewBox="0 0 48 44" aria-hidden="true"><path fill="currentColor" d="M18 4Q19 21 35 22Q19 23 18 40Q17 23 1 22Q17 21 18 4M38 0Q39 8 47 9Q39 10 38 18Q37 10 29 9Q37 8 38 0"/></svg></h1>
+      <label><i data-icon="search"></i><input type="search" placeholder="搜索游戏" aria-label="搜索游戏"></label>
+    </div>
+    <section id="games" aria-label="游戏列表"></section>
+    <section id="empty" hidden>
+      <h2></h2><button>查看全部游戏</button>
+    </section>
+    <noscript>请开启 JavaScript 以加载游戏。</noscript>
+  </main>
+  <footer class="wrap"><span>© 2026 DreamGame</span><span><i data-icon="save"></i>游戏进度保存在当前浏览器</span></footer>
+  <dialog aria-labelledby="game-name">
+    <button class="circle" aria-label="关闭"><i data-icon="close"></i></button>
+    <h2 id="game-name"></h2>
+    <ol></ol>
+    <a class="play"><i data-icon="play"></i>开始游戏</a>
+  </dialog>
+</body>
+</html>

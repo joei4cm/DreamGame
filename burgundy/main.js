@@ -164,7 +164,7 @@ function render(drop) {
   ui.innerHTML = `
  <header class="flex">${logo}<div><h1>勃艮第城堡</h1><small>THE CASTLES OF BURGUNDY</small></div></header>
  <div class="phase paper"><div class="flex">${join([...'ABCDE'].map((v, i) => '<i class="' + (i === Math.floor(round / 5) ? 'on' : '') + '">' + v + '</i>'))}</div><b>第 <strong>${(round % 5) + 1}</strong> / 5 轮</b></div>
- <div class="controls">${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '新对局')}</div>
+ <div class="controls">${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
  <div class="left">
  ${join(
    g.order.map((id) => {
@@ -305,9 +305,12 @@ function showResults() {
   )
 }
 function menu() {
+  const home = location.protocol === 'file:' || location.pathname === '/'
+    ? ''
+    : '<p style="text-align:center"><a href="../" style="color:var(--wine)">← 返回游戏大厅</a></p>'
   modal(
-    '开启新对局',
-    '<p>所有领主使用 1 号庄园。选择人数将替换当前自动存档。</p>',
+    '对局菜单',
+    '<p>所有领主使用 1 号庄园。选择人数将替换当前自动存档。</p>' + home,
     [2, 3, 4].map((n) => [
       n + ' 人 · ' + (n - 1) + ' AI',
       () => {

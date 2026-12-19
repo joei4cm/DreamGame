@@ -28,6 +28,41 @@ DreamGame/
 
 ## 在线试玩
 
-[勃艮第城堡 · 3D 庄园](https://joei4cm.github.io/DreamGame/) 支持一名玩家对战 1–3 名 AI 领主。[查看游戏说明和源码](./burgundy/README.md)。
+[进入游戏大厅](https://joei4cm.github.io/DreamGame/) · [勃艮第城堡](https://joei4cm.github.io/DreamGame/burgundy/) · [游戏说明](./burgundy/README.md)
 
-GitHub Pages 从 `gh-pages` 分支根目录发布。更新游戏时，在 `burgundy` 目录运行 `npm ci`、`npm test` 和 `npm run build`，将生成的 `dist/burgundy.html` 作为该分支的 `index.html` 发布。仅更新 `main` 分支不会改变线上版本。
+## 发布新游戏
+
+GitHub Pages 通过 [GitHub Actions](./.github/workflows/pages.yml) 自动发布。推送到 `main` 后会重新构建整站，全部成功后才部署。也可在 Actions 中手动运行 Deploy DreamGame。无需维护 `gh-pages` 分支。
+
+1. 在仓库根目录创建独立游戏目录，使用小写英文字母、数字、短横线或下划线，首字符为字母或数字。`covers` 保留给大厅封面。
+2. 参考 [burgundy/game.json](./burgundy/game.json) 在游戏目录添加 `game.json`。大厅自动读取清单，游戏地址为 `/DreamGame/<目录名>/`。未放清单的游戏不会上线。
+3. 使用相对路径加载资源，另选唯一的浏览器存档键。将代码、清单、封面和需要的资源一起提交。
+
+例如，将静态游戏的发布文件放在 `moon-garden/web/`，包含 `index.html`，在 `moon-garden/game.json` 填写：
+
+```json
+{
+  "title": "月光花园",
+  "subtitle": "Moon Garden",
+  "description": "在月升前点亮花园。",
+  "tags": ["解谜", "单人"],
+  "instructions": ["点击花朵改变光线方向。", "点亮所有花朵即可通关。"],
+  "cover": "cover.webp",
+  "site": "web"
+}
+```
+
+- `site` 指向专用网页导出目录或资源全部内嵌的单个 HTML 文件。只放可公开的资源。静态游戏需提交导出文件。
+- 若需从源码构建，添加 `"npm": true` 并提交 `package.json` 和锁文件。构建器会在该目录依次执行 `npm ci`、`npm test --if-present` 和 `npm run build`，再发布 `site` 指向的结果。其他引擎可提供 Web 导出，或在工作流中补充相应构建步骤。
+- `subtitle` 可选，封面建议使用横版 16:9 图片，主体靠右。描述和玩法写给玩家。
+
+## 本地检查
+
+使用 Node.js 24，在仓库根目录执行：
+
+```sh
+node lobby/build.mjs
+python3 -m http.server 4173 --directory _site
+```
+
+打开 http://localhost:4173/ ，验证大厅入口、游戏资源、返回大厅与刷新读档。每次构建都会重建 `_site/`，不要在其中存放源文件。
