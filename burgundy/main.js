@@ -138,7 +138,15 @@ function roll(n, cl = '', id = '') {
 }
 const colors = ['', '#307451', '#71487d', '#ac4351', '#b95526', '#876442', '#a27119']
 function good(i) {
-  return `<span class="good" style="--c:${colors[i]}">${i}</span>`
+  return `<svg class="good" viewBox="0 0 40 40" role="img" aria-label="${i} 号货物">
+  <path d="M2 8L11 2H38V31L30 38H2Z" fill="#633816" stroke="#4b2e17" stroke-linejoin="round" stroke-width="2"/>
+  <path fill="#ffd586" d="M3 8L11 2H37L29 8Z"/><path fill="#b17439" d="M30 9L38 3V30L30 37Z"/>
+  <path stroke="#6c3c1f" d="M30 17L38 11M30 27L38 21M7 6H31"/>
+  <path d="M5 9L14 2H19L11 9M22 9L30 2H34L27 9" fill="${colors[i]}"/>
+  <rect x="2" y="8" width="28" height="29" rx="2" fill="#fcce89"/>
+  <rect x="4" y="10" width="24" height="25" rx="3" fill="${colors[i]}"/>
+  <path d="M6 14V12H26V14" stroke="#fff6" fill="none"/>
+  <text x="16" y="31" font-size="23" font-family="Georgia,serif" font-weight="bold" text-anchor="middle" fill="white">${i}</text></svg>`
 }
 const kinds = (row) => row.flatMap((n, i) => (n ? [i] : []))
 function stack(i, n) {
@@ -258,6 +266,7 @@ function notify(text) {
   setTimeout(() => msg.remove(), 2050)
 }
 const available = () => all.filter((m) => die < 0 || m.j == null || m.j === die)
+let bazaar = false
 let lesson
 function startLesson() {
   if (party.online) return
@@ -312,10 +321,6 @@ function showTarget() {
     ? ui.querySelector('[data-id="' + step.target + '"]')
     : document.querySelector('#board')
   if (step.target) target.classList.add('objective')
-  if (matchMedia('(max-aspect-ratio:6/5)').matches) {
-    const box = target.getBoundingClientRect()
-    if (box.top < 85 || box.bottom > innerHeight - 65) target.scrollIntoView({ block: 'center' })
-  }
 }
 function remind() {
   const step = steps[lesson.index]
@@ -347,7 +352,7 @@ function instruction() {
   const b = g.bonus
   const hint = {
     wild: '城堡 · 任选点数行动一次',
-    ship: '船 · 点击右侧港口取货',
+    ship: '船 · 点击亮起的港口取货',
     extra: '船 · 可从相邻港口取货',
     sell: '仓库 · 免费出售一种货物',
     take2: '木工作坊 · 免费拿建筑',
@@ -386,23 +391,38 @@ function render(drop) {
     !g.setup &&
     !g.bonus &&
     !p.dice.some(Boolean)
+  if (lesson) bazaar = steps[lesson.index]?.target === 't6-0'
+  else if (g.bonus || lastRound !== g.round) bazaar = false
+  const origin = lastEvent?.warehouse
+  const previous =
+    origin != null
+      ? ui
+          .querySelector(
+            `[data-id^="t${origin}-"][aria-label="${title(p.hand[lastEvent.slot] || { k: 0 })}"]`,
+          )
+          ?.getBoundingClientRect()
+      : null
+  const beforeCargo = new Map(
+    Array.from(ui.querySelectorAll('.cargo button'), (b) => [b.dataset.id, b.textContent]),
+  )
   ui.innerHTML = `
  <header class="flex">${logo}<div><h1>勃艮第城堡</h1><small>THE CASTLES OF BURGUNDY</small></div></header>
  <div class="phase paper"><div class="flex">${join([...'ABCDE'].map((v, i) => '<i class="' + (i === Math.floor(round / 5) ? 'on' : '') + '">' + v + '</i>'))}</div><b>第 <strong>${(round % 5) + 1}</strong> / 5 轮</b></div>
  <div class="controls">${lesson ? '' : `<button data-id="party" class="primary online">${icon('people')}${party.label}</button>`}${control('history', 'book', '对局记录') + control('help', 'help', '玩法说明') + control('audio', sound ? 'sound' : 'mute', '音效') + control('menu', 'menu', '对局菜单')}</div>
- <div class="left">
+ <div class="left"><div class="players">
  ${join(
    g.order.map((id) => {
      const a = g.players[id]
      return `<button class="paper player ${active(g) === a ? 'current' : ''}" data-id="player${id}" data-tip="查看庄园 · 第 ${g.order.indexOf(id) + 1} 位行动">${shield(id)}<span><strong>${names[id]}</strong>${isBot(id) ? ' · AI' : ''}<small>${icon('ship')} ${a.board.filter((t) => t?.k === 2).length}　${isBot(id) ? '电脑' : party.online ? (party.seats[id].online ? (id === 0 ? '房主' : '在线') : '离线') : '领主'}</small></span><b>${a.score}</b>分</button>`
    }),
  )}
- <div class="stats paper"><div class="resource"><span data-tip="工人 · 可调整骰点">${icon('worker')} ${p.workers}</span><span data-tip="银币 · 两枚可购买一块黑市板块"><i class="coin">✦</i> ${p.coins}</span></div>
+ </div><div class="stats paper"><div class="resource"><span data-tip="工人 · 可调整骰点">${icon('worker')} ${p.workers}</span><span data-tip="银币 · 两枚可购买一块黑市板块"><i class="coin">✦</i> ${p.coins}</span></div>
  <div class="rule">${watch !== me ? names[watch] : '我的'}货物</div>
  <div class="cargo">${cargo(p.cargo, options)}</div></div>
  </div>
- <div class="right paper"><h2>公共仓库</h2>
- ${join(g.ports.map((row, h) => `<section class="supply">${roll(h + 1)}<div>${supply(h)}</div>${port(row, h)}</section>`))}
+ <div class="right paper ${bazaar ? 'bazaar' : ''}"><h2>公共仓库</h2>
+ <div class="tabs"><button data-id="depot" aria-pressed="${!bazaar}">仓库</button><button data-id="bazaar" aria-pressed="${bazaar}">黑市</button></div>
+ ${join(g.ports.map((row, h) => `<section class="supply"><button class="expand" data-id="rack${h}" data-tip="放大查看 ${h + 1} 号仓库" aria-label="放大查看 ${h + 1} 号仓库">${roll(h + 1)}</button><div>${supply(h)}</div>${port(row, h)}</section>`))}
  <div class="market"><div class="flex label">黑市　<i class="coin">✦</i> 2　${p.bought ? '已购买' : '每回合一次'}</div><div class="flex">${supply(6)}</div></div>
  <div class="delivery flex" data-tip="白骰决定本轮货物送往几号港口">${roll(g.white)} ${icon('arrow')} ${good(g.delivery)}<span class="queue-label">待投放</span>${join(g.queue.map(good)) || '—'}</div></div>
  <div class="camera flex">${control('minus', 'minus', '缩小') + control('reset', 'reset', '重置视角') + control('plus', 'plus', '放大')}</div>
@@ -411,6 +431,7 @@ function render(drop) {
  <div class="hand flex">${join([0, 1, 2].map((s) => `<div class="slot ${p.hand[s] ? '' : 'empty'}" data-tip="暂存区 · 最多三块">${p.hand[s] ? tile(p.hand[s], 'slot' + s, sel === s ? 'selected' : '') : ''}</div>`))}</div>
  <button class="work" data-id="work">${icon('worker')}领工人 +${p.board.some((t) => t?.k === 5 && t.v === 8) ? 4 : 2}</button>
  <button class="primary" data-id="end" ${ready ? '' : 'disabled'}>结束回合 ${icon('arrow')}</button></div>`
+
   if (watch !== me) ui.querySelector('[data-id="player' + watch + '"]')?.classList.add('viewing')
   if (lastRound !== g.round) {
     ui.querySelector('.dice').classList.add('rolling')
@@ -428,6 +449,18 @@ function render(drop) {
   )
   game.mark(lesson ? steps[lesson.index]?.cell : null)
   if (lesson) showTarget()
+  if (beforeCargo.size && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for (const box of ui.querySelectorAll('.cargo button')) {
+      if (beforeCargo.get(box.dataset.id) !== box.textContent)
+        box.animate(
+          [
+            { transform: 'translateY(-8px)', opacity: 0.35 },
+            { transform: 'translateY(2px)', offset: 0.68 },
+            { transform: 'none' },
+          ],
+          { duration: 360, easing: 'ease-out' },
+        )
+    }
   if (lastEvent) {
     const event = lastEvent
     lastEvent = null
@@ -440,26 +473,35 @@ function render(drop) {
       row.classList.add('taken')
       const tile = event.id === watch && ui.querySelectorAll('.slot')[event.slot]?.querySelector('img')
       if (tile && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const from = row.getBoundingClientRect(),
-          to = tile.parentElement.getBoundingClientRect()
+        const from = previous?.width
+            ? previous
+            : row.offsetWidth
+              ? row.getBoundingClientRect()
+              : ui.querySelector('.tabs').getBoundingClientRect(),
+          to = tile.getBoundingClientRect()
         const copy = tile.cloneNode()
         copy.className = 'flying'
         Object.assign(copy.style, { width: to.width + 'px', left: to.x + 'px', top: to.y + 'px' })
         document.body.append(copy)
-        const dx = from.x + from.width / 2 - to.x,
-          dy = from.y - to.y
+        const dx = from.x + (from.width - to.width) / 2 - to.x,
+          dy = from.y + (from.height - to.height) / 2 - to.y
         const fly = copy.animate(
           [
             { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
             {
-              transform: 'translate(' + dx / 2 + 'px,' + (dy / 2 - 70) + 'px) scale(1.7) rotate(-16deg)',
+              transform:
+                'translate(' +
+                dx / 2 +
+                'px,' +
+                (dy / 2 - Math.min(40, innerHeight * 0.055)) +
+                'px) scale(1.12) rotate(-5deg)',
             },
             { transform: 'none' },
           ],
-          { duration: 690, easing: 'ease-in-out' },
+          { duration: 490, easing: 'ease-in-out' },
         )
         fly.onfinish = () => copy.remove()
-        tile.animate([{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 1 }], 690)
+        tile.animate([{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 1 }], 490)
       }
     }
   }
@@ -612,12 +654,12 @@ function help() {
   modal(
     '领主手册',
     `<p>在四座城堡中点选一座作为起点。每轮两颗骰，先后顺序自定。点击目标后选用骰子，工人差额自动计算，1 与 6 相邻。</p>
- <p>① 点右侧仓库模型，按仓库编号拿取到暂存区。两枚银币可在黑市额外购买一次。</p>
+ <p>① 点仓库模型，按仓库编号拿取到暂存区。点每排白骰可放大挑选。两枚银币可在黑市额外购买一次。</p>
  <p>② 点下方暂存板块，再点金边相邻格，用对应点数放置。城镇建筑不可重复。点已建板块查看效果。</p>
- <p>③ 点港口查看清单，彩条代表货物种类，× 后为件数。点左侧货物，同号一次卖光，每件得人数等值分，另得一银币。船从港口取货，下轮船多者先手，同数后来者优先。</p>
+ <p>③ 点港口查看清单，彩条代表货物种类，× 后为件数。点个人货物，同号一次卖光，每件得人数等值分，另得一银币。船从港口取货，下轮船多者先手，同数后来者优先。</p>
  <p>④ 任意骰可领两名工人。用完两骰并结清奖励后结束回合。</p>
  <p>区域完工得格数的三角数，另加阶段分 10 / 8 / 6 / 4 / 2。单色铺满前两名各得人数加三、人数等值分。每阶段五轮，E 阶段结束后结算余货、银币、工人和修道院。</p>
- <p>拖动棋盘旋转，滚轮缩放。点击领主查看庄园。点击在线联机创建房间，右上菜单可重开单机对局。书本中可查看颜色奖励与行动历史。单机进度保存在本机。对手行动时自动切换庄园，金边标示最近一次落子，点击回到我的庄园可暂停跟随。</p><p>本版共用 1 号庄园，仓库与黑市统一随机发牌，修道院 1–14 号使用暂定效果。</p>`,
+ <p>拖动棋盘旋转，滚轮缩放。点击领主查看庄园。点击在线联机创建房间，小屏可点「黑市」切换货架。右上菜单可重开单机对局。书本中可查看颜色奖励与行动历史。单机进度保存在本机。对手行动时自动切换庄园，金边标示最近一次落子，点击回到我的庄园可暂停跟随。</p><p>本版共用 1 号庄园，仓库与黑市统一随机发牌，修道院 1–14 号使用暂定效果。</p>`,
     party.online || lesson ? [] : [['教学关卡 · 跟着做一遍', startLesson]],
     true,
   )
@@ -638,6 +680,10 @@ ui.onclick = (e) => {
         ['退出教学', leaveLesson],
       ])
     if (!['help', 'audio', 'history'].includes(id) && steps[lesson.index]?.target !== id) return remind()
+  }
+  if (id === 'bazaar' || id === 'depot') {
+    bazaar = id === 'bazaar'
+    return render()
   }
   if (id === 'party') return party.open()
   if (id === 'menu') return menu()
@@ -683,6 +729,20 @@ ui.onclick = (e) => {
     follow = true
     clear()
     return render()
+  }
+  if (id.startsWith('rack')) {
+    const row = g.supply[j]
+    return modal(
+      j + 1 + ' 号仓库',
+      row.length ? '' : '本仓库已空。',
+      row.map((t, i) => [
+        `<img class="detail-icon" src="${game.icon(t)}">${title(t)}`,
+        () => {
+          if (yours() && !g.setup) ui.querySelector('[data-id="t' + j + '-' + i + '"]')?.click()
+          else modal(title(t), detail(t))
+        },
+      ]),
+    )
   }
   if (id.startsWith('port')) return manifest(j)
   if (!yours()) return

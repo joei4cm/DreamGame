@@ -400,7 +400,7 @@ export function scene(host, pick, hover) {
   }
   host.append(view, marker)
   const world = new T.Scene()
-  let camera = new T.OrthographicCamera(-7, 7, 6, -6, 0.1, 80)
+  let camera = new T.OrthographicCamera(-5.62, 5.62, 6, -6, 0.1, 80)
   world.add(new T.HemisphereLight(0xfffaff, 0xffe1d1, 1.0))
   const sun = new T.DirectionalLight(0xfff2de, 2.6)
   sun.position.set(-8, 10, 5)
@@ -414,8 +414,8 @@ export function scene(host, pick, hover) {
   const thumbnails = new Map()
   renderer.setSize(176, 188)
   camera.position.set(2, 6, 10)
-  camera.lookAt(0, 0.41, 0)
-  camera.zoom = 5.35
+  camera.lookAt(0, 0.22, 0)
+  camera.zoom = 4.4
   camera.updateProjectionMatrix()
   function icon(t) {
     const key = [t.k, t.k === 3 || t.k === 4 ? t.v : '', t.n].join()

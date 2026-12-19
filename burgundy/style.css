@@ -1,3 +1,6 @@
+.players {
+  display: contents;
+}
 * {
   box-sizing: border-box;
 }
@@ -251,21 +254,9 @@ dialog,
   flex: 1;
 }
 .good {
-  background: var(--c);
-  color: white;
-  text-shadow: 0 1px 1px #3217;
-  border: 1px solid #65452c;
-  border-radius: 0.28em;
-  box-shadow:
-    inset 0 0 0 2px #fffc,
-    0 1px 2px #6437;
-  display: inline-grid;
-  place-items: center;
-  width: 1.72em;
-  height: 1.82em;
-  line-height: 1;
-  background-image: linear-gradient(145deg, #fff2, transparent 50%, #2103);
-  font-family: Georgia, serif;
+  width: 1.92em;
+  height: 1.92em;
+  filter: drop-shadow(0 1px 1px #6435);
 }
 .cargo,
 .manifest {
@@ -378,6 +369,8 @@ h2:after {
 }
 .tile img {
   width: 100%;
+  max-height: 100%;
+  object-fit: contain;
   display: block;
   filter: drop-shadow(0 2px 1px #4c2b236b);
 }
@@ -461,7 +454,7 @@ h2:after {
   padding-left: 0.44em;
   font-size: 0.94em;
 }
-.delivery svg {
+.delivery svg:not(.good) {
   width: 1.1em;
 }
 .bottom {
@@ -611,74 +604,6 @@ dialog td {
   padding: 0.5em 0.24em;
   border-top: 1px solid #ba955b;
 }
-@media (max-aspect-ratio: 6/5) {
-  :root {
-    font-size: clamp(11px, 1.66vw, 16px);
-  }
-  body {
-    overflow: auto;
-    height: auto;
-    min-height: 100dvh;
-  }
-  #ui {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-around;
-    gap: 1em;
-    padding: 1em;
-  }
-  #ui > * {
-    position: static;
-    transform: none;
-  }
-  header {
-    order: 0;
-    font-size: 0.86em;
-  }
-  .controls {
-    order: 1;
-  }
-  .phase {
-    order: 2;
-    margin: 0 15%;
-  }
-  #board {
-    top: 10.2em;
-    left: 0;
-    width: 100%;
-    height: 73vw;
-  }
-  .hint {
-    order: 3;
-    margin-top: 72vw;
-    max-width: 100%;
-  }
-  .bottom {
-    order: 4;
-    max-width: 100%;
-    font-size: min(2.52vw, 1em);
-    gap: 0.8em;
-    padding: 0.6em;
-  }
-  .left {
-    order: 5;
-    width: 38%;
-  }
-  .right {
-    order: 6;
-    width: 55%;
-  }
-  .camera {
-    order: 7;
-  }
-  .supply {
-    height: 5.1em;
-  }
-  .phase {
-    white-space: nowrap;
-  }
-}
 @media (min-aspect-ratio: 6/5) and (max-height: 640px) {
   :root {
     font-size: min(1.2vw, 1.9vh);
@@ -726,19 +651,11 @@ header small {
 }
 .market .flex:has(.tile:nth-child(6)) {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   justify-items: center;
 }
 .market .flex:has(.tile:nth-child(6)) .tile {
-  width: min(5.7vh, 3.4em);
-}
-@media (max-aspect-ratio: 6/5) {
-  #ui > header {
-    position: relative;
-  }
-  .supply .tile {
-    max-width: 4.25em;
-  }
+  width: min(5.7vh, 3.4em, 100%);
 }
 .work {
   white-space: nowrap;
@@ -833,29 +750,6 @@ header small {
 .player strong {
   overflow-wrap: anywhere;
 }
-@media (max-aspect-ratio: 6/5) {
-  .controls {
-    gap: 0.4em;
-  }
-  .controls .round {
-    width: 2.25em;
-    height: 2.25em;
-  }
-  .online {
-    position: absolute;
-    top: 6.35em;
-    right: 1em;
-    font-size: 0.95em;
-    padding: 0.5em 0.7em;
-  }
-  .online svg {
-    display: none;
-  }
-  .phase {
-    margin-left: 0;
-    margin-right: 6em;
-  }
-}
 @media (min-aspect-ratio: 6/5) and (max-aspect-ratio: 14/10) {
   .controls {
     font-size: 0.86em;
@@ -940,23 +834,20 @@ header small {
 }
 @media (prefers-reduced-motion: no-preference) {
   .rolling .cube:not(.used) .faces {
-    animation: tumble 0.85s ease-out;
+    animation: tumble 0.55s ease-out;
   }
   .rolling .cube:nth-child(2) .faces {
     animation-delay: 80ms;
   }
   @keyframes tumble {
     0% {
-      transform: translateY(-1.4em) rotateX(525deg) rotateY(-300deg);
+      transform: translateY(-0.36em) rotateX(172deg) rotateY(22deg);
     }
-    48% {
-      transform: translateY(0) rotateX(115deg) rotateY(-76deg);
+    60% {
+      transform: translateY(0.06em) rotateX(-22deg) rotateY(12deg);
     }
-    68% {
-      transform: translateY(-0.45em) rotateX(48deg) rotateY(-32deg);
-    }
-    84% {
-      transform: translateY(0) rotateX(-18deg) rotateY(0);
+    80% {
+      transform: translateY(-0.08em) rotateX(-7deg) rotateY(12deg);
     }
   }
 }
@@ -984,21 +875,7 @@ header small {
   font-size: min(1.04em, 9.15cqi);
 }
 .delivery {
-  font-size: min(0.89em, 6.1cqi);
-}
-@media (max-aspect-ratio: 6/5) {
-  .bottom {
-    font-size: min(2.35vw, 1em);
-    padding-inline: 1em;
-  }
-  .hint {
-    font-size: 0.87em;
-  }
-  .notice {
-    max-width: 95vw;
-    white-space: normal;
-    top: 5%;
-  }
+  font-size: min(0.89em, 5.43cqi);
 }
 .hint button[data-id='learn'] {
   padding: 0.17em 0.75em;
@@ -1073,18 +950,446 @@ header small {
       0 0 0.57em 0.2em #ffac1b;
   }
 }
-@media (max-aspect-ratio: 6/5) {
-  #ui > .guide {
-    position: sticky;
-    width: 100%;
-    font-size: 1.04em;
-    top: 0.55em;
-    bottom: auto;
-    z-index: 3;
-    left: auto;
-    margin-top: 72vw;
+.tabs {
+  display: none;
+}
+.tile img {
+  aspect-ratio: 176/188;
+}
+.cargo > * {
+  background: linear-gradient(#f7e4bd, #e3bf86);
+  box-shadow:
+    inset 0 0 0 1px #ba8b58,
+    0 2px 0 #92643d;
+}
+.cargo .amount {
+  font-size: 0.9em;
+}
+@media (max-aspect-ratio: 6/5), (max-height: 640px) {
+  :root {
+    font-size: clamp(10px, min(3.3vw, 1.72dvh), 16px);
   }
-  .objective {
-    scroll-margin-top: 6em;
+  body {
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #ui {
+    display: contents;
+  }
+  body {
+    --bar: clamp(34px, 5.7dvh, 55px);
+    --gap: clamp(3px, 0.72dvh, 9px);
+    --rack: clamp(140px, 25dvh, 295px);
+    --tray: clamp(46px, 8.3dvh, 90px);
+    --stock: clamp(37px, 6.3dvh, 70px);
+    height: 100dvh;
+    display: grid;
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--gap);
+    grid-template-rows: var(--bar) var(--bar) minmax(0, 1fr) auto var(--rack) var(--stock) var(--tray);
+    grid-template-areas: 'phase controls' 'players players' 'map map' 'hint hint' 'store store' 'stock stock' 'tray tray';
+  }
+  #ui > *,
+  #ui .left > *,
+  #board {
+    position: static;
+    transform: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    max-width: none;
+  }
+  #board {
+    position: relative;
+    grid-area: map;
+    width: 100%;
+    height: 100%;
+    inset: auto;
+    align-self: center;
+  }
+  #ui header,
+  .stats .rule,
+  .player small,
+  .right h2,
+  .bottom .primary svg,
+  .online svg {
+    display: none;
+  }
+  .paper,
+  .round {
+    border-radius: 0.8em;
+    border-width: 1px;
+    box-shadow:
+      inset 0 0 0 2px #ffeebc,
+      inset 0 0 0 3px #c39956,
+      0 2px 3px #45231a88;
+  }
+  .controls {
+    grid-area: controls;
+    gap: 0.28em;
+  }
+  .controls .round {
+    width: min(8.6vw, var(--bar));
+    height: min(8.6vw, var(--bar));
+    border-radius: 50%;
+  }
+  .controls .online {
+    padding: 0.55em;
+    position: static;
+  }
+  .phase {
+    grid-area: phase;
+    gap: 0.42em;
+    padding: 0.28em;
+    white-space: nowrap;
+  }
+  .phase i:not(.on) {
+    display: none;
+  }
+  .phase b {
+    padding-left: 0.5em;
+  }
+  .left {
+    display: contents;
+  }
+  .players {
+    grid-area: players;
+    display: flex;
+    gap: 0.4em;
+  }
+  .player {
+    flex: 1;
+    gap: 0.12em;
+    font-size: 0.98em;
+    padding: 0.35em 0.5em;
+    white-space: nowrap;
+  }
+  .player .shield {
+    width: 1.47em;
+    height: 2em;
+  }
+  .player > span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .player strong {
+    font-size: 0.98em;
+  }
+  .player b {
+    font-size: 1.27em;
+  }
+  .player.current {
+    background: linear-gradient(135deg, #ffedbd, #ffc777);
+    outline: 1px solid var(--wine);
+  }
+  #ui .camera {
+    grid-area: map;
+    z-index: 1;
+    display: grid;
+    align-self: end;
+    justify-self: start;
+    gap: 0.25em;
+  }
+  .camera .round {
+    border-radius: 50%;
+    width: 2.55em;
+    height: 2.55em;
+  }
+  #ui .hint {
+    grid-area: hint;
+    justify-self: center;
+    max-width: 100%;
+    padding: 0.35em 0.8em;
+    font-size: 1em;
+    line-height: 1.4;
+  }
+  #ui .guide {
+    width: 100%;
+    font-size: 1em;
+    gap: 0;
+  }
+  .stats {
+    grid-area: stock;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.24em 0.85em;
+    gap: 0.6em;
+    container-type: normal;
+  }
+  .resource {
+    font-size: 1.21em;
+    gap: 0.55em;
+  }
+  .cargo {
+    width: 62%;
+    font-size: 1.1em;
+    gap: 0.4em;
+    height: 100%;
+  }
+  .cargo > * {
+    height: 100%;
+    padding: 0;
+    gap: 0.35em;
+  }
+  .cargo .vacant {
+    min-height: 0;
+  }
+  .cargo .good {
+    width: 2.28em;
+    height: 2.28em;
+    max-height: calc(var(--stock) - 8px);
+  }
+  .cargo .amount {
+    font-size: 1em;
+  }
+  .right {
+    width: auto;
+    grid-area: store;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: clamp(30px, 5dvh, 56px) repeat(3, minmax(0, 1fr));
+    padding: 0.18em 0.48em 0.36em;
+    gap: 0 0.6em;
+    align-items: stretch;
+    background: linear-gradient(120deg, #fff2d4, #f6d8a4);
+  }
+  .tabs {
+    grid-area: 1/1;
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+  }
+  .tabs button {
+    padding: 0.45em 0;
+    flex: 1;
+    border-radius: 0.5em;
+  }
+  .tabs [aria-pressed='true'] {
+    background: var(--red);
+    color: #fff3ce;
+    box-shadow: 0 2px #57212a;
+  }
+  .delivery {
+    grid-area: 1/2;
+    font-size: min(1em, 2.62cqi);
+    margin: 0;
+    gap: 0.19em;
+  }
+  .delivery .good {
+    width: 1.87em;
+    height: 1.87em;
+  }
+  .supply {
+    height: auto;
+    min-height: 0;
+    border-bottom: none;
+    border-top: 1px solid #c4a266;
+  }
+  .supply > div {
+    min-width: 0;
+    height: 100%;
+    gap: 0;
+    align-items: center;
+  }
+  .supply .roll {
+    font-size: 0.99em;
+  }
+  .supply .tile {
+    max-width: min(4.8em, 6.1dvh);
+    height: 100%;
+  }
+  .tile img {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .port {
+    font-size: 1em;
+    width: 2.72em;
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+  }
+  .port .good,
+  .bundle {
+    height: min(1.85em, 3.3dvh);
+  }
+  .port .amount {
+    font-size: 0.9em;
+  }
+  .right:not(.bazaar) .market,
+  .bazaar .supply {
+    display: none;
+  }
+  .market {
+    grid-area: 2/1/5/3;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    margin: 0.28em 0 0;
+    gap: 0.2em;
+  }
+  .market .label {
+    font-size: 1em;
+  }
+  .market .flex:has(.tile) {
+    min-height: 0;
+    gap: 0;
+  }
+  .market .flex:has(.tile:nth-child(6)) {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .market .flex:has(.tile:nth-child(6)) .tile,
+  .market .tile {
+    width: 100%;
+    max-width: 6.2em;
+    min-height: 0;
+  }
+  .bottom {
+    grid-area: tray;
+    width: 100%;
+    font-size: min(2.51vw, 1.35dvh);
+    justify-content: space-evenly;
+    padding: 0.28em 0.45em;
+    gap: 0.55em;
+  }
+  .bottom .hand {
+    padding-inline: 0.72em;
+    gap: 0.22em;
+  }
+  .bottom .slot {
+    height: 4em;
+    width: 3.88em;
+  }
+  .bottom .primary {
+    padding: 1em 0.78em;
+    font-size: 1.22em;
+  }
+  .bottom .work {
+    font-size: 1.15em;
+    gap: 0;
+  }
+  .dice {
+    perspective: 45em;
+    gap: 1em;
+  }
+  .cube {
+    font-size: 1.92em;
+  }
+  #tip {
+    display: none;
+  }
+  .notice {
+    max-width: 96vw;
+    white-space: normal;
+    top: 12%;
+    left: 50%;
+  }
+  dialog {
+    font-size: max(13px, 1em);
+    padding: 1.25em;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 6/5),
+  (min-aspect-ratio: 1/1) and (max-height: 640px) {
+  :root {
+    font-size: clamp(9px, min(1.63vw, 3.06dvh), 16px);
+  }
+  body {
+    grid-template-columns: 54fr 46fr;
+    grid-template-rows: clamp(32px, 10dvh, 52px) minmax(0, 1fr) auto clamp(36px, 12dvh, 65px) clamp(
+        45px,
+        15dvh,
+        86px
+      );
+    grid-template-areas: 'players controls' 'map store' 'hint store' 'stock store' 'tray tray';
+  }
+  #ui .phase {
+    grid-area: map;
+    align-self: start;
+    justify-self: start;
+    z-index: 1;
+    font-size: 0.85em;
+    padding: 0.5em;
+  }
+  .controls {
+    justify-content: flex-end;
+  }
+  .right {
+    grid-template-rows: 3.3em repeat(3, minmax(0, 1fr));
+  }
+  .bottom {
+    font-size: min(1.82vw, 2.75dvh);
+  }
+  .supply .tile {
+    max-width: min(4.8em, 12dvh);
+  }
+  .port .good,
+  .bundle {
+    height: 2em;
+  }
+  .supply > div {
+    height: 90%;
+  }
+  .port {
+    height: 70%;
+  }
+  .market .tile {
+    max-height: 9em;
+  }
+}
+@media (max-aspect-ratio: 6/5), (max-height: 640px) {
+  .player,
+  .player > span {
+    min-width: 0;
+  }
+  .players .player {
+    font-size: min(2.85vw, 1em);
+  }
+  .controls .round {
+    flex: none;
+  }
+  .controls .online {
+    padding-inline: 0.42em;
+  }
+  .controls {
+    max-width: 60vw;
+  }
+  .phase {
+    min-width: 0;
+  }
+  .phase i {
+    flex: none;
+  }
+  .phase b {
+    font-size: 0.95em;
+  }
+  .bottom {
+    min-width: 0;
+  }
+}
+.detail-icon {
+  width: 4.2em;
+  aspect-ratio: 176/188;
+  object-fit: contain;
+}
+.expand {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+@media (max-aspect-ratio: 6/5), (max-height: 640px) {
+  .supply .tile {
+    height: auto;
+    aspect-ratio: 176/188;
+    max-height: 100%;
+  }
+  .supply .tile small {
+    bottom: 0;
+    font-size: 0.7em;
   }
 }
