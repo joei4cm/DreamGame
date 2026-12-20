@@ -89,19 +89,24 @@ writeFileSync(join(output, 'index.html'), page)
 // The separate probe counter keeps automated deployments out of visitor statistics.
 if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'joei4cm/DreamGame') {
   try {
-    const res = await fetch('https://api.counterapi.dev/v1/joei4cm-dreamgame/health/up', {
-      headers: { Origin: 'https://joei4cm.github.io' },
-      signal: AbortSignal.timeout(7500),
-    })
-    const cors = res.headers.get('access-control-allow-origin')
-    if (
-      !res.ok ||
-      !['*', 'https://joei4cm.github.io'].includes(cors) ||
-      !Number.isSafeInteger((await res.json()).count)
-    )
-      throw Error('HTTP ' + res.status + ', CORS ' + cors)
-    console.log('CounterAPI browser check passed')
+    let written
+    for (const operation of ['hit', 'get']) {
+      const url = 'https://countapi.mileshilliard.com/api/v1/' + operation + '/joei4cm-dreamgame-health'
+      const res = await fetch(url, {
+        headers: { Origin: 'https://joei4cm.github.io' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      })
+      const cors = res.headers.get('access-control-allow-origin')
+      if (!res.ok || !['*', 'https://joei4cm.github.io'].includes(cors))
+        throw Error(operation + ' HTTP ' + res.status + ', CORS ' + cors)
+      const { value } = await res.json()
+      if (!Number.isSafeInteger(value) || value < 1 || (written && value < written))
+        throw Error(operation + ' invalid counter response')
+      written = value
+    }
+    console.log('CountAPI browser read/write check passed')
   } catch (e) {
-    console.warn('::warning::CounterAPI unavailable during build — ' + e.message)
+    console.warn('::warning::CountAPI unavailable during build — ' + e.message)
   }
 }

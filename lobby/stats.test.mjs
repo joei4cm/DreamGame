@@ -34,10 +34,10 @@ test('visits are separate from foreground pulses, tabs share a pulse, network ou
         async fetch(url, options) {
           assert.equal(options.referrerPolicy, 'no-referrer')
           assert.equal(options.credentials, 'omit')
-          const [, key, up] = url.match(/\/(lobby|presence)(\/up)?$/)
+          const [, op, key] = url.match(/^https:\/\/countapi\.mileshilliard\.com\/api\/v1\/(hit|get)\/joei4cm-dreamgame-(lobby|presence)$/)
           if (down) throw Error('offline')
-          const count = up ? ++totals[key] : totals[key]
-          return { ok: true, json: async () => ({ count }) }
+          const value = op === 'hit' ? ++totals[key] : totals[key]
+          return { ok: true, json: async () => ({ value }) }
         },
       })
       return { document, online, views, run: handlers.pageshow }
