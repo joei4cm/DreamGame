@@ -121,3 +121,27 @@ export const chapters = [
     after: ['耶和华使人得胜，不是用刀用枪，因为争战的胜败全在乎耶和华。', '撒母耳记上 17:47'],
   },
 ]
+
+import { chronicles } from './chronicles.js'
+
+chapters[0].biome = 'plain'
+chapters[1].biome = 'night'
+chapters[2].biome = 'hills'
+chapters.push(...chronicles)
+
+// Keep the original three IDs for saved games, replay data and elevation samples.
+const volumes = [
+  ['族长与旷野', [3, 4]],
+  ['约书亚', [5, 6, 7, 8]],
+  ['士师', [9, 0, 1, 10]],
+  ['扫罗与大卫', [11, 12, 2, 14, 13, 15, 16]],
+  ['南北两国', [17, 18, 19, 20]],
+  ['围城与归回', [22, 21, 23, 24, 25]],
+]
+export const campaignOrder = volumes.flatMap(([era, ids]) =>
+  ids.filter((id) => {
+    if (!chapters[id]) return false
+    chapters[id].era = era
+    return true
+  }),
+)

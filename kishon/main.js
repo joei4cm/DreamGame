@@ -1,5 +1,11 @@
 import { create, tick, flag, command, rally, blowHorn, dodge, clamp, troop } from './battle.js'
-import { chapters } from './chapters.js'
+import { chooseForces } from './skirmish.js'
+import { chapters, campaignOrder } from './chapters.js'
+import { honours, finishBattle, restore, checkpoint } from './session.js'
+import { atlas } from './atlas.js'
+import { quarter } from './quarter.js'
+import { structures, isResource } from './strategy.js'
+import { height, metres, wet, width } from './terrain.js'
 import { recorder } from './replay.js'
 import { field } from './field.js'
 import { call } from './sound.js'
@@ -9,7 +15,24 @@ const $ = (s) => document.querySelector(s),
 const canvas = el('field'),
   view = field(canvas),
   fx = overlay(el('map'), view)
-const roman = ['I', 'II', 'III']
+const roman = chapters.map((_, i) => ('0' + (campaignOrder.indexOf(i) + 1)).slice(-2))
+const difficultyNames = ['初阵', '久战', '劲敌']
+const shapes = { line: '横阵', wedge: '楔阵', column: '纵列' }
+let difficulty = 0,
+  roster = '',
+  groups = {},
+  sweep = false,
+  boxing = false,
+  lastSave = 0
+const mini = atlas(el('atlas'), (x, z) => {
+  mapMode()
+  cx = clamp(x, -36, 36)
+  cz = clamp(z, -21, 21)
+  zoom = Math.max(zoom, 1.8)
+})
+const logistics = quarter(say, () => {
+  changed = true
+})
 let c,
   g,
   side = 0,
@@ -65,36 +88,115 @@ function choose(s) {
     el(id).setAttribute('aria-pressed', i === side)
   }
 }
-el('chapters').innerHTML = chapters
+function catalogue() {
+  const dlg = $('dialog')
+  const wins = (v) =>
+    [0, 1]
+      .map((s) =>
+        honours[v.title + s]
+          ? (s ? v.army : v.blue || '以色列') + ' ' + difficultyNames[honours[v.title + s] - 1]
+          : '',
+      )
+      .filter(Boolean)
+      .join(' · ')
+  $('article').innerHTML =
+    '<h2>战役卷册</h2><p>按卷次展开战役，或直接选择任一章。胜利后在本机记录双方通过的最高难度。</p><div id="catalog">' +
+    campaignOrder
+      .map((i) => {
+        const v = chapters[i]
+        return (
+          '<button data-entry="' +
+          i +
+          '" class="' +
+          (i === chapter ? 'on' : '') +
+          '"><small>' +
+          v.era +
+          '　' +
+          roman[i] +
+          '</small>' +
+          v.title +
+          '<small>' +
+          v.verse +
+          '</small><em>' +
+          wins(v) +
+          '</em></button>'
+        )
+      })
+      .join('') +
+    '</div>'
+  for (const b of el('catalog').children)
+    b.onclick = () => {
+      dlg.close()
+      menu(+b.dataset.entry)
+    }
+  dlg.showModal()
+  dlg.scrollTop = 0
+}
+el('index').onclick = catalogue
+el('skirmish').onclick = () =>
+  chooseForces(c, side, (ranks) => {
+    play('start')
+    start(null, ranks)
+  })
+el('level').onclick = () => {
+  difficulty = (difficulty + 1) % 3
+  el('level').textContent = '难度 · ' + difficultyNames[difficulty]
+}
+el('chapters').innerHTML = campaignOrder
   .map(
-    (v, i) =>
-      '<button data-chapter="' +
-      i +
-      '"><i>' +
-      roman[i] +
-      '</i>' +
-      v.title +
-      '<span>' +
-      v.land +
-      '</span></button>',
+    (i) => '<button data-chapter="' + i + '"><i>' + roman[i] + '</i>' + chapters[i].title + '</button>',
   )
   .join('')
-for (const [i, b] of [...el('chapters').children].entries()) b.onclick = () => menu(i)
+for (const b of el('chapters').children) b.onclick = () => menu(+b.dataset.chapter)
+const relative = (delta) =>
+  campaignOrder[(campaignOrder.indexOf(chapter) + delta + campaignOrder.length) % campaignOrder.length]
+el('previous').onclick = () => menu(relative(-1))
+el('next').onclick = () => menu(relative(1))
 function menu(i) {
   chapter = i
   c = chapters[i]
   g = create(side, Math.random, i)
   camera = 'menu'
   show('menu')
-  for (const [j, b] of [...el('chapters').children].entries()) b.classList.toggle('on', i === j)
-  el('chapter').textContent = 'CHRONICLES　 /　 ' + roman[i]
+  const resume = restore()
+  el('resume').hidden = !resume
+  if (resume) {
+    el('resume').textContent = '继续上次战局　' + resume.title + '　' + duration(resume.time)
+    el('resume').onclick = () => {
+      chapter = resume.chapter
+      c = chapters[chapter]
+      side = resume.side
+      difficulty = resume.difficulty
+      start(resume)
+    }
+  }
+  let cleared = 0
+  for (const b of el('chapters').children) {
+    const j = +b.dataset.chapter
+    b.classList.toggle('on', i === j)
+    const won = !!(honours[chapters[j].title + 0] || honours[chapters[j].title + 1])
+    b.classList.toggle('won', won)
+    if (won) cleared++
+    if (j === i) {
+      const rail = el('chapters')
+      const slots = Math.round(rail.clientWidth / b.offsetWidth)
+      rail.scrollLeft = b.offsetLeft - b.offsetWidth * Math.floor((slots - 1) / 2)
+    }
+  }
+  el('level').textContent = '难度 · ' + difficultyNames[difficulty]
+  el('index').textContent = '战役卷册　' + cleared + ' / ' + chapters.length
+  el('chapter').textContent = c.era + '　 /　 ' + roman[i]
   $('h1').textContent = c.title
   el('verse').textContent = c.verse + '　·　' + c.weather
   el('intro').textContent = c.intro
-  el('place').innerHTML = c.place + '<br><small>地形采样　 NASA SRTM</small>'
-  el('blue').textContent = '以色列 · ' + c.leader
+  el('place').innerHTML = c.place + '<br><small>' + (c.mapCredit || '地形采样　 NASA SRTM') + '</small>'
+  el('blue').textContent = (c.blue || '以色列') + ' · ' + c.leader
   el('red').textContent = c.army + ' · ' + c.enemy
   choose(side)
+}
+function objective() {
+  if (g?.skirmish) return '自由遭遇战 · 击溃敌军或独占敌旗 8 秒'
+  return (c.objective?.[side] ? c.objective[side] + '　亦可' : '') + '击溃敌军或独占敌旗 8 秒'
 }
 el('blue').onclick = () => choose(0)
 el('red').onclick = () => choose(1)
@@ -126,8 +228,8 @@ function film(end = false) {
   const [quote, ref] = end ? c.after : c.before
   const title = end ? (g.winner === side ? '战役胜利' : '战役失利') : c.title
   const outcome =
-    (g.winner ? c.army : '以色列') +
-    (g.capture[g.winner] >= 8 ? '夺下战旗' : '击溃敌军') +
+    (g.winner ? c.army : c.blue || '以色列') +
+    (g.result || (g.capture[g.winner] >= 8 ? '夺下战旗' : '击溃敌军')) +
     '　·　' +
     duration(g.time) +
     '　·　我方余 ' +
@@ -147,15 +249,30 @@ function film(end = false) {
     ? g.winner === 1
       ? '此结局为架空推演，下文按经文记述。'
       : ''
-    : '指挥' + (side ? c.army : '以色列') + '　·　击溃对方，或独占敌旗 8 秒'
+    : '指挥' + (side ? c.army : c.blue || '以色列') + '　·　' + objective()
+  if (end && g.skirmish) {
+    $('blockquote').textContent = ''
+    el('ref').textContent = ''
+    el('mission').textContent = '自由遭遇战 · ' + c.place
+    el('narrative').textContent =
+      '我军累计出阵 ' +
+      g.units.filter((u) => u.s === side).length +
+      ' 队　｜　击溃敌军 ' +
+      g.units.filter((u) => !u.hp && u.s !== side).length +
+      ' 队'
+  }
   el('again').hidden = !end
   el('replay').hidden = !end || !tape.clips(g).length
-  el('begin').textContent = end ? (chapter === 2 ? '返回战役' : '下一战　⟶') : '率军出战　⟶'
-  el('begin').onclick = end ? () => menu((chapter + 1) % 3) : start
+  el('begin').textContent = end
+    ? relative(1) === campaignOrder[0]
+      ? '返回卷首'
+      : '下一战　⟶'
+    : '率军出战　⟶'
+  el('begin').onclick = end ? () => menu(relative(1)) : () => start()
   play(end ? 'end' : 'start')
 }
 el('enter').onclick = () => film()
-el('again').onclick = start
+el('again').onclick = () => start(null, g.skirmish)
 function nextClip() {
   const clip = clips[++clipIndex]
   if (!clip) {
@@ -191,6 +308,7 @@ function replayFrame(dt) {
     if (event.id === 1) shot = 'duel'
     else focus = sample.units.find((u) => u.hero && u.hp) || sample.units[1]
   }
+  if (chapter >= 3) focus = sample.units.find((u) => u.hp && u.moving) || sample.units.find((u) => u.hp)
   view.draw(sample, { time: animTime, shot, progress, focus })
   fx.draw(sample, animTime, [], false, 1)
   if (elapsed >= end) nextClip()
@@ -202,13 +320,22 @@ function resetCamera() {
   zoom = 1
   changed = true
 }
-function start() {
+function start(saved, skirmish) {
   resetCamera()
-  g = create(side, Math.random, chapter)
+  g = saved || create(side, Math.random, chapter, { difficulty, skirmish })
+  groups = g.groups || {}
+  g.groups = groups
+  lastSave = g.time
+  checkpoint(g)
+  roster = ''
+  sweep = false
+  boxing = false
+  el('box').hidden = true
+  logistics.reset(g)
   tape = recorder()
   tape.record(g)
   show('play')
-  paused = false
+  paused = !!saved
   speed = 1
   seen = 0
   shots = 0
@@ -219,6 +346,14 @@ function start() {
   selected = g.duel ? [ours()[0].id] : ours().map((u) => u.id)
   el('speed').textContent = '1×'
   el('balance').innerHTML = '<div><span></span><b></b></div>'.repeat(2)
+  update()
+}
+function renderArmy() {
+  const key = ours()
+    .map((u) => u.id)
+    .join(',')
+  if (roster === key) return
+  roster = key
   el('units').innerHTML = ours()
     .map(
       (u, i) =>
@@ -229,7 +364,7 @@ function start() {
         '" data-unit="' +
         u.id +
         '"><em>' +
-        (i + 1) +
+        (i < 9 ? i + 1 : '') +
         '</em>' +
         icon(u.kind) +
         u.name +
@@ -237,13 +372,12 @@ function start() {
     )
     .join('')
   for (const b of el('units').children) b.onclick = (e) => select(+b.dataset.unit, e.shiftKey)
-  update()
 }
 function historyPanel(exit = false) {
   const dlg = $('dialog')
   $('article').innerHTML =
     (exit
-      ? '<h3>离开会结束本局</h3><p><button id="leave">返回战役选择</button>　<button id="retry">重新开战</button></p>'
+      ? '<h3>战局自动保存在本机，新开战役将覆盖</h3><p><button id="leave">保存并返回</button>　<button id="retry">重新开战</button></p>'
       : '') +
     '<small>' +
     c.verse +
@@ -255,11 +389,15 @@ function historyPanel(exit = false) {
     c.intro +
     c.story +
     '</p>' +
-    '<h3>作战目标</h3><p>击溃对方，或独占敌旗周围 8 秒。' +
-    c.tip +
+    '<h3>作战目标</h3><p>' +
+    objective() +
+    '。' +
+    (g.skirmish ? '' : c.tip) +
     '</p>' +
     '<p>点兵牌选队，按住 Shift 可加选。点地面行军，点敌军集火。坚守原地迎敌，出击自动寻敌，夺旗直奔敌营。振军让全军加速、增强攻击 7 秒并重整阵形，冷却 27 秒。坡度影响行军，高地增加远程射程。</p>' +
-    '<p>拖动俯视地图，滚轮缩放。随军跟拍选中部队，点战场返回俯视。数字键选队，A 全选，空格暂停。暂停中仍可下令。</p>' +
+    '<p>左拖框选，右拖移动镜头。触屏拖动平移，点「框选」后拖动选兵。滚轮缩放，随军跟拍选中部队，点战场返回俯视。Shift 或 Ctrl 加数字绑定编队，数字召回，A 全选，空格暂停，暂停中仍可下令。</p>' +
+    '<h3>调兵与后勤</h3><p>点「横阵」切换楔阵、纵列。「推进」再点地面，部队会沿途接战。按住 Shift 连点地面排队行军。高处增加伤害和射程，近战绕后提高 38% 伤害。普通部队在己方营旗附近休整，脱战 6 秒后恢复生命。</p>' +
+    '<p>派一队在田庄或林场独占 4 秒，额外生产粮草或木材。敌军可夺回。按 B 或点「营务」征募新兵，在本营或己方部队附近点地建兵营和箭塔。建成兵营可招募高级兵种，加快征募速度。集结点指定新兵去向。全军上限 11 队。点敌方建筑可摧毁它。</p>' +
     '<h3>双方兵种</h3><p>' +
     [...new Set(g.units.map((u) => u.kind))]
       .map((k) => '<b>' + troop[k].name + '</b>　' + troop[k].tip)
@@ -286,13 +424,18 @@ function historyPanel(exit = false) {
     c.unit +
     ' 米。古水道、营地、武备、天气时序与兵力比例为推演。</p>'
   if (exit) {
+    const saved = checkpoint(g)
+    if (!saved) {
+      $('article h3').textContent = '本机存储不可用，离开会失去进度'
+      el('leave').textContent = '放弃并返回'
+    }
     el('leave').onclick = () => {
       dlg.close()
       menu(chapter)
     }
     el('retry').onclick = () => {
       dlg.close()
-      start()
+      start(null, g.skirmish)
     }
   }
   dlg.showModal()
@@ -304,7 +447,7 @@ function select(id, add = false) {
   const u = g.units[id]
   if (!u.hp || u.s !== side || (g.duel && !u.hero)) return
   selected = add ? (selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]) : [id]
-  say(u.name + ' · ' + u.tip)
+  say(u.name + ' · ' + u.tip + (u.bonus > 1 ? '　高处射程 +' + u.bonus.toFixed(1) : ''))
   play('step')
 }
 function issue(order, label) {
@@ -315,6 +458,26 @@ function issue(order, label) {
   command(g, selected, order)
   say(label, 1.7)
   play('step')
+}
+el('shape').onclick = () => {
+  g.formation = { line: 'wedge', wedge: 'column', column: 'line' }[g.formation]
+  say('下次行军采用' + shapes[g.formation])
+}
+el('sweep').onclick = () => {
+  mapMode()
+  logistics.cancel()
+  sweep = !sweep
+  say(sweep ? '点地面目标 · 沿途迎敌' : '取消推进')
+}
+el('boxmode').onclick = () => {
+  boxing = !boxing
+  mapMode()
+  say(boxing ? '拖动选取部队' : '退出框选')
+}
+el('mini').onclick = () => {
+  el('atlas').hidden = !el('atlas').hidden
+  logistics.open(false)
+  mapMode()
 }
 el('all').onclick = () => {
   selected = ours()
@@ -327,7 +490,7 @@ el('advance').onclick = () => issue(null, '自主迎敌')
 el('raid').onclick = () =>
   issue({ type: 'move', ...flag(1 - side), raid: true }, '直取敌营 · 独占战旗 8 秒')
 el('rally').onclick = () => {
-  if (blowHorn(g)) {
+  if (!g.skirmish && blowHorn(g)) {
     say('号令已下 · 破瓶举火')
     changed = true
     return
@@ -348,6 +511,7 @@ el('speed').onclick = () => {
 }
 el('pause').onclick = () => {
   paused = !paused
+  if (paused) checkpoint(g)
   changed = true
   update()
 }
@@ -374,18 +538,31 @@ el('home').onclick = () => {
 canvas.onwheel = (e) => {
   if (mode === 'play') magnify(e.deltaY < 0 ? 1.14 : 0.88)
 }
+canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
-  if (mode !== 'play') return
+  if (mode !== 'play' || !e.isPrimary) return
   canvas.setPointerCapture(e.pointerId)
-  down = { x: e.clientX, y: e.clientY, cx, cz, moved: false }
+  const selectBox = boxing || (e.button === 0 && e.pointerType === 'mouse' && !e.altKey)
+  down = { x: e.clientX, y: e.clientY, cx, cz, moved: false, selectBox }
 }
 canvas.onpointermove = (e) => {
-  if (!down || camera || mode !== 'play') return
+  if (!down || camera || mode !== 'play' || !e.isPrimary) return
   const dx = e.clientX - down.x,
     dz = e.clientY - down.y
   if (Math.hypot(dx, dz) < 6 && !down.moved) return
   down.moved = true
   changed = true
+  if (down.selectBox) {
+    const rect = el('box')
+    rect.hidden = false
+    Object.assign(rect.style, {
+      left: Math.min(e.clientX, down.x) + 'px',
+      top: Math.min(e.clientY, down.y) + 'px',
+      width: Math.abs(dx) + 'px',
+      height: Math.abs(dz) + 'px',
+    })
+    return
+  }
   const k = (2 * view.span()) / innerHeight / zoom,
     portrait = innerWidth < innerHeight
   cx = clamp(down.cx - (portrait ? -dz * 1.414 : dx) * k, -36, 36)
@@ -393,17 +570,62 @@ canvas.onpointermove = (e) => {
 }
 canvas.onpointercancel = () => {
   down = null
+  el('box').hidden = true
+}
+function march(p, add, label) {
+  const high = height(chapter, p.x, p.z) - height(chapter, focus().x, focus().z)
+  const ground =
+    wet(chapter, p.x, p.z) < width(chapter, g.flood) + 1.4
+      ? '涉水减速'
+      : high > 0.8
+        ? '向高处进发'
+        : high < -0.8
+          ? '下坡行军'
+          : '行军'
+  issue(
+    { type: 'move', ...p, append: add, fight: sweep },
+    label ||
+      (add ? '追加路线 · ' : sweep ? '沿途迎敌 · ' : '') +
+        ground +
+        '　' +
+        Math.round(metres(chapter, p.x, p.z)) +
+        ' 米',
+  )
+  sweep = false
 }
 canvas.onpointerup = (e) => {
-  const click = down && !down.moved
-  down = null
-  if (!click || mode !== 'play') return
+  if (!down || mode !== 'play' || !e.isPrimary) return
+  const start = down
+  canvas.onpointercancel()
+  const x = e.clientX,
+    y = e.clientY
   if (camera) {
     mapMode()
     return
   }
-  const x = e.clientX,
-    y = e.clientY
+  if (start.moved) {
+    if (!start.selectBox) return
+    boxing = false
+    const ids = ours()
+      .filter((u) => {
+        const [a, b] = view.screen(u.x, u.z, 1)
+        return (a - x) * (a - start.x) <= 0 && (b - y) * (b - start.y) <= 0 && (!g.duel || u.hero)
+      })
+      .map((u) => u.id)
+    if (ids.length) selected = e.shiftKey ? [...new Set(selected.concat(ids))] : ids
+    say(ids.length ? '已选 ' + selected.length + ' 队' : '框内没有我军')
+    return
+  }
+  const p = view.point(x, y)
+  if (logistics.placing) {
+    if (p) logistics.build(p)
+    return
+  }
+  if (!focus()) return
+  if (sweep && p) {
+    march(p, e.shiftKey)
+    return
+  }
   const u = fx.pins
     .map((p) => [
       Math.abs(p.a - x) < p.w / 2 + 4 && Math.abs(p.b - y) < 13 ? 0 : Math.hypot(p.x - x, p.y - y),
@@ -411,17 +633,36 @@ canvas.onpointerup = (e) => {
     ])
     .filter(([d]) => d < 20)
     .sort((a, b) => a[0] - b[0])[0]?.[1]
-  if (u) {
-    if (g.duel && !u.hero) {
-      say('勇士对阵期间，主力待命')
-      return
-    }
-    if (u.s === side) select(u.id, e.shiftKey)
-    else issue({ type: 'attack', id: u.id }, '集火 · ' + u.name)
-  } else {
-    const p = view.point(x, y)
-    if (p) issue({ type: 'move', ...p }, '向指定位置行军')
+  if (g.duel && u && !u.hero) {
+    say('勇士对阵期间，主力待命')
+    return
   }
+  if (u && e.button !== 2 && u.s === side) {
+    select(u.id, e.shiftKey)
+    return
+  }
+  if (u && u.s !== side) {
+    issue({ type: 'attack', id: u.id }, '集火 · ' + u.name)
+    return
+  }
+  if (g.duel) {
+    if (p) march(p, e.shiftKey)
+    return
+  }
+  const target = g.sites.find((site) => {
+    const [a, b] = view.screen(site.x, site.z, 2)
+    return (
+      site.hp && (Math.hypot(a - x, b - y) < 19 || (p && Math.hypot(p.x - site.x, p.z - site.z) < 2.7))
+    )
+  })
+  if (target) {
+    if (isResource(target)) {
+      march({ x: target.x, z: target.z }, e.shiftKey, '进驻' + structures[target.kind] + ' · 独占 4 秒')
+    } else if (target.s === side) logistics.open(true)
+    else issue({ type: 'siege', id: target.id }, '攻打' + structures[target.kind])
+    return
+  }
+  if (p) march(p, e.shiftKey)
 }
 onkeydown = (e) => {
   if (mode !== 'play' || $('dialog').open) return
@@ -430,16 +671,44 @@ onkeydown = (e) => {
     el('pause').click()
   }
   if (e.code === 'KeyA') el('all').click()
+  if (e.code === 'KeyB') el('base').click()
   if (e.code === 'Escape') {
+    logistics.cancel()
+    boxing = sweep = false
     mapMode()
     resetCamera()
   }
-  if (+e.key) el('units').children[+e.key - 1]?.click()
+  if (+e.key) {
+    e.preventDefault()
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      groups[e.key] = selected.slice()
+      say('编队 ' + e.key + ' · 已编入 ' + selected.length + ' 队')
+    } else if (groups[e.key]) {
+      const team = groups[e.key].filter((id) => g.units[id]?.hp)
+      if (team.length) selected = team
+      say('编队 ' + e.key + ' · 剩余 ' + team.length + ' 队')
+    } else el('units').children[+e.key - 1]?.click()
+  }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play' && !paused) el('pause').click()
 })
+window.addEventListener('pagehide', () => {
+  if (mode === 'play') checkpoint(g)
+})
 function update() {
+  if (g.time > lastSave + 8) {
+    lastSave = g.time
+    checkpoint(g)
+  }
+  renderArmy()
+  logistics.update(ours().length)
+  el('boxmode').classList.toggle('on', boxing)
+  el('mini').classList.toggle('on', !el('atlas').hidden)
+  el('shape').textContent = shapes[g.formation]
+  el('sweep').classList.toggle('on', sweep)
+  el('objective').textContent = g.mission?.status || ''
+  mini(g, selected, cx, cz, zoom, view.span())
   const e = g.events.at(-1)
   if (seen !== g.events.length) {
     seen = g.events.length
@@ -450,7 +719,9 @@ function update() {
       selected = ours().map((u) => u.id)
     }
     if (e.id === 2 && chapter === 2) play('clash')
-    if (!chapter && e.id === 1) play('thunder')
+    if ((!chapter && e.id === 1) || (chapter === 5 && e.id === 2) || (chapter === 7 && e.id === 1))
+      play('thunder')
+    if (chapter === 6 && e.id === 2) play('fire')
   }
   if (camera === 'duel' && !g.duel && g.time - e.time > 0.95) camera = null
   selected = selected.filter((id) => g.units[id].hp)
@@ -463,14 +734,20 @@ function update() {
     shots = g.time + 0.46
     play('clash')
   }
-  const weather = chapter === 0 && g.signal ? (g.flood ? '暴雨' : '雨歇') : c.weather
+  const weather = g.skirmish
+    ? '自由遭遇战'
+    : chapter === 0 && g.signal
+      ? g.flood
+        ? '暴雨'
+        : '雨歇'
+      : c.weather
   el('clock').textContent = duration(g.time) + '　' + weather
   el('pause').textContent = paused ? '继续' : '暂停'
   el('cam').textContent = camera ? '俯视' : '随军'
   const active = g.fervor[side] - g.time,
     wait = g.ability[side] - g.time
   const evade = g.duel && side === 1
-  const horn = chapter === 1 && !side && !g.signal
+  const horn = !g.skirmish && chapter === 1 && !side && !g.signal
   el('rally').disabled = horn
     ? g.time < 2
     : g.duel
@@ -501,7 +778,11 @@ function update() {
     const strength = army.reduce((a, u) => a + u.hp, 0) / army.reduce((a, u) => a + u.max, 0)
     const team = el('balance').children[s]
     const caption =
-      (s ? c.army : '以色列') + (s === side ? ' · 我方' : '') + ' ' + Math.ceil(strength * 100) + '%'
+      (s ? c.army : c.blue || '以色列') +
+      (s === side ? ' · 我方' : '') +
+      ' ' +
+      Math.ceil(strength * 100) +
+      '%'
     if (team.firstChild.textContent !== caption) team.firstChild.textContent = caption
     team.lastChild.style.width = strength * 100 + '%'
   }
@@ -520,7 +801,17 @@ function update() {
         g.units[0].stones +
         ' 石　' +
         (side ? '石子飞来时点「闪避」' : camera ? '点战场返回俯视' : '点地面走位，进入射程自动投石')
-      : '点选部队 · 点地移动 · 点敌集火'
+      : logistics.placing
+        ? '点地选址 · 点营务取消'
+        : sweep
+          ? '点地推进 · 沿途接战'
+          : g.time < 14
+            ? '派兵占田庄林场 · 点营务建造征兵'
+            : selected.length +
+              ' 队 · ' +
+              Math.round(metres(chapter, focus()?.x || 0, focus()?.z || 0)) +
+              ' 米 · ' +
+              (focus()?.bonus > 1 ? '高地射程 +' + focus().bonus.toFixed(1) : '点地行军 · 点敌集火')
   const capture = g.capture.findIndex((n) => n > 0)
   el('msg').textContent = paused
     ? now() < until
@@ -548,9 +839,11 @@ function update() {
       '</span>' +
       '</div>'
     : ''
+  el('notice').hidden = innerWidth < 900 && !el('quarter').hidden
   if (el('notice').innerHTML !== banner) el('notice').innerHTML = banner
 }
 function resize() {
+  if (innerWidth < 900 || innerHeight < 600) el('atlas').hidden = true
   view.resize()
   fx.resize()
   changed = true
@@ -597,6 +890,7 @@ function frame() {
       }
     }
     if (g.winner !== null) {
+      finishBattle(g)
       film(true)
     } else update()
   }
@@ -607,6 +901,7 @@ function frame() {
       ? {
           top: Math.max(
             el('notice').getBoundingClientRect().bottom,
+            el('resource').getBoundingClientRect().bottom,
             el('balance').getBoundingClientRect().bottom,
             $('header').getBoundingClientRect().bottom,
           ),

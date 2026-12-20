@@ -1,13 +1,21 @@
 import * as T from 'three'
 import { batch, randomSequence, flame } from './geometry.js'
 import { height, river, wet, width, clamp } from './terrain.js'
+import { atmosphere } from './atmosphere.js'
+import { settlements } from './sites.js'
+import { chapters } from './chapters.js'
 import { battalions } from './models.js'
 
-const palettes = [
-  ['#bda75c', '#a08446', '#778047', '#74543b', '#79743b', '#605346', '#ebd198'],
-  ['#535655', '#51474c', '#474b52', '#5c4850', '#36414c', '#343a48', '#776963'],
-  ['#d4a463', '#a97442', '#b0854f', '#8b5839', '#957143', '#89624d', '#efd19b'],
-]
+const palettes = {
+  hills: ['#bda75c', '#a08446', '#778047', '#74543b', '#79743b', '#605346', '#ebd198'],
+  night: ['#535655', '#51474c', '#474b52', '#5c4850', '#36414c', '#343a48', '#776963'],
+  desert: ['#d4a463', '#a97442', '#b0854f', '#8b5839', '#957143', '#89624d', '#efd19b'],
+  plain: ['#cda753', '#aa904d', '#748342', '#856748', '#938335', '#81644c', '#eace95'],
+  city: ['#cfb18d', '#b08867', '#b58349', '#916950', '#7d773b', '#735341', '#f3d29c'],
+  forest: ['#a1ab62', '#6a8045', '#526443', '#735739', '#607238', '#6f695c', '#dcc085'],
+  coast: ['#ccd08c', '#cba162', '#a8a349', '#a57646', '#7b9249', '#736359', '#efd5a6'],
+}
+const climate = (i) => chapters[i]?.biome ?? ['hills', 'night', 'desert'][i] ?? 'plain'
 function landscape(scene, i, software) {
   const H = (x, z) => height(i, x, z),
     seed = randomSequence(727 + i * 441),
@@ -16,7 +24,10 @@ function landscape(scene, i, software) {
   const land = new T.PlaneGeometry(192, 144, 192, 144).rotateX(-Math.PI / 2),
     vertex = land.attributes.position,
     colors = []
-  const palette = palettes[i].map((c) => new T.Color(c))
+  const biome = climate(i),
+    arid = biome === 'desert',
+    forest = biome === 'forest'
+  const palette = (palettes[biome] ?? palettes.plain).map((c) => new T.Color(c))
   for (let k = 0; k < vertex.count; k++) {
     const x = vertex.getX(k),
       z = vertex.getZ(k),
@@ -32,18 +43,52 @@ function landscape(scene, i, software) {
       ].clone()
     const trail = Math.abs(z - 1.5 * Math.sin(x * 0.24))
     if (trail < 1.45) color.lerp(palette[6], 0.58)
-    if (i === 1) {
+    if (biome === 'night') {
       const camp = Math.hypot(x - 10, z * 0.65)
       color.lerp(new T.Color('#bb6430'), Math.max(0, 1 - camp / 16) * 0.45)
     }
     color.multiplyScalar(
       (0.86 + 0.24 * seed()) * (0.81 + 0.19 * clamp(h - H(x - 0.8, z + 1) + 0.78, 0, 1)),
     )
+    // Baked occlusion in valleys and a sunlit lip on the up-slope.
+    const ridge = h - (H(x - 2, z - 1) + H(x + 2, z + 1)) * 0.5
+    color.multiplyScalar(clamp(0.96 + ridge * 0.36, 0.62, 1.19))
     colors.push(color.r, color.g, color.b)
   }
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   land.computeVertexNormals()
-  const lm = new T.MeshLambertMaterial({ vertexColors: true })
+  // Seeded loam, pebbles and brush clumps. Mipmaps avoid shimmer when zoomed out.
+  const grain = document.createElement('canvas'),
+    size = 512
+  grain.width = grain.height = size
+  const ctx = grain.getContext('2d'),
+    rand = randomSequence(619 + i)
+  ctx.fillStyle = '#d4d4d4'
+  ctx.fillRect(0, 0, size, size)
+  for (let j = 0; j < 4900; j++) {
+    const x = rand() * 512,
+      y = rand() * 512,
+      b = rand() * rand() * 5
+    ctx.fillStyle = j % 4 ? '#52391f4c' : '#fffcce80'
+    ctx.fillRect(x, y, b + 1, b * 0.38 + 1)
+    if (j % 7 === 0) {
+      ctx.fillStyle = '#fffbedac'
+      ctx.fillRect(x, y, b * 0.77 + 1, 1.4)
+    }
+    if (!arid && j % 29 === 0) {
+      ctx.strokeStyle = '#6d713480'
+      ctx.beginPath()
+      for (let k = 0; k < 4; k++) {
+        ctx.moveTo(x + k * 1.5, y)
+        ctx.lineTo(x + (k - 1) * 4, y - rand() * 10)
+      }
+      ctx.stroke()
+    }
+  }
+  const map = new T.CanvasTexture(grain)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(12, 9)
+  const lm = new T.MeshLambertMaterial({ vertexColors: true, map })
   lm.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec2 soil;\n' +
@@ -54,10 +99,11 @@ function landscape(scene, i, software) {
         '#include <color_fragment>',
         `
     #include <color_fragment>
-    vec2 cell=floor(soil*7.);
+    vec2 cell=floor(soil*21.+sin(soil.yx*17.)*1.3);
     float noise=fract(sin(dot(cell,vec2(41.17,153.27)))*2739.22);
     float stripe=sin(soil.x*4.1+soil.y*2.+sin(soil.y*.7));
-    diffuseColor.rgb*=.94+.12*noise+.046*stripe;
+    float track=abs(abs(soil.y-1.5*sin(soil.x*.24))-.6);
+    diffuseColor.rgb*=1.09+.18*noise+.07*stripe-.17*(1.-smoothstep(.06,.19,track));
   `,
       )
   }
@@ -65,13 +111,45 @@ function landscape(scene, i, software) {
   ground.receiveShadow = true
   scene.add(ground)
   const tree = (x, z, y, b) => {
-    const pine = seed() < 0.35
+    if (arid || biome === 'city' || biome === 'coast') {
+      put('pole', x, y + 1.12 * b, z, 0.2 * b, 2.47 * b, 0.2 * b, 0x764b2a, 0, -0.082)
+      for (let j = 0; j < 7; j++) {
+        const a = j * 0.897
+        put(
+          'rock',
+          x + (0.19 + Math.cos(a) * 0.49) * b,
+          y + b * (2.27 + 0.15 * Math.sin(j * 17)),
+          z - Math.sin(a) * b * 0.49,
+          b * 1.52,
+          b * 0.21,
+          b * 0.51,
+          j % 2 ? 0x677334 : 0x778542,
+          a,
+          0.3 * Math.cos(j * 4),
+        )
+      }
+      return
+    }
+    const pine = seed() < 0.25
     put('pole', x, y + b * 0.42, z, 0.14 * b, b, 0.14 * b, 0x42291c)
     if (pine) {
       put('tip', x, y + b * 1.25, z, b * 0.82, b * 2.68, b * 0.82, 0x2d4937)
       put('tip', x, y + b * 1.77, z, b * 0.6, b * 1.93, b * 0.6, 0x445535)
-    } else
-      for (let n = 0; n < 4; n++)
+    } else {
+      for (const dir of [-1, 1])
+        put(
+          'pole',
+          x + dir * b * 0.18,
+          y + b * 0.68,
+          z,
+          b * 0.087,
+          0.72 * b,
+          0.087 * b,
+          0x553220,
+          0,
+          -dir * 0.72,
+        )
+      for (let n = 0; n < 5; n++)
         put(
           'rock',
           x + Math.cos(n * 1.84) * b * 0.38,
@@ -80,10 +158,11 @@ function landscape(scene, i, software) {
           b * 1.36,
           b * 0.92,
           b * 1.16,
-          [0x43502a, 0x67703a, 0x374925, 0x7c7d44][n],
+          [0x43502a, 0x67703a, 0x374925, 0x7c7d44, 0x586631][n],
         )
+    }
   }
-  const n = software ? 2750 : 7100
+  const n = software ? 1320 : 5500
   for (let k = 0; k < n; k++) {
     const x = (seed() - 0.5) * 135,
       z = (seed() - 0.5) * 104,
@@ -93,8 +172,11 @@ function landscape(scene, i, software) {
       away = Math.abs(z - 1.5 * Math.sin(x * 0.24)) > 1.5
     if (!away || d < width(i) + 0.18) continue
     const chance = seed()
-    if (chance < (edge ? 0.164 : 0.012) && Math.abs(x) > 4) {
-      tree(x, z, h, 0.83 + seed() * 1.47)
+    if (
+      chance < (edge ? (arid ? 0.025 : forest ? 0.32 : 0.138) : arid ? 0.001 : forest ? 0.057 : 0.011) &&
+      Math.abs(x) > 4
+    ) {
+      tree(x, z, h, (0.84 + seed() * 1.46) * (edge ? 1 : 0.68))
     } else if (chance < 0.44) {
       const b = (edge ? 2.3 : 0.46) * (0.26 + seed())
       put('rock', x, h, z, b * 1.4, b * 0.77, b, seed() < 0.48 ? 0x9a7858 : 0x7c624e, seed() * 3)
@@ -130,10 +212,17 @@ function landscape(scene, i, software) {
     for (let j = -3; j <= 3; j++) {
       const x = dir * (36 + seed() * 4),
         z = j * 5.5
-      if (i === 0 && !side) {
+      if ((i === 0 && !side) || biome === 'city') {
         const h = H(x, z)
         put('box', x, h + 0.69, z, 3.4, 2.45, 3, 0xb69368)
         put('box', x, h + 2, z, 3.74, 0.36, 3.4, 0xe9c184)
+        for (const a of [-1, 1]) {
+          put('box', x + a * 1.62, h + 2.32, z, 0.21, 0.41, 3.22, 0xdcb784)
+          put('box', x + a * 0.97, h + 1.43, z + 1.52, 0.37, 0.47, 0.15, 0x543725)
+          put('box', x + a * 1.7, h + 1.37, z, 0.17, 0.47, 0.35, 0x543725)
+        }
+        put('box', x + 0.81, h + 2.79, z - 0.54, 1.62, 1.42, 1.84, 0xbb9a71)
+        put('box', x + 0.81, h + 3.49, z - 0.54, 1.84, 0.18, 2.03, 0xe8c594)
         put('box', x, h + 0.61, z + 1.51, 0.82, 1.37, 0.11, 0x39261d)
       } else tent(x, z, 0.68 + seed() * 0.52, side)
       if (j % 2 === 0) fires.push([x - dir * 2.35, z])
@@ -159,6 +248,28 @@ function landscape(scene, i, software) {
           z = (k < 4 ? 18 : -20) + j * 0.53
         put('rock', x, H(x, z) + 0.14, z, 1.25, 0.83, 0.94, 0xb68d69)
       }
+  if (biome === 'city' || i === 6) {
+    for (let j = 0; j < 26; j++) {
+      const x = (j - 13) * 3.06,
+        z = -25 - 0.4 * Math.sin(j * 0.7)
+      const h = H(x, z),
+        tower = j % 5 === 0
+      const b = tower ? 6 : 3.5
+      put('box', x, h + b * 0.5 - 1, z, 3.11, b + 2, tower ? 3.35 : 2.1, 0xbf9264)
+      put('box', x, h + b, z, 3.23, 0.42, tower ? 3.55 : 2.3, 0xffd3a3)
+      for (const a of [-1, 0, 1]) put('box', x + a, h + b + 0.39, z + 0.71, 0.52, 0.73, 0.57, 0xe7b582)
+      if (tower) put('box', x, h + b - 1, z + 1.706, 0.35, 1, 0.11, 0x452e1c)
+    }
+  }
+  if (i === 9) {
+    // Mark the two faster Jordan crossings with stepping stones and reeds.
+    for (const s of [-1, 1])
+      for (let j = 0; j < 56; j++) {
+        const z = 11 * s + (seed() - 0.5) * 5.68,
+          x = river(i, z) + seed() * 4 - 2
+        put('rock', x, H(x, z) + 0.23, z, seed() * 0.67 + 0.26, 0.34, 0.56, 0xb6a180, seed() * 4)
+      }
+  }
   staticLayer.flush()
   const stream = new T.PlaneGeometry(1, 100, 6, 210).rotateX(-Math.PI / 2)
   const water = new T.Mesh(
@@ -190,13 +301,13 @@ function landscape(scene, i, software) {
   `,
       )
   }
-  water.visible = i !== 1
+  water.visible = width(i) > 0
   water.frustumCulled = false
   scene.add(water)
   const w = stream.attributes.position,
     base = w.array.slice()
   function flow(f, t) {
-    if (i === 1) return
+    if (!water.visible) return
     pulse.value = t
     for (let k = 0; k < w.count; k++) {
       const z = base[3 * k + 2],
@@ -271,6 +382,8 @@ export function field(canvas) {
     }),
   )
   scene.add(skyDome)
+  const drawSites = settlements(scene),
+    drawAtmosphere = atmosphere(scene, software)
   const drawArmy = battalions(scene, software)
   const flames = batch(scene, 400, true)
   const lights = Array.from({ length: 4 }, () => new T.PointLight(0xff8931, 0, 12, 1.35))
@@ -286,6 +399,7 @@ export function field(canvas) {
       level.traverse((o) => {
         if (o.isMesh) {
           o.geometry.dispose()
+          o.material.map?.dispose()
           o.material.dispose()
           if (o.isInstancedMesh) o.dispose()
         }
@@ -298,18 +412,22 @@ export function field(canvas) {
   }
   function draw(g, { cx, cz, zoom, time, shot, progress, focus }) {
     const i = g.chapter,
-      night = i === 1,
+      night = climate(i) === 'night',
       f = g.flood,
       aspect = innerWidth / innerHeight
     prepare(i)
     const H = (x, z) => height(i, x, z)
     env.flow(f, time)
-    sky.color.set(night ? 0x91b5ff : 0xfff5e3)
-    sky.groundColor.set(night ? 0x645690 : 0xf7be83)
+    const haze = /(雾|岚)/.test(chapters[i]?.weather ?? ''),
+      dusk = /(暮|日落|斜)/.test(chapters[i]?.weather ?? '')
+    sky.color.set(night ? 0x91b5ff : haze ? 0xa0cded : 0xc6e3ff)
+    sky.groundColor.set(night ? 0x645690 : 0xd09265)
     sky.intensity = night ? 1.25 : 1.42 - 0.32 * f
-    sun.color.set(night ? 0xabbaff : 0xffd5a0)
-    sun.intensity = night ? 1.19 : 2.28 - 1.5 * f + (f > 0.55 && time % 5.8 < 0.13 ? 2.4 : 0)
-    scene.fog.color.set(night ? 0x4b5378 : i === 0 ? 0xffd6a1 : 0xf1bc89).lerp(new T.Color(0x7c8794), f)
+    sun.color.set(night ? 0xabbaff : dusk ? 0xffb063 : 0xffe0ac)
+    sun.intensity = night ? 1.37 : 2.56 - 1.5 * f + (f > 0.55 && time % 5.8 < 0.13 ? 2.4 : 0)
+    scene.fog.color
+      .set(night ? 0x3f5074 : haze ? 0xe0daca : dusk ? 0xedb88b : 0xf5d9b2)
+      .lerp(new T.Color(0x7c8794), f)
     scene.background = scene.fog.color
     let target = { x: cx, z: cz }
     if (shot) {
@@ -351,7 +469,8 @@ export function field(canvas) {
         aim = H(tx, tz) + 0.82
         eye = H(x, z) + 6.4
       } else if (shot === 'end') {
-        const victor = g.units.filter((v) => v.s === g.winner && v.hp).sort((a, b) => b.hp - a.hp)[0]
+        const victor =
+          g.units.filter((v) => v.s === g.winner && v.hp).sort((a, b) => b.hp - a.hp)[0] || u
         tx = victor.x
         tz = victor.z
         aim = H(tx, tz) + 1.25
@@ -361,26 +480,47 @@ export function field(canvas) {
       } else {
         tx = u.x
         tz = u.z
-        const d = u.hero ? 8.4 : 13.5
-        const yaw = a * 0.32 + 1.94 + (u.s ? Math.PI : 0)
+        const d = u.hero ? 6.3 : 11.85
+        const yaw = a * 0.27 + 0.82 + (u.s ? Math.PI : 0)
         x = tx + Math.cos(yaw) * d
         z = tz + Math.sin(yaw) * d
-        eye = Math.max(H(x, z) + 5.4, H(tx, tz) + d * 0.56)
+        eye = Math.max(H(x, z) + 2.6, H(tx, tz) + d * 0.34)
         aim = H(tx, tz) + 1.3
       }
+      // Sample alternate bearings at the unit, so a ridge never forces a vertical shot.
+      if (shot === 'track') {
+        const d = Math.hypot(x - tx, z - tz),
+          yaw = Math.atan2(z - tz, x - tx)
+        const ray = (theta) => {
+          const dx = Math.cos(theta) * d,
+            dz = Math.sin(theta) * d
+          let required = aim + 1.38
+          for (let j = 1; j <= 15; j++) {
+            const t = j / 15
+            required = Math.max(required, aim + (H(tx + dx * t, tz + dz * t) - aim + 0.63) / t)
+          }
+          return required
+        }
+        // Bias toward a side view if the preferred bearing looks through a hill.
+        const turn = clamp((ray(yaw) - aim - 3) / 6, 0, 1) * 1.03
+        const m = yaw + turn
+        x = tx + Math.cos(m) * d
+        z = tz + Math.sin(m) * d
+        eye = Math.max(ray(m), H(x, z) + 2.42, aim + d * 0.198)
+      }
       // Keep intervening ridgelines clear of the view when tracking a moving regiment.
-      if (shot === 'track' || shot === 'duel' || shot === 'end') {
+      if (shot === 'duel' || shot === 'end' || shot === 'menu' || shot === 'fly') {
         for (let k = 1; k <= 14; k++) {
           const p = k / 14
           const terrain = H(tx + (x - tx) * p, tz + (z - tz) * p)
-          eye = Math.max(eye, aim + (terrain - aim + 0.32) / p + (shot === 'track' ? 2.5 : 0))
+          eye = Math.max(eye, aim + (terrain - aim + 0.32) / p)
         }
       }
       lens.position.set(x, eye, z)
       lens.lookAt(tx, aim, tz)
       target = { x, z }
       scene.fog.near = shot === 'menu' ? 13 : 16
-      scene.fog.far = night ? 79 : 103
+      scene.fog.far = night ? 79 : haze ? 69 : 110
       lens.fov = aspect < 0.9 ? 58 : 45
     } else {
       camera = ortho
@@ -402,7 +542,7 @@ export function field(canvas) {
     skyDome.material.uniforms.storm.value = f
     flames.reset()
     const fireSites = env.fires.slice()
-    if (night) fireSites.push([12, 0], [7, 5], [6, -6])
+    if (i === 1) fireSites.push([12, 0], [7, 5], [6, -6])
     for (const [x, z] of fireSites) {
       const h = H(x, z)
       flame(flames, x, h + 0.12, z, time, 1.49)
@@ -413,13 +553,15 @@ export function field(canvas) {
         l.intensity = 0
         continue
       }
-      const u = g.units[j]
+      const u = g.units[j] || g.units[0]
       const x = g.signal && j < 3 ? u.x : [7, 11, 10, 15][j],
         z = g.signal && j < 3 ? u.z : [8, -7, 1, 13][j]
       l.position.set(x, H(x, z) + 2.82, z)
       l.intensity = (g.signal ? 37 : 22) * (1 + 0.12 * Math.sin(time * 14 + j))
     }
-    drawArmy(g, time, !!shot || zoom > 1.5, target)
+    drawSites(g, time)
+    drawAtmosphere(g, time, camera)
+    drawArmy(g, time, !!shot || zoom > 1.5, target, camera)
     renderer.render(scene, camera)
   }
   const vec = new T.Vector3()
@@ -448,7 +590,7 @@ export function field(canvas) {
     return p && { x: p.x, z: p.z }
   }
   function resize() {
-    renderer.setPixelRatio(software ? Math.min(1, 1050 / innerWidth) : Math.min(1.75, devicePixelRatio))
+    renderer.setPixelRatio(software ? Math.min(1, 720 / innerWidth) : Math.min(1.75, devicePixelRatio))
     renderer.setSize(innerWidth, innerHeight)
   }
   return {

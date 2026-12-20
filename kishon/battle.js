@@ -1,3 +1,5 @@
+import { setup, strategy } from './strategy.js'
+import { initCampaign, stepCampaign } from './campaign.js'
 import { chapters } from './chapters.js'
 import { height, wet, mobility, width, clamp } from './terrain.js'
 export { clamp }
@@ -94,48 +96,60 @@ export const ranks = [
     ['guard', 'guard', 'spear', 'bow', 'axe', 'sling'],
   ],
 ]
-export function create(side = 0, rng = Math.random, chapter = 0) {
+function contingent(id, s, kind, x, z) {
+  const cfg = troop[kind]
+  return {
+    ...cfg,
+    id,
+    s,
+    kind,
+    x,
+    z,
+    max: cfg.hp,
+    angle: s ? Math.PI : 0,
+    walk: 0,
+    charge: 0,
+    stun: 0,
+    retreat: 0,
+    cool: 0,
+    order: null,
+    attackTime: -9,
+    hit: -9,
+    death: null,
+  }
+}
+function reinforce(g, s, kind, x, z) {
+  const u = contingent(g.units.length, s, kind, x, z)
+  u.order = { type: 'hold' }
+  g.units.push(u)
+  effect(g, 'rally', u)
+  return u
+}
+export function create(side = 0, rng = Math.random, chapter = 0, options = null) {
+  const skirmish = options?.skirmish
   const units = []
-  for (const [s, kinds] of ranks[chapter].entries())
+  for (const [s, kinds] of (skirmish || chapters[chapter].ranks || ranks[chapter]).entries())
     for (const [i, kind] of kinds.entries()) {
-      const cfg = troop[kind],
-        dir = s ? -1 : 1
+      const dir = s ? -1 : 1
       let x = -dir * (i < 3 ? 18 : 27),
         z = [-13, 0, 13, -7, 5, 16][i]
-      if (chapter === 1) {
+      if (!skirmish && chapter === 1) {
         x = s ? 8 + (i % 2) * 7 : -20 + Math.abs(i - 1) * 8
         z = s ? (i - 2) * 6 : (i - 1) * 17
       }
-      if (chapter === 2) {
+      if (!skirmish && chapter === 2) {
         x = -dir * [14, 22, 19, 27, 26, 24][i]
         z = [0, -8, 6, -16, 15, 0][i]
       }
-      const u = {
-        ...cfg,
-        id: units.length,
-        s,
-        kind,
-        x,
-        z,
-        max: cfg.hp,
-        angle: s ? Math.PI : 0,
-        walk: 0,
-        charge: 0,
-        stun: 0,
-        retreat: 0,
-        cool: i * 0.08,
-        order: null,
-        attackTime: -9,
-        hit: -9,
-        death: null,
-      }
-      if (chapter === 1) {
+      const u = contingent(units.length, s, kind, x, z)
+      u.cool = i * 0.08
+      if (!skirmish && chapter === 1) {
         if (!s) {
           u.name = ['左翼', '基甸', '右翼'][i]
           u.order = { type: 'move', x: i === 1 ? 1 : 8, z: (i - 1) * 16 }
         } else u.order = { type: 'hold' }
       }
-      if (chapter === 2 && !i) {
+      if (!skirmish && chapter === 2 && !i) {
         Object.assign(
           u,
           s
@@ -159,13 +173,27 @@ export function create(side = 0, rng = Math.random, chapter = 0) {
     winner: null,
     arrows: [],
     capture: [0, 0],
-    duel: chapter === 2,
+    skirmish,
+    duel: !skirmish && chapter === 2,
     events: [],
     effects: [],
     fervor: [0, 0],
     ability: [0, 0],
   }
-  event(g, 0)
+  if (options) setup(g, options)
+  if (skirmish) {
+    g.events.push({
+      id: 0,
+      title: '自由遭遇战',
+      desc: '攻占田庄和林场，开设兵营并扩军。',
+      quote: '',
+      ref: '',
+      time: 0,
+    })
+  } else {
+    if (chapter >= 3) initCampaign(g)
+    event(g, 0)
+  }
   return g
 }
 function event(g, id, detail) {
@@ -173,7 +201,14 @@ function event(g, id, detail) {
   g.events.push({ id, title, desc: detail || desc, quote, ref, time: g.time })
 }
 function effect(g, kind, u) {
-  g.effects.push({ kind, x: u.x, z: u.z, time: g.time, angle: u.angle, id: u.id })
+  g.effects.push({
+    kind,
+    x: u.x,
+    z: u.z,
+    time: g.time,
+    angle: u.angle || 0,
+    id: u.structure ? -1 : u.id,
+  })
 }
 function hurt(g, v, power, kind) {
   if (v.hp <= 0) return
@@ -189,24 +224,43 @@ function hurt(g, v, power, kind) {
   }
 }
 export function command(g, ids, order) {
-  const army = g.units.filter((u) => u.s === g.side && u.hp > 0 && ids.includes(u.id))
+  if (g.winner !== null) return
+  const army = g.units.filter(
+    (u) => u.s === g.side && u.hp > 0 && ids.includes(u.id) && (!g.duel || u.hero),
+  )
+  // Put ranged units behind the first rank. Flank columns and wedges turn toward their destination.
+  if (order?.type === 'move') army.sort((a, b) => (a.shot ? 1 : 0) - (b.shot ? 1 : 0))
+  const n = army.length
+  const center = army.reduce((p, u) => ({ x: p.x + u.x / n, z: p.z + u.z / n }), { x: 0, z: 0 })
   army.forEach((u, i) => {
+    const append = order?.append && u.order?.type === 'move'
+    if (!append) u.route = []
     if (order?.type !== 'move') {
       u.order = order
       return
     }
-    const row = Math.floor(i / 3),
-      len = Math.min(3, army.length - 3 * row)
     if (order.raid) {
       const a = (i * Math.PI * 2) / army.length
       u.order = { type: 'move', x: order.x + 4 * Math.cos(a), z: order.z + 4 * Math.sin(a), raid: true }
       return
     }
-    u.order = {
+    const columns =
+      g.formation === 'column' ? 2 : g.formation === 'wedge' ? 1 : Math.min(5, Math.ceil(n / 2) + 1)
+    const row = Math.floor(i / columns),
+      len = Math.min(columns, n - row * columns)
+    const wedge = g.formation === 'wedge'
+    const back = wedge ? Math.ceil(i / 2) * 4.4 : row * 5.6
+    const wing = wedge ? Math.ceil(i / 2) * (i % 2 ? -3.8 : 3.8) : ((i % columns) - (len - 1) / 2) * 5.8
+    const angle = Math.atan2(order.z - center.z, order.x - center.x)
+    const next = {
       type: 'move',
-      x: clamp(order.x + (u.s ? 1 : -1) * 6 * row, -36, 36),
-      z: clamp(order.z + ((i % 3) - (len - 1) / 2) * 6.5, -19, 19),
+      x: clamp(order.x - back * Math.cos(angle) - wing * Math.sin(angle), -36, 36),
+      z: clamp(order.z - back * Math.sin(angle) + wing * Math.cos(angle), -20, 20),
+      fight: !!order.fight,
     }
+    if (append) {
+      if (u.route.length < 12) u.route.push(next)
+    } else u.order = next
   })
 }
 export function rally(g, s = g.side) {
@@ -237,7 +291,11 @@ export function dodge(g) {
   u.sprint = g.time + 1.5
   return true
 }
-function story(g, living) {
+function story(g, living, dt) {
+  if (g.chapter >= 3) {
+    stepCampaign(g, dt, { event, effect, hurt })
+    return
+  }
   const t = g.time - g.storm
   g.flood = clamp(Math.min(t / 5, (34 - t) / 8), 0, 1)
   if (!g.chapter) {
@@ -322,10 +380,19 @@ function strike(g, u, v, d) {
       : v.kind === 'guard'
         ? { bow: 0.45, axe: 1.56, sling: 1.32 }[u.kind] || 1
         : 1
+  // A flank is exposed only if its defender is facing away from the attacker.
+  const back = (v.x - u.x) * Math.cos(v.angle || 0) - (v.z - u.z) * Math.sin(v.angle || 0) > d * 0.52
+  const flank = g.stores && !v.structure && !u.hero && !shot && back
+  const highGround =
+    g.stores && !u.hero
+      ? clamp((height(g.chapter, u.x, u.z) - height(g.chapter, v.x, v.z)) * 0.09, -0.24, 0.32)
+      : 0
   const charge = u.kind === 'cart' && u.charge > 6
   const power =
     (u.hero && !u.s && !shot ? 5 : u.power) *
     counter *
+    (1 + highGround) *
+    (flank ? 1.38 : 1) *
     (u.shot && !shot && !u.hero && u.kind !== 'javelin' ? 0.48 : 1) *
     (u.kind === 'cart' && wet(g.chapter, u.x, u.z) < 5 ? 1 - 0.69 * g.flood : 1) *
     (0.55 + (0.45 * u.hp) / u.max) *
@@ -360,7 +427,9 @@ export function tick(g, dt) {
   g.time += dt
   const living = g.units.filter((u) => u.hp > 0)
   g.effects = g.effects.filter((e) => g.time - e.time < 1.4)
-  story(g, living)
+  if (!g.skirmish) story(g, living, dt)
+  if (g.winner !== null) return
+  if (g.stores) strategy(g, dt, living, reinforce, rally)
   for (const u of living) {
     u.moving = false
     if (!u.hp || (g.duel && !u.hero)) continue
@@ -377,25 +446,35 @@ export function tick(g, dt) {
       enemies.some((v) => distance(v, flag(u.s)) < 11)
     const order = threatened ? null : u.order
     const locked = order?.type === 'attack' && enemies.find((v) => v.id === order.id)
+    const siege = order?.type === 'siege' && g.sites?.[order.id]
+    const structure = siege?.hp && siege.structure && siege.s !== u.s ? siege : null
     const priority = threatened ? flag(u.s) : u
     const target =
-      locked || enemies.reduce((a, b) => (distance(priority, a) < distance(priority, b) ? a : b))
-    const d = distance(u, target),
-      move = order?.type === 'move'
+      structure ||
+      locked ||
+      enemies.reduce((a, b) => (distance(priority, a) < distance(priority, b) ? a : b))
+    const d = distance(u, target)
     const ground = height(g.chapter, u.x, u.z)
-    const range =
-      u.range +
-      (u.shot && !u.hero ? clamp((ground - height(g.chapter, target.x, target.z)) * 0.87, -2.2, 4) : 0)
+    u.bonus =
+      u.shot && !u.hero
+        ? clamp(
+            (ground - height(g.chapter, target.x, target.z)) * (g.stores ? 1.2 : 0.87),
+            -2.2,
+            g.stores ? 5 : 4,
+          )
+        : 0
+    const range = u.range + u.bonus
+    const move = order?.type === 'move' && (!order.fight || d > range)
     const closing = g.duel && g.time < 3
-    const ambush = g.chapter === 1 && !g.signal && u.s && order?.type === 'hold'
+    const ambush = !g.skirmish && g.chapter === 1 && !g.signal && u.s && order?.type === 'hold'
     if (!u.retreat && !move && d <= range && !closing && (!ambush || d < 6)) {
       u.angle = Math.atan2(u.z - target.z, target.x - u.x)
       if (u.cool <= 0) strike(g, u, target, d)
     } else if (u.retreat || move || order?.type !== 'hold') {
       const goal = u.retreat ? flag(u.s) : move ? order : target
       const dist = distance(u, goal)
-      if (dist < 0.38) {
-        u.order = order?.raid ? { type: 'hold' } : null
+      if (dist < (g.stores ? 1.35 : 0.38)) {
+        u.order = u.route?.shift() || (order?.raid || (move && g.stores) ? { type: 'hold' } : null)
         continue
       }
       const dx = (goal.x - u.x) / dist,
@@ -405,7 +484,7 @@ export function tick(g, dt) {
         (u.sprint > g.time ? 1.95 : 1) *
         mobility(g.chapter, u.x, u.z, dx, dz, u.kind, g.flood) *
         (closing ? 0.37 : 1) *
-        (!g.chapter && !u.s && g.time < 7 ? 1.14 : 1) *
+        (!g.skirmish && !g.chapter && !u.s && g.time < 7 ? 1.14 : 1) *
         (g.time < g.fervor[u.s] ? 1.25 : 1)
       const step = Math.min(speed * dt, dist)
       u.angle = Math.atan2(-dz, dx)

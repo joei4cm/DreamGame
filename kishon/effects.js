@@ -1,3 +1,4 @@
+import { chapters } from './chapters.js'
 import { flag } from './battle.js'
 import { river, width, height } from './terrain.js'
 export const color = ['#71e0ff', '#ff987c']
@@ -66,11 +67,51 @@ export function overlay(canvas, view) {
         line(u, v, u + 1, v - 2, '#ffb338ae', 1.5)
       }
     }
-    if (g.chapter === 1) {
-      for (const [x, z] of [...view.fires, [12, 0], [7, 5], [6, -6]]) fire(x, z, 0.8, k * 2.8)
+    // Anchor objectives to the sampled relief. Screen ellipses would cut across steep ridges.
+    for (const zone of g.mission?.zones ?? []) {
+      const { x, z, r } = zone,
+        accent = color[zone.owner] ?? '#ffdb73'
+      const [a, b] = project(x, z, 0.18),
+        [u, v] = project(x, z, 5)
+      if (!tactical || a === -999 || u === -999) continue
+      c.beginPath()
+      for (let i = 0; i <= 56; i++) {
+        const angle = (i * Math.PI) / 28
+        const point = project(x + Math.cos(angle) * r, z + Math.sin(angle) * r, 0.2)
+        if (i) c.lineTo(...point)
+        else c.moveTo(...point)
+      }
+      c.fillStyle = accent + '13'
+      c.fill()
+      c.strokeStyle = accent + 'aa'
+      c.lineWidth = 1.6
+      c.stroke()
+      c.setLineDash([8, 16])
+      c.lineDashOffset = reduced.matches ? 0 : -t * 12
+      c.strokeStyle = accent
+      c.stroke()
+      c.setLineDash([])
+      c.lineDashOffset = 0
+      const fade = c.createLinearGradient(a, b, u, v)
+      fade.addColorStop(0, accent + '77')
+      fade.addColorStop(1, accent + '00')
+      c.fillStyle = fade
+      c.fillRect(a - k * 0.81, v, k * 1.62, b - v)
+      glow(a, b, k * 1.9, accent + 'a2')
+      line(a, b, u, v, accent + '9a', 1.6)
+      c.save()
+      c.translate(u, v + (reduced.matches ? 0 : Math.sin(t * 2) * 2))
+      c.rotate(0.785)
+      c.strokeStyle = accent
+      c.strokeRect(-4, -4, 8, 8)
+      c.restore()
+    }
+    const night = g.chapter === 1 || chapters[g.chapter]?.biome === 'night'
+    if (night) {
+      for (const [x, z] of view.fires) fire(x, z, 0.8, k * 2.8)
       if (g.signal)
         for (const u of g.units)
-          if (!u.s && u.hp)
+          if (u.kind === 'torch' && u.hp)
             for (let a = -1; a <= 1; a++) fire(u.x + a * 1.2, u.z + Math.sin(a * 7), 2.4, 1.85 * k)
     }
     for (const u of g.units)
@@ -84,20 +125,36 @@ export function overlay(canvas, view) {
             u.z - d * Math.sin(u.angle) + m * Math.cos(u.angle),
             0.39 + p,
           )
-          glow(x, y, k * (1.8 + p), g.chapter === 1 ? '#b9aed718' : '#e4b58333')
+          glow(x, y, k * (1.8 + p), night ? '#b9aed718' : '#e4b58333')
         }
       }
     for (const e of g.effects) {
       const p = (g.time - e.time) / (e.kind === 'hit' ? 0.58 : 1.32)
       if (p < 0 || p >= 1) continue
       const [x, y] = project(e.x, e.z, 1.6)
-      const wet = e.kind === 'splash',
+      const wet = e.kind === 'splash' || e.kind === 'hail',
         horn = e.kind === 'rally',
         big = e.kind === 'fall' || e.kind === 'fire'
       const r = k * (big ? 5 : horn ? 4 : 2.3),
         col = wet ? '#bcefff' : horn ? '#ffcc57' : '#ff963b'
       c.globalAlpha = 1 - p
       glow(x, y, r, col + 'b5')
+      if (e.kind === 'fire') {
+        for (let j = 0; j < 4; j++)
+          fire(e.x + Math.sin(j * 4.7) * 1.43, e.z + Math.cos(j * 4.7) * 1.43, 1 + p, r * 0.68)
+      }
+      if (e.kind === 'hit' && !reduced.matches) {
+        // An incandescent edge marks the instant two formations meet.
+        c.save()
+        c.translate(x, y)
+        c.rotate(e.time * 31)
+        c.beginPath()
+        c.arc(0, 0, k * (0.94 + p), p * Math.PI, p * Math.PI + 1.63)
+        c.strokeStyle = '#fff0b2'
+        c.lineWidth = 1 + 3 * (1 - p)
+        c.stroke()
+        c.restore()
+      }
       if (horn || big) {
         circle(x, y, r * p)
         c.strokeStyle = col
@@ -117,7 +174,7 @@ export function overlay(canvas, view) {
       c.globalAlpha = g.flood
       for (let i = 0; i < 135; i++) {
         const z = ((t * 6 + i * 1.13) % 50) - 25,
-          x = river(0, z) + width(0, g.flood) * Math.sin(i * 19)
+          x = river(g.chapter, z) + width(g.chapter, g.flood) * Math.sin(i * 19)
         const [a, b] = project(x, z, 0.27)
         line(a, b, a + 3, b + 4, '#b1f4ffaa', 1.4)
       }
@@ -126,7 +183,7 @@ export function overlay(canvas, view) {
           y = (i * 35.3 + t * 720) % H
         line(x, y, x - 4, y + 18, '#c3deff65')
       }
-      if (t % 5.8 < 0.15) {
+      if (!reduced.matches && t % 5.8 < 0.15) {
         c.fillStyle = '#d8e8ff5c'
         c.fillRect(0, 0, W, H)
       }
@@ -135,6 +192,7 @@ export function overlay(canvas, view) {
     for (const a of g.arrows) {
       const p = (g.time - a.time) / a.duration,
         v = a.aim || a.v
+      if (!v) continue
       let prev
       for (let n = 0; n <= 6; n++) {
         const q = Math.max(0, p - n * 0.023),
@@ -172,6 +230,30 @@ export function overlay(canvas, view) {
       c.fillRect(x - w / 2, y + 8, w * hp, 2.5)
       return w
     }
+    const obstacles = []
+    for (const site of g.sites ?? []) {
+      if (site.hp <= 0) continue
+      const { x, z, kind, s, progress, hp, max, captor } = site
+      const tower = kind === 'tower',
+        built = tower || kind === 'barracks'
+      const [a, b] = project(x, z, 0.8)
+      const dy = b + 1.86 * k + 10
+      if (a < -18 || a > W + 18 || dy < (bounds?.top ?? 0) + 7 || dy > (bounds?.bottom ?? H) - 7)
+        continue
+      const label = { farm: '田庄', timber: '林场', barracks: '兵营', tower: '箭塔' }[kind]
+      const hue = color[s] ?? '#ffe695'
+      const width = compact ? 32 : 40
+      const bar = built ? (progress < 1 ? progress : hp / max) : color[captor] ? progress : 0
+      c.fillStyle = '#19140de6'
+      c.fillRect(a - width / 2, dy - 8, width, 17)
+      c.fillStyle = hue
+      c.fillText(label, a, dy)
+      if (bar) {
+        c.fillStyle = color[captor] ?? hue
+        c.fillRect(a - width / 2, dy + 8, width * bar, 2.4)
+      }
+      obstacles.push({ a, b: dy, w: width })
+    }
     for (const s of [0, 1]) {
       const p = flag(s),
         [x, y] = project(p.x, p.z, 5)
@@ -197,7 +279,14 @@ export function overlay(canvas, view) {
         c.lineWidth = 1.6
         c.stroke()
         const o = u.order,
-          v = o?.type === 'attack' ? g.units[o.id] : o?.type === 'move' ? o : null
+          v =
+            o?.type === 'attack'
+              ? g.units[o.id]
+              : o?.type === 'siege'
+                ? g.sites[o.id]
+                : o?.type === 'move'
+                  ? o
+                  : null
         if (v && v.hp !== 0) {
           const [dx, dy] = project(v.x, v.z, 0.38)
           c.lineDashOffset = reduced.matches ? 0 : -t * 24
@@ -205,7 +294,7 @@ export function overlay(canvas, view) {
           line(x, y, dx, dy, '#fff8bacc', 1.6)
           c.setLineDash([])
           c.lineDashOffset = 0
-          const attack = o.type === 'attack'
+          const attack = o.type === 'attack' || o.type === 'siege'
           c.strokeStyle = attack ? '#ff8867' : '#ffdf85'
           c.lineWidth = 2
           circle(dx, dy, reduced.matches ? 8 : 8 + 2 * Math.sin(6 * t))
@@ -215,7 +304,9 @@ export function overlay(canvas, view) {
       let [a, b] = project(u.x, u.z, 4.5)
       b -= 5
       const label =
-        (u.stun > 0 ? '眩' : u.retreat > 0 ? '退' : u.order?.type === 'hold' ? '守' : '') + u.name
+        (u.stun > 0 ? '眩' : u.retreat > 0 ? '退' : u.order?.type === 'hold' ? '守' : '') +
+        u.name +
+        (u.bonus > 1 ? '↑' : '')
       // Keep touch targets out of the command bar and the chapter banner.
       if (x < -12 || y < -12 || x > W + 12 || y > H + 12) continue
       const half = (c.measureText(label).width + 12) / 2
@@ -230,7 +321,7 @@ export function overlay(canvas, view) {
         for (const dx of [0, -1, 1, -2, 2]) {
           const px = clampX(ox + dx * (half * 2 + 5)),
             py = clampY(oy + dy)
-          const conflicts = pins.some(
+          const conflicts = obstacles.some(
             (p) => Math.abs(px - p.a) < half + p.w / 2 + 3 && Math.abs(py - p.b) < 22,
           )
           const cost = (conflicts ? 1000 : 0) + Math.hypot(px - ox, py - oy) + (py > y - 8 ? 12 : 0)
@@ -244,6 +335,7 @@ export function overlay(canvas, view) {
       if (Math.hypot(a - x, b - y) > 29) line(a, b, x, y, '#fff1bb99', 1)
       const w = tag(a, b, label, color[u.s], active, u.hp / u.max)
       pins.push({ x, y, a, b, w, id: u.id })
+      obstacles.push({ a, b, w })
     }
   }
   return {
