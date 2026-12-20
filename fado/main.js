@@ -1,5 +1,20 @@
+import { cashMotion } from './coins.js'
+import { tray, statement, invoice, optionFace, budgetHelp } from './cashier.js'
 import { stage } from './stage.mjs'
-import { create, choices, act, active, bot, starCount, title, fame, price, results } from './rules.js'
+import {
+  dinner,
+  quote,
+  create,
+  choices,
+  act,
+  active,
+  bot,
+  starCount,
+  title,
+  fame,
+  price,
+  results,
+} from './rules.js'
 import { instruments, venue, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
 import { nights, festivalFor } from './festival.js'
@@ -25,6 +40,15 @@ let mode = null,
   os = [],
   focusId = 0,
   seen = 0
+const motion = cashMotion()
+let pending = null,
+  fast = false,
+  origin = null,
+  account = 0,
+  previousGame = false
+try {
+  fast = localStorage.getItem('fado.fast') === 'yes'
+} catch {}
 const key = 'fado.table.v1'
 const btn = (doit, label, cls = '') =>
   '<button data-do="' + doit + '" class="' + cls + '">' + label + '</button>'
@@ -95,6 +119,9 @@ function saved() {
   }
 }
 function home() {
+  pending = origin = null
+  previousGame = false
+  $('#cash-note').className = ''
   mode = null
   preview = null
   setNight(1)
@@ -120,12 +147,14 @@ function home() {
     btn('lesson', '教学局') +
     btn('online', '联机房间') +
     '</div></div></section>'
+  motion.refresh()
   scene?.show(null, sound)
 }
 function rules() {
   dialog(
     '经营指南',
-    `<h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
+    `<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
+ <h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
  <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后先选目的地，再选调走的员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
  <h3>街头与关店</h3>从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。
  <h3>排练与宣传</h3>排练室可拿一个音符或交出完整乐谱需要的音符。看板可宣传至少 2 级且超过在榜者的乐手，得名气分、推进名誉，并留下排名标记。也可付钱签回未满 6 级的在榜乐手。
@@ -295,11 +324,12 @@ function board(p) {
       )
       .join('') +
     '</div>' +
-    '<div class="cafe"><div class="ledger"><b>' +
+    '<div class="cafe">' +
+    tray(g, me, pending?.deal) +
+    '<div class="ledger"><b>' +
     venue[p.id] +
-    '　' +
-    p.money +
-    ' 元</b><span>' +
+    (p.id === me ? ' · 我的店' : ' · ' + p.money + ' 元') +
+    '</b><span>' +
     stat +
     '</span></div><div class="tables">' +
     tuning.tables
@@ -375,6 +405,7 @@ function program() {
   )
 }
 function table(i) {
+  if (pending) return
   const p = g.ps[focusId],
     bar = i === 3,
     people = bar ? p.bar : p.tables.find((t) => t.table === i)?.people || []
@@ -406,7 +437,10 @@ function table(i) {
       : critic
         ? '<p>评论家独占整桌。本次关店不付餐费、不鼓掌，审查使名誉前进两格。</p>'
         : row('入座人数', people.length + ' / ' + (bar ? 2 : tuning.tables[i])) +
-          row('本次关店餐费', (bar ? 0 : people.length * tuning.dinner[p.track]) + ' 元') +
+          row(
+            dinner(g, p).paid ? '已收餐费' : '关店待收餐费',
+            (bar ? 0 : people.length * dinner(g, p).rate) + ' 元',
+          ) +
           '<h3>可鼓掌的对象</h3>' +
           (guests ||
             '<p>' + (bar ? '通过挤出奖励邀请吧台客人。' : '前往街头，在同一客群中选客入座。') + '</p>') +
@@ -451,6 +485,7 @@ function showScene() {
   scene?.show(g?.ps[focusId], sound, mode, g, ready, index)
 }
 function pick(r) {
+  if (pending) return
   if (r === 'theatre') {
     mode = 'theatre'
     draw()
@@ -476,7 +511,7 @@ function pick(r) {
   else notify(title(r) + ' · ' + (g.phase === 'place' ? '当前不可派遣' : '请先完成当前行动'))
 }
 function bulletin() {
-  if (mode === 'rank' || g.over || g.phase !== 'place' || g.actor !== me) return ''
+  if (pending || mode === 'rank' || g.over || g.phase !== 'place' || g.actor !== me) return ''
   const f = nights[night()]
   return (
     '<div class="bulletin">' +
@@ -496,6 +531,7 @@ function bulletin() {
   )
 }
 function command() {
+  if (pending) return invoice(pending.deal, g.round)
   if (mode === 'rank')
     return (
       '<h2>' +
@@ -579,7 +615,7 @@ function command() {
     (undo >= 0 ? btn('play:' + undo, '重新派遣', 'undo') : '<b>你的回合</b>') +
     '</div>' +
     filters +
-    (g.lesson ? '<div class="tip">' + hint() + '</div>' : '') +
+    (budgetHelp(g) || (g.lesson ? '<div class="tip">' + hint() + '</div>' : '')) +
     (g.phase === 'applause'
       ? '<div class="tip">剩余　' + group(g.applause) + (g.wild ? '　任意 × ' + g.wild : '') + '</div>'
       : '') +
@@ -590,7 +626,7 @@ function command() {
           ? ''
           : btn(
               'play:' + i,
-              '<b>' + label + '</b><small>' + detail + '</small>',
+              optionFace(g, action, label, detail),
               (g.lesson && os[i] === best ? 'best ' : '') + 'opt ' + action[0],
             ),
       )
@@ -606,6 +642,9 @@ function draw() {
       else localStorage.setItem(key, JSON.stringify(g))
     } catch {}
   const fresh = seen !== g.seq
+  const receipt = fresh && previousGame && g.event?.receipt
+  previousGame = true
+  if (fresh) pending = null
   if (fresh) {
     filter = 'all'
     if (scene && g.event && !['rank', 'district', 'theatre'].includes(mode)) {
@@ -613,7 +652,18 @@ function draw() {
       if (['hire', 'sign', 'clap', 'close'].includes(g.event.k)) mode = null
       if (g.event.k === 'post') mode = 'bill'
     }
-    if (g.event) cue(starCount(g) > 0 && g.over ? 'star' : g.event.k)
+    if (
+      g.event &&
+      (!g.event.receipt || (!g.event.receipt.income && !g.event.receipt.spent)) &&
+      g.event.k !== 'close'
+    )
+      cue(g.over ? 'star' : g.event.k)
+    if (receipt && (receipt.income || receipt.spent)) {
+      if (['bar', 'bonusNote'].includes(g.event.k)) cue(g.event.k)
+      const chime = g.event.k === 'close' ? 'close' : 'cash'
+      setTimeout(() => cue(chime), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 425)
+      if (receipt.spent && receipt.income) setTimeout(() => cue('cash'), 990)
+    }
     seen = g.seq
     focusId = g.actor === me || g.over ? me : g.actor
   }
@@ -628,6 +678,7 @@ function draw() {
   )
     mode = overview()
   document.body.dataset.view = mode || 'live'
+  document.body.classList.toggle('paying', !!pending)
   showScene()
   main.innerHTML =
     '<nav>' +
@@ -646,7 +697,15 @@ function draw() {
       .map((p) =>
         btn(
           'focus:' + p.id,
-          '<b>' + name(p.id) + '</b><span>' + p.points + ' 分　' + p.stars.length + ' ★</span>',
+          '<b>' +
+            name(p.id) +
+            '</b><span>' +
+            p.points +
+            ' 分　' +
+            p.stars.length +
+            ' ★ <i class="mini"></i>' +
+            p.money +
+            '</span>',
           (focusId === p.id ? 'viewing ' : '') + (g.actor === p.id ? 'current' : ''),
         ),
       )
@@ -671,6 +730,26 @@ function draw() {
     btn('results', '计分') +
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
+  motion.refresh(g.event?.id === me ? receipt : null, origin)
+  if (fresh) origin = null
+  if (receipt && (g.event.id === me || !$('#cash-note').classList.contains('mine'))) {
+    const { title, spent, income, after } = receipt
+    const owner = g.event.id
+    const toast = document.querySelector('#cash-note')
+    toast.textContent =
+      venue[owner] +
+      ' · ' +
+      title +
+      '　' +
+      (spent ? '−' + spent + ' ' : '') +
+      (income ? '+' + income + ' ' : '') +
+      '余 ' +
+      after +
+      ' 元'
+    toast.className = owner === me ? 'mine' : 'other'
+    clearTimeout(toast.hide)
+    toast.hide = setTimeout(() => (toast.className = ''), owner === me ? 2450 : 1200)
+  }
   if (g.over && fresh && !scene) ranking()
   if (!net && g.actor !== me && !g.over)
     timer = setTimeout(
@@ -681,6 +760,20 @@ function draw() {
       g.phase === 'place' ? 680 : 345,
     )
 }
+function openBook(id) {
+  account = id
+  dialog(venue[id] + ' · 账簿', statement(g, id, me, fast))
+}
+function submit(action) {
+  if (net) net.move({ version: room.version, action })
+  else if (act(g, action)) draw()
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && pending && !modal.open) {
+    pending = null
+    draw()
+  }
+})
 function scoreList() {
   return results(g)
     .map(
@@ -699,6 +792,7 @@ function scoreList() {
     .join('')
 }
 function ranking() {
+  pending = null
   if (scene) {
     mode = 'rank'
     draw()
@@ -812,13 +906,45 @@ document.addEventListener('click', async (e) => {
       net.replace(i)
       modal.close()
       break
+    case 'book':
+      openBook(i)
+      break
+    case 'fast':
+      fast = !fast
+      try {
+        localStorage.setItem('fado.fast', fast ? 'yes' : 'no')
+      } catch {}
+      openBook(account)
+      break
+    case 'back':
+      pending = null
+      draw()
+      break
+    case 'settle': {
+      if (!pending || pending.seq !== g.seq || g.actor !== me || g.over) break
+      const { action } = pending
+      origin = motion.point($('.bill-coins') || button)
+      pending = null
+      submit(action)
+      break
+    }
     case 'filter':
       filter = v
       draw()
       break
     case 'play':
-      if (g.actor === me && !g.over) {
+      if (!pending && g.actor === me && !g.over) {
         const action = os[i].action
+        const deal = quote(g, action)
+        if (deal && (deal.spent || deal.income || action[0] === 'close')) {
+          if (!fast) {
+            pending = { action, deal, seq: g.seq }
+            focusId = me
+            draw()
+            return
+          }
+          origin = motion.point(button)
+        }
         if (scene && action[0] === 'place' && mode === 'street') {
           const dest = action[1]
           if (dest >= 7 || dest === 2 || dest === 3) mode = 'dining'
@@ -832,8 +958,7 @@ document.addEventListener('click', async (e) => {
           (action[1] === 5 || action[1] === 6)
         )
           mode = 'bill'
-        if (net) net.move({ version: room.version, action })
-        else if (act(g, action)) draw()
+        submit(action)
       }
       break
     case 'table':
@@ -861,10 +986,12 @@ document.addEventListener('click', async (e) => {
       draw()
       break
     case 'view':
+      pending = null
       mode = v === 'live' ? null : v
       draw()
       break
     case 'focus':
+      pending = null
       focusId = i
       if (mode === 'rank') mode = null
       draw()

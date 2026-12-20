@@ -4,7 +4,7 @@ import { terrace, auditorium } from './festival.js'
 import * as T from 'three'
 import { group, box, oval, bar, batch, brass, ivory, wood, black, pi } from './models.js'
 import { venue, areas, tuning, shades, instruments } from './balance.js'
-import { results } from './rules.js'
+import { results, dinner } from './rules.js'
 
 const colors = [0x147889, 0xa72b42, 0x31774a, 0xba6120]
 const glow = new T.MeshBasicMaterial({ color: 0xffda89 })
@@ -211,7 +211,23 @@ function dining() {
     })
     const sign = plaque(world, x, 1.69, z, 2.77, 0.61)
     world.children.at(-1).rotation.x = -0.55
-    tables.push({ patrons, sign })
+    // A stack per paying seat. The coins leave the table as soon as the
+    // restaurant collects, even while the audience is still applauding.
+    const coins =
+      i === 3
+        ? []
+        : Array.from({ length: n }, (_, j) => {
+            const pile = group(world, x + (j - (n - 1) / 2) * 0.37, 0.87, z + 0.38)
+            return Array.from({ length: 3 }, (_, level) => {
+              const coin = group(pile, 0, 0.074 * level, 0)
+              bar(coin, 0xb26614, 0, 0, 0, 0.185, 0.067)
+              bar(coin, 0xffdb54, 0, 0.038, 0, 0.183, 0.026)
+              bar(coin, 0xf5a421, 0, 0.056, 0, 0.126, 0.022)
+              box(coin, 0xffec89, 0, 0.073, 0, 0.045, 0.025, 0.167)
+              return coin
+            })
+          })
+    tables.push({ patrons, sign, coins })
   }
   batch(land)
   return {
@@ -227,13 +243,22 @@ function dining() {
           if (f.visible) f.rotation.z = 0.07 * Math.sin(2.81 * t + f.position.x)
     },
     update(g, p) {
-      tables.forEach(({ patrons, sign }, i) => {
+      const { paid, rate } = dinner(g, p)
+      tables.forEach(({ patrons, sign, coins }, i) => {
         const a =
           i === 3 ? p.bar : p.criticAt === i ? [3] : p.tables.find((s) => s.table === i)?.people || []
+        const amount = i === 3 || p.criticAt === i ? 0 : a.length * rate
+        coins.forEach((stack, j) =>
+          stack.forEach((coin, k) => (coin.visible = !!amount && !paid && j < a.length && k < rate)),
+        )
         sign(
           (i === 3 ? '吧台' : tuning.tables[i] + '人桌') +
             ' · ' +
-            (i === 2 && p.track < 5 ? '待解锁' : a.map((c) => shades[c] || '评').join('') || '空'),
+            (i === 2 && p.track < 5
+              ? '待解锁'
+              : amount
+                ? (paid ? '已收' : '待收') + amount + '元'
+                : a.map((c) => shades[c] || '评').join('') || '空'),
           !!a.length,
         )
         patrons.forEach(({ f, paint }, j) => {

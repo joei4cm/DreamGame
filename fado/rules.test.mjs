@@ -101,6 +101,12 @@ test('固定种子模拟两至四人，第三颗星后最后一轮人人行动�
         const g = create(n, { special, duo: special, first: n - 1 })
         while (!g.over && g.seq < 3000) {
           play(g, ...bot(g))
+          for (const p of g.ps) {
+            const { opening, earned, spent, entries } = p.book
+            assert.equal(opening + earned - spent, p.money)
+            assert(entries.length <= 36)
+            assert(p.money >= 0)
+          }
           const people = [
             ...g.bag,
             ...g.discard,

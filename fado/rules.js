@@ -35,6 +35,7 @@ const counts = (a, i) => a.filter((v) => v === i).length
 const basePlayer = (id) => ({
   id,
   money: 5,
+  book: { opening: 5, earned: 0, spent: 0, entries: [] },
   points: 0,
   track: 0,
   stars: [],
@@ -159,6 +160,7 @@ function finish(g) {
     'hired',
     'benefit',
     'applause',
+    'paidRate',
     'wild',
     'kept',
     'decision',
@@ -240,7 +242,12 @@ function optionsAt(g, p, r, add) {
           add(
             ['seat', i, j, ...a],
             station(i) + ' · ' + a.length + ' 位入座',
-            peopleText(a) + ' → ' + cfg.tables[j] + ' 人桌',
+            peopleText(a) +
+              ' → ' +
+              cfg.tables[j] +
+              ' 人桌 · 待收 ' +
+              a.length * cfg.dinner[p.track] +
+              ' 元',
             a.length * 2 - j * 0.2 + (p.money < 4 ? 7 : 0) + counts(a, 0) * 0.42,
           )
         }
@@ -336,7 +343,7 @@ export function choices(g) {
               '取音符或写谱',
               '葡琴手或歌手',
               '歌手或古琴手',
-              '收款、掌声与审查',
+              '收 ' + dinner(g, p).due + ' 元 · 分配掌声',
             ][i]
         add(['place', r], title(r), info, Math.max(...opts) + (i < 2 && !p.band.some(Boolean) ? 5 : 0))
       }
@@ -464,14 +471,103 @@ function completeMove(g) {
     g.phase = 'action'
   }
 }
-function recruitOne(g, p, m, advert) {
-  const cost = price(m, advert)
-  if (m.id) {
-    const state = recruit({ slot: p.band.find((x) => x?.id), money: p.money }, m, cost)
-    p.money = state.money
-    p.band[m.type] = state.slot
-  } else {
-    p.money -= cost
+// The UI asks for a quote. Only act(), after validating a legal packet, posts
+// it. No price, balance, or client-side animation is accepted over the wire.
+export function dinner(g, p) {
+  const paid = g.turn === p.id && Array.isArray(g.applause)
+  const rate = paid ? (g.paidRate ?? cfg.dinner[p.track]) : cfg.dinner[p.track]
+  const count = totalGuests(p)
+  return { paid, rate, count, total: count * rate, due: paid ? 0 : count * rate }
+}
+export function quote(g, [k, x, y, z]) {
+  const p = active(g)
+  let title,
+    lines = [],
+    slot
+  switch (k) {
+    case 'hire':
+    case 'sign': {
+      const sign = k === 'sign',
+        m = sign ? g.bill[x] : g.market[x][y],
+        cost = price(m, sign)
+      title = (sign ? '签约 ' : '雇用 ') + m.name
+      lines.push(['名气 ' + fame(m) + ' 级 · 基础价', -cfg.hire[fame(m)]])
+      if (!sign) lines.push([instruments[x] + ' · 市集加价', -cfg.premium[x]])
+      if (m.id) {
+        const deal = recruit({ slot: p.band.find((b) => b?.id), money: p.money }, m, cost)
+        slot = deal.slot
+        const rebate = deal.money - (p.money - cost)
+        if (rebate) lines.push(['Marina · 付款后返还', rebate])
+      }
+      break
+    }
+    case 'close': {
+      title = '关店收款'
+      const { rate } = dinner(g, p)
+      for (const { table, people } of p.tables)
+        lines.push([
+          cfg.tables[table] + ' 人桌 · ' + people.length + ' 客 × ' + rate + ' 元',
+          people.length * rate,
+        ])
+      if (p.critic) lines.push(['评论家 · 只做审查', 0])
+      if (p.bar.length) lines.push(['吧台 ' + p.bar.length + ' 客 · 只鼓掌', 0])
+      if (!lines.length) lines.push(['没有付费的客人', 0])
+      break
+    }
+    case 'critic':
+      title = '邀请评论家'
+      lines = [['餐厅名誉 ' + p.track + ' · 邀请费', -cfg.critic[p.track]]]
+      break
+    case 'cash':
+      title = '挤出奖励'
+      lines = [[areas[g.benefit.area] + ' · 领取现金', x]]
+      break
+    case 'bar':
+      title = '吧台接客'
+      lines = [['挤出位 · 接客费', -z]]
+      break
+    case 'bonusNote':
+      title = '购买音符'
+      lines = [['挤出位 · ' + notes[x], -y]]
+      break
+    case 'raise':
+      title = '提升名气'
+      lines = [[p.band[x].name + ' · 升至 ' + (p.band[x].fame + 1) + ' 级', -(p.band[x].fame + 1)]]
+      break
+    default:
+      return null
+  }
+  const spent = sum(lines.map(([, n]) => Math.max(0, -n)))
+  const income = sum(lines.map(([, n]) => Math.max(0, n)))
+  return { title, lines, spent, income, before: p.money, after: p.money - spent + income, slot }
+}
+function postReceipt(g, p, deal) {
+  const { slot, ...receipt } = deal
+  if (!receipt.spent && !receipt.income && g.event.k !== 'close') return
+  const book = (p.book ??= { opening: p.money, earned: 0, spent: 0, entries: [] })
+  book.earned += receipt.income
+  book.spent += receipt.spent
+  p.money = receipt.after
+  const entry = { ...receipt, round: g.round, seq: g.seq }
+  book.entries.unshift(entry)
+  // Keep each online snapshot small even during a very long game.
+  if (book.entries.length > 36) book.entries.pop()
+  g.event.receipt = entry
+  mark(
+    g,
+    p.id,
+    receipt.title +
+      ' · ' +
+      (receipt.spent ? '付 ' + receipt.spent + ' 元 ' : '') +
+      (receipt.income ? '收 ' + receipt.income + ' 元 ' : '') +
+      '余 ' +
+      receipt.after +
+      ' 元',
+  )
+}
+function recruitOne(g, p, m, advert, slot) {
+  if (m.id) p.band[m.type] = slot
+  else {
     p.band[m.type] = m
     p.notes[m.notation]++
   }
@@ -502,13 +598,11 @@ function depart(g, p) {
   finish(g)
 }
 function settle(g, p) {
-  const earned = totalGuests(p) * cfg.dinner[p.track]
-  p.money += earned
+  g.paidRate = cfg.dinner[p.track]
   g.applause = [...p.tables.flatMap((a) => a.people), ...p.bar]
   g.wild = 0
   g.kept = []
   g.phase = 'applause'
-  mark(g, p.id, '关店 · 入账 ' + earned + ' 元，掌声 ' + g.applause.length)
 }
 export function act(g, packet) {
   if (!Array.isArray(packet) || g.over) return false
@@ -552,19 +646,18 @@ export function act(g, packet) {
     return true
   }
   delete g.before
+  const deal = quote(g, packet)
+  if (deal) postReceipt(g, p, deal)
   if (g.phase === 'reward') {
-    if (k === 'cash') p.money += x
     if (k === 'bonusNote') {
-      p.money -= y
       p.notes[x]++
     }
     if (k === 'bar') {
-      p.money -= rest[0]
       take(g.street[x].people, y)
       p.bar.push(y)
     }
     if (k === 'raise') {
-      p.money -= ++p.band[x].fame
+      p.band[x].fame++
     }
     mark(g, id, '挤出 · ' + opt.label)
     if (k === 'raise' && p.band[x].fame === 6) {
@@ -578,13 +671,13 @@ export function act(g, packet) {
   switch (k) {
     case 'hire': {
       const m = g.market[x].splice(y, 1)[0]
-      recruitOne(g, p, m, false)
+      recruitOne(g, p, m, false, deal.slot)
       g.hired = true
       if (choices(g).some((o) => o.action[0] === 'hire')) return true
       break
     }
     case 'sign':
-      recruitOne(g, p, g.bill[x], true)
+      recruitOne(g, p, g.bill[x], true, deal.slot)
       g.bill[x] = null
       break
     case 'post': {
@@ -604,7 +697,6 @@ export function act(g, packet) {
       mark(g, id, '迎来 ' + rest.length + ' 位客人')
       break
     case 'critic':
-      p.money -= cfg.critic[p.track]
       g.street[x].critic = false
       p.critic = true
       p.criticAt = y
