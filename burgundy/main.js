@@ -373,6 +373,71 @@ function instruction() {
       : '点击仓库拿取、暂存区放置或货物出售')
   )
 }
+// Compare the previous seat's score by id, since ship movement can reorder the row.
+function reward(id, before) {
+  const player = ui.querySelector('[data-id="player' + id + '"]')
+  const delta = Number(player?.dataset.score) - before
+  if (!(delta > 0)) return
+  const score = player.querySelector('b'),
+    rect = score.getBoundingClientRect()
+  if (!rect.width) return
+  score.animate([{ color: '#a83616', transform: 'scale(1.45)' }, { transform: 'scale(1)' }], {
+    duration: 520,
+    easing: 'ease-out',
+  })
+  const badge = document.createElement('div')
+  badge.className = 'reward'
+  badge.textContent = '+' + delta + ' 分'
+  badge.style.left = Math.max(38, Math.min(innerWidth - 38, rect.left + rect.width * 0.5)) + 'px'
+  badge.style.top = rect.bottom + 5 + 'px'
+  document.body.append(badge)
+  const flight = badge.animate(
+    [
+      { opacity: 0, translate: '0 -9px' },
+      { opacity: 1, translate: '0 2px', offset: 0.15 },
+      { opacity: 1, translate: '0 0', offset: 0.67 },
+      { opacity: 0, translate: '0 -13px' },
+    ],
+    { duration: 1230 },
+  )
+  flight.oncancel = flight.onfinish = () => badge.remove()
+}
+function deliver() {
+  const source = ui.querySelector('.delivery .good')
+  const port = ui.querySelector('[data-id="port' + (g.white - 1) + '"]')
+  const from = source.getBoundingClientRect(),
+    to = port.getBoundingClientRect()
+  if (!from.width || !to.width) return
+  const box = source.cloneNode(true)
+  box.classList.add('arrival')
+  const size = Math.min(32, Math.max(from.width, to.width * 0.75))
+  const x = from.x + from.width / 2 - size / 2,
+    y = from.y + from.height / 2 - size / 2
+  Object.assign(box.style, { width: size + 'px', height: size + 'px', left: x + 'px', top: y + 'px' })
+  document.body.append(box)
+  const dx = to.x + to.width / 2 - x - size / 2,
+    dy = to.y + to.height / 2 - y - size / 2
+  const flight = box.animate(
+    [
+      { transform: 'translate(0,0) scale(.78)' },
+      {
+        transform: `translate(${dx * 0.5}px,${dy * 0.5 - 16}px) scale(1.14) rotate(8deg)`,
+        offset: 0.48,
+      },
+      { transform: `translate(${dx}px,${dy}px) scale(.84)`, opacity: 1, offset: 0.9 },
+      { transform: `translate(${dx}px,${dy}px) scale(.8)`, opacity: 0 },
+    ],
+    { duration: 550, easing: 'ease-in-out' },
+  )
+  flight.oncancel = flight.onfinish = () => box.remove()
+  port.animate(
+    [
+      { backgroundColor: '#ffdd82', boxShadow: '0 0 0 2px #982c11' },
+      { boxShadow: '0 0 0 5px transparent' },
+    ],
+    { duration: 640, delay: 440 },
+  )
+}
 function render(drop) {
   tip.hidden = true
   clearTimeout(timer)
@@ -402,6 +467,10 @@ function render(drop) {
           )
           ?.getBoundingClientRect()
       : null
+  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const previousScore = lastEvent
+    ? Number(ui.querySelector('[data-id="player' + lastEvent.id + '"]')?.dataset.score)
+    : 0
   const beforeCargo = new Map(
     Array.from(ui.querySelectorAll('.cargo button'), (b) => [b.dataset.id, b.textContent]),
   )
@@ -413,7 +482,7 @@ function render(drop) {
  ${join(
    g.order.map((id) => {
      const a = g.players[id]
-     return `<button class="paper player ${active(g) === a ? 'current' : ''}" data-id="player${id}" data-tip="查看庄园 · 第 ${g.order.indexOf(id) + 1} 位行动">${shield(id)}<span><strong>${names[id]}</strong>${isBot(id) ? ' · AI' : ''}<small>${icon('ship')} ${a.board.filter((t) => t?.k === 2).length}　${isBot(id) ? '电脑' : party.online ? (party.seats[id].online ? (id === 0 ? '房主' : '在线') : '离线') : '领主'}</small></span><b>${a.score}</b>分</button>`
+     return `<button class="paper player ${active(g) === a ? 'current' : ''}" data-id="player${id}" data-score="${a.score}" data-tip="查看庄园 · 第 ${g.order.indexOf(id) + 1} 位行动">${shield(id)}<span><strong>${names[id]}</strong>${isBot(id) ? ' · AI' : ''}<small>${icon('ship')} ${a.board.filter((t) => t?.k === 2).length}　${isBot(id) ? '电脑' : party.online ? (party.seats[id].online ? (id === 0 ? '房主' : '在线') : '离线') : '领主'}</small></span><b>${a.score}</b>分</button>`
    }),
  )}
  </div><div class="stats paper"><div class="resource"><span data-tip="工人 · 可调整骰点">${icon('worker')} ${p.workers}</span><span data-tip="银币 · 两枚可购买一块黑市板块"><i class="coin">✦</i> ${p.coins}</span></div>
@@ -435,6 +504,7 @@ function render(drop) {
   if (watch !== me) ui.querySelector('[data-id="player' + watch + '"]')?.classList.add('viewing')
   if (lastRound !== g.round) {
     ui.querySelector('.dice').classList.add('rolling')
+    if (motion && lastRound >= 0 && g.round === lastRound + 1 && !g.over && !g.setup) deliver()
     lastRound = g.round
   }
   game.update(
@@ -449,7 +519,7 @@ function render(drop) {
   )
   game.mark(lesson ? steps[lesson.index]?.cell : null)
   if (lesson) showTarget()
-  if (beforeCargo.size && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  if (beforeCargo.size && motion)
     for (const box of ui.querySelectorAll('.cargo button')) {
       if (beforeCargo.get(box.dataset.id) !== box.textContent)
         box.animate(
@@ -463,6 +533,7 @@ function render(drop) {
     }
   if (lastEvent) {
     const event = lastEvent
+    if (motion) reward(event.id, previousScore)
     lastEvent = null
     if (event.id !== me || event.text.includes('分')) notify(names[event.id] + ' · ' + event.text)
     if (event.warehouse != null) {
@@ -472,7 +543,7 @@ function render(drop) {
           : ui.querySelectorAll('.supply')[event.warehouse]
       row.classList.add('taken')
       const tile = event.id === watch && ui.querySelectorAll('.slot')[event.slot]?.querySelector('img')
-      if (tile && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (tile && motion) {
         const from = previous?.width
             ? previous
             : row.offsetWidth

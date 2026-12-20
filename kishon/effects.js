@@ -41,7 +41,8 @@ export function overlay(canvas, view) {
     c.stroke()
   }
   const pins = []
-  function draw(g, t, selected, tactical, zoom) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  function draw(g, t, selected, tactical, zoom, bounds) {
     const W = innerWidth,
       H = innerHeight,
       compact = W < 650 || H < 470,
@@ -199,10 +200,15 @@ export function overlay(canvas, view) {
           v = o?.type === 'attack' ? g.units[o.id] : o?.type === 'move' ? o : null
         if (v && v.hp !== 0) {
           const [dx, dy] = project(v.x, v.z, 0.38)
+          c.lineDashOffset = reduced.matches ? 0 : -t * 24
           c.setLineDash([6, 4])
           line(x, y, dx, dy, '#fff8bacc', 1.6)
           c.setLineDash([])
-          circle(dx, dy, 7)
+          c.lineDashOffset = 0
+          const attack = o.type === 'attack'
+          c.strokeStyle = attack ? '#ff8867' : '#ffdf85'
+          c.lineWidth = 2
+          circle(dx, dy, reduced.matches ? 8 : 8 + 2 * Math.sin(6 * t))
           c.stroke()
         }
       }
@@ -210,13 +216,32 @@ export function overlay(canvas, view) {
       b -= 5
       const label =
         (u.stun > 0 ? '眩' : u.retreat > 0 ? '退' : u.order?.type === 'hold' ? '守' : '') + u.name
-      for (
-        let j = 0;
-        j < 6 && pins.some((p) => Math.abs(a - p.a) < (compact ? 40 : 54) && Math.abs(b - p.b) < 22);
-        j++
-      )
-        b -= 22
-      if (b < y - 46) line(a, b + 10, x, y, '#fff1bb99')
+      // Keep touch targets out of the command bar and the chapter banner.
+      if (x < -12 || y < -12 || x > W + 12 || y > H + 12) continue
+      const half = (c.measureText(label).width + 12) / 2
+      const low = (bounds?.top ?? 0) + 12,
+        high = Math.max(low, (bounds?.bottom ?? H) - 12)
+      const clampX = (n) => Math.max(half + 3, Math.min(W - half - 3, n))
+      const clampY = (n) => Math.max(low, Math.min(high, n))
+      const ox = a,
+        oy = b
+      let best = Infinity
+      for (const dy of [0, -23, 23, -46, 46, -69, 69]) {
+        for (const dx of [0, -1, 1, -2, 2]) {
+          const px = clampX(ox + dx * (half * 2 + 5)),
+            py = clampY(oy + dy)
+          const conflicts = pins.some(
+            (p) => Math.abs(px - p.a) < half + p.w / 2 + 3 && Math.abs(py - p.b) < 22,
+          )
+          const cost = (conflicts ? 1000 : 0) + Math.hypot(px - ox, py - oy) + (py > y - 8 ? 12 : 0)
+          if (cost < best) {
+            best = cost
+            a = px
+            b = py
+          }
+        }
+      }
+      if (Math.hypot(a - x, b - y) > 29) line(a, b, x, y, '#fff1bb99', 1)
       const w = tag(a, b, label, color[u.s], active, u.hp / u.max)
       pins.push({ x, y, a, b, w, id: u.id })
     }

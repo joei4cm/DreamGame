@@ -1,4 +1,6 @@
+import { weather } from './weather.js'
 import { cities, graph, links, ids, place, dye } from './cities.js'
+import { badges, dangerAt, effects } from './incidents.js'
 import { active, roads, choices, phase } from './rules.js'
 import { names, landmark } from './landmarks.js'
 import { render } from './miniature.js'
@@ -15,13 +17,6 @@ export const model = (i) =>
   `<i class="miniature" style="background-position:${offset(i - 1, 12, 7)}"></i>`
 export const mascot = (id, ride = 0) =>
   `<i class="rider" style="background-position:${offset(id * 7 + ride, 7, 6)}"></i>`
-export const hazards = (g) =>
-  [
-    ['plague', '疫'],
-    ['storm', '风'],
-    ['fire', '火'],
-    ['nuclear', '核'],
-  ].flatMap(([k, s]) => g[k].map((i) => [i, s]))
 function arc(a, b) {
   const { x, y } = cities[a],
     u = cities[b]
@@ -41,6 +36,7 @@ export function atlas(choose) {
  <use href="#world" x="-2040"/><use href="#world" x="2040"/>
  </svg><div id="markers"></div>`
   const host = stage.querySelector('#markers')
+  const effectsLayer = weather(win)
   const jet = document.createElement('div')
   jet.id = 'jet'
   jet.hidden = true
@@ -83,6 +79,7 @@ export function atlas(choose) {
         copies[i] = n
       }
     }
+    effectsLayer.position(x, y, z, copies, w, h, W)
   }
   function center(id = focus) {
     if (!cities[id]) return
@@ -180,6 +177,7 @@ export function atlas(choose) {
     if (travel) return
     const p = active(g),
       changed = focus !== p.at
+    effectsLayer.scene(g)
     focus = p.at
     const route = [focus, ...(plan?.path.map((e) => e.to) ?? [])]
     highlight(route)
@@ -188,19 +186,18 @@ export function atlas(choose) {
       : roads(g, p)
           .filter((e) => e.legal)
           .map((e) => e.to)
-    const tags = hazards(g)
+
     host.innerHTML = ids
       .map((i) => {
         const here = focus === i,
           home = p.home === i,
           goal = g.board.includes(i)
         const others = g.players.filter((o) => o.at === i && o.id !== p.id)
-        const hazard = tags
-          .filter(([n]) => i === n)
-          .map(([, s]) => s)
-          .join('')
+        const kinds = dangerAt(g, i)
+        const hazard = kinds.map((k) => effects[k]).join(' · ')
         const cls = [
           here ? 'current' : '',
+          kinds.length ? 'affected' : '',
           home ? 'home' : '',
           goal ? 'star' : '',
           target === i ? 'picked' : '',
@@ -213,7 +210,7 @@ export function atlas(choose) {
  ${model(i)}<span class="dot">${goal ? '★' : home ? '⌂' : i}</span>
  <span class="town">${place(i)}</span>
  ${here ? mascot(p.id) : ''}
- <span class="others">${others.map((o) => `<b style="background:${colors[o.id]}">${o.id + 1}</b>`).join('')}</span>${hazard ? `<i class="danger">${hazard}</i>` : ''}</button>`
+ <span class="others">${others.map((o) => `<b style="background:${colors[o.id]}">${o.id + 1}</b>`).join('')}</span>${badges(kinds)}</button>`
       })
       .join('')
     copies.length = 0
@@ -290,6 +287,19 @@ export function atlas(choose) {
     step(start)
   }
   return {
+    frameSites(sites) {
+      // Pick the nearest world copy to include routes across the map seam.
+      const w = win.clientWidth,
+        h = win.clientHeight
+      const dx = sites.map((i) => Math.abs(wrap(cities[i].x - cities[focus].x)))
+      const dy = sites.map((i) => Math.abs(cities[i].y - cities[focus].y))
+      z = clamp(
+        Math.min((w - 58) / (2 * Math.max(1, ...dx)), (h - 110) / (2 * Math.max(1, ...dy))),
+        0.77,
+        defaultZoom(),
+      )
+      center()
+    },
     locate(i) {
       z = Math.max(z, defaultZoom())
       center(i)

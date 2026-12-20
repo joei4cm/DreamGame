@@ -814,3 +814,87 @@ dialog button {
     font-size: 15px;
   }
 }
+
+/* Keep orders legible when issuing commands under pause. */
+#commands .issued {
+  background: linear-gradient(#70532fdb, #302315ed);
+  border-color: #f3c775;
+  color: #ffe4a7;
+  box-shadow: inset 0 -3px #e3b15c;
+}
+#units button.hit {
+  box-shadow: inset 0 0 14px #e242259c;
+}
+#units button.retreat {
+  border-color: #ef8464;
+  border-style: dashed;
+}
+#balance div {
+  white-space: nowrap;
+}
+#msg {
+  max-width: 96vw;
+  white-space: normal;
+  text-wrap: balance;
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #notice {
+    padding: 3px 9px;
+    line-height: 1.35;
+  }
+  #notice div {
+    display: none;
+  }
+  #msg {
+    padding: 3px 8px;
+  }
+}
+@media (max-height: 575px) and (orientation: landscape) {
+  #balance {
+    width: 34%;
+    font-size: 11px;
+    top: 10px;
+  }
+  #msg {
+    width: max-content;
+  }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  #balance {
+    top: 47px;
+    width: 72%;
+  }
+  #notice {
+    top: 68px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #balance b,
+  #units b {
+    transition: width 0.27s ease-out;
+  }
+  #units button {
+    transition:
+      box-shadow 0.2s,
+      border-color 0.22s;
+  }
+  #rally.ready {
+    animation: signal 1.05s alternate infinite ease-in-out;
+  }
+  #notice:not(:empty) strong,
+  #notice div {
+    animation: dispatch 0.32s ease-out;
+  }
+  @keyframes signal {
+    to {
+      box-shadow: 0 0 4px #ffd079;
+      filter: brightness(1.13);
+    }
+  }
+  @keyframes dispatch {
+    from {
+      opacity: 0.2;
+      translate: 0 -5px;
+    }
+  }
+}

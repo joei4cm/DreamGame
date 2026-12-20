@@ -61,6 +61,9 @@ export function create(n, options = {}, rng = Math.random) {
     step: 'roll',
     moved: false,
     exposed: false,
+    visitors: [],
+    reports: [],
+    sequence: 0,
     over: false,
     log: [],
     alerts: [],
@@ -132,6 +135,11 @@ export function choices(g) {
 }
 function relocate(g, p, to) {
   g.flight = { id: p.id, from: p.at, to }
+  // Ticket moves, group moves and polar jumps share one exposure ledger per turn.
+  if (g.nuclear.includes(to)) {
+    if (p.id === g.turn) g.exposed = true
+    else if (!(g.visitors ??= []).includes(p.id)) g.visitors.push(p.id)
+  }
   p.at = to
   log(g, '抵达' + place(to), p.id)
   if (p.cards.length >= 6 && p.at === p.home) {
@@ -146,9 +154,22 @@ function lose(g, p, count, reason) {
 }
 function regionEffect(g, region, type) {
   log(g, regions[region] + ' · ' + events[type][0])
+  const alert = g.alerts.at(-1)
+  alert.region = region
+  alert.people = []
+  if (type === 'protest') alert.detail = events[type][0] + ' · ' + regions[region]
   for (const p of order(g).filter((p) => inRegion(p) === region)) {
-    if (type === 'prosperity') give(g, p, regionColor[region])
-    else lose(g, p, 1, events[type][0])
+    if (type === 'prosperity') {
+      const color = regionColor[region]
+      if (g.bank[color]) {
+        alert.people.push(p.id)
+        log(g, '繁荣复兴 · 领取一张' + tickets[color] + '票', p.id)
+      }
+      give(g, p, color)
+    } else if (total(p.hand)) {
+      alert.people.push(p.id)
+      lose(g, p, 1, events[type][0])
+    }
   }
 }
 function draw(g) {
@@ -162,12 +183,15 @@ function draw(g) {
 function resolve(g, card) {
   const kind = card.startsWith('go') ? 'go' : card
   const name = events[kind][0]
-  const alert = { kind, detail: name }
+  g.sequence = (g.sequence ?? 0) + 1
+  const alert = { kind, detail: name, round: g.round, sequence: g.sequence }
   g.alerts.push(alert)
   g.discard.push(card)
   if (kind === 'go' || kind === 'ice') {
     const color = kind === 'go' ? Number(card[2]) : null
     alert.detail = name + (color === null ? '' : ' · ' + tickets[color] + '色路线')
+    alert.color = color
+    alert.people = []
     log(g, alert.detail)
     for (const p of order(g))
       if (kind === 'go' || inRegion(p) === 6) g.queue.push({ type: kind, id: p.id, color })
@@ -178,7 +202,8 @@ function resolve(g, card) {
     const tied = counts.flatMap((n, i) => (n === Math.max(...counts) ? [i] : []))
     if (tied.length === 1) regionEffect(g, tied[0], kind)
     else {
-      log(g, name + ' · 人数并列')
+      alert.detail = name + ' · 人数并列'
+      log(g, alert.detail)
       g.queue.push({ type: kind, id: g.turn, regions: tied })
     }
     return
@@ -190,11 +215,13 @@ function resolve(g, card) {
   }
   if (!loc) return
   g.discard.push(loc)
+  alert.loc = loc
   const r = cities[loc].region
   alert.detail = name + ' · ' + place(loc)
   log(g, alert.detail)
   if (kind === 'conflict') {
-    g.discard.push(...g.board.filter((i) => cities[i].region === r))
+    alert.removed = g.board.filter((i) => cities[i].region === r)
+    g.discard.push(...alert.removed)
     g.board = g.board.filter((i) => cities[i].region !== r)
   } else if (kind === 'invasion' || kind === 'prosperity') regionEffect(g, r, kind)
   else {
@@ -224,6 +251,8 @@ function advance(g) {
     } else if (g.step === 'hazards') {
       g.step = 'infection'
       if (g.exposed || g.nuclear.includes(p.at)) lose(g, p, 1, '核污染')
+      for (const id of g.visitors ?? []) lose(g, g.players[id], 1, '核污染')
+      g.visitors = []
       if (g.plague.length) g.queue.push({ type: 'spread', id: p.id })
     } else if (g.step === 'infection') {
       g.step = 'next'
@@ -290,6 +319,7 @@ function decide(g, p, a) {
     switch (t.type) {
       case 'go':
       case 'ice':
+        g.alerts.at(-1)?.people?.push(p.id)
         relocate(g, p, n)
         break
       case 'protest':
@@ -334,10 +364,11 @@ export function act(g, a, rng = Math.random) {
     if (!e) return false
     spend(g, p, e.color, e.cost)
     g.moved = true
-    g.exposed ||= g.nuclear.includes(e.to)
     relocate(g, p, e.to)
   } else if (a.type === 'end') {
     if (!g.moved) log(g, '原地停留')
+    // Archive only public outcomes, after tie breaks and free journeys have resolved.
+    g.reports = [...(g.reports ?? []), ...g.alerts].slice(-10)
     g.alerts = []
     if (g.board.includes(p.at)) {
       p.cards.push(p.at)
@@ -365,9 +396,14 @@ export function routes(g, p = active(g)) {
       const needs = [...r.needs]
       needs[e.color] += e.cost
       const missing = total(needs.map((n, i) => Math.max(0, n - p.hand[i])))
-      const weight = missing * 5 + total(needs)
+      // Prefer lower-risk routes at comparable ticket cost, charging pollution once.
+      const pollution = r.pollution || (!g.exposed && g.nuclear.includes(e.to))
+      const infection = g.plague.includes(e.to)
+        ? Math.ceil(Math.max(0, total(p.hand) - total(needs)) / 2)
+        : 0
+      const weight = missing * 5 + total(needs) + Number(pollution) + infection
       if (best[e.to]?.weight <= weight) continue
-      const next = { to: e.to, path: [...r.path, e], needs, missing, weight }
+      const next = { to: e.to, path: [...r.path, e], needs, missing, weight, pollution }
       queue.push(next)
       best[e.to] = next
     }
@@ -423,4 +459,30 @@ export function bot(g) {
     value = available.sort((a, b) => score(a) - score(b))[0]
   }
   return { type: 'choose', value }
+}
+
+// A practice position just before collecting Beijing. Build from the normal deck
+// so the remainder is a playable solo game and no destination occurs twice.
+export function drill() {
+  const g = create(1, { events: true }, () => 0.37)
+  const p = g.players[0]
+  const cards = [...g.deck, ...g.board, p.home]
+  const take = (card) => {
+    const index = cards.indexOf(card)
+    if (index < 0) throw Error('演练牌组缺少 ' + card)
+    return cards.splice(index, 1)[0]
+  }
+  p.home = p.at = take(33)
+  g.board = [34, 37, 36, 32].map(take)
+  const opening = ['fire', 43, 'storm', 35, 'plague', 41, 'nuclear', 20, 42].map(take)
+  g.deck = cards.concat(opening.reverse())
+  g.practice = true
+  // Two rounds saving tickets, then a red route from Xi'an to Beijing.
+  for (const value of [0.02, 0.34]) {
+    act(g, { type: 'roll' }, () => value)
+    act(g, { type: 'end' })
+  }
+  act(g, { type: 'roll' }, () => 0.72)
+  act(g, { type: 'move', to: 34 })
+  return g
 }

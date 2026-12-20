@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { act, active, bot, choices, create, eventDeck, phase, roads, routes, total } from './rules.js'
+import {
+  act,
+  active,
+  bot,
+  choices,
+  create,
+  drill,
+  eventDeck,
+  phase,
+  roads,
+  routes,
+  total,
+} from './rules.js'
 import { graph, ids, place } from './cities.js'
 import { newRoom, begin, join, applyAction, playAI, replaceOffline, snapshot } from './room.js'
 
@@ -274,4 +286,78 @@ test('successive draws pause for decisions before refilling and preserve every e
   assert.deepEqual(resumed.fire, [35])
   assert.equal(resumed.board.length, 4)
   assert.equal(active(resumed).id, 1)
+})
+
+test('event movements charge each exposed traveller once even across chained draws and reload', () => {
+  const g = event('go4', null, (g) => {
+    g.nuclear = [34, 16, 33, 15]
+    g.players.forEach((p) => (p.hand[1] = 2))
+    g.deck = [55, 'go4', 'go4']
+  })
+  doAction(g, 'choose', 34)
+  doAction(g, 'choose', 16)
+  doAction(g, 'choose', 33)
+  doAction(g, 'choose', 15)
+  const copy = JSON.parse(JSON.stringify(g))
+  for (const id of [0, 1]) {
+    assert.equal(active(copy).id, id)
+    assert.equal(copy.task.reason, '核污染')
+    doAction(copy, 'choose', 1)
+  }
+  assert.equal(phase(copy), 'roll')
+  assert.deepEqual(
+    copy.players.map((p) => p.hand[1]),
+    [1, 1],
+  )
+  assert.deepEqual(
+    copy.alerts.map((a) => a.people),
+    [
+      [0, 1],
+      [0, 1],
+    ],
+  )
+})
+test('dispatches retain exact public outcomes, while persistent markers survive ordinary turns', () => {
+  const g = event('conflict', 42, (g) => {
+    g.board = [33, 43, 52, 36]
+    g.fire = [17]
+  })
+  assert.deepEqual(g.alerts[0].removed, [43, 36])
+  g.step = 'move'
+  doAction(g, 'end')
+  assert.equal(g.alerts.length, 0)
+  assert.equal(g.reports[0].loc, 42)
+  assert.deepEqual(g.fire, [17])
+  const p = event('prosperity', 35, (g) => (g.bank[0] = 0))
+  assert.deepEqual(p.alerts[0].people, [])
+  const t = event('protest', null, (g) => (g.players[0].hand[1] = 1))
+  doAction(t, 'choose', 1)
+  assert.equal(t.alerts[0].region, 1)
+  assert.deepEqual(t.alerts[0].people, [0])
+})
+
+test('practice preserves the deck and uses the normal four-event refill and loss pipeline', () => {
+  const g = drill()
+  assert.equal(active(g).at, 34)
+  const cards = [...g.deck, ...g.board, 33]
+  assert.deepEqual(
+    cards.filter(Number.isInteger).sort((a, b) => a - b),
+    ids.slice(0, 81),
+  )
+  assert.deepEqual(cards.filter((c) => typeof c === 'string').sort(), [...eventDeck].sort())
+  doAction(g, 'end')
+  assert.deepEqual(
+    g.alerts.map((a) => a.kind),
+    ['fire', 'storm', 'plague', 'nuclear'],
+  )
+  assert.equal(g.task.reason, '核污染')
+  doAction(g, 'choose', 0)
+  assert.equal(phase(g), 'spread')
+  doAction(g, 'choose', 34)
+  assert.equal(g.task.reason, '疫情')
+  assert.equal(g.task.count, 2)
+  doAction(g, 'choose', 2)
+  doAction(g, 'choose', 2)
+  assert.equal(phase(g), 'roll')
+  assert.equal(total(g.bank) + total(active(g).hand), 100)
 })

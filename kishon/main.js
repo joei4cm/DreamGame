@@ -218,6 +218,7 @@ function start() {
   down = null
   selected = g.duel ? [ours()[0].id] : ours().map((u) => u.id)
   el('speed').textContent = '1×'
+  el('balance').innerHTML = '<div><span></span><b></b></div>'.repeat(2)
   el('units').innerHTML = ours()
     .map(
       (u, i) =>
@@ -491,25 +492,27 @@ function update() {
     const u = g.units[+b.dataset.unit]
     b.disabled = !u.hp || (g.duel && !u.hero)
     b.classList.toggle('on', selected.includes(u.id))
+    b.classList.toggle('hit', g.time - u.hit < 0.34)
+    b.classList.toggle('retreat', u.retreat > 0 || u.stun > 0)
     b.lastElementChild.style.width = (100 * u.hp) / u.max + '%'
   }
-  const balance = [0, 1]
-    .map((s) => {
-      const army = g.units.filter((u) => u.s === s)
-      const strength = army.reduce((a, u) => a + u.hp, 0) / army.reduce((a, u) => a + u.max, 0)
-      return (
-        '<div>' +
-        (s ? c.army : '以色列') +
-        (s === side ? ' · 我方' : '') +
-        ' ' +
-        Math.ceil(strength * 100) +
-        '%<b style="width:' +
-        strength * 100 +
-        '%"></b></div>'
-      )
-    })
-    .join('')
-  if (el('balance').innerHTML !== balance) el('balance').innerHTML = balance
+  for (const s of [0, 1]) {
+    const army = g.units.filter((u) => u.s === s)
+    const strength = army.reduce((a, u) => a + u.hp, 0) / army.reduce((a, u) => a + u.max, 0)
+    const team = el('balance').children[s]
+    const caption =
+      (s ? c.army : '以色列') + (s === side ? ' · 我方' : '') + ' ' + Math.ceil(strength * 100) + '%'
+    if (team.firstChild.textContent !== caption) team.firstChild.textContent = caption
+    team.lastChild.style.width = strength * 100 + '%'
+  }
+  const orders = selected.map((id) => g.units[id].order)
+  for (const [id, match] of [
+    ['hold', (o) => o?.type === 'hold'],
+    ['advance', (o) => !o],
+    ['raid', (o) => o?.raid],
+  ]) {
+    el(id).classList.toggle('issued', !g.duel && orders.length > 0 && orders.every(match))
+  }
   const prompt = horn
     ? '近营后吹角破瓶，倒计时结束自动吹角'
     : g.duel
@@ -520,7 +523,9 @@ function update() {
       : '点选部队 · 点地移动 · 点敌集火'
   const capture = g.capture.findIndex((n) => n > 0)
   el('msg').textContent = paused
-    ? '已暂停 · 可下令'
+    ? now() < until
+      ? '暂停 · ' + message
+      : '已暂停 · 可下令'
     : now() < until
       ? message
       : capture >= 0
@@ -597,7 +602,18 @@ function frame() {
   }
   const progress = camera === 'fly' ? Math.min(1, age / 11) : Math.sin(0.24 * age)
   view.draw(g, { cx, cz, zoom, time: animTime, shot: camera, progress, focus: focus() })
-  fx.draw(g, animTime, selected, !camera, zoom)
+  const bounds =
+    mode === 'play' && !camera
+      ? {
+          top: Math.max(
+            el('notice').getBoundingClientRect().bottom,
+            el('balance').getBoundingClientRect().bottom,
+            $('header').getBoundingClientRect().bottom,
+          ),
+          bottom: el('msg').getBoundingClientRect().top,
+        }
+      : null
+  fx.draw(g, animTime, selected, !camera, zoom, bounds)
   changed = false
 }
 menu(0)

@@ -1,8 +1,22 @@
 import { cities, place, regions, tickets, regionColor, dye } from './cities.js'
-import { create, active, act, bot, choices, phase, roads, routes, goal, total, events } from './rules.js'
-import { atlas, colors, hazards, model, mascot, spin } from './atlas.js'
+import {
+  create,
+  drill,
+  active,
+  act,
+  bot,
+  choices,
+  phase,
+  roads,
+  routes,
+  goal,
+  total,
+  events,
+} from './rules.js'
+import { atlas, colors, model, mascot, spin } from './atlas.js'
 import { names as sights } from './landmarks.js'
 import { vehicles, transport } from './transport.js'
+import { summary, dispatch, journal, sign, roadNote, dangerAt } from './incidents.js'
 import { icon } from './art.js'
 import { connect, invited, resume } from './network.js'
 import { guides, nickname } from './room.js'
@@ -26,7 +40,7 @@ let game,
   muted = false,
   audio
 const save = () => {
-  if (online) return
+  if (online || game?.practice) return
   try {
     localStorage.setItem(key, JSON.stringify({ game, seats }))
   } catch {}
@@ -121,8 +135,9 @@ const modeText = (o) =>
     .map((k) => modes[k])
     .join(' · ') || '标准玩法'
 function variants() {
-  return `<details id="advanced"><summary>进阶规则与先手　·　可选</summary>
+  return `<label class="event-toggle">${sign('storm')}<span>特殊事件 <small>灾害、探险等 10 类</small></span><input type="checkbox" id="events"></label><details id="advanced"><summary>进阶规则与先手　·　可选</summary>
  ${Object.keys(modes)
+   .filter((k) => k !== 'events')
    .map((k) => `<label>${modes[k]}<input type="checkbox" id="${k}"></label>`)
    .join('')}
  <label>最年幼的玩家<select id="first"></select></label></details>`
@@ -151,7 +166,7 @@ function setup(mode) {
     `
  <p>${solo ? '独自集齐六张地点牌再回家，挑战最少回合。也可以与 1–5 名电脑旅客竞速。' : '每位旅客依次操作。回合中有事件或交易时，按提示交给对应玩家。'}</p>
  ${options(solo ? 3 : 2)}${variants()}
- <div class="stack">${solo ? button('solo-start', '独自挑战', 'main') + button('ai-start', '与电脑对战') : button('local-start', '开始对局', 'main')}</div>
+ <div class="stack">${solo ? button('solo-start', '独自挑战', 'main') + button('ai-start', '与电脑对战') + button('drill', sign('fire') + ' 灾难演练 · 不覆盖存档') : button('local-start', '开始对局', 'main')}</div>
  <small>${solo ? '总人数仅用于电脑对战。' : ''}新开局会替换本机进度。</small>`,
   )
   firstOptions()
@@ -163,6 +178,12 @@ function local(n, ai, opt = settings()) {
   }))
   game = create(n, opt)
   save()
+  enter()
+}
+function practice() {
+  if (online) return
+  game = drill()
+  seats = [{ name: '我', ai: false }]
   enter()
 }
 function enter() {
@@ -212,12 +233,7 @@ const actionTitle = {
   over: '旅行结束',
 }
 const locationTask = () => ['ice', 'go', 'clear', 'spread'].includes(phase(game))
-const mark = (i) =>
-  hazards(game)
-    .filter(([id]) => i === id)
-    .map(([, s]) => s)
-    .join('')
-const label = (i) => place(i) + (mark(i) ? ' · ' + mark(i) : '')
+const label = (i) => [place(i), ...dangerAt(game, i).map((k) => events[k][0])].join(' · ')
 let nextStep
 function paint(reset = false) {
   const g = game,
@@ -225,11 +241,12 @@ function paint(reset = false) {
     type = phase(g),
     plans = routes(g)
   if (riding) return
-  const selected = target ?? goal(g, p)?.to
+  const selected = target ?? (locationTask() ? null : goal(g, p)?.to)
   const plan = plans[selected]
   const adjacent = roads(g, p).find((e) => e.to === selected && (e.legal || plan?.missing))
   nextStep = adjacent ?? plan?.path[0]
-  map.paint(g, selected, adjacent ? { path: [adjacent] } : plan, reset)
+  $('#table').classList.toggle('quiet', fast)
+  map.paint(g, selected, locationTask() ? null : adjacent ? { path: [adjacent] } : plan, reset)
   inspectCity = target ?? p.at
   $('#sight').innerHTML =
     model(inspectCity) +
@@ -300,7 +317,7 @@ function paint(reset = false) {
               '票 × ' +
               nextStep.cost +
               ' 到 ' +
-              label(nextStep.to) +
+              place(nextStep.to) +
               extra +
               (plan?.missing && !adjacent ? ' · 全程差 ' + plan.missing + ' 张' : '')
     buttons =
@@ -316,31 +333,69 @@ function paint(reset = false) {
         canCollect ? '收牌结束' : '结束回合',
         canCollect || !roads(g, p).some((e) => e.legal) ? 'main' : '',
       )
+    const risk = roadNote(g, nextStep?.to)
+    if (g.fire.includes(selected)) hint = place(selected) + ' · 野火封路，需绕行'
+    else if (nextStep?.legal && risk)
+      hint =
+        (canCollect ? '走会错过收牌 · ' : '') +
+        tickets[nextStep.color] +
+        '票 × ' +
+        nextStep.cost +
+        ' · ' +
+        risk
+    else if (g.exposed && !canCollect) hint += ' · 回合末污染弃 1 张'
+    else if (g.plague.includes(p.at) && canCollect) hint = '留在疫区收牌，需弃一半车票'
     if (nextStep && !nextStep.blocked && !nextStep.legal)
-      hint = '去' + place(nextStep.to) + '缺' + tickets[nextStep.color] + '票 · 可攒票或选邻站'
+      hint =
+        '去' +
+        place(nextStep.to) +
+        (nextStep.cost === 2
+          ? '遇风暴 · 需 2 张' + tickets[nextStep.color] + '票'
+          : '缺' + tickets[nextStep.color] + '票 · 可攒票或选邻站')
   } else {
-    if (type === 'lose') hint = g.task.reason + ' · 还需弃 ' + g.task.count + ' 张'
     if (type === 'go') hint += ' · ' + tickets[g.task.color] + '色路线'
     if (type === 'wild') hint += ' · 剩 ' + g.wild + ' 张'
-    buttons = button('task', hint, 'main')
+    buttons = button(
+      'task',
+      type === 'lose'
+        ? '选择车票 · 还需弃 ' + g.task.count + ' 张'
+        : locationTask()
+          ? '查看可选地点'
+          : type === 'wild'
+            ? '选择车票'
+            : hint,
+      'main',
+    )
+    if (type === 'lose')
+      hint =
+        g.task.reason +
+        ' · ' +
+        ({ 核污染: '途经或停留，每回合一次', 疫情: '停留疫区，弃一半票并向上取整' }[g.task.reason] ??
+          '所在洲每人弃一张票')
+    if (type === 'spread') hint = '疫情扩散 · 点相邻绿圈或查看列表'
+    if (type === 'clear') hint = '万能面 · 选一处疫区解除'
     if (locationTask() && choices(g).includes(target))
       buttons = button('choose-' + target, '确认' + place(target), 'main') + button('task', '其他地点')
   }
+  const opening = g.practice && !p.cards.length && type === 'move' && p.at === 34
+  if (opening) {
+    hint = '灾难演练 · 收下北京牌，触发四种灾害'
+    buttons = button('end', '收牌并触发事件', 'main')
+  }
   const news = $('#news')
-  news.hidden = !g.alerts.length
-  news.textContent = g.alerts.length
-    ? '✦ ' +
-      g.alerts.at(-1).detail +
-      (g.alerts.length > 1 ? ' 等 ' + g.alerts.length + ' 件' : '') +
-      '  ›'
-    : ''
+  news.hidden = !g.events
+  if (g.events) {
+    const [kind, title] = summary(g)
+    news.innerHTML = sign(kind) + '<span>' + title + '</span> ›'
+    news.setAttribute('aria-label', title + ' · 查看事件与风险地点')
+  }
   const dice = (g.dice.length ? g.dice : [-1, -1])
     .map(
       (c) =>
         `<b class="die" style="--c:${dye[c] ?? (c === 5 ? 'conic-gradient(#e56854,#faaf39,#8cb360,#4d9ca1,#be72b2,#e56854)' : '#937656')}">${tickets[c] ?? (c === 5 ? '★' : '?')}</b>`,
     )
     .join('')
-  const stops = canMove() && type === 'move' ? roads(g, p).filter((e) => e.legal) : []
+  const stops = canMove() && type === 'move' && !opening ? roads(g, p).filter((e) => e.legal) : []
   const quick = stops.length
     ? '<div class="quick">' +
       stops
@@ -399,10 +454,10 @@ function flights() {
       roads(game)
         .map(
           (e) =>
-            `<button data-do="hop-${e.to}" ${e.legal ? '' : 'disabled'}>${vehicles[transport(active(game).at, e.to)]} · ${label(e.to)}${game.board.includes(e.to) ? ' ★' : ''}　${tickets[e.color]} × ${e.cost}　${e.blocked ? '封锁' : e.legal ? '前往' : '缺票'}</button>`,
+            `<button data-do="hop-${e.to}" ${e.legal ? '' : 'disabled'}>${vehicles[transport(active(game).at, e.to)]} · ${label(e.to)}${game.board.includes(e.to) ? ' ★' : ''}　${tickets[e.color]} × ${e.cost}　${e.blocked ? (game.fire.includes(e.to) ? '封路' : '拥堵') : e.legal ? '前往' : '缺票'}</button>`,
         )
         .join('') +
-      '</div><p>每次移动一段，途中可继续选择下一站。</p>',
+      `</div><p>每次移动一段，途中可继续选择下一站。${game.events ? '遇风暴需双票，途经核污染弃一张，停在疫区弃一半。' : ''}</p>`,
   )
 }
 function passport(i) {
@@ -415,12 +470,7 @@ function passport(i) {
   )
 }
 function bulletin() {
-  show(
-    'news',
-    '旅途事件',
-    game.alerts.map(({ kind, detail }) => `<h3>✦ ${detail}</h3><p>${events[kind][1]}</p>`).join('') +
-      button('close', '继续旅行', 'main'),
-  )
+  show('news', '旅途事件', journal(game) + button('close', '继续旅行', 'main'))
 }
 function scores() {
   show(
@@ -480,20 +530,66 @@ function travel(previous) {
     const diff = g.log.findIndex((x) => JSON.stringify(x) === JSON.stringify(previous.log[0]))
     const recent = g.log.slice(0, diff < 0 ? 1 : diff)
     const msg = recent.find((x) => x.text.includes('收集')) ?? a
-    if (msg?.text.includes('收集') && !fast) {
+    document.querySelector('.dispatch')?.remove()
+    const reports = dispatch(g, previous)
+    const highlight = reports.at(-1)
+    if (highlight) {
+      if (g.practice && g.sequence === 4 && reports.length === 4)
+        map.frameSites(reports.map((a) => a.loc))
+      const news = $('#news')
+      if (!fast) {
+        news.animate(
+          [
+            { transform: 'translateY(-10px) scale(.9)' },
+            { transform: 'scale(1.04)', offset: 0.6 },
+            { transform: 'none' },
+          ],
+          { duration: 480 },
+        )
+        if (highlight.loc)
+          document
+            .querySelector('[data-city="' + highlight.loc + '"] .dot')
+            ?.animate([{ boxShadow: '0 0 0 0 #ffe196' }, { boxShadow: '0 0 0 42px #ffe19600' }], {
+              duration: 780,
+              iterations: 2,
+            })
+      }
+      if (fast && !dialog.open) tell(reports.map((a) => a.title).join(' · '), 2700)
+      if (!fast && !g.over) {
+        const card = document.createElement('div')
+        card.className = 'dispatch'
+        card.innerHTML =
+          reports
+            .slice(-4)
+            .map((a) => sign(a.kind))
+            .join('') +
+          '<strong>' +
+          highlight.title +
+          '</strong><small>' +
+          (reports.length > 1
+            ? '连锁事件 × ' + reports.length
+            : msg?.text.includes('收集')
+              ? msg.text
+              : '旅行通报') +
+          '</small>'
+        $('#ocean').append(card)
+        setTimeout(() => card.remove(), 2000)
+      }
+    } else if (msg?.text.includes('收集') && !fast) {
       const stamp = document.createElement('div')
       stamp.className = 'stamp'
       stamp.innerHTML = model(previous.players[msg.id].at) + '<b>' + msg.text + '</b>'
       $('#ocean').append(stamp)
       setTimeout(() => stamp.remove(), 1650)
     }
-    if (msg && (fast || !msg.text.includes('收集'))) tell(name(msg.id) + ' · ' + msg.text, 1350)
+    if (!highlight && msg && (fast || !msg.text.includes('收集')))
+      tell(name(msg.id) + ' · ' + msg.text, 1350)
     if (g.over) {
       chime(true)
       results()
       return
     }
-    if (flew || msg?.text.includes('收集')) chime(true)
+    if (highlight || flew || msg?.text.includes('收集')) chime(true)
     if (!online && actor !== active(previous).id && !seats.some((s) => s.ai))
       show(
         'handoff',
@@ -686,7 +782,7 @@ function menu() {
   show(
     'menu',
     '旅行菜单',
-    `<p>${online ? '联机进度暂存在当前标签页。' : '本机旅程会自动保存。'}</p>
+    `<p>${game.practice ? '灾难演练采用预设牌序。可继续玩到终局，退出不保留演练进度。' : online ? '联机进度暂存在当前标签页。' : '本机旅程会自动保存。'}</p>
  <div class="stack">
  ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('scores', '查看记录')}${button('sound', muted ? '开启音效' : '关闭音效')}
  ${online ? button('room', '好友房间') : button('home', '返回首页')}</div>`,
@@ -750,12 +846,15 @@ function handle(op) {
     offer,
     exchange,
     market,
+    drill: practice,
     again: () =>
-      local(
-        seats.length,
-        seats.some((s) => s.ai),
-        game,
-      ),
+      game.practice
+        ? practice()
+        : local(
+            seats.length,
+            seats.some((s) => s.ai),
+            game,
+          ),
     step: () => move({ type: 'move', to: nextStep.to }),
     scores,
     home,
@@ -814,6 +913,7 @@ function handle(op) {
     inspect: () => inspect(inspectCity),
     fast: () => {
       fast = !fast
+      paint()
       menu()
     },
     plus: () => map.zoom(1.23),
@@ -843,4 +943,4 @@ if (invited()) {
   const cache = resume()
   if (cache) launch({ name: cache.name, restore: cache })
   else roomSetup()
-}
+} else if (location.hash === '#drill') practice()

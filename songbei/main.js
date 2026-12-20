@@ -20,7 +20,8 @@ const $ = (q) => document.querySelector(q),
   canvas = $('#hud'),
   ctx = canvas.getContext('2d'),
   dlg = $('dialog')
-let world
+let world,
+  markers = []
 try {
   world = street($('#street'))
 } catch (e) {
@@ -54,6 +55,7 @@ function resize() {
   canvas.style.width = innerWidth + 'px'
   canvas.style.height = innerHeight + 'px'
   ctx.setTransform(2, 0, 0, 2, 0, 0)
+  markers = []
   dirty = true
 }
 window.onresize = resize
@@ -65,6 +67,7 @@ const message = (s) => {
 }
 function switchMap() {
   flat = !flat || !world
+  document.body.classList.toggle('flat', flat)
   $('#street').hidden = flat
   $('#view').textContent = !world ? '2D' : flat ? '3D 街景' : '2D 地图'
   dirty = true
@@ -203,15 +206,55 @@ window.onblur = () => {
 window.onpagehide = persist
 const button = (k, b) => +(keys.has(k) || keys.has(b))
 function label(x, y, name, on = false) {
-  ctx.font = flat && innerWidth < 440 ? 'bold 10px sans-serif' : 'bold 12px sans-serif'
+  ctx.font = mapFont()
   ctx.textAlign = 'center'
   const w = ctx.measureText(name).width + 14
   ctx.fillStyle = on ? '#ffca61' : '#132532d9'
-  ctx.fillRect(x - w / 2, y - 18, w, 24)
+  ctx.beginPath()
+  ctx.roundRect(x - w / 2, y - 18, w, 24, 5)
+  ctx.fill()
   ctx.fillStyle = on ? '#322111' : '#fce7ba'
   ctx.fillText(name, x, y - 2)
 }
-const mapScale = () => Math.min((innerWidth - 22) / 125, (innerHeight - 95) / 125)
+const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+const mapFont = () =>
+  flat && (innerWidth < 440 || innerHeight < 480) ? 'bold 11px sans-serif' : 'bold 12px sans-serif'
+
+// Group addresses on the same street. Pack left to right, then back from the
+// right edge so that adjacent hit boxes do not overlap on narrow phones.
+function markerLayout(X, Y) {
+  ctx.font = mapFont()
+  const rows = new Map()
+  for (const [i, p] of pins.entries()) {
+    const street = Math.round(p.z / 10)
+    if (!rows.has(street)) rows.set(street, [])
+    const x = X(p.x),
+      y = Y(p.z)
+    rows
+      .get(street)
+      .push({
+        i,
+        x,
+        y,
+        w: ctx.measureText(p.name).width + 14,
+        b: clamp(y + (p.z < 0 ? -20 : 20), 76, innerHeight - 20),
+      })
+  }
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.x - b.x)
+    let edge = 3
+    for (const m of row) {
+      m.a = Math.max(m.x, edge + m.w / 2)
+      edge = m.a + m.w / 2 + 3
+    }
+    edge = innerWidth - 3
+    for (const m of row.reverse()) {
+      m.a = Math.min(m.a, edge - m.w / 2)
+      edge = m.a - m.w / 2 - 3
+    }
+  }
+  return [...rows.values()].flat()
+}
 function guide(i) {
   if (role < 0 || i == null) return
   path = route(g, pins[i])
@@ -221,23 +264,22 @@ function guide(i) {
 $('article').onclick = () => guide(target(g))
 canvas.onclick = (e) => {
   if (!flat || role < 0) return
-  const marker = pins
-    .map((p, i) => ({
-      i,
-      d: Math.hypot(
-        innerWidth / 2 + p.x * mapScale() - e.clientX,
-        innerHeight * 0.52 + p.z * mapScale() - e.clientY,
-      ),
-    }))
+  const x = e.clientX,
+    y = e.clientY
+  const tag = markers.find((m) => Math.abs(m.a - x) < m.w / 2 + 1 && Math.abs(m.b - y) <= 13)
+  if (tag) return guide(tag.i)
+  const nearest = markers
+    .map((m) => ({ i: m.i, d: Math.hypot(m.x - x, m.y - y) }))
     .sort((a, b) => a.d - b.d)[0]
-  if (marker.d < 42) guide(marker.i)
+  if (nearest?.d < 30) guide(nearest.i)
 }
 function drawMap() {
   const W = innerWidth,
     H = innerHeight,
-    k = mapScale()
+    t = reduce.matches ? 0 : performance.now() / 1000
+  const k = Math.min((W - 14) / 125, (H - 102) / 125)
   const X = (x) => W / 2 + k * x,
-    Y = (z) => H * 0.52 + k * z
+    Y = (z) => H * 0.54 + z * k
   ctx.fillStyle = '#233542'
   ctx.fillRect(0, 0, W, H)
   for (const x of [-40, 0, 40])
@@ -258,27 +300,59 @@ function drawMap() {
           ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), k * 8, k * 6)
         }
     }
+  ctx.save()
+  ctx.strokeStyle = '#f3f2d950'
+  ctx.lineWidth = 1
+  ctx.setLineDash([5, 5])
+  for (const n of [-40, 0, 40]) {
+    ctx.beginPath()
+    ctx.moveTo(0, Y(n))
+    ctx.lineTo(W, Y(n))
+    ctx.moveTo(X(n), 0)
+    ctx.lineTo(X(n), H)
+    ctx.stroke()
+  }
+  ctx.restore()
   if (path.length) {
-    ctx.strokeStyle = '#ffb440'
-    ctx.lineWidth = 3
+    ctx.save()
+    ctx.strokeStyle = '#15212a'
+    ctx.lineWidth = 7
+    ctx.lineJoin = 'round'
     ctx.beginPath()
     ctx.moveTo(X(g.x), Y(g.z))
     for (const p of path) ctx.lineTo(X(p.x), Y(p.z))
     ctx.stroke()
+    ctx.strokeStyle = '#ffb440'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.setLineDash([4, 12])
+    ctx.lineDashOffset = -t * 32
+    ctx.strokeStyle = '#fff7ce'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.restore()
   }
-  for (const [i, p] of pins.entries()) {
-    const x = X(p.x),
-      z = Y(p.z),
-      on = i === target(g)
-    ctx.fillStyle = on ? '#feca57' : 'white'
-    ctx.fillRect(x - 3, z - 3, 6, 6)
-    label(
-      clamp(x, 37, W - 37),
-      z + (p.z > 0 ? 22 : -10) + (innerWidth < 470 && i === 4 ? -21 : 0),
-      p.name,
-      on,
-    )
+  if (!markers.length) markers = markerLayout(X, Y)
+  const destination = goal ?? pins[target(g)]
+  for (const { i, x, y, a, b } of markers) {
+    const on = pins[i] === destination
+    ctx.strokeStyle = on ? '#ffbb4d' : '#d3edfbad'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(a, b)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(x, y, on ? 5 : 3.5, 0, 2 * Math.PI)
+    ctx.fillStyle = on ? '#ffd57c' : '#fff'
+    ctx.fill()
+    if (on) {
+      ctx.beginPath()
+      ctx.arc(x, y, 9 + 3 * Math.sin(t * 4), 0, 2 * Math.PI)
+      ctx.stroke()
+    }
   }
+  for (const { i, a, b } of markers) label(a, b + 6, pins[i].name, pins[i] === destination)
   ctx.fillStyle = '#59cbfc'
   ctx.fillRect(X(g.car.x) - 6, Y(g.car.z) - 6, 12, 12)
   ctx.fillStyle = '#fff'
@@ -320,16 +394,20 @@ function draw() {
     if (x !== px || y !== py) label(x, y, '◆ ' + p.name, true)
   }
   const task = g.job !== null ? sideJobs[g.job][2] : current(g)?.[1] || '自由活动'
-  $('article').innerHTML =
+  const line =
     '<strong>' +
     task +
     '</strong>　' +
     (p
       ? p.name + ' · ' + Math.round(dist(p, g)) + ' 米 · ' + (path.length ? '行进中' : '带路 ↗')
       : '街坊委托全部完成')
-  $('b').textContent =
+  if ($('article').innerHTML !== line) $('article').innerHTML = line
+  const status =
     roles[role] + '　¥' + g.cash + '　人缘 ' + g.rep + (g.heat ? '　' + '★'.repeat(g.heat) : '')
-  $('#act').textContent = nearest(g) === -1 ? '互动' : pins[nearest(g)].name
+  if ($('b').textContent !== status) $('b').textContent = status
+  const near = nearest(g)
+  $('#act').classList.toggle('near', near >= 0)
+  $('#act').textContent = near === -1 ? '互动' : pins[near].name
   $('#car').textContent = g.drive ? '下车' : '上车'
 }
 let last = 0
