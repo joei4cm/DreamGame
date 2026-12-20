@@ -1,0 +1,13 @@
+{
+  "name": "voyage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "peerjs": "1.5.5"
+  }
+}
