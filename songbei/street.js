@@ -1,3 +1,5 @@
+import { crimeScene } from './scene.js'
+import { chasing, onSite } from './police.js'
 import { buildings, pins } from './addresses.js'
 import { business, daylight } from './clock.js'
 import { effect, stopAt } from './radio.js'
@@ -48,6 +50,29 @@ export function street(canvas) {
   sun.position.set(-38, 39, 28)
   rim.position.set(39, 24, -38)
   scene.add(sun, rim, new T.HemisphereLight('#b3ccff', '#9e8492', 1.48))
+  // Keep the shadow volume around the current block. Software WebGL uses
+  // the baked contact patches and the same moving practical lights.
+  const beacon = new T.PointLight(0xff5732, 0, 13, 1.6)
+  const shopLamp = new T.PointLight(0xff9f55, 0, 11, 1.65)
+  scene.add(beacon, shopLamp, sun.target)
+  if (!software) {
+    r.shadowMap.enabled = true
+    r.shadowMap.type = T.PCFShadowMap
+    sun.castShadow = true
+    const size = innerWidth < 650 ? 512 : 1024
+    sun.shadow.mapSize.set(size, size)
+    Object.assign(sun.shadow.camera, {
+      left: -25,
+      right: 25,
+      top: 25,
+      bottom: -25,
+      near: 1,
+      far: 125,
+    })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.038
+    sun.shadow.bias = -0.0003
+  }
   const art = surfaces()
   const drawRoom = interior(art)
   const road = pavement(scene)
@@ -94,14 +119,25 @@ export function street(canvas) {
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
     scene.fog.density = event === 'snow' ? 0.033 : 0.021 - day * 0.006
-    sun.position.x = menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51
+    sun.target.position.set(Math.round(x), 0, Math.round(z))
+    sun.position.set(
+      (menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51) +
+        sun.target.position.x,
+      39,
+      28 + sun.target.position.z,
+    )
+    const front = buildings.reduce((a, b) =>
+      Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+    )
+    shopLamp.position.set(front.x, 3.1, front.z + front.face * 1.86)
+    shopLamp.intensity = (1 - day) * (business(g, front).open ? 12 : 1)
     sun.color
       .copy(nightSun)
       .lerp(daySun, day)
       .lerp(orange, twilight * 0.65)
     sun.intensity = 1.58 + day * 1.16
     rim.intensity = 1.23 + 0.58 * day
-    road.color.setScalar(0.68 + day * 0.69)
+    road.color.setScalar(0.48 + day * 0.28)
     art.materials.pool[1].opacity = 0.94 - 0.87 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
@@ -115,7 +151,7 @@ export function street(canvas) {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
       let distance = (high ? 10 : g.drive ? (portrait ? 13.5 : 10) : portrait ? 9.62 : 7.63) * zoom
-      let height = (high ? 21 : g.drive ? 5.9 : 3.84) * zoom
+      let height = (high ? 21 : g.drive ? 5.9 : onSite(g) ? 6.2 : 3.84) * zoom
       for (let i = 0.3; i < distance; i += 0.25) {
         const edge = (n) => Math.abs(n - Math.round(n / 40) * 40)
         if (edge(x + i * sx) > 11.28 && edge(z + i * cz) > 11.28) {
@@ -203,6 +239,7 @@ export function street(canvas) {
         d < 15,
         n.moving ? 1 : 0,
         n.hurtUntil > g.minutes,
+        n.id + 1,
       )
       if (n.hurtUntil > g.minutes) {
         for (const s of [0, 1])
@@ -301,17 +338,37 @@ export function street(canvas) {
     }
     previous = g.walk
 
-    sedan(
-      put,
-      art.sign,
-      car.x,
-      car.z,
-      car.angle ?? 0,
-      0xffb619,
-      true,
-      !menu && g.drive && !!g.contact,
-      menu ? 100 : g.condition,
-    )
+    const police = (menu ? preview : g.role) === 0
+    const flash = !menu && police && (chasing(g) ? g.duty.signal : g.duty?.phase === 'act')
+    if (!menu) crimeScene(g, put, art.sign, t)
+    const lamp = flash ? car : !menu && g.patrol?.cruiser ? g.patrol : null
+    beacon.intensity = lamp ? 24 : 0
+    if (lamp) {
+      beacon.position.set(lamp.x, 2.06, lamp.z)
+      beacon.color.setHex(Math.sin(7 * t) > 0 ? 0xff2919 : 0x226cff)
+    }
+    if (police)
+      cruiser(
+        put,
+        art.sign,
+        car,
+        t,
+        flash,
+        menu ? 100 : g.condition,
+        !menu && g.drive && !!g.contact,
+      )
+    else
+      sedan(
+        put,
+        art.sign,
+        car.x,
+        car.z,
+        car.angle ?? 0,
+        0xffb619,
+        true,
+        !menu && g.drive && !!g.contact,
+        menu ? 100 : g.condition,
+      )
     if (!menu && g.condition < 70) {
       for (let i = 0; i < 8; i++) {
         const a = (t * 0.72 + i * 0.125) % 1

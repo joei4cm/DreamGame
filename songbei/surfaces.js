@@ -35,7 +35,14 @@ export function pavement(scene) {
   const map = paint(2048, 2048, (c, w, h) => {
     rect(c, '#35425b', 0, 0, w, h)
     for (let i = 0; i < 11500; i++) {
-      rect(c, rand() < 0.5 ? '#17172f26' : '#a1bfd315', rand() * w, rand() * h, rand() * 60, rand() * 12)
+      rect(
+        c,
+        rand() < 0.5 ? '#17172f26' : '#a1bfd315',
+        rand() * w,
+        rand() * h,
+        rand() * 60,
+        rand() * 12,
+      )
     }
     c.translate(w / 2, h / 2)
     c.scale(w / 40, h / 40)
@@ -58,8 +65,16 @@ export function pavement(scene) {
           )
       }
       for (let i = 0; i < 6000; i++)
-        rect(c, '#bfdbed28', 7.6 - Math.pow(rand(), 3) * 1.42, 7.4 + rand() * 13, rand() * 0.28, 0.07)
-      for (let i = 0; i < 4900; i++) rect(c, '#17162728', rand() * 20, rand() * 20, rand() * 0.3, 0.05)
+        rect(
+          c,
+          '#bfdbed28',
+          7.6 - Math.pow(rand(), 3) * 1.42,
+          7.4 + rand() * 13,
+          rand() * 0.28,
+          0.07,
+        )
+      for (let i = 0; i < 4900; i++)
+        rect(c, '#17162728', rand() * 20, rand() * 20, rand() * 0.3, 0.05)
       for (let i = 0; i < 14; i++) {
         let x = rand() * 7,
           y = rand() * 18
@@ -77,7 +92,8 @@ export function pavement(scene) {
   })
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(5, 5)
-  const street = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshBasicMaterial({ map }))
+  const street = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshLambertMaterial({ map }))
+  street.receiveShadow = true
   street.rotation.x = -Math.PI / 2
   scene.add(street)
   return street.material
@@ -98,7 +114,8 @@ export function surfaces() {
       c.fillStyle = '#adddff18'
       c.fill()
     }
-    for (let j = 0; j < 6; j++) rect(c, '#ffd38546', j * 44, 39 + rand() * 25, rand() * 7, rand() * 8)
+    for (let j = 0; j < 6; j++)
+      rect(c, '#ffd38546', j * 44, 39 + rand() * 25, rand() * 7, rand() * 8)
   })
   materials.glass = ['cab', new T.MeshBasicMaterial({ map: glass })]
   const brick = paint(512, 512, (c, w, h) => {
@@ -134,7 +151,9 @@ export function surfaces() {
           gradient(
             c,
             h,
-            ...(lit ? ['#ffd17b', '#ffeaac', '#d17943', '#87392c'] : ['#7796bc', '#303f5c', '#152238']),
+            ...(lit
+              ? ['#ffd17b', '#ffeaac', '#d17943', '#87392c']
+              : ['#7796bc', '#303f5c', '#152238']),
           ),
           0,
           0,
@@ -179,7 +198,11 @@ export function surfaces() {
           g.addColorStop(r, 'rgba(255,255,255,' + a * alpha + ')')
         rect(c, g, 0, 0, w, h)
       }),
-      { transparent: true, depthWrite: false, blending: blend ? T.AdditiveBlending : T.NormalBlending },
+      {
+        transparent: true,
+        depthWrite: false,
+        blending: blend ? T.AdditiveBlending : T.NormalBlending,
+      },
     )
   }
   function sign(put, name, x, y, z, w, h, bg = '#932833', ink = '#ffe6a2', a = 0) {

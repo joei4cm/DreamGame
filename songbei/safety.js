@@ -72,6 +72,7 @@ export function pursue(g, dt, walkable) {
   if (a === 1) p.path.shift()
 }
 export function impact(g, body) {
+  if (g.contact === '涉案车辆') return
   if (!g.contact || (g.runup || 0) < (g.drive ? 1.55 : 1.3) || g.time < g.safeUntil) return
   const human = g.contact === '行人'
   const other = g.contact === '来车'

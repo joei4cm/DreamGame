@@ -140,8 +140,11 @@ export function solid(body) {
   return false
 }
 export function blocked(g, body, skip) {
+  const fleeing = g.duty?.fugitive
+  if (fleeing && skip !== fleeing && overlap(body, fleeing)) return '涉案车辆'
   if (solid(body)) return '路边设施'
-  if (!g.drive && skip !== g.car && overlap(body, taxi(g.car))) return '出租车'
+  if (!g.drive && skip !== g.car && overlap(body, taxi(g.car)))
+    return g.role === 0 ? '警车' : '出租车'
   for (const b of g.traffic) if (b !== skip && overlap(body, b)) return '来车'
   for (const b of g.people) if (!b.hidden && b !== skip && overlap(body, b)) return '行人'
   return ''
@@ -250,6 +253,31 @@ export function tickStreet(g, dt, route) {
   for (const n of g.people) {
     n.moving = false
     if (n.hurtUntil > g.minutes) continue
+    // Hurrying pedestrians can otherwise trap a turning cruiser bumper to
+    // bumper. Step out of its clearance circle on hearing the siren.
+    if (!n.hidden && g.drive && g.duty?.signal && Math.hypot(n.x - g.x, n.z - g.z) < 5.4) {
+      const yaw = Math.atan2(n.x - g.x, n.z - g.z)
+      for (const turn of [0, 0.81, -0.81, 1.4, -1.4]) {
+        const angle = yaw + turn
+        const next = walker({
+          x: n.x + Math.sin(angle) * dt * 3.5,
+          z: n.z + Math.cos(angle) * dt * 3.5,
+        })
+        const edge = (v) => Math.abs(v - Math.round(v / 40) * 40)
+        if (Math.min(edge(next.x), edge(next.z)) > 11.4 || !free(g, next, n)) continue
+        Object.assign(n, {
+          x: next.x,
+          z: next.z,
+          moving: true,
+          angle,
+          path: null,
+          step: n.step + dt * 3.5,
+        })
+        n.rest = 0.7
+        break
+      }
+      if (n.moving) continue
+    }
     if (n.rest > 0) {
       n.rest -= dt
       continue

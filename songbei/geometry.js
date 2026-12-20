@@ -91,6 +91,10 @@ export function batch(scene, materials, dynamic = false) {
         ]
         const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
         mesh = g.mesh = new T.InstancedMesh(shapes[shape], material, cap)
+        if (material.isMeshLambertMaterial) {
+          mesh.castShadow = ['brick', 'box', 'round', 'pole'].includes(type)
+          mesh.receiveShadow = true
+        }
         mesh.setColorAt(0, color)
         mesh.frustumCulled = !dynamic
         scene.add(mesh)

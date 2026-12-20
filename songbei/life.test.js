@@ -79,7 +79,7 @@ test('大时间步下人撞车、车撞人、车车相撞，刹车不穿透', ()
   g.car = { x: 0, z: 5, angle: 0 }
   update(g, 0, 1, 1)
   assert.ok(g.z < 2.31 && g.z > 2)
-  assert.equal(g.contact, '出租车')
+  assert.equal(g.contact, '警车')
   assert.ok(changeSeat(g))
   g.people = [{ id: 1, x: 0, z: 10, r: 0.4, rest: 3 }]
   update(g, 0, 1, 0.8)

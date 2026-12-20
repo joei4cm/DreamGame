@@ -1,3 +1,17 @@
+import { startSiren, setAudible } from './siren.js'
+import {
+  file,
+  scene,
+  chasing,
+  active,
+  points,
+  range,
+  signal,
+  onSite,
+  stopRange,
+  stopDuration,
+} from './police.js'
+import { desk } from './desk.js'
 import { meetings, settle, witness } from './encounters.js'
 import { business, clock, period, daylight, routine } from './clock.js'
 import { story, episodes, news, stopAt, broadcast } from './radio.js'
@@ -22,6 +36,7 @@ import {
   choices,
   action,
   follow,
+  tailSuspect,
   update,
   changeSeat,
   restoreStreet,
@@ -131,6 +146,7 @@ function choose(i, reset = false) {
   turnTo = null
   zoom = 1
   role = i
+  fieldLabels = []
   g = (!reset && save[i]) || begin(i)
   restoreStreet(g)
   refreshRoom()
@@ -139,7 +155,13 @@ function choose(i, reset = false) {
   $('section').hidden = true
   keys.clear()
   dirty = true
-  message(g.inside ? '走近屋主或查看金色标记' : '点电台接听求助、等到白天或查看伤势')
+  message(
+    g.inside
+      ? '走近屋主或查看金色标记'
+      : i === 0
+        ? '点「警情」出警 · P 键打开值班簿'
+        : '点电台接听求助、等到白天或查看伤势',
+  )
   persist()
 }
 for (const b of document.querySelectorAll('[data-role]')) {
@@ -159,7 +181,7 @@ $('#menu').onclick = () => {
   dirty = true
 }
 function popup(title, body, options) {
-  dlg.classList.remove('directory')
+  dlg.classList.remove('directory', 'dossier')
   keys.clear()
   resetStick()
   $('#close').textContent = g.inside ? '回到屋里' : '返回街头'
@@ -220,6 +242,7 @@ function waitFor(b) {
   ])
 }
 function radio() {
+  if (chasing(g) && !g.heat) return openDesk()
   stop()
   if (g.patrol) {
     popup(
@@ -267,7 +290,10 @@ function radio() {
   if (!g.inside) {
     if (g.hp < 100 || !g.kits) options.push(['去职工医院 · 治疗补给', () => guide(6)])
     if (!g.drive)
-      options.push(['找出租车', () => navigate({ ...g.car, name: '出租车', frontX: g.car.x })])
+      options.push([
+        '找' + carName(),
+        () => navigate({ ...g.car, name: carName(), frontX: g.car.x }),
+      ])
     if (g.condition < 100) options.push(['去修车铺 · 需把车开到门口', () => guide(3)])
     options.push([
       '等到其他时段',
@@ -332,6 +358,7 @@ function caption(id) {
   return lines.join('\n')
 }
 function enterDoor() {
+  if (chasing(g)) return message('嫌疑车还在逃离，先结束追踪。')
   if (g.drive) return message('请先靠边停车下车。')
   if (g.heat) return message('先处理追捕，再进屋。')
   const b = doorway(g)
@@ -350,6 +377,10 @@ function leaveDoor() {
   message('回到街上')
 }
 function chat() {
+  if (onSite(g)) {
+    const person = points(g).find((pt) => pt.slot >= 3 && dist(g, pt) < 3.2)
+    if (person) return caseUI().visit(person.slot)
+  }
   const n = nearby(g)
   if (!n) return message('走近街坊再打招呼。')
   stop()
@@ -465,7 +496,44 @@ $('#places').onclick = directory
 $('#talk').onclick = chat
 $('#enter').onclick = () => (g.inside ? useItem() : enterDoor())
 
+const carName = () => (role === 0 ? '警车' : '出租车')
+function caseUI() {
+  return desk(g, {
+    popup,
+    stop,
+    navigate,
+    seat: () => {
+      const ok = changeSeat(g)
+      if (!ok) message(g.drive ? '车门被挡住了，请挪车。' : '靠近警车后再次出警。')
+      return ok
+    },
+    go: openDesk,
+    dialog: dlg,
+  })
+}
+function openDesk() {
+  if (role !== 0) return
+  if (g.heat) return radio()
+  caseUI().board()
+}
+$('#duty').onclick = openDesk
+let fieldLabels = []
+$('#tail').onclick = () => {
+  if (!chasing(g) || !g.drive) return
+  stop()
+  g.duty.follow = !g.duty.follow
+  g.duty.nextRoute = 0
+  persist()
+  message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
+}
 function interact() {
+  if (chasing(g) && g.drive && !g.heat) {
+    signal(g)
+    if (g.duty.signal) startSiren()
+    persist()
+    return message(g.duty.signal ? '警笛已开 · 请跟紧目标' : '警笛已关')
+  }
+
   if (g.heat) {
     const n = nearby(g)
     if (n?.hurtUntil > g.minutes) return chat()
@@ -481,6 +549,7 @@ function interact() {
   const list = choices(g, i)
   popup(pins[i].name, caption(i), [
     ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
+    ...(onSite(g) && i === file(g).pin ? [['勘查与问询', () => caseUI().survey()]] : []),
     ...(doorway(g) ? [['进屋看看', enterDoor]] : []),
   ])
 }
@@ -510,7 +579,7 @@ $('#book').onclick = () => {
         ? '顺路委托　' + sideJobs[g.job][2] + ' → ' + pins[target(g)].name
         : '街坊委托　' + g.jobs.length + '/3　去报刊亭、电话亭、澡堂看看。',
       '点电台或按 T 接听求助、等候、用绷带或找车。开车撞到行人或来车会被追捕。重伤会送医，车况越低车越慢。到修车铺、医院、饺子馆按 E 可恢复。',
-      '摇杆或 WASD 移动，E 互动，R 进屋或查看物件，Q 交谈，F 上下车或出门，M 切换地图，C 切换俯视。横拖转动镜头，竖拖或滚轮缩放。点任务栏或 2D 地图上的地点自动寻路。黄色为目标，蓝色为出租车。切换角色各自存档。',
+      '摇杆或 WASD 移动，E 互动，R 进屋或查看物件，Q 交谈，F 上下车或出门，M 切换地图，C 切换俯视。横拖转动镜头，竖拖或滚轮缩放。点任务栏或 2D 地图上的地点自动寻路。黄色为目标，蓝色为本角色车辆。切换角色各自存档。',
     ].join('\n\n'),
     [
       ['松北电台 · ' + story(g).title, radio],
@@ -559,11 +628,12 @@ $('#car').onclick = () => {
     return message(
       g.drive
         ? '车旁没有空位，往路边挪一点再下车。'
-        : '靠近黄色出租车再上车。地图蓝点标着停车的位置。',
+        : '请靠近' + carName() + '再上车。蓝点标着停车的位置。',
     )
   path = []
   goal = null
-  if (g.drive && role !== 1) {
+  if (onSite(g) && !flat && !orbit) turnTo = Math.atan2(g.x - scene(g).x, g.z - scene(g).z)
+  if (g.drive && role === 2) {
     g.rep--
     message('私自开走别人的车，街坊好感下降。')
   }
@@ -597,6 +667,8 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      p: openDesk,
+      l: $('#tail').onclick,
       t: radio,
       r: $('#enter').onclick,
       q: g.inside ? roomAction : chat,
@@ -614,6 +686,9 @@ window.onblur = () => {
   persist()
 }
 window.onpagehide = persist
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) setAudible(false)
+})
 const button = (k, b) => +(keys.has(k) || keys.has(b))
 function label(x, y, name, on = false) {
   ctx.font = mapFont()
@@ -670,6 +745,7 @@ function guide(i) {
 function navigate(place) {
   if (!place || g.inside) return
   if (g.heat) return message('追捕中，请手动移动。')
+  if (chasing(g)) g.duty.follow = false
   goal = place
   path = route(g, goal)
   dirty = true
@@ -679,8 +755,24 @@ function navigate(place) {
   }
   message('前往' + goal.name + ' · 移动可取消')
 }
-$('article').onclick = () => navigate(destination())
+$('article').onclick = () => {
+  if (chasing(g)) return openDesk()
+  if (parkedAtScene()) return openDesk()
+  if (onSite(g)) return caseUI().survey()
+  navigate(destination())
+}
 canvas.onclick = (e) => {
+  if (role === 0 && !flat && onSite(g) && !chasing(g)) {
+    const mark = fieldLabels.find(
+      (m) => Math.abs(m.x - e.clientX) < m.w && Math.abs(m.y - e.clientY) < 20,
+    )
+    if (mark) {
+      stop()
+      if (dist(mark.pt, g) < 3.25) caseUI().visit(mark.pt.slot)
+      else navigate(mark.pt)
+      return
+    }
+  }
   if (!flat || role < 0 || g.inside) return
   const x = e.clientX,
     y = e.clientY
@@ -698,6 +790,16 @@ canvas.onclick = (e) => {
   const house = mapHouses.find((b) => Math.hypot(b.mx - x, b.my - y) < 9)
   if (house) return navigate(house.approach)
   if (nearest?.d < 30) guide(nearest.i)
+}
+function parkedAtScene() {
+  return (
+    active(g) &&
+    g.drive &&
+    !goal &&
+    !g.heat &&
+    ['scene', 'lost'].includes(g.duty.phase) &&
+    range(scene(g), g) < 8.5
+  )
 }
 function drawMap() {
   const W = innerWidth,
@@ -790,7 +892,12 @@ function drawMap() {
     }
   }
   if (!markers.length) markers = markerLayout(X, Y)
-  const selectedPlace = goal ?? destination()
+  const pursuit = chasing(g)
+  const selectedPlace = pursuit
+    ? null
+    : goal?.dispatch || goal?.field || (onSite(g) && !goal)
+      ? scene(g)
+      : (goal ?? destination())
   for (const { i, x, y, a, b } of markers) {
     const on = pins[i] === selectedPlace
     ctx.strokeStyle = on ? '#ffbb4d' : '#d3edfbad'
@@ -823,15 +930,64 @@ function drawMap() {
     ctx.arc(X(selectedPlace.x), Y(selectedPlace.z), 8, 0, 2 * Math.PI)
     ctx.stroke()
   }
+  if (pursuit && g.drive) {
+    const suspect = g.duty.fugitive
+    ctx.save()
+    ctx.translate(X(g.x), Y(g.z))
+    ctx.beginPath()
+    ctx.arc(0, 0, k * stopRange, 0, Math.PI * 2)
+    ctx.fillStyle = '#71bfff20'
+    ctx.fill()
+    ctx.setLineDash([4, 3])
+    ctx.strokeStyle = range(g, suspect) <= stopRange ? '#61f6bc' : '#acdfff'
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.rotate(-Math.atan2(suspect.x - g.x, suspect.z - g.z))
+    ctx.fillStyle = '#fff'
+    ctx.beginPath()
+    ctx.moveTo(-4, 10)
+    ctx.lineTo(4, 10)
+    ctx.lineTo(0, 16)
+    ctx.fill()
+    ctx.restore()
+  }
   ctx.fillStyle = '#59cbfc'
   ctx.fillRect(X(g.car.x) - 6, Y(g.car.z) - 6, 12, 12)
   ctx.fillStyle = '#fff'
-  ctx.strokeStyle = '#ff802e'
+  ctx.strokeStyle =
+    pursuit && g.drive ? (g.duty.signal && t % 0.6 > 0.3 ? '#ff5757' : '#278dff') : '#ff802e'
   ctx.lineWidth = 3
   ctx.beginPath()
   ctx.arc(X(g.x), Y(g.z), 6, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
+  if (active(g)) {
+    const p = scene(g)
+    ctx.strokeStyle = '#ffe8ae'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    if (!pursuit) ctx.arc(X(p.x), Y(p.z), 9, 0, Math.PI * 2)
+    ctx.stroke()
+    if (!pursuit && g.duty.phase !== 'call') {
+      for (const point of points(g)) {
+        ctx.fillStyle = g.duty.seen.includes(point.slot) ? '#91e6dc' : '#ffb84b'
+        ctx.fillRect(X(point.x) - 2.2, Y(point.z) - 2.2, 4.4, 4.4)
+      }
+    }
+    const car = g.duty.fugitive
+    if (car) {
+      ctx.save()
+      ctx.translate(X(car.x), Y(car.z))
+      ctx.rotate(-car.angle)
+      ctx.fillStyle = '#fe602e'
+      ctx.fillRect(-4, -7, 8, 14)
+      ctx.strokeStyle = '#ff744d'
+      ctx.beginPath()
+      ctx.arc(0, 0, 11 + Math.sin(t * 5) * 2, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
   if (g.patrol) {
     ctx.fillStyle = t % 1 > 0.5 ? '#67baff' : '#ff4642'
     ctx.strokeStyle = ctx.fillStyle
@@ -856,6 +1012,27 @@ function draw() {
       preview,
     )
   if (role < 0) return
+  const duty = $('#duty')
+  duty.hidden = role !== 0
+  const running = chasing(g) && !g.heat
+  $('#tail').hidden = !running || !g.drive
+  if (role === 0) {
+    const d = g.duty
+    const title = d.closed
+      ? '已结 · 切换案件'
+      : d.phase === 'call'
+        ? '警情 · ' + file(g).title
+        : d.phase === 'lost'
+          ? '跟丢 · 回查线索'
+          : d.phase === 'act'
+            ? '案发 · 注意现场'
+            : running
+              ? '追缉 · ' + file(g).car
+              : '勘查 · ' + file(g).title
+    if (duty.textContent !== title) duty.textContent = title
+    duty.classList.toggle('urgent', running || d.phase === 'act')
+    $('#tail').textContent = d.follow ? '取消跟车' : '跟车'
+  }
   const radioButton = $('#radio')
   const age = g.time - g.hit
   const hurt = age >= 0 && age < 0.55
@@ -885,15 +1062,44 @@ function draw() {
           : '追捕 · ' + Math.round(dist(g.patrol, g)) + ' 米') + '　处理 ↗'
     : (g.meeting ? '街头 !　' : '') + '电台 · ' + story(g).title + ' ↗'
   if ($('#dispatch').textContent !== dispatch) $('#dispatch').textContent = dispatch
-  const p = destination()
+  const inField = onSite(g) && !running && !goal
+  fieldLabels = []
+  const p = running ? { ...g.duty.fugitive, name: file(g).car } : inField ? scene(g) : destination()
   if (!flat && !g.inside) {
     if (g.patrol) {
       const [x, y, d] = world.project(g.patrol, 2.7)
       if (d > 0 && d < 1 && y > 105 && y < innerHeight - 90)
         label(x, y, g.patrol.lost ? '搜寻中' : g.patrol.cruiser ? '警车' : '巡警')
     }
-    const active = goal || p
+    if (
+      role === 0 &&
+      !g.duty.closed &&
+      g.duty.phase !== 'call' &&
+      !running &&
+      dist(g, scene(g)) < 20
+    ) {
+      for (const pt of points(g)) {
+        const [u, v, d] = world.project(pt, pt.slot < 3 ? 0.7 : 2.42)
+        const w = pt.slot < 3 ? 16 : 44
+        const [ax, ay] = world.project(g, g.drive ? 1.6 : 1.9)
+        const y = Math.abs(u - ax) < 45 && Math.abs(v - ay) < 54 ? ay - 48 : v
+        if (
+          d > 0 &&
+          d < 1 &&
+          u > w &&
+          u < innerWidth - w &&
+          y > 98 &&
+          y < innerHeight - 95 &&
+          !(u < 250 && y < 200)
+        ) {
+          fieldLabels.push({ x: u, y, pt, w })
+          label(u, y, pt.slot < 3 ? String(pt.slot + 1) : pt.name, !g.duty.seen.includes(pt.slot))
+        }
+      }
+    }
+    const active = running ? p : goal || p
     for (const pin of active && !pins.includes(active) ? [active, ...pins] : pins) {
+      if (inField || (running && pin !== active)) continue
       const selected = pin === active
       if (dist(pin, g) < 2 || (!selected && dist(pin, g) > 16)) continue
       const [x, y, depth] = world.project(pin, 1.15)
@@ -999,8 +1205,9 @@ function draw() {
   }
   door.hidden = !!g.heat || !place || path.length > 0
   if (place) door.textContent = (business(g, place).open ? '进屋 · ' : '打烊 · ') + place.name
-  const task =
-    goal && goal !== p
+  const task = inField
+    ? '现场 · ' + file(g).title
+    : goal && goal !== p
       ? '街区寻路'
       : g.bulletin.taken
         ? '电台 ' + (g.bulletin.step + 1) + '/3'
@@ -1031,7 +1238,36 @@ function draw() {
     : near === -1
       ? '互动'
       : pins[near].name
-  $('#car').textContent = g.drive ? '下车' : '上车'
+  $('#car').textContent = g.drive ? '下车' : role === 0 ? '上警车' : '上车'
+  if (running) {
+    const d = g.duty
+    const gap = Math.ceil(range(g, d.fugitive))
+    const progress =
+      d.gap > 0
+        ? '失联 ' + Math.ceil(3.6 - d.gap) + ' 秒'
+        : !g.drive
+          ? '上警车'
+          : !d.signal
+            ? '请鸣笛'
+            : gap > stopRange
+              ? '靠近至 13 米'
+              : '逼停 ' + Math.floor((d.lock / stopDuration) * 100) + '%'
+    $('article').textContent =
+      '追缉 ' + gap + ' 米 · ' + progress + ' · ' + Math.ceil(38 - d.elapsed) + ' 秒'
+    if (g.drive) $('#act').textContent = d.signal ? '关警笛' : '鸣笛'
+    talk.hidden = door.hidden = true
+  } else if (active(g) && g.duty.phase === 'act') $('article').textContent = file(g).act
+  else if (parkedAtScene()) $('article').textContent = '现场 · ' + file(g).title + '　下车勘查 ↗'
+  else if (inField)
+    $('article').textContent =
+      '现场 · ' +
+      file(g).title +
+      '　物证 ' +
+      g.duty.seen.filter((i) => i < 3).length +
+      '/3　追问 ' +
+      g.duty.asked.length +
+      '/2'
+
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
     message(g.drive ? '刹车 · ' + g.contact : '前面有' + g.contact + '，绕一下')
@@ -1041,6 +1277,7 @@ let lastImpact = -10
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
+  setAudible(role === 0 && !document.hidden && !dlg.open && !!g.duty?.signal)
   if (dlg.open && dirty && !document.hidden) {
     draw()
     dirty = false
@@ -1060,7 +1297,10 @@ function frame(now) {
   if (role >= 0) {
     const x = stick[0] + button('d', 'arrowright') - button('a', 'arrowleft'),
       z = stick[1] + button('s', 'arrowdown') - button('w', 'arrowup')
-    if (x || z) turnTo = null
+    if (x || z) {
+      turnTo = null
+      if (chasing(g)) g.duty.follow = false
+    }
     if (!flat && turnTo !== null) {
       if (arrivalZoom) zoom += (1.23 - zoom) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
       const diff = turnTo - yaw
@@ -1076,7 +1316,49 @@ function frame(now) {
         path = []
         goal = null
       }
-      const msg = goal ? follow(g, path, goal, step) : update(g, c * x + s * z, c * z - s * x, step)
+      const phase = g.duty?.phase
+      const msg =
+        chasing(g) && g.drive && g.duty.follow
+          ? tailSuspect(g, step)
+          : goal
+            ? follow(g, path, goal, step)
+            : update(g, c * x + s * z, c * z - s * x, step)
+      if (g.duty && phase !== g.duty.phase) {
+        const d = g.duty
+        if (d.phase === 'act') {
+          if (goal?.dispatch && g.drive) {
+            path = []
+            goal = null
+          }
+          if (!flat && !orbit) turnTo = Math.atan2(g.x - scene(g).x, g.z - scene(g).z)
+          message(file(g).act)
+        }
+        if (d.phase === 'chase') {
+          g.duty.nextRoute = 0
+          if (!flat && !orbit && g.drive) high = true
+          $('#camera').textContent = high ? '街景' : '俯视'
+          message(g.drive ? '点跟车或手动追踪，13 米内鸣笛' : '上警车追踪，跟丢后可问证人')
+        }
+        if (d.phase === 'lost') {
+          high = false
+          $('#camera').textContent = '俯视'
+          message('目标消失 · 点案卷回现场询问证人')
+        }
+        if (d.phase === 'scene' && phase === 'chase') {
+          stop()
+          high = false
+          $('#camera').textContent = '俯视'
+          persist()
+          popup('涉案车已停 · ' + file(g).car, file(g).driver + '\n\n司机笔录已归档。', [
+            ['返回现场勘查', () => navigate({ ...scene(g), field: true })],
+            ['查看案卷', openDesk],
+          ])
+          break
+        }
+        if (d.phase === 'scene' && phase === 'act')
+          message((g.drive ? '下车后' : '') + '点「勘查」查看现场')
+        persist()
+      }
       if (msg) {
         lastImpact = g.time + 1
         persist()
@@ -1088,14 +1370,27 @@ function frame(now) {
         message('街坊已经离开了。')
       }
       if (goal?.person && dist(goal, g) < (g.drive ? 4.5 : 2.95)) path = []
+      if (goal?.field && dist(g, goal) < (g.drive ? 6.45 : 3.25)) {
+        if (!flat && !orbit) turnTo = Math.atan2(g.x - goal.x, g.z - goal.z)
+        path = []
+        goal = null
+        message(g.drive ? '下车后点「勘查」查看现场' : '点「勘查」查看现场')
+      }
+      if (goal?.slot != null && !g.drive && range(g, goal) < 2.24) {
+        const slot = goal.slot
+        stop()
+        caseUI().visit(slot)
+        persist()
+        break
+      }
       if (goal && !path.length) {
         if (!msg && dist(goal, g) < 4.9) {
           message(
             '已到达' +
               goal.name +
-              (goal.name === '出租车' ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
+              (goal.name === carName() ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
           )
-          if (!flat && !orbit && !high && !goal.person && goal.name !== '出租车') {
+          if (!flat && !orbit && !high && !goal.person && goal.name !== carName()) {
             const north =
               goal.key != null ? buildings[goal.key].face === -1 : goal.z === 9 || goal.z === -31
             const facadeX = goal.frontX ?? goal.x

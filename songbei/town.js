@@ -1,3 +1,4 @@
+import { initPolice, patrolTick } from './police.js'
 import { encounter } from './encounters.js'
 import { pins, buildings } from './addresses.js'
 import { business, clock } from './clock.js'
@@ -92,6 +93,7 @@ export function begin(role) {
     crime: 0,
   }
   initCity(g)
+  initPolice(g)
   populate(g)
   return g
 }
@@ -178,6 +180,7 @@ function advance(g, dx, dz, dt, assist) {
   g.time += dt
   g.minutes += dt * 2
   if (!g.bulletin.taken && g.minutes >= g.bulletin.until) broadcast(g)
+  patrolTick(g, dt, !assist && (dx !== 0 || dz !== 0))
   tickStreet(g, dt, route)
   encounter(g)
   const n = Math.hypot(dx, dz)
@@ -473,6 +476,7 @@ export function restoreStreet(g) {
     if (g.drive) Object.assign(g, parkAtCurb(g))
   }
   initCity(g)
+  initPolice(g)
   populate(g)
   if (g.drive) {
     relocate(g, true, g.car)
@@ -482,4 +486,19 @@ export function restoreStreet(g) {
     relocate(g, false)
   }
   g.contact = ''
+}
+
+// Optional steering help. The player still controls the stop signal and
+// can take the wheel at any time. Reuse the regular traffic-aware route.
+export function tailSuspect(g, dt) {
+  const d = g.duty,
+    c = d?.fugitive
+  if (!g.drive || !c || d.phase !== 'chase') return update(g, 0, 0, dt)
+  if (dist(g, c) < 6.4) return update(g, 0, 0, dt, true)
+  if (g.time >= d.nextRoute || !d.route?.length) {
+    d.nextRoute = g.time + 0.55
+    d.route = route(g, { x: Math.round(c.x), z: Math.round(c.z) }, true)
+    if (!d.route.length) d.route = [{ x: c.x, z: c.z }]
+  }
+  return follow(g, d.route, c, dt)
 }

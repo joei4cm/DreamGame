@@ -12,11 +12,32 @@ const uniforms = [
   [0xc63c27, 0x372d43, 0xe7c096, 0xf3c472],
   [0x246367, 0x29263e, 0x6a3425, 0xcf7546],
   [0x63405c, 0x282138, 0x9b4d41, 0xdca178],
+  [0x313644, 0x292132, 0x221d2d, 0x962931],
 ]
 
-export function person(put, x, z, yaw, role, step, time, detail = true, motion = 1, hurt = false) {
-  const p = local(put, x, z, yaw)
-  const [coat, pants, hat, scarf] = uniforms[role]
+export function person(
+  put,
+  x,
+  z,
+  yaw,
+  role,
+  step,
+  time,
+  detail = true,
+  motion = 1,
+  hurt = false,
+  variant = 0,
+) {
+  const draw = local(put, x, z, yaw)
+  const height = variant ? 0.926 + (variant % 6) * 0.024 : 1
+  const girth = variant ? 0.9 + (variant % 5) * 0.057 : 1
+  const p = (type, u, y, v, w, h, d, ...rest) =>
+    draw(type, u * girth, y * height, v * girth, w * girth, h * height, d * girth, ...rest)
+  const [, pants, hat, scarf] = uniforms[role]
+  const coat =
+    variant && variant % 3 !== 0
+      ? [0x375969, 0x8d4c2b, 0x6a3533, 0x6c6853, 0x34503d, 0x534470, 0x235f73][variant % 7]
+      : uniforms[role][0]
   if (hurt) {
     motion *= 0.62 + 0.32 * Math.sin(step)
     p('box', 0, 1.56, 0.165, 0.39, 0.067, 0.102, 0xffebcf)
@@ -129,6 +150,37 @@ export function person(put, x, z, yaw, role, step, time, detail = true, motion =
     pad(0, 1.042, 0.236, 0.389, 0.252, 0.057, pants)
     pad(0.075, 1.081, 0.276, 0.031, 0.146, 0.027, chrome)
   }
+  if (detail) {
+    // Quilted hem, stitched side seams, jacket tabs and a separate back yoke.
+    pad(0, 0.818, 0, 0.625, 0.137, 0.429, coat)
+    pad(0, 1.244, -0.197, 0.529, 0.168, 0.056, coat)
+    for (const s of [-1, 1]) {
+      pad(s * 0.22, 0.832, 0.21, 0.154, 0.092, 0.046, coat, 0, s * 0.19)
+      pad(s * 0.216, 0.853, 0.238, 0.127, 0.018, 0.012, pants, 0, s * 0.19)
+      pad(s * 0.114, 1.31, 0.198, 0.192, 0.121, 0.084, pants, 0, s * 0.46)
+    }
+    if (role === 0) {
+      pad(-0.18, 1.09, -0.237, 0.14, 0.17, 0.071, 0x26312a)
+      pad(0, 1.258, -0.235, 0.195, 0.049, 0.034, 0xe1bd78)
+      pad(0.161, 1.23, 0.231, 0.138, 0.062, 0.033, 0xe5d69b)
+      for (const side of [-1, 1]) {
+        pad(side * 0.42, 1.176, 0, 0.038, 0.137, 0.14, 0x2b3c48)
+        oval(side * 0.445, 1.189, 0, 0.019, 0.074, 0.079, gold)
+        pad(side * 0.224, 0.882, -0.198, 0.124, 0.13, 0.123, 0x352b2b)
+      }
+      pad(-0.193, 0.953, -0.26, 0.14, 0.203, 0.054, leather)
+      pad(-0.194, 0.989, -0.29, 0.132, 0.021, 0.01, gold)
+    } else if (variant % 3 === 1) {
+      pad(0, 1.063, -0.285, 0.521, 0.499, 0.214, leather)
+      pad(0, 1.225, -0.392, 0.531, 0.184, 0.049, 0x98613b)
+      for (const s of [-1, 1]) pad(s * 0.144, 1.106, -0.423, 0.05, 0.18, 0.023, 0xd2b78d)
+      pad(0, 1.136, 0.223, 0.611, 0.064, 0.043, leather, 0, -0.66)
+    } else if (variant % 3 === 2) {
+      pad(0.38, 0.6, 0.149, 0.32, 0.251, 0.215, 0xa58254)
+      pad(0.38, 0.611, 0.149, 0.045, 0.257, 0.22, 0xffdfab)
+      pad(0.38, 0.621, 0.149, 0.33, 0.04, 0.224, 0xffdfab)
+    }
+  }
   pad(0, 1.622, 0.018, 0.474, 0.471, 0.456, skin)
   oval(0, 1.668, -0.091, 0.534, 0.539, 0.398, black)
   oval(0, 1.566, 0.249, 0.086, 0.085, 0.072, 0xee8652)
@@ -136,6 +188,12 @@ export function person(put, x, z, yaw, role, step, time, detail = true, motion =
   for (const s of [-1, 1]) {
     oval(0.105 * s, 1.621, 0.246, 0.042, 0.072, 0.026, black)
     if (detail) {
+      oval(0.113 * s, 1.636, 0.261, 0.014, 0.019, 0.009, 0xfff7e7)
+      oval(0.226 * s, 1.56, 0.061, 0.079, 0.139, 0.098, skin)
+      if (variant % 4 === 2) {
+        part('wheel', s * 0.105, 1.62, 0.272, 0.147, 0.132, 0.102, 0x533c2d)
+        pad(0, 1.625, 0.269, 0.07, 0.012, 0.023, black)
+      }
       pad(0.105 * s, 1.686, 0.248, 0.099, 0.026, 0.019, leather, 0, 0.091 * s)
       oval(0.15 * s, 1.548, 0.242, 0.086, 0.042, 0.019, 0xf38665)
     }
@@ -146,10 +204,20 @@ export function person(put, x, z, yaw, role, step, time, detail = true, motion =
   if (role === 1) pad(0, 1.848, 0.304, 0.497, 0.129, 0.021, 0x8e6249)
   if (role === 0) {
     pad(0, 1.741, 0.26, 0.498, 0.047, 0.24, black)
+    part('pole', 0, 1.848, 0.018, 0.639, 0.221, 0.639, 0x314c42)
+    part('pole', 0, 1.772, 0.027, 0.63, 0.052, 0.63, 0x20272c)
+    part('pole', 0, 1.951, 0.013, 0.668, 0.036, 0.668, 0x68816d)
+    pad(0, 1.79, 0.326, 0.376, 0.021, 0.041, gold)
     oval(0, 1.851, 0.31, 0.119, 0.138, 0.032, gold)
     oval(0, 1.854, 0.323, 0.082, 0.098, 0.031, 0xdb2315)
   } else if (role === 2) pad(0, 1.775, 0.303, 0.485, 0.041, 0.225, hat)
-  else if (role > 2) oval(0, 2.016, 0, 0.171, 0.18, 0.17, scarf)
+  else if (role === 6) pad(0, 1.501, 0.215, 0.46, 0.163, 0.123, 0x342b34)
+  else if (role > 2) {
+    if (variant % 2) oval(0, 2.016, 0, 0.171, 0.18, 0.17, scarf)
+    else pad(0, 1.852, 0.281, 0.523, 0.18, 0.092, hat)
+    if (variant % 5 === 1) pad(0, 1.511, 0.253, 0.169, 0.051, 0.033, leather)
+    if (detail) for (const s of [-1, 1]) pad(s * 0.262, 1.578, 0.045, 0.115, 0.175, 0.189, hat)
+  }
 }
 
 function axle(p, z, s, x, r) {
@@ -318,17 +386,35 @@ export function bus(put, sign, x, z, yaw) {
   sign(p, '1 路　火车站', 0, 2.728, 4.709, 1.703, 0.346, '#ffefbe', '#9d2819')
 }
 
-export function cruiser(put, sign, patrol, t) {
+export function cruiser(put, sign, patrol, t, lights = true, condition = 100, brake = false) {
   const { x, z, angle } = patrol
-  sedan(put, sign, x, z, angle, 0xf2f3f4, false, !patrol.path.length)
+  sedan(put, sign, x, z, angle, 0xf2f3f4, false, brake || patrol.path?.length === 0, condition)
   const p = local(put, x, z, angle)
+  p('pole', -0.58, 1.46, -1.742, 0.023, 1.091, 0.023, black, 0, 0, -0.23)
+  p('box', 0, 0.932, 1.695, 0.77, 0.044, 0.723, 0x224888)
+  p('star', 0, 0.961, 1.725, 0.336, 0.336, 0.032, gold, 0, 0, -Math.PI / 2)
+  sign(p, '松 北 公 安', 0, 0.971, -1.915, 0.864, 0.243, '#154678', '#ffffff', Math.PI)
   p('box', 0, 1.59, -0.24, 1.34, 0.12, 0.32, black)
   for (const s of [-1, 1]) {
     p('box', s * 0.915, 0.57, 0, 0.022, 0.25, 2.02, 0x185392)
     sign(p, '公 安', s * 0.94, 0.661, 0.23, 0.72, 0.32, '#eff2f3', '#15437a', (s * Math.PI) / 2)
-    const pulse = Math.sin(t * 9) * s > 0,
+    sign(
+      p,
+      '松 A·0196',
+      0,
+      0.479,
+      2.312 * s,
+      0.56,
+      0.168,
+      '#eeeeea',
+      '#262439',
+      s > 0 ? 0 : Math.PI,
+    )
+    p('box', s * 0.919, 0.457, 0, 0.021, 0.039, 2.16, 0xeec853)
+    p('box', s * 0.55, 0.73, -2.284, 0.47, 0.092, 0.036, 0xd42627)
+    const pulse = lights && Math.sin(t * 7) * s > 0,
       c = s > 0 ? 0xff2820 : 0x2977ff
-    p('glow', s * 0.37, 1.73, -0.24, 0.61, 0.18, 0.29, pulse ? c : 0x323241)
+    p('glow', s * 0.37, 1.73, -0.24, 0.61, 0.18, 0.29, pulse ? c : s > 0 ? 0x8c232b : 0x254d8d)
     if (pulse) {
       for (const yaw of [0, Math.PI]) p('halo', s * 0.37, 1.78, -0.24, 3.5, 3.5, 1, c, yaw)
       p('pool', s * 1.7, 0.047, 0, 5, 7, 1, c, 0, 0, -Math.PI / 2)
