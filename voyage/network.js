@@ -7,7 +7,7 @@ const randomID = () =>
 export const invited = () => location.hash.match(/^#room=([a-f0-9]{32})$/)?.[1]
 function cache(id, record) {
   try {
-    const key = 'voyage.room.v1.' + id
+    const key = 'voyage.room.v2.' + id
     if (record === null) sessionStorage.removeItem(key)
     else if (record) sessionStorage.setItem(key, JSON.stringify(record))
     else return JSON.parse(sessionStorage.getItem(key))
@@ -45,10 +45,10 @@ const options = local
     }
   : { config: rtc }
 
-export function connect({ name, limit, restore }, onState, onStatus) {
+export function connect({ name, limit, restore, rules }, onState, onStatus) {
   const id = limit ? randomID() : invited()
-  const hostID = 'voyage-' + id
-  const room = limit ? newRoom(name, limit) : restore?.room
+  const hostID = 'voyage2-' + id
+  const room = limit ? newRoom(name, limit, rules) : restore?.room
   const token = restore?.token ?? randomID()
   if (room) for (const s of room.seats.slice(1)) s.online = false
   history.replaceState(null, '', '#room=' + id)
@@ -105,7 +105,7 @@ export function connect({ name, limit, restore }, onState, onStatus) {
     if (g && !g.over && room.seats[active(g).id].ai)
       aiTimer = setTimeout(() => {
         if (playAI(room)) broadcast()
-      }, 1650)
+      }, 625)
   }
   function hostConnection(c) {
     let seat = -1

@@ -71,4 +71,4 @@ python3 -m http.server 4173 --directory _site
 
 - [基顺河之歌](https://joei4cm.github.io/DreamGame/kishon/) · [战役、经文和考证说明](./kishon/README.md)
 - [松北往事](https://joei4cm.github.io/DreamGame/songbei/) · [角色、案件和操作说明](./songbei/README.md)
-- [环球旅行家 · 飞行手札](https://joei4cm.github.io/DreamGame/voyage/) · [单人挑战、多人对战与计分说明](./voyage/README.md)
+- [环球旅行家](https://joei4cm.github.io/DreamGame/voyage/) · [单人挑战、多人对战与进阶规则](./voyage/README.md)

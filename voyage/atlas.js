@@ -1,45 +1,36 @@
-import { cities, links } from './cities.js'
-import { active, preview } from './rules.js'
+import { cities, links, ids, place, dye } from './cities.js'
+import { active, roads, choices, phase } from './rules.js'
 import { icon } from './art.js'
 export const colors = ['#c24129', '#16668b', '#6f437d', '#177558', '#88512d', '#ae3160']
-const adjusted = {
-  0: [173, 106],
-  1: [184, 169],
-  4: [314, 282],
-  5: [335, 349],
-  8: [490, 49],
-  9: [551, 104],
-  10: [609, 147],
-  11: [702, 123],
-  12: [521, 197],
-  13: [669, 207],
-  18: [935, 128],
-  19: [1040, 161],
-  21: [1030, 414],
-  22: [1105, 460],
-}
-const xy = cities.map((c) => adjusted[c.id] || [(c.lon + 180) * 3.2, (83 - c.lat) * 3.56])
-const W = 1152,
-  H = 510
+const W = 2040,
+  H = 1260,
+  xy = cities.map((c) => c && [c.x, c.y])
 function arc(a, b) {
   const [x, y] = xy[a],
     [u, v] = xy[b]
-  const wrap = Math.abs(x - u) > W / 2
-  const dx = wrap ? (u > x ? u - W : u + W) : u
-  const start = wrap ? (u > x ? x + W : x - W) : x
-  function segment(j, k) {
-    const h = Math.min(y, v) - Math.min(64, Math.abs(j - k) * 0.25)
-    return 'M' + j + ' ' + y + ' Q' + (j + k) / 2 + ' ' + h + ' ' + k + ' ' + v
-  }
-  return segment(x, dx) + (wrap ? ' ' + segment(start, u) : '')
+  const offset = Math.abs(x - u) > W / 2 ? (u > x ? -W : W) : 0
+  return (
+    'M' +
+    x +
+    ' ' +
+    y +
+    'L' +
+    (u + offset) +
+    ' ' +
+    v +
+    (offset ? ' M' + (x - offset) + ' ' + y + 'L' + u + ' ' + v : '')
+  )
 }
-function itinerary(path) {
-  if (path.includes(null)) return arc(path[0], path.at(-1))
-  return path
-    .slice(1)
-    .map((id, i) => arc(path[i], id))
-    .join(' ')
+function monster() {
+  return '<svg width="38" height="43" viewBox="0 0 38 43"><path stroke="#fff6de" stroke-width="2" fill="currentColor" d="M4 19Q-1 -2 10 6L14 10Q19 8 24 10Q39 -6 34 19L36 33Q37 42 25 39H13Q1 42 2 33Z"/><g fill="white"><circle cx="13" cy="21" r="6"/><circle cx="25" cy="21" r="6"/></g><g fill="#193c3d"><circle cx="14" cy="21" r="3"/><circle cx="24" cy="21" r="3"/><path d="M13 30Q19 34 25 30Q19 40 13 30"/></g></svg>'
 }
+export const hazards = (g) =>
+  [
+    ['plague', '疫'],
+    ['storm', '风'],
+    ['fire', '火'],
+    ['nuclear', '核'],
+  ].flatMap(([k, s]) => g[k].map((i) => [i, s]))
 export function atlas(choose) {
   const win = document.querySelector('#window'),
     stage = document.querySelector('#stage')
@@ -50,10 +41,11 @@ export function atlas(choose) {
     manual = false,
     drag,
     stopTap = false
-  const svg = (path) => `<path d="${path}"/>`
-  stage.innerHTML = `<svg viewBox="0 0 1152 510" id="roads"><g class="routes">${links.map(([a, b]) => svg(arc(a, b))).join('')}</g><g id="free"></g><path id="line"/></svg>
- <div id="compass">N<div>✥</div></div>
- <div id="markers"></div><div id="jet">${icon('plane', 26)}</div>`
+  stage.innerHTML = `<svg viewBox="0 0 2040 1260" id="roads">
+ <g class="routes">${links.map(([a, b, c]) => `<path stroke="${dye[c]}" d="${arc(a, b)}"/>`).join('')}</g>
+ <path class="stitch" d="${links.map(([a, b]) => arc(a, b)).join(' ')}"/>
+ <path id="line"/><path id="trail" stroke="none"/></svg>
+ <div id="markers"></div><div id="jet">${icon('plane', 34)}</div>`
   const jet = stage.querySelector('#jet')
   function adjust() {
     const w = win.clientWidth,
@@ -63,7 +55,8 @@ export function atlas(choose) {
     x = bound(x, W * z, w)
     y = bound(y, H * z, h)
     stage.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')'
-    stage.style.setProperty('--inv', Math.min(1.32, Math.max(0.76, 1 / z)))
+    stage.style.setProperty('--inv', Math.min(2.08, Math.max(0.62, 1 / z)))
+    stage.classList.toggle('far', z < 0.88)
   }
   function center(id = focus) {
     if (id === undefined || !xy[id]) return
@@ -75,13 +68,14 @@ export function atlas(choose) {
     const w = win.clientWidth,
       h = win.clientHeight
     if (!w || !h) return
-    z = w < 750 ? Math.max(0.83, Math.min(1.25, h / H)) : Math.max(0.66, Math.min(w / W, h / H))
+    manual = false
+    z = w < 760 ? 1.16 : Math.max(0.6, Math.min(w / W, h / H))
     center()
   }
   new ResizeObserver(fit).observe(win)
   function zoom(r, a = win.clientWidth / 2, b = win.clientHeight / 2) {
     const old = z
-    z = Math.min(2.3, Math.max(0.66, z * r))
+    z = Math.min(2.3, Math.max(0.29, z * r))
     x = a + ((x - a) * z) / old
     y = b + ((y - b) * z) / old
     manual = true
@@ -117,35 +111,49 @@ export function atlas(choose) {
     const b = e.target.closest('[data-city]')
     if (b && (!stopTap || !e.detail)) choose(+b.dataset.city)
   }
-  function paint(g, target, reset = false) {
-    const p = active(g)
+  function paint(g, target, plan, reset = false) {
+    const p = active(g),
+      changed = focus !== p.at
     focus = p.at
-    if (reset) {
-      cancelAnimationFrame(animation)
-      jet.hidden = true
+    if (reset) fit()
+    else if (changed) {
       manual = false
-      fit()
-    } else if (!manual) center()
-    stage.querySelector('#free').innerHTML = links
-      .filter((pair) => pair.includes(focus))
-      .map(([a, b]) => svg(arc(a, b)))
-      .join('')
-    const a = preview(g, target)
-    stage.querySelector('#line').setAttribute('d', a ? itinerary(a.path) : '')
-    stage.querySelector('#markers').innerHTML = cities
-      .map((c) => {
-        const id = c.id,
-          [px, py] = xy[id],
-          on = p.at === id,
-          selected = target === id,
-          star = g.stars.includes(id)
-        const cost = preview(g, id)?.cost
-        const label = id === 7 ? '布宜诺斯' : c.name
-        const people = g.players.filter((u) => u.at === id && u.id !== p.id)
-        return `<button data-city="${id}" aria-label="${c.name}" class="marker ${on ? 'current' : cost === 0 ? 'near' : ''} ${selected ? 'picked' : ''} ${star ? 'star' : ''} ${p.visited.includes(id) ? 'visited' : ''}" style="left:${px}px;top:${py}px;--me:${colors[p.id]}">
-    <span class="dot">${on ? icon('plane', 17) : star ? '★' : p.visited.includes(id) ? '✓' : cost === 0 ? '+' : ''}</span>
-    <span class="town">${label}</span>
-    <span class="others">${people.map((u) => `<b style="background:${colors[u.id]}">${u.id + 1}</b>`).join('')}</span></button>`
+      center()
+    }
+    const route = [focus, ...(plan?.path.map((e) => e.to) ?? [])]
+    stage.querySelector('#line').setAttribute(
+      'd',
+      route
+        .slice(1)
+        .map((i, j) => arc(route[j], i))
+        .join(' '),
+    )
+    const near = ['go', 'ice', 'spread', 'clear'].includes(phase(g))
+      ? choices(g)
+      : roads(g, p)
+          .filter((e) => e.legal)
+          .map((e) => e.to)
+    const hazardsList = hazards(g)
+    stage.querySelector('#markers').innerHTML = ids
+      .map((i) => {
+        const here = focus === i,
+          home = p.home === i,
+          goal = g.board.includes(i)
+        const others = g.players.filter((o) => o.at === i && o.id !== p.id)
+        const tags = hazardsList
+          .filter(([n]) => i === n)
+          .map(([, t]) => t)
+          .join('')
+        const cls = [
+          here ? 'current' : '',
+          home ? 'home' : '',
+          goal ? 'star' : '',
+          target === i ? 'picked' : '',
+          near.includes(i) ? 'near' : '',
+          others.length ? 'occupied' : '',
+        ].join(' ')
+        return `<button class="marker ${cls}" style="left:${cities[i].x}px;top:${cities[i].y}px;--me:${colors[p.id]}" data-city="${i}" aria-label="${place(i)} ${tags}" title="${place(i)} ${tags}"><span class="dot">${here ? monster() : home ? '⌂' : goal ? '★' : i}</span><span class="town">${place(i)}</span>
+ <span class="others">${others.map((o) => `<b style="background:${colors[o.id]}">${o.id + 1}</b>`).join('')}</span>${tags ? `<i>${tags}</i>` : ''}</button>`
       })
       .join('')
   }
@@ -154,13 +162,13 @@ export function atlas(choose) {
     cancelAnimationFrame(animation)
     jet.hidden = false
     jet.style.color = colors[a.id]
-    const path = stage.querySelector('#line')
-    const d = itinerary(a.path)
+    const path = stage.querySelector('#trail')
+    const d = arc(a.from, a.to)
     path.setAttribute('d', d)
     const length = path.getTotalLength()
     const start = performance.now()
     function step(t) {
-      const k = Math.min(1, (t - start) / 805),
+      const k = Math.min(1, (t - start) / 425),
         s = k * k * (3 - 2 * k)
       const b = path.getPointAtLength(length * s),
         v = path.getPointAtLength(Math.min(length, length * s + 1))
@@ -176,26 +184,16 @@ export function atlas(choose) {
     animation = requestAnimationFrame(step)
   }
   jet.hidden = true
-  return { paint, fly, center, fit, zoom }
-}
-
-// End-of-trip map traces every flight, retaining the two ends of dateline crossings.
-export function journey(g, id) {
-  const p = g.players[id]
-  const lines = g.log
-    .filter((a) => a.id === id)
-    .map((a) => itinerary(a.path))
-    .join(' ')
-  const pins = p.visited
-    .map((i) => {
-      const [x, y] = xy[i]
-      return `<circle cx="${x}" cy="${y}" r="${i === p.at ? 17 : 10}"/>`
-    })
-    .join('')
-  const [x, y] = xy[g.start]
-  return `<svg class="journey" viewBox="0 0 1152 510" aria-label="旅行航线图">
- <path d="${lines}" stroke="${colors[id]}" fill="none" stroke-width="6" stroke-dasharray="13 7"/>
- <g fill="${colors[id]}" stroke="#fff2d4" stroke-width="4">${pins}</g>
- <circle cx="${x}" cy="${y}" r="17" fill="#ffc346" stroke="#6f411b" stroke-width="4"/>
- </svg>`
+  return {
+    locate(i) {
+      manual = true
+      z = Math.max(z, 1)
+      center(i)
+    },
+    paint,
+    fly,
+    center,
+    fit,
+    zoom,
+  }
 }

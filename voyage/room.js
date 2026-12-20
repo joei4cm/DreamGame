@@ -8,9 +8,9 @@ export function nickname(name, id = 0) {
       .slice(0, 8) || '旅客' + (id + 1)
   )
 }
-export function newRoom(name, limit) {
+export function newRoom(name, limit, options = {}) {
   if (!Number.isInteger(limit) || limit < 2 || limit > 6) throw Error('无效人数')
-  return { limit, seats: [{ name: nickname(name), online: true }], version: 0, game: null }
+  return { limit, options, seats: [{ name: nickname(name), online: true }], version: 0, game: null }
 }
 export function join(room, token, name) {
   if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return -1
@@ -30,7 +30,7 @@ export function begin(room) {
   room.seats = Array.from({ length: room.limit }, (_, i) =>
     room.seats[i]?.online ? room.seats[i] : { name: guides[i], ai: true },
   )
-  room.game = create(room.limit)
+  room.game = create(room.limit, room.options)
   room.version++
 }
 export function replaceOffline(room, id) {
@@ -40,11 +40,12 @@ export function replaceOffline(room, id) {
 }
 export function snapshot(room, id) {
   const { limit, version } = room
-  const { deck, ...publicGame } = room.game || {}
+  const { deck, discard, ...publicGame } = room.game || {}
   return {
     id,
     limit,
     version,
+    options: room.options,
     seats: room.seats.map((s) => ({ name: s.name, online: !!s.online, ai: !!s.ai })),
     game: room.game ? publicGame : null,
   }
@@ -53,7 +54,7 @@ export function applyAction(room, id, packet) {
   const g = room.game
   if (!g || g.over || active(g).id !== id || !room.seats[id]?.online || packet?.version !== room.version)
     return false
-  if (typeof packet.send !== 'boolean' || !act(g, packet.to, packet.send)) return false
+  if (!act(g, packet)) return false
   room.version++
   return true
 }
@@ -61,7 +62,7 @@ export function playAI(room) {
   const g = room.game
   if (!g || g.over || !room.seats[active(g).id].ai) return false
   const a = bot(g)
-  if (!act(g, a.to, a.send)) return false
+  if (!act(g, a)) return false
   room.version++
   return true
 }

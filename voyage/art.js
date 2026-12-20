@@ -1,5 +1,3 @@
-// Original spot illustrations printed on the four postcard series.
-import { cities, themes, ink } from './cities.js'
 const paths = {
   plane:
     'M21 12 14 9 13 3Q12 0 11 3L10 9 2 13V15L10 13 11 19 8 21V22L12 21 16 22V21L13 19 14 13 22 15V13Z',
@@ -24,14 +22,3 @@ const paths = {
 }
 export const icon = (k, d = 19) =>
   `<svg class="ico" aria-hidden="true" width="${d}" height="${d}" viewBox="0 0 24 24" fill="${k === 'plane' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`
-const scenes = [
-  '<path fill="#afcbbe" d="M0 46L23 19 44 39 70 7 101 44V70H0Z"/><path fill="#246059" d="M0 58L47 8 80 55 100 42V72H0Z"/><path fill="#fff6db" d="M23 34L47 8 64 33 49 25 43 32 39 26Z"/><path fill="#75b3a8" d="M0 52H100V70H0Z"/><path fill="#123f43" d="M4 53L14 29 24 53ZM14 59L23 35 33 59ZM73 60L81 39 89 60Z"/>',
-  '<path fill="#417e8c" d="M0 35H23V22H35V43H71V30H90V41H100V70H0Z"/><path fill="#174559" d="M15 35L50 13 86 35Z M20 38H80V43H20ZM23 43H30V60H23ZM37 43H44V60H37ZM54 43H61V60H54ZM70 43H77V60H70ZM16 60H84V66H16Z"/><path fill="#d6ceb1" d="M29 33L50 20 71 33Z"/>',
-  '<path fill="#bd572b" d="M0 46H100V70H0Z"/><path stroke="#543b35" stroke-width="2" d="M56 40L86 8M61 40L90 15"/><ellipse cx="47" cy="39" rx="33" ry="8" fill="#de8643"/><path fill="#fff4c9" d="M14 39Q47 52 80 39Q73 62 47 62Q21 62 14 39Z"/><path stroke="#fff8c1" stroke-width="3" fill="none" d="M30 29Q35 23 30 17T30 5M45 29Q50 23 45 17T45 5M58 28Q63 22 58 16"/>',
-  '<path fill="#c17969" d="M0 46Q20 25 44 40T100 27V70H0Z"/><path fill="#713857" d="M0 12Q20 30 12 68H0ZM100 10Q80 32 88 68H100Z"/><path fill="#502b49" d="M36 50Q20 50 22 57Q26 62 34 57L39 54V28L64 19V42Q48 42 50 49Q54 54 62 49L67 46V11L36 22Z"/>',
-]
-export function postcard(id) {
-  const c = cities[id],
-    i = c.theme
-  return `<div class="postcard" style="--dye:${ink[i]}"><svg viewBox="0 0 100 70" aria-hidden="true"><rect width="100" height="70" fill="${['#efad70', '#eeb56c', '#efbe70', '#ecad87'][i]}"/><circle cx="73" cy="18" r="13" fill="#fff1bc"/>${scenes[i]}</svg><b>${c.code} • ${themes[i]}</b></div>`
-}
