@@ -1,41 +1,87 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    基顺河之歌 · 士师记</title
-  ><link rel="stylesheet" href="style.css" />
-  <body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>基顺河之歌 · 圣经战记</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-mode="menu">
     <canvas id="field"></canvas><canvas id="map"></canvas>
+    <div id="shade"></div>
     <header>
-      <a href="../" aria-label="返回大厅">‹</a>
-      <div>
-        <small>士师记　IV – V</small>
-        <h1>基顺河之歌</h1>
+      <a id="lobby" href="../"> ‹　游戏大厅</a>
+      <button id="return" hidden>‹　战役</button>
+      <div class="brand">
+        <svg
+          viewBox="0 0 40 44"
+          width="30"
+          height="32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+        >
+          <path
+            d="M20 2 37 8 34 28 20 41 6 28 3 8Z M20 6 20 35 M8 12Q8 26 20 26T32 12 M13 10Q13 21 20 21T27 10 M15 32H25"
+          />
+          <path d="M8 8V10 M13 6V8 M27 6V8 M32 8V10" stroke-width="3" />
+        </svg>
+        圣经战记
       </div>
-      <strong id="weather"></strong><button id="info">战史</button><button id="pause">暂停</button
-      ><button id="restart">重开</button>
+      <div id="clock"></div>
+      <button id="info">战史</button><button id="sound">音效开</button
+      ><button id="pause" hidden>暂停</button>
     </header>
-    <aside><button id="plus">＋</button><button id="home">◎</button><button id="minus">−</button></aside>
-    <section id="start">
-      <div class="chapters">
-        <button data-chapter="0">基顺河</button><button data-chapter="1">破瓶之夜</button
-        ><button data-chapter="2">以拉谷</button>
+    <section id="menu">
+      <div id="contents">
+        <small id="chapter"></small>
+        <h1></h1>
+        <div id="verse"></div>
+        <p id="intro"></p>
+        <div class="sides"><button id="blue"></button><button id="red"></button></div>
+        <button class="gold" id="enter">进入战役 <span>⟶</span></button>
       </div>
-      <h2 id="location"></h2>
-      <small id="scenario"></small>
-      <p>夺取敌旗并驻守 8 秒，或击溃敌军</p>
-      <div><button id="blue">以色列 · 巴拉</button><button id="red">迦南 · 西西拉</button></div>
+      <div id="place"></div>
+      <nav id="chapters"></nav>
     </section>
-    <footer hidden>
-      <p id="msg"></p>
-      <div id="units"></div>
-      <nav>
-        <button id="all">全选</button><button id="hold">坚守</button><button id="advance">出击</button
-        ><button id="raid">夺旗</button><button id="speed">1×</button>
-      </nav>
-    </footer>
+    <section id="film" hidden>
+      <div id="filmhead"></div>
+      <div id="caption">
+        <div id="mission"></div>
+        <blockquote></blockquote>
+        <small id="ref"></small>
+        <p id="narrative"></p>
+        <div class="buttons">
+          <button id="replay">回看战况</button><button id="again">再战</button
+          ><button class="gold" id="begin"></button>
+        </div>
+      </div>
+    </section>
+    <section id="memory" hidden>
+      <div id="moment"></div>
+      <div id="excerpt"></div>
+      <button id="finish">返回结算</button>
+    </section>
+    <section id="play" hidden>
+      <div id="balance"></div>
+      <div id="notice"></div>
+      <aside>
+        <button id="cam">随军</button><button id="plus">＋</button
+        ><button id="home" aria-label="全景">◎</button><button id="minus">−</button>
+      </aside>
+      <footer>
+        <div id="msg"></div>
+        <div id="units"></div>
+        <nav id="commands">
+          <button id="all">全选</button><button id="hold">坚守</button><button id="advance">出击</button
+          ><button id="raid">夺旗</button><button id="rally">振军</button><button id="speed">1×</button>
+        </nav>
+      </footer>
+    </section>
     <dialog>
       <article></article>
-      <button id="close">返回</button>
+      <button class="gold" id="close">返回</button>
     </dialog>
     <script src="game.js"></script>
   </body>
