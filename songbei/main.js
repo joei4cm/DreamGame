@@ -1,3 +1,6 @@
+import { camera } from './camera.js'
+import { album } from './album.js'
+import { tracks, byKey, done, venueFor, page, available, closeTo, ending } from './night.js'
 import { startSiren, setAudible } from './siren.js'
 import {
   file,
@@ -160,7 +163,7 @@ function choose(i, reset = false) {
       ? '走近屋主或查看金色标记'
       : i === 0
         ? '点「警情」出警 · P 键打开值班簿'
-        : '点电台接听求助、等到白天或查看伤势',
+        : '点「夜话」或按 B，翻开最后一盘磁带',
   )
   persist()
 }
@@ -181,7 +184,8 @@ $('#menu').onclick = () => {
   dirty = true
 }
 function popup(title, body, options) {
-  dlg.classList.remove('directory', 'dossier')
+  dlg.className = ''
+  dlg.querySelectorAll('fieldset,canvas,.replay').forEach((el) => el.remove())
   keys.clear()
   resetStick()
   $('#close').textContent = g.inside ? '回到屋里' : '返回街头'
@@ -225,8 +229,32 @@ function refreshRoom() {
   dirty = true
 }
 const parcel = () => (g.delivery == null ? null : parcelFor({ id: g.delivery }))
+function shoot() {
+  if (!available(g)) return message('回到平静的街头再拍照。')
+  if (!world) return message('拍照需要支持 WebGL 2 的 3D 街景。')
+  if (flat) {
+    switchMap()
+    draw()
+  }
+  camera(g, $('#street'), { popup, dialog: dlg, stop, persist })
+}
+function playerAlbum() {
+  return album(g, { popup, stop, navigate, dialog: dlg, persist, shoot: world ? shoot : null })
+}
+function focus() {
+  return available(g) ? g.night?.focus : null
+}
+function listen() {
+  if (!available(g)) return message(g.inside ? '出门后再去听街坊的故事。' : '请先处理眼前的警情。')
+  playerAlbum().open()
+}
+$('#night').onclick = listen
 const destination = () =>
-  g.bulletin.taken ? pins[stopAt(g)[0]] : (parcel()?.approach ?? pins[target(g)])
+  focus()
+    ? pins[venueFor(g, focus())]
+    : g.bulletin.taken
+      ? pins[stopAt(g)[0]]
+      : (parcel()?.approach ?? pins[target(g)])
 const venue = pins.map((_, i) => buildings.find((b) => b.id === i))
 function waitFor(b) {
   const shop = business(g, b)
@@ -404,6 +432,14 @@ function chat() {
       choices.map(([name], i) => [name, () => message(settle(g, n, i))]),
     )
   }
+  const completed = done(g)
+  if (completed.length) {
+    const t = completed[n.id % completed.length]
+    options.push([
+      '聊聊最近的松北',
+      () => popup(identity(n), t.ends[ending(g, t.id)][7], [['打开夜话', listen]]),
+    ])
+  }
   const plan = routine(n, g)
   if (!g.met.includes(n.id))
     options.push(['打个招呼 · 人缘 +1', () => message(converse(g, n, 'greet'))])
@@ -549,6 +585,12 @@ function interact() {
   const list = choices(g, i)
   popup(pins[i].name, caption(i), [
     ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
+    ...tracks
+      .filter((t) => venueFor(g, t.id) === i && available(g))
+      .map((t) => ['夜话 · ' + t.name, () => playerAlbum().visit(t.id)]),
+    ...(available(g) && i === 0 && done(g).length >= 3
+      ? [['夜话 · 文化宫返场', () => playerAlbum().visit('show')]]
+      : []),
     ...(onSite(g) && i === file(g).pin ? [['勘查与问询', () => caseUI().survey()]] : []),
     ...(doorway(g) ? [['进屋看看', enterDoor]] : []),
   ])
@@ -583,6 +625,7 @@ $('#book').onclick = () => {
     ].join('\n\n'),
     [
       ['松北电台 · ' + story(g).title, radio],
+      ['夜话 · 最后一盘磁带　' + done(g).length + '/5', listen],
       ...(!g.inside && parcel()
         ? [['送件带路 · ' + parcel().name, () => navigate(parcel().approach)]]
         : []),
@@ -667,6 +710,8 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      b: listen,
+      h: shoot,
       p: openDesk,
       l: $('#tail').onclick,
       t: radio,
@@ -746,6 +791,7 @@ function navigate(place) {
   if (!place || g.inside) return
   if (g.heat) return message('追捕中，请手动移动。')
   if (chasing(g)) g.duty.follow = false
+  if (!place.nightId) g.night.focus = null
   goal = place
   path = route(g, goal)
   dirty = true
@@ -758,6 +804,7 @@ function navigate(place) {
 $('article').onclick = () => {
   if (chasing(g)) return openDesk()
   if (parkedAtScene()) return openDesk()
+  if (focus()) return playerAlbum().go(focus())
   if (onSite(g)) return caseUI().survey()
   navigate(destination())
 }
@@ -776,6 +823,20 @@ canvas.onclick = (e) => {
   if (!flat || role < 0 || g.inside) return
   const x = e.clientX,
     y = e.clientY
+  if (available(g)) {
+    const scale = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
+    const found = tracks.find((t) => {
+      const pin = pins[venueFor(g, t.id)]
+      if (ending(g, t.id) != null && t.id !== focus()) return false
+      return (
+        Math.hypot(
+          x - (innerWidth / 2 + pin.x * scale - 8),
+          y - (innerHeight * 0.54 + pin.z * scale),
+        ) < 8
+      )
+    })
+    if (found) return playerAlbum().visit(found.id)
+  }
   if (g.meeting) {
     const npc = witness(g)
     const k = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
@@ -988,6 +1049,23 @@ function drawMap() {
       ctx.restore()
     }
   }
+  if (!pursuit && role >= 0 && available(g)) {
+    for (const t of tracks) {
+      const p = pins[venueFor(g, t.id)]
+      if (!p || (ending(g, t.id) != null && t.id !== focus())) continue
+      ctx.save()
+      ctx.translate(X(p.x) - 8, Y(p.z))
+      ctx.fillStyle = page(g, t.id) ? '#ffbf57' : '#f05a39'
+      ctx.strokeStyle = '#fbd692'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.roundRect(-4, -5, 8, 10, 3)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillRect(-1, 5, 2, 4)
+      ctx.restore()
+    }
+  }
   if (g.patrol) {
     ctx.fillStyle = t % 1 > 0.5 ? '#67baff' : '#ff4642'
     ctx.strokeStyle = ctx.fillStyle
@@ -1062,7 +1140,11 @@ function draw() {
           : '追捕 · ' + Math.round(dist(g.patrol, g)) + ' 米') + '　处理 ↗'
     : (g.meeting ? '街头 !　' : '') + '电台 · ' + story(g).title + ' ↗'
   if ($('#dispatch').textContent !== dispatch) $('#dispatch').textContent = dispatch
-  const inField = onSite(g) && !running && !goal
+  const nightId = focus()
+  const nightButton = $('#night')
+  nightButton.hidden = !available(g)
+  nightButton.classList.toggle('current', !!nightId)
+  const inField = onSite(g) && !running && !goal && !nightId
   fieldLabels = []
   const p = running ? { ...g.duty.fugitive, name: file(g).car } : inField ? scene(g) : destination()
   if (!flat && !g.inside) {
@@ -1219,7 +1301,9 @@ function draw() {
   const dst = goal || p
   const line =
     '<strong>' +
-    task +
+    (nightId && (!goal || goal.nightId)
+      ? '夜话 · ' + (nightId === 'show' ? '返场' : byKey[nightId].name)
+      : task) +
     '</strong>　' +
     (dst
       ? dst.name +
@@ -1268,6 +1352,10 @@ function draw() {
       g.duty.asked.length +
       '/2'
 
+  if (nightId && closeTo(g, nightId) && !goal) {
+    $('article').textContent =
+      '夜话 · ' + (nightId === 'show' ? '文化宫返场' : byKey[nightId].name) + '　继续 ↗'
+  }
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
     message(g.drive ? '刹车 · ' + g.contact : '前面有' + g.contact + '，绕一下')
@@ -1364,6 +1452,14 @@ function frame(now) {
         persist()
         message(msg)
         path = []
+      }
+      if (goal?.nightId && closeTo(g, goal.nightId)) {
+        const id = goal.nightId
+        stop()
+        message('')
+        playerAlbum().visit(id)
+        persist()
+        break
       }
       if (goal?.person && g.meeting?.person !== goal.id) {
         stop()

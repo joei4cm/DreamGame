@@ -692,3 +692,336 @@ dialog.dossier #close {
     gap: 2px;
   }
 }
+
+/* The two city directories share one row, even on short screens. */
+nav {
+  position: fixed;
+  right: 14px;
+  top: 139px;
+  display: flex;
+  gap: 5px;
+}
+nav #places,
+.flat nav #places {
+  position: static;
+}
+.flat nav {
+  top: 86px;
+}
+.indoors nav {
+  display: none;
+}
+#night {
+  background: linear-gradient(125deg, #902e27, #641f27);
+  color: #ffe1a6;
+  border: 1px solid #edb76d;
+  font-weight: bold;
+}
+#night.current,
+#night:hover {
+  background: #b74728;
+}
+#night:before {
+  content: '♫';
+  margin-right: 0.4em;
+}
+dialog.album {
+  --blue: #16303e;
+  border: 1px solid #caa36f;
+  background: linear-gradient(164deg, #283e45, #111f2e 65%);
+  color: #f9e9c5;
+  width: min(94vw, 32rem);
+  padding: 1.3em;
+  box-shadow:
+    0 16px 64px #051327bd,
+    inset 0 0 0 4px #172536;
+  max-height: 94dvh;
+  scrollbar-width: thin;
+}
+.album h2 {
+  font:
+    900 1.62em/1.45 'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.065em;
+  color: #ffdda0;
+  border-bottom: 1px solid #eac08755;
+  padding-bottom: 0.42em;
+}
+.album p {
+  margin: 0.8em 0;
+  font-size: 1.02em;
+}
+dialog.album button {
+  background: #ffffff0a;
+  border-color: #9bbcbc65;
+  padding: 0.68em 0.8em;
+  text-align: left;
+}
+dialog.album:not(.album-home) div button:first-child:not(:disabled),
+dialog.album div button:hover:not(:disabled) {
+  background: #a54229;
+  color: #fff1ce;
+  border-color: #e1a467;
+}
+dialog.album #close {
+  border: none;
+  text-align: center;
+  color: #f0c788;
+  margin: 0;
+}
+.album-home p {
+  margin: 0 0 0.56em;
+  font-size: 0.87em;
+  color: #ffd88e;
+  letter-spacing: 0.14em;
+}
+.album-home h2 {
+  position: relative;
+  border: none;
+  padding-bottom: 0;
+}
+.album-home h2:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 3.5em;
+  height: 2.1em;
+  transform: rotate(6deg);
+  border-radius: 4px;
+  border: 2px solid #192630;
+  box-shadow: 0 2px 4px #06142988;
+  background:
+    radial-gradient(
+      circle at 29% 41%,
+      #1e2531 10%,
+      #cbb788 11% 16%,
+      #1e2531 17% 22%,
+      transparent 23%
+    ),
+    radial-gradient(
+      circle at 71% 41%,
+      #1e2531 10%,
+      #e5d5af 11% 16%,
+      #1e2531 17% 21%,
+      transparent 22%
+    ),
+    linear-gradient(#ffe6af 15%, #e2d0af 16% 59%, #b54a2d 60% 73%, #1b2733 74%);
+}
+dialog.album-home div button:nth-child(-n + 5) {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: #292936;
+  background: linear-gradient(107deg, #ffefcd, #ebd5ac);
+  border: 0;
+  border-left: 5px solid #b64328;
+  text-align: left;
+  font-weight: bold;
+  font-size: 1.05em;
+  padding: 0.62em 0.65em;
+}
+.album-home svg {
+  width: 2.15em;
+  flex: none;
+  fill: none;
+  stroke: #9b3e2b;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.album-home span {
+  flex: 1;
+}
+.album-home em {
+  font-size: 0.78em;
+  color: #645442;
+  display: block;
+  font-weight: 400;
+  font-style: normal;
+}
+.album-home small {
+  color: #922f18;
+  letter-spacing: 0;
+  font-size: 0.75em;
+  white-space: nowrap;
+  border: 1px solid;
+  padding: 0.25em 0.45em;
+  transform: rotate(-5deg);
+}
+dialog.album-home div button.recorded {
+  border-left-color: #287365;
+}
+.album-home .recorded :is(small, svg) {
+  color: #25675a;
+  stroke: currentColor;
+}
+dialog.album-home div button:nth-child(-n + 5):hover {
+  background: #ffe7ad;
+  color: #621c13;
+}
+.album button:disabled {
+  opacity: 0.59;
+  cursor: default;
+}
+.album .machine {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  background: #101a22;
+  border: 1px solid #8f926e;
+  border-radius: 7px;
+  margin: 1em 0;
+  padding: 0.8em;
+}
+.machine strong {
+  grid-column: 1/-1;
+  font: 700 1.5em/2 monospace;
+  white-space: pre;
+  text-align: center;
+  color: #9bfabe;
+  background: #102825;
+  box-shadow: inset 0 0 15px #0008;
+  border-radius: 4px;
+}
+dialog.album .machine button {
+  color: #232b35;
+  text-align: center;
+  margin: 0;
+  padding: 0.85em 0;
+  font-weight: bold;
+  background: linear-gradient(#ffedbc, #c6b389);
+  box-shadow: 0 3px #695945;
+}
+dialog.album .machine button[aria-pressed='true'] {
+  color: #381d09;
+  background: #ffac35;
+  box-shadow: 0 0 11px #fda530a6;
+}
+dialog.album .machine:not(.dial) button:nth-of-type(n + 6),
+dialog.album .dial button:last-child {
+  grid-column: span 2;
+  font-size: 0.9em;
+  background: #713628;
+  color: #ffedbc;
+  box-shadow: none;
+}
+dialog.album .machine.grid button:last-child {
+  grid-column: span 3;
+}
+dialog.album .machine.dial button:last-child {
+  grid-column: 1/-1;
+}
+dialog.album .machine.tape button:nth-of-type(8) {
+  grid-column: span 1;
+}
+dialog.album.postcard {
+  width: min(94vw, 37rem);
+}
+.postcard canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  margin-top: 0.62em;
+  cursor: crosshair;
+}
+dialog.album.postcard .replay {
+  border: 0;
+  text-align: center;
+  color: #ffdf89;
+}
+.postcard p {
+  margin: 0.36em 0;
+}
+.postcard div {
+  display: flex;
+  gap: 0.5em;
+}
+dialog.album.postcard div button {
+  text-align: center;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  nav {
+    right: 6px;
+    top: 110px;
+    gap: 4px;
+  }
+  .flat nav {
+    top: 64px;
+  }
+  .flat article {
+    max-width: calc(100% - 129px);
+  }
+  nav button {
+    padding: 0.72em;
+  }
+  #night:before {
+    display: none;
+  }
+  dialog.album {
+    padding: 1em;
+  }
+  .album-home h2:after {
+    width: 2.7em;
+    height: 1.69em;
+  }
+  dialog.album-home div button:nth-child(-n + 5) {
+    font-size: 1em;
+    gap: 0.55em;
+    padding: 0.53em;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .flat article {
+    max-width: 26vw;
+  }
+  .postcard canvas {
+    width: 48%;
+    float: left;
+    margin-right: 0.6em;
+  }
+  .postcard p {
+    font-size: 0.86em;
+  }
+  dialog.album.postcard .replay {
+    width: 46%;
+    font-size: 0.84em;
+  }
+}
+dialog.album.photography {
+  width: min(96vw, 43rem);
+  padding: 1em;
+}
+.photography canvas {
+  display: block;
+  position: static;
+  max-width: 100%;
+  max-height: 54dvh;
+  cursor: default;
+  margin: 0.62em auto 0;
+}
+.photography div {
+  display: flex;
+  gap: 0.45em;
+}
+dialog.album.photography div button {
+  text-align: center;
+  font-size: 0.92em;
+  padding: 0.7em 0.4em;
+}
+.photography p {
+  margin: 0.66em 0;
+  font-size: 0.93em;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .photography canvas {
+    float: left;
+    max-width: 54%;
+    margin-right: 0.65em;
+  }
+  .photography div {
+    flex-direction: column;
+    gap: 0;
+  }
+}

@@ -1,3 +1,4 @@
+import {lanterns} from './lanterns.js'
 import { crimeScene } from './scene.js'
 import { chasing, onSite } from './police.js'
 import { buildings, pins } from './addresses.js'
@@ -340,6 +341,7 @@ export function street(canvas) {
 
     const police = (menu ? preview : g.role) === 0
     const flash = !menu && police && (chasing(g) ? g.duty.signal : g.duty?.phase === 'act')
+    lanterns(g,put,art.sign,t,menu,day)
     if (!menu) crimeScene(g, put, art.sign, t)
     const lamp = flash ? car : !menu && g.patrol?.cruiser ? g.patrol : null
     beacon.intensity = lamp ? 24 : 0

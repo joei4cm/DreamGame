@@ -1,3 +1,4 @@
+import { garage, meals } from './night.js'
 import { buildings } from './addresses.js'
 
 // Two in-game minutes per outdoor second. Keep absolute minutes across midnight.
@@ -19,6 +20,7 @@ const hours = {
   电话局: [7, 21],
 }
 export function business(g, b) {
+  if ((b.id === 3 && garage(g)) || (b.id === 8 && meals(g))) return { open: true, text: '彻夜营业' }
   const range = [4, 5, 6, 7, 9, 12].includes(b.id) ? null : hours[b.kind]
   if (!range) return { open: true, text: b.kind === '民居' ? '住家' : '全天值班' }
   const [start, end] = range

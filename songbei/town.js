@@ -1,3 +1,4 @@
+import { initNight, meals, garage } from './night.js'
 import { initPolice, patrolTick } from './police.js'
 import { encounter } from './encounters.js'
 import { pins, buildings } from './addresses.js'
@@ -93,6 +94,7 @@ export function begin(role) {
     crime: 0,
   }
   initCity(g)
+  initNight(g)
   initPolice(g)
   populate(g)
   return g
@@ -268,9 +270,17 @@ export function choices(g, id) {
     return out
   }
   if (id === 3 && g.condition < 100 && dist(g.car, pins[id]) < 7)
-    out.push([g.role === 2 ? '自己修车 · 免费' : '钣金检修 · 12 元，可减免', 'repair'])
+    out.push([
+      garage(g)
+        ? '长明灯 · 免费检修'
+        : g.role === 2
+          ? '自己修车 · 免费'
+          : '钣金检修 · 12 元，可减免',
+      'repair',
+    ])
   if (id === 6 && (g.hp < 100 || !g.kits)) out.push(['治疗并补充绷带 · 6 元，可减免', 'heal'])
-  if (id === 8 && g.hp < 100 && g.cash >= 3) out.push(['吃碗热饺子 · 3 元，健康 +25', 'eat'])
+  if (id === 8 && g.hp < 100 && (meals(g) || g.cash >= 3))
+    out.push([meals(g) ? '夜班留饭 · 免费，健康 +25' : '吃碗热饺子 · 3 元，健康 +25', 'eat'])
   if (side >= 0 && !g.jobs.includes(side) && g.job === null) out.push([sideJobs[side][3], 'accept'])
   if (!g.inside && !g.used.includes(id))
     out.push(['帮忙扫雪 · +3 元', 'help'], ['顺走零钱 · +15 元 / 触发追捕', 'steal'])
@@ -281,7 +291,7 @@ export function action(g, id, op) {
   if (op === 'report' || op === 'alternate') return report(g, id, op === 'alternate')
   if (op === 'wait') return waitUntil(g, business(g, venues[id]).start)
   if (op === 'repair') {
-    const price = g.role === 2 ? 0 : Math.min(g.cash, 12)
+    const price = garage(g) || g.role === 2 ? 0 : Math.min(g.cash, 12)
     g.cash -= price
     g.condition = 100
     return '车修好了，实付 ' + price + ' 元。'
@@ -295,7 +305,7 @@ export function action(g, id, op) {
   }
   if (op === 'eat') {
     g.hp = Math.min(100, g.hp + 25)
-    g.cash -= 3
+    if (!meals(g)) g.cash -= 3
     return '吃好了，身子暖和了。'
   }
   if (op === 'wrong') {
@@ -476,6 +486,7 @@ export function restoreStreet(g) {
     if (g.drive) Object.assign(g, parkAtCurb(g))
   }
   initCity(g)
+  initNight(g)
   initPolice(g)
   populate(g)
   if (g.drive) {
