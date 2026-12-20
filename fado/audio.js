@@ -79,7 +79,84 @@ const songs = [
       [81, 0, 0, 76, 81, 0, 0, 0],
     ],
   ],
+  // A minor call and response; the second voice climbs back down in thirds.
+  [
+    'aaeeaaeeaaddaaea',
+    0.389,
+    [
+      [0, 0, 69, 71, 72, 0, 76, 0],
+      [79, 0, 76, 74, 72, 0, 71, 69],
+      [68, 0, 71, 74, 76, 0, 0, 74],
+      [71, 68, 64, 0, 0, 0, 64, 68],
+      [69, 0, 72, 0, 71, 69, 64, 0],
+      [0, 69, 72, 76, 81, 0, 79, 76],
+      [74, 71, 68, 0, 71, 74, 76, 0],
+      [80, 0, 76, 0, 0, 74, 71, 68],
+      [69, 0, 64, 69, 72, 0, 71, 72],
+      [76, 0, 72, 0, 81, 79, 76, 72],
+      [77, 0, 74, 69, 65, 0, 69, 74],
+      [77, 81, 86, 0, 81, 0, 77, 74],
+      [76, 0, 72, 0, 69, 71, 72, 76],
+      [81, 0, 79, 76, 72, 0, 0, 69],
+      [68, 71, 74, 76, 80, 0, 76, 71],
+      [69, 0, 0, 0, 0, 0, 0, 0],
+    ],
+  ],
+  // Corrido in A major. Short syncopated answers between the two guitars.
+  [
+    'AAeeAAeAAAeeAeeA',
+    0.204,
+    [
+      [76, 0, 73, 76, 81, 76, 73, 0],
+      [69, 73, 76, 81, 85, 83, 81, 76],
+      [80, 0, 76, 74, 71, 0, 68, 71],
+      [74, 71, 68, 64, 68, 71, 74, 76],
+      [73, 0, 69, 73, 76, 0, 81, 85],
+      [88, 85, 81, 76, 73, 76, 81, 0],
+      [80, 76, 74, 71, 68, 0, 71, 68],
+      [69, 0, 0, 73, 76, 0, 0, 0],
+      [81, 85, 88, 85, 81, 0, 76, 73],
+      [69, 0, 73, 76, 81, 0, 83, 85],
+      [86, 83, 80, 76, 74, 0, 76, 80],
+      [83, 0, 80, 76, 74, 71, 68, 64],
+      [69, 0, 73, 76, 81, 76, 73, 69],
+      [68, 71, 74, 76, 80, 76, 74, 71],
+      [76, 80, 83, 86, 88, 0, 80, 83],
+      [81, 0, 0, 76, 69, 0, 0, 0],
+    ],
+  ],
+  // A lilting promenade in C major with a borrowed dominant at the turn.
+  [
+    'ccggccgccffcgcca',
+    0.287,
+    [
+      [64, 67, 72, 0, 76, 74, 72, 0],
+      [79, 0, 76, 0, 72, 0, 76, 79],
+      [83, 0, 79, 77, 74, 0, 71, 74],
+      [79, 77, 74, 71, 67, 0, 0, 67],
+      [72, 0, 76, 79, 84, 0, 0, 83],
+      [79, 76, 72, 0, 67, 0, 64, 67],
+      [71, 74, 77, 0, 79, 77, 74, 71],
+      [72, 0, 0, 0, 0, 0, 67, 71],
+      [72, 0, 76, 0, 79, 84, 83, 79],
+      [81, 0, 77, 76, 72, 0, 69, 72],
+      [77, 0, 81, 84, 89, 0, 84, 81],
+      [79, 76, 72, 67, 64, 0, 67, 72],
+      [71, 0, 74, 77, 79, 0, 83, 86],
+      [84, 79, 76, 72, 67, 0, 0, 0],
+      [0, 67, 72, 76, 79, 0, 76, 72],
+      [69, 0, 0, 0, 0, 0, 0, 0],
+    ],
+  ],
 ]
+export const encores = ['小调 · 窗前的信', '快板 · 石阶回声', '晚风 · 特茹河']
+let selectedTune = null,
+  festivalTune = 1
+export const tuneIndex = () => selectedTune
+export function selectTune(n) {
+  selectedTune = n
+  changeTune(n ?? festivalTune)
+}
 let ctx,
   mix,
   timer,
@@ -118,13 +195,17 @@ export function adjust(k, v) {
     localStorage.setItem('fado.levels', JSON.stringify(levels))
   } catch {}
 }
-export function setNight(n, mode = 'live', guests = 0) {
+function changeTune(n) {
   if (arrangement !== n) {
     step = 0
     verse = 0
     beats.length = 0
     arrangement = n
   }
+}
+export function setNight(n, mode = 'live', guests = 0) {
+  festivalTune = n
+  changeTune(selectedTune ?? n)
   const change = zone !== mode
   if (change || (!occupied && guests)) ambientAt = 0
   zone = mode
@@ -274,7 +355,7 @@ export async function record(file) {
   }
   const track = typeof file === 'number' ? records[file] : null
   const player = new Audio(track ? track.stem + '.mp3' : URL.createObjectURL(file))
-  player.loop = true
+  player.loop = !track
   const source = ctx.createMediaElementSource(player),
     meter = ctx.createAnalyser()
   meter.fftSize = 1024
@@ -289,6 +370,16 @@ export async function record(file) {
     name: track?.title ?? file.name,
   }
   manual = current
+  if (track)
+    player.onended = async () => {
+      if (manual !== current) return
+      try {
+        await record((file + 1) % records.length)
+      } catch {
+        record(null)
+      }
+      window.dispatchEvent(new Event('fado-track'))
+    }
   if (track)
     fetch(track.stem + '.bin')
       .then((r) => (r.ok ? r.arrayBuffer() : null))
@@ -306,5 +397,5 @@ export async function record(file) {
 }
 
 export function skipIntro() {
-  if (manual?.track) manual.player.currentTime = manual.track.entry - 1
+  if (manual?.track?.entry) manual.player.currentTime = manual.track.entry - 1
 }

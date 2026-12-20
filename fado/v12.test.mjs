@@ -260,7 +260,7 @@ test('Alfama 全局含序列化，现金、客人和音符守恒', () => {
   }
 })
 test('两张历史唱片的前奏闭口，开唱后嘴形变化，跳转后按播放位置恢复', () => {
-  for (const track of records) {
+  for (const track of records.filter((t) => !t.instrumental)) {
     const data = readFileSync(new URL('./' + track.stem + '.bin', import.meta.url))
     assert.equal(sampleCues(data, 5).voice, 0)
     const frames = Array.from({ length: 100 }, (_, i) => sampleCues(data, track.entry + i / 30))
@@ -304,4 +304,12 @@ test('p.12 · 两位非首位登顶的乐手在掌声之后依次决定去留', 
   assert.equal(g.phase, 'renew')
   assert.equal(p.band[1].fame, 6)
   play(g, 'renew')
+})
+
+test('器乐唱片具有真实起音，歌手全程闭口', () => {
+  const t = records.find((a) => a.instrumental)
+  const data = readFileSync(new URL('./' + t.stem + '.bin', import.meta.url))
+  assert.ok(Math.abs(data.length / 120 - 183) < 0.1)
+  assert.ok(data.every((v, i) => i % 4 !== 0 || v === 0))
+  assert.ok(data.some((v, i) => i % 4 === 3 && v > 160))
 })

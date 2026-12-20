@@ -14,6 +14,8 @@ await build({
   },
 })
 for (const name of [
+  'sentimental1922.mp3',
+  'sentimental1922.bin',
   'fado1919.mp3',
   'hilario1916.mp3',
   'fado1919.bin',

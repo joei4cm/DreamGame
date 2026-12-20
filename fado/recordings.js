@@ -9,6 +9,7 @@ export const records = [
     beat: 0.343,
     entry: 11.81,
   },
+  { stem: 'sentimental1922', title: 'Fado sentimental · 1922', beat: 0.312, instrumental: true },
 ]
 export function sampleCues(data, seconds) {
   const t = Math.max(0, seconds * 30),

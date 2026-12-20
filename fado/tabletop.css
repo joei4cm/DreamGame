@@ -1509,3 +1509,31 @@ body[data-view='board'] aside .options {
     font-size: 14px;
   }
 }
+#table-labels canvas.street-ink {
+  position: absolute;
+  left: calc(-6.08em * var(--spread));
+  top: -4.78em;
+  width: calc(12.16em * var(--spread));
+  height: 7.36em;
+  font-size: inherit;
+  pointer-events: none;
+  border-radius: 0;
+  background: none;
+}
+.views button.lens {
+  background: #134c53;
+  color: #ffe2a1;
+  border: 1px dashed #eab766;
+}
+.records {
+  display: grid;
+  gap: 5px;
+}
+.records button {
+  text-align: left;
+  font-size: 14px;
+}
+.records button.sel {
+  background: #234f46;
+  color: #ffe3a9;
+}

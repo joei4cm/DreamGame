@@ -260,7 +260,7 @@ function streets(c, g) {
       rect(a - 39, y - 1, 78, 18, '#bd9a78')
       for (let k = 0; k < 7; k++) dot(a - 33 + k * 11, y + 8, 2, 4, '#2c5a67', 0.6)
       lamp(a - 25, y - 39, 0.59)
-      portrait(type, likeness(type, m.name), a, y - 3, 0.99)
+
       rect(a + 16, y - 55, 20, 21, cream, 4)
       label(fame(m), a + 26, y - 44, 17, black)
       rect(a - 38, y + 32, 76, 25, '#211423ec', 3)
@@ -268,13 +268,6 @@ function streets(c, g) {
       else notation(m.notation, a - 27, y + 44, 0.58, cream)
       label(m.name, a + 10, y + 45, 15, cream, 53)
     }
-    const people = g.street[type]
-    const party = [...people.people, ...(people.critic ? [3] : [])]
-    party.forEach((color, i) => {
-      const pos = x + (i - (party.length - 1) / 2) * 51
-      dot(pos, 403, 20, 6, '#090815b0')
-      meeple(pos, 372, 1.2, woodcuts[color])
-    })
   }
   // Four scores, notation supply and three illuminated billboards.
   rect(0, 463, 1200, 201, shade(460, 185, '#424450', '#7d624f'))
@@ -313,8 +306,7 @@ function streets(c, g) {
     }
     glow(x, 520, 107)
     rect(x - 35, 473, 70, 98, '#15222f', 24, cream, 4)
-    if (g.bill[i]) portrait(i, likeness(i, g.bill[i].name), x, 518, 1)
-    else {
+    if (!g.bill[i]) {
       rect(x - 28, 479, 56, 82, shade(475, 80, '#feca73', '#562832'), 20)
       rect(x - 2, 474, 4, 85, black)
       rect(x - 31, 514, 62, 4, black)
@@ -346,7 +338,7 @@ function streets(c, g) {
       dot(x + Math.sin(a) * 22, y + Math.cos(a) * 22, 24, 24, '#16303c', 0, '#ffe6aa', 2)
     }
     dot(x, y, 31, 31, '#16303c')
-    meeple(x, y, 0.94, '#cab486')
+    dot(x, y, 11, 11, '#e6bb6840', 0, '#ecc467ab', 2)
   }
   for (let i = 0; i < 50; i++) {
     const x = 48 + 46 * (i % 25),
@@ -528,4 +520,122 @@ export function restaurant(canvas, p, clock, active, resident) {
     }
   }
   draw(performance.now())
+}
+
+// Only the board's architecture expands with the table. These ink layers
+// occupy exactly the same shop locations but keep a square screen unit.
+export function liveStreet(canvas, g, spread, t, frame, night) {
+  const c = canvas.getContext('2d')
+  c.setTransform(canvas.width / 1200, 0, 0, canvas.height / 840, 0, 0)
+  c.clearRect(0, 0, 1200, 840)
+  const { rect, dot, place, glow, path, notation, portrait } = tools(c)
+  const aspect = (12.16 * spread) / 7.36 / (1200 / 840)
+  function puppet(x, y, draw) {
+    c.save()
+    c.translate(x, y)
+    c.scale(1 / aspect, 1)
+    draw()
+    c.restore()
+  }
+  const beat = frame.count
+  const tint = ['#ff985d', '#86e5ff', '#ffdc79'][night] ?? cream
+  for (const x of [345, 855, 980, 1130]) glow(x, 205, 48 + 9 * Math.sin(t * 2 + x), '#ffcd8366')
+  // The audience is made up of the actual seats left in each street group.
+  function audience(color, k) {
+    const coat = woodcuts[color],
+      face = ['#efad7c', '#ba714d', '#f6c18e'][k % 3]
+    const step = Math.sin(2 * t + k * 2.7)
+    dot(0, 27, 21, 5, '#090815a6')
+    for (const sign of [-1, 1]) {
+      dot(sign * 7, 19 + sign * step * 2, 4, 9, black)
+      dot(sign * 8, 26 + sign * step * 2, 6, 3, '#120d19')
+    }
+    place(
+      0,
+      -3 + 1.8 * step,
+      1,
+      () => {
+        path('M-10 -7Q-18 0 -16 17Q0 23 16 17Q16 -5 10 -7Z', coat, cream, 1.5)
+        path('M-7 -6L1 7L8 -6Z', '#fff1c5')
+        path('M-16 16L-9 3V17Z', '#170c2744')
+        dot(0, -15, 12, 13, face, 0, black, 1)
+        path('M-12 -12Q-19 -33 1 -31Q16 -31 13 -15L3 -23L-7 -20L-9 -10Z', black)
+        for (const s of [-1, 1]) {
+          dot(s * 4, -14, 1.3, 1.9, black)
+          const lift = 4 * Math.sin(beat * 1.6 + k + s)
+          dot(s * 14, 3, 4.9, 10, coat, s * 0.35, cream, 1)
+          dot(s * (13 + lift * 0.6), 7 + lift, 3.8, 4, face)
+        }
+        path('M-2 -9Q1 -6 4 -10', null, '#953927', 1.6)
+        if (k % 2 || color === 3) {
+          rect(-11, -34, 22, 8, coat, 3, black)
+          rect(-15, -27, 30, 4, coat, 2, black)
+        }
+        if (color === 3) {
+          for (const s of [-1, 1]) dot(s * 5, -14, 4.5, 4, null, 0, black, 1.5)
+          rect(1, 0, 14, 15, cream, 2, black)
+          rect(3, 5, 9, 1, black)
+          rect(3, 9, 7, 1, black)
+        } else dot(1, 10, 1.8, 2, brass)
+      },
+      0.06 * step,
+    )
+  }
+  for (const [type, x] of [147, 600, 1053].entries()) {
+    const street = g.street[type]
+    const people = [...street.people, ...(street.critic ? [3] : [])]
+    people.forEach((color, i) => {
+      const px = x + (i - (people.length - 1) / 2) * 49
+      puppet(px + Math.sin(t * 0.86 + i * 4) * 4, 376, () =>
+        place(0, 0, 1.34, () => audience(color, type * 5 + i)),
+      )
+    })
+    g.market[type].slice(0, 6).forEach((m, i) => {
+      const a = x + 85 * ((i % 3) - 1),
+        y = 125 + 126 * Math.floor(i / 3)
+      const pulse = Math.sin((beat * Math.PI) / (type + 1) + i * 0.52)
+      puppet(a, y - 10, () => portrait(type, likeness(type, m.name), 0, 0, 0.92, pulse, frame.voice))
+      if (i === Math.floor(t * 0.45 + type) % g.market[type].length) {
+        const u = (t * 0.64 + type * 0.26) % 1
+        c.globalAlpha = Math.sin(Math.PI * u)
+        puppet(a + 25 + 3 * Math.sin(6 * u), y - 5 - 39 * u, () =>
+          notation(type + 1, 0, 0, 0.65, '#ffed8f'),
+        )
+        c.globalAlpha = 1
+      }
+    })
+    const bx = 420 + type * 180
+    const artist = g.bill[type]
+    if (artist)
+      puppet(bx, 518, () =>
+        portrait(type, likeness(type, artist.name), 0, 0, 0.96, Math.sin(beat * 2), frame.voice),
+      )
+    for (let j = 0; j < 14; j++)
+      for (const d of [-1, 1]) {
+        if ((j + Math.floor(beat * 0.75)) % 5 > 1) continue
+        const u = bx + 66 * d,
+          v = 460 + j * 12
+        glow(u, v, 15, '#ffdc59bf')
+        dot(u, v, 3.5 / aspect, 3.5, tint)
+      }
+  }
+  // Passing silhouettes inside the yellow funicular, warm pools of lamplight.
+  for (const i of [0, 3, 4]) {
+    puppet(957 + i * 55, 630 + 3 * Math.sin(t * 3 + i), () => {
+      dot(0, -4, 13, 15, '#dd974f')
+      dot(0, -12, 14, 10, black)
+      rect(-18, 9, 36, 29, ['#662438', '#142f42', '#8e451d'][i % 3], 9)
+    })
+  }
+  for (const x of [950, 1165]) glow(x, 710, 50 + 9 * Math.sin(t * 3), '#fff7c286')
+  for (const x of [268, 915]) {
+    for (let n = 0; n < 8; n++) {
+      const u = (t * 0.15 + n * 0.173) % 1
+      c.globalAlpha = 0.85 * Math.sin(Math.PI * u)
+      puppet(x + 14 * Math.sin(t + n), 78 + 210 * u, () =>
+        place(0, 0, 1, () => rect(-2, -5, 4, 10, tint), 5 * u + n),
+      )
+    }
+  }
+  c.globalAlpha = 1
 }

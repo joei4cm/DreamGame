@@ -1,8 +1,11 @@
 import * as T from 'three'
 import { atelier, coats, visitors } from './board-art.js'
 import { layout, drop, party, motionPath } from './gestures.js'
-import { printBoard, stations } from './illumination.js'
+import { phrase } from './audio.js'
+import { printBoard, liveStreet, stations } from './illumination.js'
 import { note, destination } from './pieces.js'
+import { price, fame } from './rules.js'
+import { instruments, shades } from './balance.js'
 import { tuning } from './balance.js'
 import { group, bar, brass } from './models.js'
 
@@ -34,6 +37,26 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     hud = document.createElement('div')
   hud.id = 'table-labels'
   document.body.append(hud)
+  const ink = document.createElement('canvas')
+  ink.className = 'street-ink'
+  ink.setAttribute('aria-hidden', 'true')
+  let inkRequest,
+    lastInk = -Infinity,
+    night = 0,
+    music = false
+  function animateInk(ms) {
+    if (!ink.isConnected || document.hidden || !plan || plan.kind !== 'town') return
+    if (ms - lastInk < (slow ? 110 : 65)) return
+    lastInk = ms
+    const t = reduced.matches ? 0 : ms / 1000
+    const frame = music && !reduced.matches ? phrase(t) : { count: 0, voice: 0 }
+    liveStreet(ink, plan.g, horizontal / unit, t, frame, night)
+  }
+  function inkClock(ms) {
+    if (!ink.isConnected) return
+    animateInk(ms)
+    if (!reduced.matches) inkRequest = requestAnimationFrame(inkClock)
+  }
   const paper = document.createElement('canvas')
   paper.width = 1800
   paper.height = 1260
@@ -70,6 +93,16 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     })
     camera.updateProjectionMatrix()
     hud.style.setProperty('--spread', horizontal / unit)
+    if (ink.isConnected) {
+      const w = Math.min(2280, Math.round(horizontal * 12.16 * Math.min(2, devicePixelRatio * 1.22)))
+      const h = Math.min(1500, Math.round(unit * 7.36 * Math.min(2, devicePixelRatio * 1.22)))
+      if (ink.width !== w || ink.height !== h) {
+        ink.width = w
+        ink.height = h
+        lastInk = -Infinity
+        animateInk(performance.now())
+      }
+    }
     Object.assign(hud.style, {
       left: left + w / 2 + 'px',
       top: top + h / 2 + 'px',
@@ -126,6 +159,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     selected = []
     hand = null
     surface.clear()
+    cancelAnimationFrame(inkRequest)
     hud.replaceChildren()
     if (!plan) return
     const { kind, pieces, targets, g, p } = plan
@@ -133,6 +167,11 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     const town = kind === 'town',
       market = kind === 'market'
     if (town) {
+      hud.append(ink)
+      ink.style.opacity = ''
+      resize()
+      lastInk = -Infinity
+      inkClock(performance.now())
       printBoard(paper, g)
       map.needsUpdate = true
       surface.add(board)
@@ -266,7 +305,13 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     delete hud.dataset.flying
     construct(next)
   }
-  function show(g, canPlay) {
+  function show(g, canPlay, festival, sounding) {
+    night = festival
+    music = sounding
+    if (ink.isConnected) {
+      lastInk = -Infinity
+      animateInk(performance.now())
+    }
     hud.hidden = !g
     if (!g) {
       landing = flight = null
@@ -301,11 +346,56 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     plan.pieces
       .filter((p) => p.shop && Math.abs(q.x - p.shop.x) < 0.8 && Math.abs(q.d - p.shop.d) < 0.84)
       .sort((a, b) => Math.abs(q.x - a.shop.x) - Math.abs(q.x - b.shop.x))[0]
+  // Browse the actual supply directly on the mat without committing a move.
+  function inspectAt(q) {
+    if (plan.kind !== 'town') return
+    const x = 600 + (q.x * 1200) / 12.16,
+      y = ((q.d + 4.78) * 840) / 7.36
+    const g = plan.g
+    for (const [type, mid] of [147, 600, 1053].entries()) {
+      const left = ['西', '中', '东'][type]
+      const street = g.street[type]
+      const guests = [...street.people, ...(street.critic ? [3] : [])]
+      for (const [i, col] of guests.entries()) {
+        const px = mid + (i - (guests.length - 1) / 2) * 49
+        if (Math.abs(x - px) < 24 && Math.abs(y - 375) < 49)
+          return (
+            left +
+            '侧街头 · ' +
+            (col === 3 ? '评论家' : shades[col] + '客人') +
+            '　' +
+            street.people.length +
+            ' 位客人' +
+            (street.critic ? '和 1 位评论家' : '')
+          )
+      }
+      for (const [i, m] of g.market[type].slice(0, 6).entries()) {
+        const a = mid + 85 * ((i % 3) - 1),
+          b = 125 + 126 * Math.floor(i / 3)
+        if (Math.abs(x - a) < 41 && Math.abs(y - b) < 61)
+          return (
+            m.name +
+            ' · ' +
+            instruments[type] +
+            '　名气 ' +
+            fame(m) +
+            '　' +
+            (fame(m) >= 6 ? '已成名' : price(m) + ' 元 · ' + ['西市', '东西两市', '东市'][type])
+          )
+      }
+    }
+  }
   function down(e) {
     if (!plan) return false
-    if (!enabled || flight || !e.isPrimary || e.button !== 0) return true
+    if (flight || !e.isPrimary || e.button !== 0) return true
     resize()
     const q = point(e)
+    const info = inspectAt(q)
+    if (info && !sourceAt(q) && !targetAt(q)) {
+      notify(info)
+      return true
+    }
+    if (!enabled) return true
     const piece = sourceAt(q)
     hand = { id: e.pointerId, q, piece, target: targetAt(q), previous: selected }
     canvas.setPointerCapture(e.pointerId)
@@ -316,12 +406,17 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     const q = point(e)
     if (!hand || e.pointerId !== hand.id) {
       canvas.style.cursor =
-        enabled && sourceAt(q)?.enabled ? 'grab' : enabled && targetAt(q) ? 'pointer' : 'default'
+        enabled && sourceAt(q)?.enabled
+          ? 'grab'
+          : (enabled && targetAt(q)) || inspectAt(q)
+            ? 'pointer'
+            : 'default'
       return true
     }
     if (!hand.piece?.enabled) return true
     if (!hand.moved && Math.hypot(q.x - hand.q.x, q.d - hand.q.d) * unit < 6) return true
     hand.moved = true
+    ink.style.opacity = 0.55
     canvas.style.cursor = 'grabbing'
     selected = party(plan, hand.previous, hand.piece)
     hand.over = targetAt(q)
@@ -339,6 +434,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     const { piece, moved, previous, target } = hand
     const to = targetAt(point(e))
     hand = null
+    ink.style.opacity = ''
     canvas.style.cursor = ''
     for (const p of plan.pieces) {
       p.model.rotation.z = 0

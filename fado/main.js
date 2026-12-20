@@ -1,3 +1,4 @@
+import { selectTune, tuneIndex, encores } from './audio.js'
 import { records } from './recordings.js'
 import { currentRecord, skipIntro } from './audio.js'
 import { note, notation, printed, patrons } from './pieces.js'
@@ -79,20 +80,35 @@ const name = (id) =>
           : 'AI')
 const soundBtn = () => btn('mixer', sound ? '♫ 声音' : '已静音', 'sound')
 function playingTitle(f) {
-  return currentRecord()?.title ?? (recordName() ? '本机录音' : f.song)
+  return (
+    currentRecord()?.title ??
+    (recordName() ? '本机录音' : ([...nights.map((n) => n.song), ...encores][tuneIndex()] ?? f.song))
+  )
 }
 function mixer() {
   dialog(
     '阿尔法玛 · 声音',
-    '<h3>葡语原唱 · 78 转唱片</h3><div class="pair">' +
-      records.map((a, i) => btn('vinyl:' + i, a.title, currentRecord() === a ? 'sel' : '')).join('') +
+    '<h3>历史唱片 · 依次播放</h3><div class="records">' +
+      records
+        .map((a, i) =>
+          btn(
+            'vinyl:' + i,
+            (a.instrumental ? '器乐　' : '演唱　') + a.title,
+            currentRecord() === a ? 'sel' : '',
+          ),
+        )
+        .join('') +
       '</div>' +
-      (currentRecord() ? btn('sing', '从开唱前一秒听起　›', 'wide') : '') +
+      (currentRecord()?.entry ? btn('sing', '从开唱前一秒听起　›', 'wide') : '') +
       '<p>历史录音保留了少许唱片底噪。<a class="credits" href="MUSIC.md" target="_blank" rel="noopener">曲目来源与许可</a></p><h3>原创吉他器乐</h3>' +
       '<div class="playlist">' +
-      nights
-        .map((f, i) =>
-          btn('listen:' + i, f.song, !recordName() && (g ? night() : (preview ?? 1)) === i ? 'sel' : ''),
+      [...nights.map((n) => n.song), ...encores]
+        .map((song, i) =>
+          btn(
+            'listen:' + i,
+            song,
+            !recordName() && (tuneIndex() ?? (g ? night() : (preview ?? 1))) === i ? 'sel' : '',
+          ),
         )
         .join('') +
       '</div>' +
@@ -224,7 +240,7 @@ function rules() {
  <h3>五颗星，第三颗触发终局</h3>每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。第三颗出现后打完本轮。合计局内分、在场名气、星级、看板排名、乐谱和余钱。平局依次比星、曲数和钱。
  <h3>可选扩展</h3>双人助手可留守离开的公共主格，被对手挤出时也有奖励。特邀乐手不给音符，每店限一位。João 可在审查时多推进一格，Vital 可补两个任意掌声，Marina 付清后返两元。每次聘期各限一次。
  <h3>阿尔法玛的夜晚 · 1955</h3>从特茹河边往坡上走，可以看见红陶瓦、花砖外墙和窗外的铁艺阳台。脚下的黑白石铺地叫 calçada portuguesa，墙面彩釉砖叫 azulejos。游戏把这些元素浓缩在一座虚构街区。
- <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。点「声音」可在两首葡语历史唱片与原创吉他器乐之间切换。进餐时有杯盘和人声，进剧院后会安静下来。</p>
+ <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。点「声音」可在三张历史唱片与六首原创吉他器乐之间切换。进餐时有杯盘和人声，进剧院后会安静下来。</p>
  <p>规则依据 v12。部分未展示的牌面、人数标记、双人看板背面和音符分堆为补配。<a class="credits" href="RULES.md" target="_blank" rel="noopener">逐页对照与约定</a>。</p>`,
   )
 }
@@ -471,7 +487,7 @@ function hint() {
       applause: '同一位客人只能鼓掌一次。先升级接近登顶的乐手。',
       renew: '解聘立即得分，续约可以继续升级。',
       reward: '挤出奖励属于你，领取后原玩家继续行动。',
-    }[g.phase] || '金边标出一种可行选择。点公共图板可查曲谱、看板奖励和员工去向。'
+    }[g.phase] || '金边标出一种可行选择。点供应详情可查曲谱、看板奖励和员工去向。'
   )
 }
 const large = matchMedia('(min-width: 700px) and (min-height: 600px)')
@@ -619,20 +635,26 @@ function scorecard(actor) {
 }
 function switchScene() {
   if (!scene) return ''
+  const activeView = mode === 'district' ? 'street' : mode === 'theatre' ? 'live' : mode || 'live'
+  let lens = ''
+  if (activeView === 'street' && large.matches)
+    lens =
+      mode === 'district' ? btn('view:street', '街景近看', 'lens') : btn('view:district', '全景', 'lens')
+  if (activeView === 'live')
+    lens =
+      mode === 'theatre' ? btn('view:live', '乐手近景', 'lens') : btn('view:theatre', '进剧院', 'lens')
   return (
     '<div class="views">' +
     [
       ['board', '棋盘'],
-      ...(large.matches ? [['district', '全景']] : []),
-      ['live', '舞台'],
-      ['dining', '餐厅'],
       ['street', '街区'],
+      ['dining', '餐厅'],
+      ['live', '舞台'],
       ['bill', '看板'],
-      ['theatre', '剧院'],
-      ['rank', '排名'],
     ]
-      .map(([id, label]) => btn('view:' + id, label, (mode || 'live') === id ? 'sel' : ''))
+      .map(([id, label]) => btn('view:' + id, label, activeView === id ? 'sel' : ''))
       .join('') +
+    lens +
     btn('festival', '✦ ' + nights[night()].name, 'festival') +
     '</div>'
   )
@@ -719,7 +741,7 @@ function command() {
       '</h2><div class="scores">' +
       scoreList() +
       '</div>' +
-      btn(g.over ? 'leave' : 'view:' + overview(), g.over ? '返回菜单' : '继续经营', 'wide primary')
+      (g.over ? btn('leave', '返回菜单', 'wide primary') : '')
     )
 
   const turn = g.actor === me,
@@ -924,9 +946,9 @@ function draw() {
     command() +
     bulletin() +
     '<footer>' +
-    btn('market', '公共图板') +
+    btn('market', '供应详情') +
     btn('log', '经营记录') +
-    btn('results', '计分') +
+    btn(mode === 'rank' ? 'view:board' : 'results', mode === 'rank' ? '回棋盘' : '排名计分') +
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
   const mat = $('#restaurant')
@@ -1100,7 +1122,7 @@ document.addEventListener('click', async (e) => {
       break
     case 'listen':
       record(null)
-      preview = v === 'auto' ? null : i
+      selectTune(v === 'auto' ? null : i)
       if (!sound) {
         sound = true
         music(true)
@@ -1380,3 +1402,11 @@ try {
 }
 if (!scene) canvas.className = 'fallback'
 if (invited()) online(resume())
+
+window.addEventListener('fado-track', () => {
+  if (g) showScene()
+  else scene?.show(null, sound)
+  if (modal.open && $('#track')) mixer()
+  if (g && $('.playbill'))
+    $('.playbill').textContent = nights[night()].name + '　《' + playingTitle(nights[night()]) + '》'
+})

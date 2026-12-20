@@ -407,7 +407,7 @@ export function stage(canvas, onPick, onCommit, notify) {
   tick(0)
   return {
     show(p, active, mode, g, ready, night, canPlay) {
-      table.show(mode === 'board' ? g : null, canPlay)
+      table.show(mode === 'board' ? g : null, canPlay, night, active && levels.music > 0)
       if (mode === 'board') {
         // Clear hit targets from the previous district or dining viewport.
         models.show(null)

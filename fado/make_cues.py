@@ -7,6 +7,7 @@ from scipy.ndimage import gaussian_filter1d
 # Vocal phrases annotated against each transfer, in seconds. Suppress
 # woodwind melodies and shellac noise in the instrumental passages.
 PHRASES = {
+    "sentimental1922": [],  # instrumental, no vocal phrases
     "fado1919": [
         (12.47,17.08), (17.48,22.24), (22.59,27.85), (28.17,32.42),
         (32.78,37.68), (38.07,42.38), (43.05,48.07), (48.49,53.34),
@@ -47,7 +48,7 @@ def cues(stem, phrases):
     energy = spectrum[:, bins] + spectrum[:, 2*bins]*.85 + spectrum[:, 3*bins]*.45
     pitch = energy.argmax(axis=1)
     voice = energy.max(axis=1)
-    low, high = np.percentile(voice[gate == 1], [9, 91])
+    low, high = np.percentile(voice[gate == 1], [9, 91]) if phrases else (0, 1)
     mouth = gaussian_filter1d(np.clip((voice - low)*1.3/(high-low), 0, 1)**.65 * gate, 1.1)
     # Two different attack envelopes for bass and treble gestures.
     flux = np.maximum(0, np.diff(spectrum, axis=0, prepend=spectrum[:1]))

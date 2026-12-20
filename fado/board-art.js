@@ -40,41 +40,55 @@ export function atelier(portrait) {
   }
   function person(parent, color, role) {
     return copy(parent, role + color, (p) => {
-      // Rounded birch cutout with a narrow bevel and a painted face.
-      const s = new T.Shape()
-      s.moveTo(-0.22, 1.21)
-      s.bezierCurveTo(-0.53, 1.88, 0.53, 1.88, 0.22, 1.21)
-      s.bezierCurveTo(0.62, 1.09, 1.03, 0.31, 0.39, 0.7)
-      s.lineTo(0.26, 0.72)
-      s.lineTo(0.56, 0.032)
-      s.lineTo(0.155, 0.032)
-      s.lineTo(0, 0.37)
-      s.lineTo(-0.155, 0.032)
-      s.lineTo(-0.56, 0.032)
-      s.lineTo(-0.26, 0.72)
-      s.lineTo(-0.39, 0.7)
-      s.bezierCurveTo(-1.03, 0.31, -0.62, 1.09, -0.22, 1.21)
-      const mesh = new T.Mesh(
-        new T.ExtrudeGeometry(s, {
-          depth: 0.29,
-          bevelSegments: 3,
-          bevelSize: 0.06,
-          bevelThickness: 0.048,
-        }),
-        new T.MeshStandardMaterial({ color, roughness: 0.48 }),
-      )
-      mesh.position.z = -0.145
-      mesh.rotation.x = -0.22
-      p.add(mesh)
-      if (role === 'worker') {
-        for (const d of [-1, 1]) oval(p, ivory, d * 0.099, 1.053, -0.006, 0.121, 0.082, 0.033, d * 0.23)
-        oval(p, brass, 0, 1.053, 0.018, 0.05, 0.05, 0.043)
-        for (let j = 0; j < 2; j++)
-          oval(p, brass, 0, 0.84 - j * 0.155, 0.035 + j * 0.034, 0.033, 0.033, 0.033)
+      const critic = role === 'critic',
+        waiter = role === 'worker'
+      const timber = 0x412035,
+        skin = critic ? 0xf7b282 : color === visitors[1] ? 0xb56441 : 0xf2a56e
+      const hair = critic ? 0x702a1a : color === visitors[0] ? 0x776163 : 0x281628
+      // Angle the miniature towards the viewer. Feet sit on a brass-edged base.
+      bar(p, timber, 0, 0.046, 0, 0.578, 0.09)
+      bar(p, brass, 0, 0.098, 0, 0.57, 0.042)
+      bar(p, color, 0, 0.129, 0, 0.547, 0.043)
+      const body = group(p, 0, 0.15, 0.27)
+      body.rotation.x = -0.49
+      for (const s of [-1, 1]) {
+        oval(body, black, s * 0.17, 0.13, 0.025, 0.157, 0.128, 0.18)
+        oval(body, color, s * 0.17, 0.3, 0, 0.14, 0.21, 0.14)
       }
-      if (role === 'critic') {
-        box(p, ivory, 0, 0.892, 0.028, 0.378, 0.468, 0.054, -0.2)
-        for (let i = 0; i < 3; i++) box(p, black, 0, 1 - i * 0.092, 0.062, 0.226, 0.024, 0.016, -0.2)
+      oval(body, color, 0, 0.56, 0, 0.381, 0.412, 0.267)
+      oval(body, ivory, 0, 0.683, 0.2, 0.156, 0.233, 0.068)
+      for (const s of [-1, 1]) {
+        oval(body, color, s * 0.368, 0.626, 0, 0.143, 0.299, 0.156, s * 0.38)
+        oval(body, skin, s * 0.438, 0.435, 0.11, 0.113, 0.117, 0.116)
+        oval(body, skin, s * 0.359, 1.062, 0, 0.072, 0.107, 0.067)
+      }
+      oval(body, skin, 0, 1.094, 0, 0.394, 0.373, 0.338)
+      oval(body, hair, 0, 1.324, -0.057, 0.417, 0.216, 0.353)
+      oval(body, hair, -0.196, 1.286, 0.187, 0.209, 0.081, 0.093, 0.42)
+      for (const s of [-1, 1]) {
+        oval(body, black, s * 0.144, 1.104, 0.317, 0.034, 0.055, 0.022)
+        oval(body, ivory, s * 0.144 - 0.01, 1.124, 0.339, 0.011, 0.014, 0.008)
+        oval(body, hair, s * 0.151, 1.202, 0.302, 0.068, 0.018, 0.018, s * -0.11)
+        oval(body, 0xe97655, s * 0.216, 1.012, 0.274, 0.053, 0.023, 0.026)
+        oval(body, 0x812926, s * 0.031, 0.944, 0.311, 0.045, 0.013, 0.013, s * 0.34)
+        oval(body, waiter ? black : color, s * 0.079, 0.778, 0.265, 0.099, 0.061, 0.032, s * 0.21)
+      }
+      oval(body, brass, 0, 0.777, 0.296, 0.038, 0.04, 0.032)
+      if (waiter) {
+        for (const s of [-1, 1]) oval(body, color, s * 0.192, 0.54, 0.209, 0.145, 0.233, 0.056, s * 0.34)
+        for (let j = 0; j < 2; j++) oval(body, brass, 0, 0.626 - j * 0.135, 0.28, 0.032, 0.032, 0.022)
+        // A small round toque in the restaurant's colour and a white band.
+        bar(body, ivory, 0, 1.395, -0.013, 0.407, 0.095)
+        oval(body, color, 0, 1.512, -0.036, 0.447, 0.145, 0.399)
+        oval(body, brass, 0, 1.502, 0.361, 0.052, 0.046, 0.016)
+      } else {
+        bar(body, color, 0, 1.394, 0, 0.451, 0.075)
+        oval(body, color, 0, 1.467, -0.045, 0.345, 0.132, 0.336)
+      }
+      if (critic) {
+        box(body, ivory, 0.26, 0.502, 0.278, 0.349, 0.401, 0.041, -0.18)
+        for (let j = 0; j < 3; j++)
+          box(body, black, 0.26, 0.58 - j * 0.066, 0.31, 0.216, 0.019, 0.018, -0.18)
       }
     })
   }
