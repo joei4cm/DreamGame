@@ -1,3 +1,4 @@
+import { homeRoom } from './living.js'
 import { business } from './clock.js'
 import { buildings, doorway } from './addresses.js'
 import { overlap, walker } from './life.js'
@@ -7,6 +8,7 @@ const layouts = {
   剧场: ['幕布', '座椅', '座椅', '放映机'],
   影厅: ['幕布', '座椅', '书架', '放映机'],
   商店: ['货架', '货架', '柜台', '汽水'],
+  学校: ['黑板', '书架', '课桌', '书堆'],
   书店: ['书架', '书架', '柜台', '书堆'],
   车间: ['工具墙', '油桶', '轮胎', '机床'],
   值班室: ['档案柜', '长椅', '书架', '台灯'],
@@ -34,7 +36,7 @@ export const roomOf = buildings.map((b) => {
 
 export function enter(g) {
   const b = doorway(g)
-  if (!b || g.heat || !business(g,b).open) return false
+  if (!b || g.heat || !business(g, b).open) return false
   g.inside = { key: b.key, x: 0, z: 2.975, angle: Math.PI, walk: 0, clock: 0 }
   if (!g.visited.includes(b.key)) g.visited.push(b.key)
   return true
@@ -64,7 +66,7 @@ export function moveRoom(g, dx, dz, dt) {
       if (
         Math.abs(next.x) > 4.54 ||
         Math.abs(next.z) > 3.54 ||
-        overlap(next, room.host) ||
+        ((!homeRoom(g) || p.guest != null) && overlap(next, room.host)) ||
         room.objects.some((o) => overlap(next, o))
       )
         continue

@@ -1,3 +1,5 @@
+import { neighbourhood } from './neighbourhood.js'
+import { at, homeRoom, vehicle, gates, switchCar } from './living.js'
 import { camera } from './camera.js'
 import { album } from './album.js'
 import { tracks, byKey, done, venueFor, page, available, closeTo, ending } from './night.js'
@@ -160,10 +162,12 @@ function choose(i, reset = false) {
   dirty = true
   message(
     g.inside
-      ? '走近屋主或查看金色标记'
+      ? homeRoom(g)
+        ? '到家了 · 点生活簿安排今天'
+        : '走近屋主或查看金色标记'
       : i === 0
         ? '点「警情」出警 · P 键打开值班簿'
-        : '点「夜话」或按 B，翻开最后一盘磁带',
+        : '新街区开放 · 点「生活」或按 G 去江边',
   )
   persist()
 }
@@ -238,6 +242,10 @@ function shoot() {
   }
   camera(g, $('#street'), { popup, dialog: dlg, stop, persist })
 }
+function lifeBook() {
+  return neighbourhood(g, { popup, stop, navigate, dialog: dlg, enterDoor, leaveDoor, message })
+}
+$('#living').onclick = () => lifeBook().hub()
 function playerAlbum() {
   return album(g, { popup, stop, navigate, dialog: dlg, persist, shoot: world ? shoot : null })
 }
@@ -395,7 +403,11 @@ function enterDoor() {
   stop()
   refreshRoom()
   persist()
-  message('走近屋主交谈 · 靠近' + roomOf[g.inside.key].focus.kind + '收集印记')
+  message(
+    homeRoom(g)
+      ? '到家了 · 点「生活」休息、布置或请客'
+      : '走近屋主交谈 · 靠近' + roomOf[g.inside.key].focus.kind + '收集印记',
+  )
 }
 function leaveDoor() {
   leave(g)
@@ -432,6 +444,7 @@ function chat() {
       choices.map(([name], i) => [name, () => message(settle(g, n, i))]),
     )
   }
+  if (g.met.includes(n.id)) options.push(['聊聊近况 · 送礼', () => lifeBook().friend(n.id)])
   const completed = done(g)
   if (completed.length) {
     const t = completed[n.id % completed.length]
@@ -471,9 +484,16 @@ function roomAction() {
     room = roomOf[p.key]
   if (!within(p, room.host)) {
     if (within(p, room.focus)) return useItem()
-    return message('沿地毯走近' + b.host + '，再按互动。')
+    return message(
+      '沿地毯走近' + (p.guest != null ? identity({ id: p.guest }) : b.host) + '，再按互动。',
+    )
+  }
+  if (homeRoom(g)) {
+    if (p.guest != null) return lifeBook().friend(p.guest)
+    return lifeBook().visit(b.id)
   }
   const options = []
+  if (b.id >= 14) options.push(['生活 · ' + b.name, () => lifeBook().visit(b.id)])
   if (parcel() === b)
     options.push(['交付' + trade({ id: g.delivery })[2] + ' · +8 元', () => message(deliver(g))])
   if (b.id >= 0)
@@ -532,12 +552,15 @@ $('#places').onclick = directory
 $('#talk').onclick = chat
 $('#enter').onclick = () => (g.inside ? useItem() : enterDoor())
 
-const carName = () => (role === 0 ? '警车' : '出租车')
+const carName = () => vehicle(g)
 function caseUI() {
   return desk(g, {
     popup,
     stop,
-    navigate,
+    navigate: (pin) => {
+      if (pin.dispatch && g.drive && g.block.car) switchCar(g, 0)
+      navigate(pin)
+    },
     seat: () => {
       const ok = changeSeat(g)
       if (!ok) message(g.drive ? '车门被挡住了，请挪车。' : '靠近警车后再次出警。')
@@ -575,7 +598,8 @@ function interact() {
     if (n?.hurtUntil > g.minutes) return chat()
     return radio()
   }
-  if (g.inside) return roomAction()
+  if (g.inside)
+    return homeRoom(g) && g.inside.guest == null ? lifeBook().visit(g.block.home) : roomAction()
   if (doorway(g) && nearest(g) < 0) return enterDoor()
   if (nearby(g) && nearest(g) < 0) return chat()
   path = []
@@ -584,6 +608,7 @@ function interact() {
   if (i < 0) return message('靠近街边的地点标记，再按互动。M 可切换街区地图。')
   const list = choices(g, i)
   popup(pins[i].name, caption(i), [
+    ...(i >= 14 ? [['生活 · ' + pins[i].name, () => lifeBook().visit(i)]] : []),
     ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
     ...tracks
       .filter((t) => venueFor(g, t.id) === i && available(g))
@@ -625,6 +650,7 @@ $('#book').onclick = () => {
     ].join('\n\n'),
     [
       ['松北电台 · ' + story(g).title, radio],
+      ['生活簿 · 回家、工作与生意', $('#living').onclick],
       ['夜话 · 最后一盘磁带　' + done(g).length + '/5', listen],
       ...(!g.inside && parcel()
         ? [['送件带路 · ' + parcel().name, () => navigate(parcel().approach)]]
@@ -676,7 +702,7 @@ $('#car').onclick = () => {
   path = []
   goal = null
   if (onSite(g) && !flat && !orbit) turnTo = Math.atan2(g.x - scene(g).x, g.z - scene(g).z)
-  if (g.drive && role === 2) {
+  if (g.drive && role === 2 && !g.block.car) {
     g.rep--
     message('私自开走别人的车，街坊好感下降。')
   }
@@ -710,6 +736,7 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      g: $('#living').onclick,
       b: listen,
       h: shoot,
       p: openDesk,
@@ -752,6 +779,14 @@ const mapFont = () =>
 
 // Group addresses on the same street. Pack left to right, then back from the
 // right edge so that adjacent hit boxes do not overlap on narrow phones.
+function atlas() {
+  const W = innerWidth,
+    H = innerHeight
+  const k = Math.min((W - 16) / 157, (H - 132) / 234)
+  const sx = Math.min((W - 16) / 157, Math.max(k, Math.min(3.1, W / 240)))
+  const mid = H * 0.5 + (H > 500 ? 8 : 10)
+  return { X: (x) => W / 2 + x * sx, Y: (z) => mid + (z - 36) * k, k, sx }
+}
 function markerLayout(X, Y) {
   ctx.font = mapFont()
   const rows = new Map()
@@ -765,7 +800,11 @@ function markerLayout(X, Y) {
       x,
       y,
       w: ctx.measureText(p.name).width + 14,
-      b: clamp(y + (p.z < 0 ? -20 : 20), 76, innerHeight - 20),
+      b: clamp(
+        y + (p.z === 89 || p.z < 0 ? -1 : 1) * Math.min(18, innerHeight * 0.029),
+        70,
+        innerHeight - 20,
+      ),
     })
   }
   for (const row of rows.values()) {
@@ -785,6 +824,7 @@ function markerLayout(X, Y) {
 }
 function guide(i) {
   if (role < 0 || i == null) return
+  if (i >= 14) return lifeBook().go(i)
   navigate(pins[i])
 }
 function navigate(place) {
@@ -792,6 +832,8 @@ function navigate(place) {
   if (g.heat) return message('追捕中，请手动移动。')
   if (chasing(g)) g.duty.follow = false
   if (!place.nightId) g.night.focus = null
+  if (!place.gate) delete g.block.race
+  else if (!g.block.race.next) turnTo = Math.PI
   goal = place
   path = route(g, goal)
   dirty = true
@@ -804,6 +846,7 @@ function navigate(place) {
 $('article').onclick = () => {
   if (chasing(g)) return openDesk()
   if (parkedAtScene()) return openDesk()
+  if (g.block.race) return navigate({ ...gates[g.block.race.next], gate: true })
   if (focus()) return playerAlbum().go(focus())
   if (onSite(g)) return caseUI().survey()
   navigate(destination())
@@ -824,23 +867,18 @@ canvas.onclick = (e) => {
   const x = e.clientX,
     y = e.clientY
   if (available(g)) {
-    const scale = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
+    const { X, Y } = atlas()
     const found = tracks.find((t) => {
       const pin = pins[venueFor(g, t.id)]
       if (ending(g, t.id) != null && t.id !== focus()) return false
-      return (
-        Math.hypot(
-          x - (innerWidth / 2 + pin.x * scale - 8),
-          y - (innerHeight * 0.54 + pin.z * scale),
-        ) < 8
-      )
+      return Math.hypot(x - (X(pin.x) - 8), y - Y(pin.z)) < 8
     })
     if (found) return playerAlbum().visit(found.id)
   }
   if (g.meeting) {
     const npc = witness(g)
-    const k = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
-    if (Math.hypot(x - innerWidth / 2 - npc.x * k, y - innerHeight * 0.54 - npc.z * k) < 12)
+    const { X, Y } = atlas()
+    if (Math.hypot(x - X(npc.x), y - Y(npc.z)) < 12)
       return navigate({ ...npc, name: identity(npc), frontX: npc.x, person: true })
   }
   const tag = markers.find((m) => Math.abs(m.a - x) < m.w / 2 + 1 && Math.abs(m.b - y) <= 13)
@@ -866,28 +904,26 @@ function drawMap() {
   const W = innerWidth,
     H = innerHeight,
     t = reduce.matches ? 0 : performance.now() / 1000
-  const k = Math.min((W - 14) / 157, (H - 102) / 157)
-  const X = (x) => W / 2 + k * x,
-    Y = (z) => H * 0.54 + z * k
+  const { X, Y, k, sx } = atlas()
   const day = daylight(g) > 0.45
   ctx.fillStyle = day ? '#5e8194' : '#233542'
   ctx.fillRect(0, 0, W, H)
   for (const x of [-80, -40, 0, 40, 80])
-    for (const z of [-80, -40, 0, 40, 80]) {
+    for (const z of [-80, -40, 0, 40, 80, 120]) {
       ctx.fillStyle = day ? '#849eac' : '#49606c'
-      ctx.fillRect(X(x - 7), 0, 14 * k, H)
+      ctx.fillRect(X(x - 7), 0, 14 * sx, H)
       ctx.fillRect(0, Y(z - 7), W, 14 * k)
     }
   for (let x = -60; x <= 60; x += 40)
-    for (let z = -60; z <= 60; z += 40) {
+    for (let z = -60; z <= 100; z += 40) {
       ctx.fillStyle = '#162832'
-      ctx.fillRect(X(x - 10), Y(z - 10), k * 20, k * 20)
+      ctx.fillRect(X(x - 10), Y(z - 10), sx * 20, k * 20)
       for (let a of [-1, 1])
         for (let b of [-1, 1]) {
           ctx.fillStyle = '#997867'
-          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), k * 8, k * 8)
+          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), sx * 8, k * 8)
           ctx.fillStyle = '#d0d6d6'
-          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), k * 8, k * 6)
+          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), sx * 8, k * 6)
         }
     }
   ctx.save()
@@ -903,6 +939,32 @@ function drawMap() {
     ctx.stroke()
   }
   ctx.restore()
+  const ice = ctx.createLinearGradient(0, Y(127), 0, Y(179))
+  ice.addColorStop(0, day ? '#7dcbdc' : '#286795')
+  ice.addColorStop(1, '#122e49')
+  ctx.fillStyle = ice
+  ctx.fillRect(0, Y(127), W, H)
+  ctx.fillStyle = '#aedce9'
+  ctx.fillRect(0, Y(127), W, 2)
+  ctx.fillStyle = '#d9f8ff90'
+  ctx.font = 'bold 12px serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('松　花　江', X(30), Y(147))
+  for (let i = 0; i < 52; i++)
+    ctx.fillRect(X(((i * 37) % 156) - 78), Y(130 + ((i * 19) % 41)), 10 + (i % 13), 0.7)
+  ctx.strokeStyle = '#c7e8fa'
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.ellipse(X(-14), Y(140), 20 * sx, 10 * k, 0, 0, 2 * Math.PI)
+  ctx.stroke()
+  for (const [i, p] of gates.entries()) {
+    const active = g.block.race?.next === i
+    if (i === 6 && !active) continue
+    ctx.fillStyle = active ? '#ffe543' : '#fc8b72'
+    ctx.beginPath()
+    ctx.arc(X(p.x), Y(p.z), active ? 7 : 2.7, 0, Math.PI * 2)
+    ctx.fill()
+  }
   if (path.length) {
     ctx.save()
     ctx.strokeStyle = '#15212a'
@@ -954,11 +1016,15 @@ function drawMap() {
   }
   if (!markers.length) markers = markerLayout(X, Y)
   const pursuit = chasing(g)
-  const selectedPlace = pursuit
+  const selectedPlace = g.block.race
     ? null
-    : goal?.dispatch || goal?.field || (onSite(g) && !goal)
-      ? scene(g)
-      : (goal ?? destination())
+    : pursuit
+      ? null
+      : goal?.dispatch || goal?.field || (onSite(g) && !goal)
+        ? scene(g)
+        : goal?.life != null
+          ? pins[goal.life]
+          : (goal ?? destination())
   for (const { i, x, y, a, b } of markers) {
     const on = pins[i] === selectedPlace
     ctx.strokeStyle = on ? '#ffbb4d' : '#d3edfbad'
@@ -1077,7 +1143,7 @@ function drawMap() {
 }
 function draw() {
   ctx.clearRect(0, 0, innerWidth, innerHeight)
-  if (flat && g.inside && role >= 0) floor(ctx, g.inside)
+  if (flat && g.inside && role >= 0) floor(ctx, g)
   else if (flat) drawMap()
   else
     world.draw(
@@ -1146,7 +1212,13 @@ function draw() {
   nightButton.classList.toggle('current', !!nightId)
   const inField = onSite(g) && !running && !goal && !nightId
   fieldLabels = []
-  const p = running ? { ...g.duty.fugitive, name: file(g).car } : inField ? scene(g) : destination()
+  const p = g.block.race
+    ? gates[g.block.race.next]
+    : running
+      ? { ...g.duty.fugitive, name: file(g).car }
+      : inField
+        ? scene(g)
+        : destination()
   if (!flat && !g.inside) {
     if (g.patrol) {
       const [x, y, d] = world.project(g.patrol, 2.7)
@@ -1236,10 +1308,8 @@ function draw() {
     n = nearby(g)
   if (g.meeting && !g.heat) {
     const npc = witness(g)
-    const k = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
-    const [x, y, d] = flat
-      ? [innerWidth / 2 + npc.x * k, innerHeight * 0.54 + npc.z * k, 0.5]
-      : world.project(npc, 2.7)
+    const { X, Y } = atlas()
+    const [x, y, d] = flat ? [X(npc.x), Y(npc.z), 0.5] : world.project(npc, 2.7)
     if (d > 0 && d < 1 && y > 80 && (!flat ? dist(g, npc) < 26 : true)) {
       ctx.fillStyle = '#fcce6a'
       ctx.beginPath()
@@ -1275,13 +1345,21 @@ function draw() {
   }
   if (inside) {
     const room = roomOf[inside.key]
-    const near = within(inside, room.host),
+    const near = (!homeRoom(g) || inside.guest != null) && within(inside, room.host),
       item = within(inside, room.focus)
     door.hidden = !item
     door.textContent = place.task
-    const hint = near ? '交谈 · ' + place.host : item ? place.task : '沿地毯走近' + place.host
+    const host = inside.guest != null ? identity({ id: inside.guest }) : place.host
+    const hint = near
+      ? '交谈 · ' + host
+      : item
+        ? place.task
+        : homeRoom(g)
+          ? '我的家 · G 生活簿'
+          : '沿地毯走近' + host
     $('article').textContent = place.name + '　' + hint
-    $('#act').textContent = near ? '交谈' : item ? '查看' : '互动'
+    $('#act').textContent =
+      homeRoom(g) && inside.guest == null ? '家里' : near ? '交谈' : item ? '查看' : '互动'
     $('#car').textContent = '出门'
     return
   }
@@ -1322,7 +1400,7 @@ function draw() {
     : near === -1
       ? '互动'
       : pins[near].name
-  $('#car').textContent = g.drive ? '下车' : role === 0 ? '上警车' : '上车'
+  $('#car').textContent = g.drive ? '下车' : role === 0 && !g.block.car ? '上警车' : '上车'
   if (running) {
     const d = g.duty
     const gap = Math.ceil(range(g, d.fugitive))
@@ -1355,6 +1433,11 @@ function draw() {
   if (nightId && closeTo(g, nightId) && !goal) {
     $('article').textContent =
       '夜话 · ' + (nightId === 'show' ? '文化宫返场' : byKey[nightId].name) + '　继续 ↗'
+  }
+  if (g.block.race) {
+    const r = g.block.race
+    $('article').textContent =
+      '滑冰 · 第 ' + (r.next + 1) + '/7 旗　' + r.time.toFixed(1) + ' 秒 · 带路 ↗'
   }
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
@@ -1404,6 +1487,7 @@ function frame(now) {
         path = []
         goal = null
       }
+      const gate = g.block.race?.next
       const phase = g.duty?.phase
       const msg =
         chasing(g) && g.drive && g.duty.follow
@@ -1452,6 +1536,38 @@ function frame(now) {
         persist()
         message(msg)
         path = []
+      }
+      if (goal?.gate && gate !== g.block.race?.next) {
+        stop()
+        if (g.block.race) {
+          const next = gates[g.block.race.next]
+          turnTo = Math.atan2(g.x - next.x, g.z - next.z)
+          arrivalZoom = false
+          message('')
+        }
+        persist()
+        break
+      }
+      if (goal?.life != null && at(g, goal.life) && dist(g, goal) < (g.drive ? 3.65 : 2.27)) {
+        const { life, enterHome } = goal
+        stop()
+        message('')
+        yaw = pins[life].z === 89 ? Math.PI : 0
+        if (life === 21) yaw = Math.PI
+        if (enterHome && doorway(g)?.id === life) enterDoor()
+        else lifeBook().visit(life)
+        persist()
+        break
+      }
+      if (goal?.river && dist(g, goal) < 2) {
+        stop()
+        g.block.arrival = g.time
+        yaw = Math.PI
+        high = false
+        zoom = 1
+        $('#camera').textContent = '俯视'
+        message('松花江 · 列车正沿江桥驶来')
+        break
       }
       if (goal?.nightId && closeTo(g, goal.nightId)) {
         const id = goal.nightId

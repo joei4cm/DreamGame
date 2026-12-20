@@ -1,11 +1,13 @@
-import {lanterns} from './lanterns.js'
+import { riverBank, onRiver } from './waterfront.js'
+import { cars } from './living.js'
+import { lanterns } from './lanterns.js'
 import { crimeScene } from './scene.js'
 import { chasing, onSite } from './police.js'
 import { buildings, pins } from './addresses.js'
 import { business, daylight } from './clock.js'
 import { effect, stopAt } from './radio.js'
 import * as T from 'three'
-import { batch, randomSequence } from './geometry.js'
+import { batch, local, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
 import { person, sedan, cruiser } from './models.js'
@@ -82,6 +84,7 @@ export function street(canvas) {
     orange = new T.Color('#eda07f')
   const nightSun = new T.Color('#ffd1a7'),
     daySun = new T.Color('#fff6e3')
+  const bank = riverBank(scene, art)
   const { vents, blocks } = district(scene, art)
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
@@ -120,6 +123,7 @@ export function street(canvas) {
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
     scene.fog.density = event === 'snow' ? 0.033 : 0.021 - day * 0.006
+    if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.set(
       (menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51) +
@@ -153,17 +157,32 @@ export function street(canvas) {
         cz = Math.cos(yaw)
       let distance = (high ? 10 : g.drive ? (portrait ? 13.5 : 10) : portrait ? 9.62 : 7.63) * zoom
       let height = (high ? 21 : g.drive ? 5.9 : onSite(g) ? 6.2 : 3.84) * zoom
+      const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
+      if (panorama) {
+        distance = T.MathUtils.lerp(distance, 10.2 * zoom, panorama)
+        height = T.MathUtils.lerp(height, 2.55 * zoom, panorama)
+      }
       for (let i = 0.3; i < distance; i += 0.25) {
         const edge = (n) => Math.abs(n - Math.round(n / 40) * 40)
-        if (edge(x + i * sx) > 11.28 && edge(z + i * cz) > 11.28) {
+        if (z + i * cz < 128 && edge(x + i * sx) > 11.28 && edge(z + i * cz) > 11.28) {
           height += Math.sqrt(distance * distance - i * i)
           distance = Math.max(0.1, i - 0.3)
           break
         }
       }
       camera.position.set(x + sx * distance, height, z + cz * distance)
-      camera.up.set(-sx, 0, -cz)
-      camera.lookAt(x, high ? 0.3 : Math.min(2.23, zoom * 2.22) * (portrait ? 0.937 : 1), z)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(
+        x,
+        high
+          ? 0.3
+          : T.MathUtils.lerp(
+              Math.min(2.23, zoom * 2.22) * (portrait ? 0.937 : 1),
+              3.05 * zoom,
+              panorama,
+            ),
+        z,
+      )
     }
     // Past the fog line only the industrial skyline remains visible.
     for (const b of blocks) b.block.show(Math.hypot(x - b.x, z - b.z) < (software ? 71 : 93))
@@ -299,7 +318,7 @@ export function street(canvas) {
         })
       }
     } else walking *= 0.63
-    const phase = g.walk * 2.62
+    const phase = g.walk * (z >= 128 ? 0.48 : 2.62)
     if (!g.drive || menu) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
       for (const f of footprints) {
@@ -309,8 +328,8 @@ export function street(canvas) {
           f.x,
           0.019,
           f.z,
-          0.307 * fade,
-          0.53 * fade,
+          (f.z >= 128 ? 0.067 : 0.307) * fade,
+          (f.z >= 128 ? 1.4 : 0.53) * fade,
           1,
           0x303544,
           f.heading,
@@ -341,7 +360,9 @@ export function street(canvas) {
 
     const police = (menu ? preview : g.role) === 0
     const flash = !menu && police && (chasing(g) ? g.duty.signal : g.duty?.phase === 'act')
-    lanterns(g,put,art.sign,t,menu,day)
+    bank(!menu && z > 48)
+    if (!menu && z > 48) onRiver(g, put, art.sign, t)
+    lanterns(g, put, art.sign, t, menu, day)
     if (!menu) crimeScene(g, put, art.sign, t)
     const lamp = flash ? car : !menu && g.patrol?.cruiser ? g.patrol : null
     beacon.intensity = lamp ? 24 : 0
@@ -349,7 +370,8 @@ export function street(canvas) {
       beacon.position.set(lamp.x, 2.06, lamp.z)
       beacon.color.setHex(Math.sin(7 * t) > 0 ? 0xff2919 : 0x226cff)
     }
-    if (police)
+    const ownCar = !menu && cars[g.block.car].color
+    if (police && !ownCar)
       cruiser(
         put,
         art.sign,
@@ -366,11 +388,18 @@ export function street(canvas) {
         car.x,
         car.z,
         car.angle ?? 0,
-        0xffb619,
-        true,
+        ownCar || 0xffb619,
+        !ownCar,
         !menu && g.drive && !!g.contact,
         menu ? 100 : g.condition,
       )
+    if (!menu && g.block.car === 1) {
+      const p = local(put, car.x, car.z, car.angle)
+      for (const s of [-1, 1]) p('box', s * 0.58, 1.56, 0, 0.07, 0.1, 2.25, 0x22232e)
+      for (const s of [-1, 1]) p('box', 0, 1.61, 0.82 * s, 1.39, 0.066, 0.096, 0x22232e)
+      p('round', 0, 1.87, 0, 1.09, 0.57, 1.36, 0x9f6238)
+      for (const s of [-1, 1]) p('box', 0, 1.89, s * 0.42, 1.11, 0.6, 0.057, 0x42272a)
+    }
     if (!menu && g.condition < 70) {
       for (let i = 0; i < 8; i++) {
         const a = (t * 0.72 + i * 0.125) % 1

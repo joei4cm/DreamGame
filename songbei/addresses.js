@@ -50,7 +50,14 @@ const neighbours = [
   ['民居', '职工宿舍', '许师傅', '收听夜话', '宿舍墙上贴着夜班表，暖气片烘着棉手套。', '手套'],
   ['诊室', '卫生所', '白护士', '盘点纱布', '小药箱里压着好几封手写的感谢信。', '红十字'],
   ['值班室', '居委会', '林主任', '查看通知', '年夜饭凑桌的名单上又多了两个名字。', '红纸'],
-  ['电话局', '邮电所', '李师傅', '分拣家书', '邮戳从天南海北来，信封上贴的都是一枚小小的虎。', '邮票'],
+  [
+    '电话局',
+    '邮电所',
+    '李师傅',
+    '分拣家书',
+    '邮戳从天南海北来，信封上贴的都是一枚小小的虎。',
+    '邮票',
+  ],
   ['商店', '副食店', '梅姐', '称半斤瓜子', '铁皮桶刚揭开，炒瓜子的香味就飘到了街上。', '秤砣'],
 ]
 const streets = ['北岗', '工农', '东风', '红旗', '新安', '南岗', '厂前', '建设']
@@ -68,7 +75,8 @@ for (const bx of [-60, -20, 20, 60])
         id < 0
           ? neighbours[key % neighbours.length]
           : [venues[id][0], pins[id].name, ...venues[id].slice(1)]
-      const address = streets[(bz + 60) / 20 + (face > 0 ? 1 : 0)] + '街 ' + (Math.round(x) + 70) + ' 号'
+      const address =
+        streets[(bz + 60) / 20 + (face > 0 ? 1 : 0)] + '街 ' + (Math.round(x) + 70) + ' 号'
       const name = id < 0 ? address.slice(0, 2) + title : title
       buildings.push({
         key,
@@ -91,6 +99,51 @@ for (const bx of [-60, -20, 20, 60])
     }
   }
 
+// Keep 0–57 stable for old deliveries, interior saves and stamp collections.
+export const oldTownCount = buildings.length
+const waterfront = [
+  ['松林小区', '民居', '门卫刘叔', '收听评书', '红窗花映在搪瓷茶盘上。', '窗花'],
+  ['松北小学', '学校', '顾老师', '翻开练习册', '最后一页画着江边的冰滑梯。', '粉笔'],
+  ['红旗早市', '商店', '田婶', '打开果箱', '冻梨在冷水里结出一层薄冰。', '冻梨'],
+  ['汽车行', '车间', '齐师傅', '试车床', '老师傅听发动机的声音就知道该换哪根皮带了。', '车钥匙'],
+  ['江景花园', '民居', '管理员何姐', '调好广播', '隔着双层窗也能听见桥上的列车。', '江景'],
+  ['江畔冰场', '候车室', '曲教练', '看圈速表', '木牌上密密麻麻地写满了孩子们的名字。', '冰刀'],
+  ['滨江小铺', '商店', '店员杨姐', '整理货架', '柜台里留着第一笔生意的手写小票。', '账本'],
+  ['松花江', '候车室', '船工韩叔', '翻看轮渡表', '封江了，售票员把明年第一班船圈了起来。', '船票'],
+]
+for (const [i, [name, kind, host, task, line, stamp]] of waterfront.entries()) {
+  const x = (i % 4) * 40 - 60,
+    face = i < 4 ? -1 : 1,
+    z = 100 + face * 7.94
+  const key = buildings.length,
+    id = pins.length
+  const approach = { x, z: 100 + face * 11, frontX: x, name, key }
+  pins.push({
+    x,
+    z: approach.z,
+    frontX: x,
+    name,
+    sign: id === 21 ? '松 花 江 码 头' : Array.from(name).join(' '),
+  })
+  buildings.push({
+    key,
+    id,
+    bx: x,
+    bz: 100,
+    x,
+    z,
+    face,
+    kind,
+    host,
+    task,
+    line,
+    stamp,
+    approach,
+    name,
+    big: true,
+    address: (face < 0 ? '红旗街 ' : '滨江路 ') + (x + 72) + ' 号',
+  })
+}
 export function doorway(g) {
   if (g.drive || g.inside) return null
   return buildings.find(

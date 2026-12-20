@@ -1,4 +1,5 @@
-import { buildings, busStop, streetLamp } from './addresses.js'
+import { remember, vehicle } from './living.js'
+import { buildings, busStop, streetLamp, oldTownCount } from './addresses.js'
 import { routine } from './clock.js'
 
 const trades = [
@@ -19,7 +20,7 @@ const names = '高宋姜曹梁谢关邱顾赵王孙钱彭史胡于邵曲周李�
 const surnames = ['师傅', '姐', '叔', '哥']
 export const identity = (n) => names[n.id] + surnames[n.id % 4]
 export const trade = (n) => trades[n.id % trades.length]
-export const parcelFor = (n) => buildings[(n.id * 17 + 33) % buildings.length]
+export const parcelFor = (n) => buildings[(n.id * 17 + 33) % oldTownCount]
 export function nearby(g) {
   if (g.drive || g.inside) return
   let near,
@@ -45,7 +46,7 @@ export function converse(g, n, op) {
     return '收下' + trade(n)[2] + '，送到' + parcelFor(n).name + '室内。'
   }
   if (op === 'greet' && !g.met.includes(n.id)) {
-    g.met.push(n.id)
+    remember(g, n.id, 1)
     g.rep++
     return identity(n) + '记住了你。人缘 +1'
   }
@@ -54,6 +55,7 @@ export function converse(g, n, op) {
 export function deliver(g) {
   if (g.delivery == null || g.inside?.key !== parcelFor({ id: g.delivery }).key)
     return '请送到约好的地方。'
+  remember(g, g.delivery, 2)
   g.sent.push(g.delivery)
   g.delivery = null
   g.rep += 2
@@ -120,6 +122,12 @@ for (const x of [-60, -20, 20, 60])
     }
   }
 for (const b of buildings) {
+  if (b.id >= 14) {
+    for (const side of [-1, 1]) {
+      obstacle({ x: b.x + side * 7.3, z: b.z + b.face, r: 0.1 })
+      if (b.id === 16) obstacle({ x: b.x + side * 4.7, z: 90.6, angle: 0, w: 2.02, l: 0.85 })
+    }
+  }
   if (b.id === 0 || b.id === 5)
     for (const s of [-1, 1])
       for (const offset of [0.223, 0.45])
@@ -143,8 +151,7 @@ export function blocked(g, body, skip) {
   const fleeing = g.duty?.fugitive
   if (fleeing && skip !== fleeing && overlap(body, fleeing)) return '涉案车辆'
   if (solid(body)) return '路边设施'
-  if (!g.drive && skip !== g.car && overlap(body, taxi(g.car)))
-    return g.role === 0 ? '警车' : '出租车'
+  if (!g.drive && skip !== g.car && overlap(body, taxi(g.car))) return vehicle(g)
   for (const b of g.traffic) if (b !== skip && overlap(body, b)) return '来车'
   for (const b of g.people) if (!b.hidden && b !== skip && overlap(body, b)) return '行人'
   return ''
@@ -217,7 +224,7 @@ export function populate(g) {
 function free(g, body, actor) {
   return !blocked(g, body, actor) && !overlap(body, g.drive ? taxi(g) : walker(g))
 }
-export function tickStreet(g, dt, route) {
+export function tickStreet(g, dt, route, assist = false) {
   for (const b of g.traffic) {
     if (b.crashed > g.time) {
       b.braking = true
@@ -242,7 +249,9 @@ export function tickStreet(g, dt, route) {
     }
     const offset = Math.max(-dt * 3, Math.min(dt * 3, lane - b[cross]))
     const next = { ...b, [axis]: b[axis] + b.dir * dt * b.speed, [cross]: b[cross] + offset }
-    if (Math.abs(next[axis]) > 77) next[axis] = -77 * b.dir
+    const far = b.horizontal ? 77 : 125
+    if (next[axis] > far) next[axis] = -77
+    if (next[axis] < -77) next[axis] = far
     const nose = { ...next, [axis]: next[axis] + b.dir * 1.62 }
     b.braking = !free(g, next, b) || !free(g, nose, b)
     if (!b.braking) {
@@ -253,11 +262,16 @@ export function tickStreet(g, dt, route) {
   for (const n of g.people) {
     n.moving = false
     if (n.hurtUntil > g.minutes) continue
-    // Hurrying pedestrians can otherwise trap a turning cruiser bumper to
-    // bumper. Step out of its clearance circle on hearing the siren.
-    if (!n.hidden && g.drive && g.duty?.signal && Math.hypot(n.x - g.x, n.z - g.z) < 5.4) {
+    // Yield to sirens and leave room for auto-navigation on crowded market days.
+    if (
+      !n.hidden &&
+      ((g.drive && g.duty?.signal) || (assist && g.z > 70)) &&
+      Math.hypot(n.x - g.x, n.z - g.z) < (g.drive ? 5.4 : 1.65)
+    ) {
       const yaw = Math.atan2(n.x - g.x, n.z - g.z)
-      for (const turn of [0, 0.81, -0.81, 1.4, -1.4]) {
+      for (const turn of g.duty?.signal
+        ? [0, 0.81, -0.81, 1.4, -1.4]
+        : [1.21, -1.21, 0.81, -0.81, 0]) {
         const angle = yaw + turn
         const next = walker({
           x: n.x + Math.sin(angle) * dt * 3.5,

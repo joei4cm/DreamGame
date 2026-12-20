@@ -70,7 +70,7 @@ test('委托与主线并行，善恶选择、追捕及罚款', () => {
   assert(g.cash < cash)
 })
 
-test('驾车访问十四个地点，留出车身宽度并能在车旁上下车', () => {
+test('驾车访问二十二个地点，留出车身宽度并能在车旁上下车', () => {
   const g = begin(1)
   for (const [i, pin] of pins.entries()) {
     go(g, i)

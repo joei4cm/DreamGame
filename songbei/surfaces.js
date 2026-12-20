@@ -91,8 +91,9 @@ export function pavement(scene) {
     }
   })
   map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(5, 5)
-  const street = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshLambertMaterial({ map }))
+  map.repeat.set(5, 7)
+  const street = new T.Mesh(new T.PlaneGeometry(200, 280), new T.MeshLambertMaterial({ map }))
+  street.position.z = 40
   street.receiveShadow = true
   street.rotation.x = -Math.PI / 2
   scene.add(street)

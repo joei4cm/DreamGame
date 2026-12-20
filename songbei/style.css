@@ -1025,3 +1025,135 @@ dialog.album.photography div button {
     gap: 0;
   }
 }
+#living {
+  background: linear-gradient(130deg, #1f655e, #193d42);
+  color: #fff3cf;
+  border-color: #82d6c0;
+  font-weight: bold;
+}
+.indoors nav {
+  display: flex;
+  top: 86px;
+}
+.indoors nav #night {
+  display: none;
+}
+body.indoors article {
+  max-width: calc(100vw - 100px);
+}
+dialog.living {
+  color: #192f2c;
+  background: linear-gradient(115deg, #fbf2d6, #e7dec3);
+  border: 4px double #426254;
+  width: min(94vw, 31em);
+  max-height: 94dvh;
+  padding: 1.15em;
+  box-shadow: 0 20px 70px #10152da6;
+}
+.living h2 {
+  color: #153e3b;
+  font:
+    900 1.55em/1.45 'Noto Serif CJK SC',
+    serif;
+  border-bottom: 2px solid #a14932;
+  letter-spacing: 0.055em;
+  padding-bottom: 0.26em;
+}
+.living h2::after {
+  content: '松 北';
+  float: right;
+  border: 2px solid #a54130;
+  color: #a54130;
+  font: bold 0.53em/1.5 serif;
+  padding: 2px 4px;
+  transform: rotate(-6deg);
+}
+.living p {
+  margin: 0.72em 0;
+  line-height: 1.63;
+}
+dialog.living button {
+  background: #fff9e5a6;
+  color: #193936;
+  border-color: #a7a38c;
+  text-align: left;
+  padding: 0.66em 0.8em;
+}
+dialog.living div button:first-child,
+dialog.living button:hover {
+  background: #245653;
+  color: #fff2bc;
+}
+dialog.living #close {
+  text-align: center;
+  color: #893c2b;
+  background: transparent;
+  border: none;
+  padding-bottom: 0;
+  margin: 0;
+  font-weight: bold;
+}
+dialog.townbook div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45em;
+}
+dialog.townbook div button {
+  font-weight: 700;
+  margin: 0;
+  border-left: 4px solid #ba5636;
+  min-width: 0;
+}
+.townbook small {
+  display: block;
+  font-size: 0.8em;
+  letter-spacing: 0.01em;
+  color: inherit;
+  opacity: 0.88;
+  font-weight: 400;
+}
+dialog.townbook div button:nth-child(2) {
+  background: #7f3f2c;
+  color: #ffedcb;
+  border-color: #b85f34;
+}
+dialog.townbook div button:nth-child(n + 11) {
+  grid-column: span 2;
+  background: #224746;
+  color: #fff4d9;
+  text-align: center;
+  border: none;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  .flat article {
+    max-width: calc(100vw - 174px);
+  }
+  .indoors nav {
+    top: 64px;
+  }
+  nav button {
+    padding: 0.7em 0.6em;
+  }
+  dialog.living {
+    padding: 0.9em;
+  }
+  dialog.townbook div button {
+    padding: 0.55em 0.6em;
+  }
+}
+@media (max-width: 370px) {
+  #radio {
+    max-width: calc(100vw - 164px);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #dispatch {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .flat article {
+    max-width: 27vw;
+  }
+}

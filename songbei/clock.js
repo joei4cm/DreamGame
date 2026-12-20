@@ -20,6 +20,11 @@ const hours = {
   电话局: [7, 21],
 }
 export function business(g, b) {
+  if (b.id >= 14) {
+    if (b.id === 16) return { open: hour(g) >= 5 && hour(g) < 11, start: 5, text: '早市 05–11 时' }
+    if (b.id === 15) return { open: hour(g) >= 8 && hour(g) < 17, start: 8, text: '学校 08–17 时' }
+    return { open: true, text: b.kind === '民居' ? '住家' : '全天开放' }
+  }
   if ((b.id === 3 && garage(g)) || (b.id === 8 && meals(g))) return { open: true, text: '彻夜营业' }
   const range = [4, 5, 6, 7, 9, 12].includes(b.id) ? null : hours[b.kind]
   if (!range) return { open: true, text: b.kind === '民居' ? '住家' : '全天值班' }
@@ -43,6 +48,12 @@ export function routine(n, g) {
     work = jobs[job]
   const road = (b, verb) => ({ key: b.key, verb, indoors: false })
   const inside = (b, verb) => ({ key: b.key, verb, indoors: true })
+  if (i >= 24) {
+    const h = hour(g)
+    if (h >= 5 && h < 10 && i % 3 === 0) return road(byId(16), '去早市赶集')
+    if (h >= 8 && h < 16 && i % 3 === 1) return road(byId(15), '去学校帮忙')
+    if (h >= 16 && h < 21 && i % 3 === 2) return road(byId(19), '去江边滑冰')
+  }
   if (elapsed < 2) return road(work, '赶去上班')
   if (elapsed < 4) return road(errands[job], '出门办事')
   if (elapsed < 5.5) return road(cafes[i % cafes.length], '去吃饭')

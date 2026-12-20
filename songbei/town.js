@@ -1,3 +1,4 @@
+import { initLiving, tradeTick, skateTick, cars } from './living.js'
 import { initNight, meals, garage } from './night.js'
 import { initPolice, patrolTick } from './police.js'
 import { encounter } from './encounters.js'
@@ -94,6 +95,7 @@ export function begin(role) {
     crime: 0,
   }
   initCity(g)
+  initLiving(g)
   initNight(g)
   initPolice(g)
   populate(g)
@@ -112,7 +114,8 @@ export function nearest(g) {
 export function walkable(x, z, driving = false) {
   const axis = (v) => Math.abs(v - Math.round(v / 40) * 40)
   const limit = driving ? 8.48 : 11.5
-  return Math.abs(x) < 77 && Math.abs(z) < 77 && (axis(x) < limit || axis(z) < limit)
+  if (Math.abs(x) >= 77 || z <= -77 || z >= (driving ? 126 : 155)) return false
+  return z >= 120 || axis(x) < limit || axis(z) < limit
 }
 // Older saves can place the centre of a car on the doorstep. Project it back to the curb.
 export function parkAtCurb(point) {
@@ -168,6 +171,7 @@ export function waitUntil(g, h) {
   g.meeting = null
   g.nextMeeting = g.minutes + 10
   g.contact = ''
+  tradeTick(g)
   reschedule(g)
   g.runup = 0
   return '街钟指向 ' + clock(g)
@@ -181,9 +185,10 @@ export function surrender(g) {
 function advance(g, dx, dz, dt, assist) {
   g.time += dt
   g.minutes += dt * 2
+  tradeTick(g)
   if (!g.bulletin.taken && g.minutes >= g.bulletin.until) broadcast(g)
   patrolTick(g, dt, !assist && (dx !== 0 || dz !== 0))
-  tickStreet(g, dt, route)
+  tickStreet(g, dt, route, assist)
   encounter(g)
   const n = Math.hypot(dx, dz)
   g.contact = ''
@@ -200,12 +205,14 @@ function advance(g, dx, dz, dt, assist) {
               ? 9
               : g.condition < 70
                 ? 13
-                : 16
+                : cars[g.block.car].speed
           : g.hp < 40
             ? 4
             : g.hp < 70
               ? 6
-              : 7.6)
+              : g.z >= 128
+                ? 11.6
+                : 7.6)
     const angle = Math.atan2(dx, dz)
     const tryMove = (u, v) => {
       if (!walkable(u, v, g.drive)) {
@@ -239,6 +246,8 @@ function advance(g, dx, dz, dt, assist) {
     }
     g.runup = assist ? 0 : (g.runup || 0) + moved
   }
+  const result = skateTick(g, dt)
+  if (result) return result
   if (g.drive) Object.assign(g.car, { x: g.x, z: g.z, angle: g.angle })
   if (g.patrol) {
     const msg = pursue(g, dt, walkable)
@@ -350,16 +359,17 @@ export function action(g, id, op) {
   return '门口的雪扫干净了，街坊记下了你的人情。'
 }
 // A one-metre grid leaves room to turn. Keep static clearance separate from moving traffic.
-const size = 155,
+const size = 233,
+  cells = 155 * size,
   encode = (x, z) => (x + 77) * size + z + 77
 const decode = (i) => ({ x: Math.floor(i / size) - 77, z: (i % size) - 77 })
-const masks = [new Int8Array(size ** 2), new Int8Array(size ** 2)]
+const masks = [new Int8Array(cells), new Int8Array(cells)]
 export function route(from, to, detour = false) {
   const drive = !!from.drive,
     mask = masks[+drive]
-  const start = encode(clamp(Math.round(from.x), -76, 76), clamp(Math.round(from.z), -76, 76))
+  const start = encode(clamp(Math.round(from.x), -76, 76), clamp(Math.round(from.z), -76, 154))
   // Closest reachable bay to the real entrance wins, even when a tree blocks the curb.
-  const prev = new Int32Array(size ** 2).fill(-1),
+  const prev = new Int32Array(cells).fill(-1),
     queue = [start]
   prev[start] = start
   // Rasterize each moving obstacle once. Scanning every actor at every
@@ -375,7 +385,7 @@ export function route(from, to, detour = false) {
       )
         for (
           let z = Math.max(-76, Math.ceil(actor.z - reach));
-          z <= Math.min(76, actor.z + reach);
+          z <= Math.min(154, actor.z + reach);
           z++
         ) {
           const k = encode(x, z)
@@ -486,6 +496,7 @@ export function restoreStreet(g) {
     if (g.drive) Object.assign(g, parkAtCurb(g))
   }
   initCity(g)
+  initLiving(g)
   initNight(g)
   initPolice(g)
   populate(g)

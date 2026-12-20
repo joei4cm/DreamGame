@@ -84,7 +84,8 @@ export function district(scene, { materials, sign }) {
     const color =
       [
         0xcc694b, 0x993830, 0x965b46, 0x7a7e83, 0xe8cc9c, 0xd3a773, 0xd7dfc2, 0x954535, 0xa44730,
-        0xc57851, 0xc39067, 0x8d5146, 0x9a8460, 0xbb6142,
+        0xc57851, 0xc39067, 0x8d5146, 0x9a8460, 0xbb6142, 0xad5142, 0xd18961, 0xcc8f53, 0x94abbd,
+        0x87b6b4, 0x3e86a4, 0xe7aa76, 0x728992,
       ][id] ?? (rand() > 0.4 ? 0xb85a3c : 0xb88e73)
     p('brick', 0, height / 2, -d / 2, w, height, d, color)
     box(0, 0.379, -d / 2, w + 0.052, 0.758, d + 0.052, 0x514958)
@@ -125,7 +126,7 @@ export function district(scene, { materials, sign }) {
         if (side === 1) box(u + 0.44, y + 0.824, 1.202, 0.582, 0.659, 0.061, 0x953626)
       }
     }
-    if ([2, 8, 13, 1, 4].includes(id)) {
+    if ([2, 8, 13, 1, 4, 14, 18, 20].includes(id)) {
       for (const s of [-1, 1]) {
         board(
           s === 1 ? '瑞 雪 兆 丰 年' : '平 安 迎 新 春',
@@ -313,13 +314,13 @@ export function district(scene, { materials, sign }) {
       for (const s of [-1, 1])
         window(s * w * 0.316, 1.832, w * 0.235, 1.939, id >= 0 || rand() > 0.42)
       if (id >= 0) {
-        const cool = [4, 6, 11, 13].includes(id)
+        const cool = [4, 6, 11, 13, 14, 17, 18, 19, 21].includes(id)
         board(
           pins[id].sign,
           0,
           3.69,
           0.389,
-          w - 0.62,
+          id >= 14 ? 7.4 : w - 0.62,
           1.048,
           cool ? '#135067' : '#ab2018',
           cool ? '#eeffc9' : '#ffdf7e',
@@ -428,6 +429,54 @@ export function district(scene, { materials, sign }) {
       furnishings(put, x, z, rand)
       block.flush()
     }
+  for (const b of buildings.filter((b) => b.id >= 14)) {
+    const block = batch(scene, materials)
+    blocks.push({ x: b.x, z: b.z, block })
+    const yaw = b.face === 1 ? 0 : pi
+    const p = local(block.put, b.x, b.z, yaw)
+    p('shade', 0, 0.008, -4, 30, 18, 1, 0x211632, 0, 0, -pi / 2)
+    facade(block.put, b.x, b.z, yaw, 16, 7.94, b.id, [5, 3, 1, 2, 6, 1, 1, 1][b.id - 14])
+    for (const s of [-1, 1]) {
+      if (b.id === 14 || b.id === 18 || b.id === 20) {
+        p('ball', s * 2.35, 2.5, 0.65, 0.74, 0.78, 0.74, 0xe2210d)
+        p('pole', s * 2.35, 2.58, 0.65, 0.24, 1.14, 0.24, cream)
+        p('halo', s * 2.35, 2.5, 1.04, 2.2, 2.2, 1, 0xff420c)
+      }
+      if (b.id === 15)
+        sign(
+          p,
+          s === 1 ? '天天向上' : '好好学习',
+          s * 5.8,
+          3.68,
+          0.4,
+          3,
+          0.85,
+          '#902419',
+          '#ffdea0',
+        )
+      p('pole', s * 7.3, 2.5, 1, 0.1, 5, 0.1, iron)
+      p('glow', s * 7.3, 5, 1, 0.44, 0.39, 0.44, 0xffdb86)
+      p('halo', s * 7.3, 5, 1, 4, 4, 1, 0xffa656)
+      p('pool', s * 7.3, 0.019, 1, 7, 9, 1, 0xffbb68, 0, 0, -pi / 2)
+    }
+    if (b.id === 15) {
+      p('pole', 0, 12, -0.7, 0.09, 5, 0.09, iron)
+      p('box', 1.05, 13.72, -0.7, 2.1, 1.36, 0.1, red)
+      p('star', 0.42, 13.98, -0.63, 0.46, 0.46, 0.04, cream)
+      for (let k = 0; k < 4; k++)
+        p(
+          'star',
+          0.72 + 0.12 * Math.sin((k * pi) / 3),
+          14.25 - k * 0.17,
+          -0.63,
+          0.135,
+          0.135,
+          0.04,
+          cream,
+        )
+    }
+    block.flush()
+  }
   return { vents, blocks }
 }
 

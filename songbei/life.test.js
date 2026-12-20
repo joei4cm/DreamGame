@@ -16,9 +16,9 @@ import {
 import { blocked, converse, deliver, nearby, overlap, parcelFor, taxi, walker } from './life.js'
 import { enter, inspect, leave, moveRoom, roomOf, within } from './rooms.js'
 
-test('58 个独立地址，门口、首层、屋主和物件都能到达，出门保留原位置', () => {
-  assert.equal(buildings.length, 58)
-  assert.equal(new Set(buildings.map((b) => b.address)).size, 58)
+test('66 个独立地址，门口、首层、屋主和物件都能到达，出门保留原位置', () => {
+  assert.equal(buildings.length, 66)
+  assert.equal(new Set(buildings.map((b) => b.address)).size, 66)
   const g = begin(0)
   for (const b of buildings) {
     const { x, z } = b.approach
@@ -38,9 +38,9 @@ test('58 个独立地址，门口、首层、屋主和物件都能到达，出�
     leave(g)
     assert.deepEqual([g.x, g.z], [x, z])
   }
-  assert.equal(g.visited.length, 58)
-  assert.equal(g.memories.length, 58)
-  assert.equal(g.rep, 58)
+  assert.equal(g.visited.length, 66)
+  assert.equal(g.memories.length, 66)
+  assert.equal(g.rep, 66)
 })
 
 test('街坊对话、接单、存档、送错地址与一次性结算', () => {
@@ -123,7 +123,7 @@ test('旧存档位于路灯时迁移到相邻空地', () => {
   assert.equal(g.visited.length, 0)
 })
 
-test('驾驶巡访全城 58 栋楼并在入口下车，遇到车流自动绕行', () => {
+test('驾驶巡访全城 66 栋楼并在入口下车，遇到车流自动绕行', () => {
   const g = begin(1)
   for (const b of buildings) {
     const path = route(g, b.approach)
@@ -135,5 +135,5 @@ test('驾驶巡访全城 58 栋楼并在入口下车，遇到车流自动绕行'
     leave(g)
     assert.ok(changeSeat(g))
   }
-  assert.equal(g.visited.length, 58)
+  assert.equal(g.visited.length, 66)
 })
