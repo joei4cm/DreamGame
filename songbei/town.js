@@ -1,3 +1,5 @@
+import { followUp } from './family.js'
+import { cityTalk } from './residents.js'
 import { checkRiver, frozen, moor, sail, weather } from './seasons.js'
 import { initLiving, tradeTick, skateTick, cars } from './living.js'
 import { initNight, meals, garage } from './night.js'
@@ -97,6 +99,8 @@ export function begin(role) {
   }
   initCity(g)
   initLiving(g)
+  cityTalk(g)
+  followUp(g)
   checkRiver(g)
   initNight(g)
   initPolice(g)
@@ -179,6 +183,8 @@ export function waitUntil(g, h, daysAhead) {
   g.meeting = null
   g.nextMeeting = g.minutes + 10
   g.contact = ''
+  cityTalk(g)
+  followUp(g)
   tradeTick(g)
   reschedule(g)
   g.runup = 0
@@ -195,6 +201,8 @@ function advance(g, dx, dz, dt, assist) {
   g.minutes += dt * 2
   const warning = checkRiver(g)
   if (warning) return warning
+  cityTalk(g)
+  followUp(g)
   tradeTick(g)
   if (!g.bulletin.taken && g.minutes >= g.bulletin.until) broadcast(g)
   patrolTick(g, dt, !assist && (dx !== 0 || dz !== 0))
@@ -524,6 +532,8 @@ export function restoreStreet(g) {
   }
   initCity(g)
   initLiving(g)
+  cityTalk(g)
+  followUp(g)
   checkRiver(g)
   initNight(g)
   initPolice(g)

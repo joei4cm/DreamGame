@@ -1,3 +1,4 @@
+import { note } from './residents.js'
 import { days, dateOf, page, season, weather, frozen, openWater } from './seasons.js'
 import { identity } from './life.js'
 import { remember, at, homeRoom } from './living.js'
@@ -72,6 +73,7 @@ export function meet(g, kind) {
   }
   if (kind === 'meal' || kind === 'visit') g.hp = 100
   remember(g, i.id, 2)
+  note(g, i.id, '赴约', '那次约你' + titles[kind] + '，你果然来了。')
   g.rep++
   record(g, identity(i) + ' · ' + titles[kind] + ' · 交情 ＋2')
   delete b.invite

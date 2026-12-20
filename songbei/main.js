@@ -1,3 +1,4 @@
+import { residents, history, gathering, appointments, exchange } from './residents.js'
 import { almanac } from './almanac.js'
 import { invite, moor, frozen, dayTitle, weather, season, festival } from './seasons.js'
 import { neighbourhood } from './neighbourhood.js'
@@ -25,6 +26,7 @@ import { story, episodes, news, stopAt, broadcast } from './radio.js'
 import { fine, aid, searchTime } from './safety.js'
 import { buildings, doorway } from './addresses.js'
 import { nearby, converse, deliver, identity, trade, parcelFor } from './life.js'
+import { occupants } from './decor.js'
 import { roomOf, enter, leave, inspect, moveRoom, within } from './rooms.js'
 import { floor } from './floor.js'
 import { street } from './street.js'
@@ -476,6 +478,8 @@ function chat() {
       choices.map(([name], i) => [name, () => message(settle(g, n, i))]),
     )
   }
+  const meeting = gathering(g, n.id)
+  if (meeting) options.push(['听听街坊聊天', () => lifeBook().social().pairTalk(meeting)])
   if (g.met.includes(n.id)) options.push(['聊聊近况 · 送礼', () => lifeBook().friend(n.id)])
   const completed = done(g)
   if (completed.length) {
@@ -498,9 +502,10 @@ function chat() {
       ? '路上可别急，东西送到就好。'
       : '能把这份' + item + '捎给' + b.name + '的' + b.host + '吗？就在' + b.address + '。'
   popup(
-    identity(n) + ' · ' + job,
-    (g.met.includes(n.id) ? '又见面啦！' : '') +
-      line +
+    residents[n.id].name + ' · ' + job,
+    residents[n.id].trait +
+      '。' +
+      (history(g, n.id).upset || history(g, n.id).log[0]?.text || line) +
       '\n' +
       plan.verb +
       ' · ' +
@@ -631,8 +636,11 @@ function interact() {
     if (n?.hurtUntil > g.minutes) return chat()
     return radio()
   }
-  if (g.inside)
+  if (g.inside) {
+    const kin = occupants(g).find((o) => within(g.inside, o, 1.46))
+    if (kin) return lifeBook().social().greetFamily(kin)
     return homeRoom(g) && g.inside.guest == null ? lifeBook().visit(g.block.home) : roomAction()
+  }
   if (doorway(g) && nearest(g) < 0) return enterDoor()
   if (nearby(g) && nearest(g) < 0) return chat()
   path = []
@@ -1364,6 +1372,27 @@ function draw() {
   const inside = g.inside,
     place = inside ? buildings[inside.key] : doorway(g),
     n = nearby(g)
+  if (!flat && !inside && !g.heat && !goal) {
+    for (const m of appointments(Math.floor(g.minutes / 60))) {
+      const a = g.people.find((n) => n.id === m.a),
+        b = g.people.find((n) => n.id === m.b)
+      if (
+        !a ||
+        !b ||
+        a.hidden ||
+        b.hidden ||
+        dist(a, b) > 5 ||
+        dist(g, a) > 14 ||
+        dist(a, pins[m.place]) > 5 ||
+        !gathering(g, a.id)
+      )
+        continue
+      const j = Math.floor(g.time / 4) % 2
+      const [x, y, d] = world.project(j ? b : a, 2.98)
+      if (d > 0 && d < 1 && y > 163 && y < innerHeight - 75)
+        label(clamp(x, 114, innerWidth - 114), y, exchange(g, m)[j].slice(0, 16))
+    }
+  }
   if (g.meeting && !g.heat) {
     const npc = witness(g)
     const { X, Y } = atlas()
@@ -1408,16 +1437,26 @@ function draw() {
     door.hidden = !item
     door.textContent = place.task
     const host = inside.guest != null ? identity({ id: inside.guest }) : place.host
-    const hint = near
-      ? '交谈 · ' + host
-      : item
-        ? place.task
-        : homeRoom(g)
-          ? '我的家 · G 生活簿'
-          : '沿地毯走近' + host
+    const kin = occupants(g).find((o) => within(inside, o, 1.46))
+    const hint = kin
+      ? '说话 · ' + kin.name
+      : near
+        ? '交谈 · ' + host
+        : item
+          ? place.task
+          : homeRoom(g)
+            ? '我的家 · G 生活簿'
+            : '沿地毯走近' + host
     $('article').textContent = place.name + '　' + hint
-    $('#act').textContent =
-      homeRoom(g) && inside.guest == null ? '家里' : near ? '交谈' : item ? '查看' : '互动'
+    $('#act').textContent = kin
+      ? '说话'
+      : homeRoom(g) && inside.guest == null
+        ? '家里'
+        : near
+          ? '交谈'
+          : item
+            ? '查看'
+            : '互动'
     $('#car').textContent = '出门'
     return
   }
@@ -1608,7 +1647,13 @@ function frame(now) {
         stop()
         message('')
         yaw = picked.z === 89 ? Math.PI : 0
-        year().arrive(picked)
+        if (picked.activity === 'join') {
+          const m = gathering(g, picked.personId)
+          if (m && picked.slotHour === Math.floor(g.minutes / 60)) lifeBook().social().pairTalk(m)
+          else message('街坊们已经散了，去小报看看下次聚会。')
+        } else if (picked.activity === 'date') {
+          if (g.block.family?.id === picked.withId) lifeBook().social().arrive(picked.outing)
+        } else year().arrive(picked)
         persist()
         break
       }

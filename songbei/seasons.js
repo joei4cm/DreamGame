@@ -110,7 +110,9 @@ export function invite(g) {
   const neighbours = [0, 1, 8, 3, 6, 11, 4, 9]
   const id =
     g.met.length && day % 4 !== 2 ? g.met[day % g.met.length] : neighbours[day % neighbours.length]
-  const kind = ['meal', 'visit', frozen(g) ? 'snow' : 'fish'][day % 3]
+  if (b.history?.[id]?.upset) return
+  const family = b.family?.married != null && b.family.id === id
+  const kind = family ? 'meal' : ['meal', 'visit', frozen(g) ? 'snow' : 'fish'][day % 3]
   b.invite = { day, id, kind, place: { meal: 8, visit: b.home, snow: 19, fish: 21 }[kind] }
   b.called = day
   return b.invite

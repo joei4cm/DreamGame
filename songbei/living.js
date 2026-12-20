@@ -1,3 +1,4 @@
+import { initHistory, note, tension, calls, residents } from './residents.js'
 import { frozen, dateOf } from './seasons.js'
 // All transactions use the same wallet as street jobs. Absolute minutes survive midnight.
 import { pins, buildings } from './addresses.js'
@@ -28,6 +29,7 @@ export function initLiving(g) {
     shop: null,
     best: 0,
   }
+  initHistory(g)
   for (const id of g.met || [])
     if (!g.block.friends[id]) g.block.friends[id] = { points: g.sent?.includes(id) ? 3 : 1 }
 }
@@ -110,7 +112,8 @@ export function remember(g, id, amount) {
 }
 export function connect(g, id, kind, item) {
   const f = bond(g, id)
-  if (!f.points || g.heat || g.duty?.phase === 'chase' || f[kind] === today(g)) return false
+  if (!f.points || tension(g, id) || g.heat || g.duty?.phase === 'chase' || f[kind] === today(g))
+    return false
   let points = 1
   if (kind === 'gift') {
     if (!food[item] || !canAfford(g, 4)) return false
@@ -118,13 +121,30 @@ export function connect(g, id, kind, item) {
     g.cash -= 4
     f.present = item
   } else if (kind === 'invite') {
-    if (!homeRoom(g) || f.points < 5 || g.block.visitDay === today(g)) return false
+    if (
+      !homeRoom(g) ||
+      g.inside.guest != null ||
+      (g.block.family?.id === id && g.block.family.married != null) ||
+      f.points < 5 ||
+      g.block.visitDay === today(g)
+    )
+      return false
     g.block.visitDay = today(g)
     g.inside.guest = id
     points = 2
     g.rep++
   } else if (kind !== 'call') return false
   remember(g, id, points)
+  note(
+    g,
+    id,
+    kind,
+    kind === 'gift'
+      ? '你送来的' + food[item] + (item === preference(id) ? '，正合我的口味！' : '，我带回家了。')
+      : kind === 'invite'
+        ? '上回到你家吃饭，那碗汤可真鲜。'
+        : calls[residents[id].taste],
+  )
   f[kind] = today(g)
   return true
 }
@@ -209,6 +229,7 @@ export function handOver(g) {
   shop.orderDay = today(g)
   delete shop.order
   remember(g, id, 1)
+  note(g, id, '留货', '你特意给我留了两份' + goods[preference(id)] + '。')
   return true
 }
 // Replay every crossed half hour on sleep/wait. The same trading day is never booked twice.

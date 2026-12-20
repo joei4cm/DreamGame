@@ -1,3 +1,4 @@
+import { hurt, note } from './residents.js'
 import { season } from './seasons.js'
 import { hour } from './clock.js'
 import { alarm } from './safety.js'
@@ -180,6 +181,14 @@ export function settle(g, n, choice) {
     const change = g[k] - before
     if (change) result.push(name + (change > 0 ? ' +' : ' ') + change)
   }
+  if (outcome.crime) hurt(g, n.id, '我亲眼看着你偷偷拿了失主的钱。')
+  else
+    note(
+      g,
+      n.id,
+      '偶遇',
+      meetings[g.meeting.id][0] + '那回，你选了「' + meetings[g.meeting.id][2][choice][0] + '」。',
+    )
   if (outcome.crime) alarm(g, 1, '拾钱不还')
   g.helped = (g.helped || 0) + 1
   g.meeting = null

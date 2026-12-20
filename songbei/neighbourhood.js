@@ -1,20 +1,19 @@
+import { workshop } from './decor.js'
+import { company } from './company.js'
 import { frozen, dayTitle } from './seasons.js'
 import { pins, buildings, doorway } from './addresses.js'
-import { clock, hour, routine } from './clock.js'
-import { identity, trade } from './life.js'
+import { clock, hour } from './clock.js'
+import { identity } from './life.js'
 import { waitUntil, changeSeat, restoreStreet } from './town.js'
 import {
   at,
   homeRoom,
   houses,
-  themes,
-  decorate,
   buyHouse,
   moveHome,
   cars,
   switchCar,
   vehicle,
-  level,
   connect,
   bond,
   food,
@@ -46,28 +45,6 @@ const description = [
   '绕旗计时 · 最高 35 元',
   '开店 · 查账',
   '码头短工 · 20 元',
-]
-const messages = [
-  [
-    '要是能坐上早班车去看江面结冰就好了。',
-    '今天替我留了座？我给你带了份热乎的晚报。',
-    '等我退休，咱俩把江边每个季节都拍一遍。',
-  ],
-  [
-    '家里暖气不太热，夜里得抱着热水袋。',
-    '你上回送来的那点心，我跟同事分着吃了。',
-    '你铺子忙不过来就招呼我，自家人别客气。',
-  ],
-  [
-    '食堂这个月又换了菜谱，没几个人吃得惯。',
-    '我给你留了点酸菜，炖粉条别忘了放。',
-    '今年年夜饭给你留个座。来晚了也给你热着。',
-  ],
-  [
-    '我小时候是在江面上学会滑冰的。',
-    '改天去江边看火车？上桥那会儿最有意思。',
-    '我还留着咱头一回见面的日历页呢。',
-  ],
 ]
 export function neighbourhood(
   g,
@@ -104,6 +81,12 @@ export function neighbourhood(
       [
         g.drive ? '我的座驾 · ' + vehicle(g) : '找车 · ' + vehicle(g),
         () => (g.drive ? garage() : travel({ ...g.car, name: vehicle(g), frontX: g.car.x })),
+      ],
+      [
+        b.family
+          ? '♥ ' + (b.family.married != null ? '家庭相册' : '恋爱手记')
+          : '街坊小报 · 听街坊聊天',
+        () => (b.family ? social().family() : social().paper()),
       ],
       [dayTitle(g) + ' · 翻日历与赴约', () => year().open()],
       ...(b.race
@@ -258,6 +241,11 @@ export function neighbourhood(
         },
       ])
     if (homeRoom(g)) {
+      if (b.family)
+        ops.push([
+          b.family.married != null ? '家庭相册' : '恋爱手记 · 我们俩',
+          () => social().family(),
+        ])
       ops.push([
         '睡到明早六点 · 回满健康',
         () => {
@@ -270,21 +258,10 @@ export function neighbourhood(
           notice('炉火还温着。今天小铺的热门货是' + goods[demand(g)] + '。', () => housing(id))
         },
       ])
-      if (owned)
-        ops.push([
-          '布置房间 · ' + themes[b.decor[id] || 0],
-          () =>
-            show('换一套软装', '墙面和地毯一起换，每套房分别保留。', [
-              ...themes.map((theme, i) => [
-                theme,
-                () => {
-                  decorate(g, i)
-                  message('换好了 · ' + theme)
-                },
-              ]),
-              back,
-            ]),
-        ])
+      ops.push([
+        '装修布置 · 移家具',
+        () => workshop(g, show, message, ['返回家里', () => housing(id)]),
+      ])
       ops.push(['邀好友来串门', contacts])
       if (g.inside.guest != null)
         ops.push(['与' + identity({ id: g.inside.guest }) + '聊天', () => friend(g.inside.guest)])
@@ -507,32 +484,19 @@ export function neighbourhood(
       [...ops, back],
     )
   }
-  function contacts() {
-    show(
-      '街坊通讯录',
-      g.met.length
-        ? '每天可打一次电话，送一份小礼物。熟人会透露口味，5 点成为好友能登门，9 点成为知己。'
-        : '走到街坊身边按 Q 打招呼，记下第一位朋友。',
-      [
-        ...g.met.map((id) => [
-          identity({ id }) +
-            '　' +
-            trade({ id })[0] +
-            '　' +
-            level(bond(g, id).points) +
-            ' ' +
-            bond(g, id).points,
-          () => friend(id),
-        ]),
-        back,
-      ],
-    )
+  function social() {
+    return company(g, { show, dialog, friend, hub, travel, go, services })
   }
   function friend(id) {
+    return social().card(id)
+  }
+  function contacts() {
+    return social().contacts()
+  }
+  function services(id) {
     const f = bond(g, id),
       name = identity({ id }),
       now = today(g)
-    const plan = routine({ id }, g)
     const ops = []
     if (f.call !== now)
       ops.push([
@@ -557,7 +521,13 @@ export function neighbourhood(
             back,
           ]),
       ])
-    if (f.points >= 5 && homeRoom(g) && b.visitDay !== now)
+    if (
+      g.inside?.guest == null &&
+      !(b.family?.id === id && b.family.married != null) &&
+      f.points >= 5 &&
+      homeRoom(g) &&
+      b.visitDay !== now
+    )
       ops.push([
         '请到家里吃饭',
         () => {
@@ -573,30 +543,7 @@ export function neighbourhood(
           if (reserve(g, id)) go(20)
         },
       ])
-    const reply =
-      f.gift === now
-        ? f.present === item
-          ? '还记得我爱吃' + food[item] + '，真有心！'
-          : '礼物我收到了，下次别破费了。'
-        : s?.order?.id === id
-          ? '那两份' + goods[item] + '可得帮我留好。'
-          : ''
-    const words = reply || messages[id % 4][f.points >= 9 ? 2 : f.points >= 5 ? 1 : 0]
-    show(
-      name + ' · ' + level(f.points) + ' ' + f.points,
-      '「' +
-        words +
-        '」\n' +
-        (g.inside?.guest === id ? '正在你家做客' : plan.verb + ' · ' + buildings[plan.key].name) +
-        '\n' +
-        (f.points >= 3 ? '喜欢' + food[preference(id)] + '。' : '') +
-        (f.points >= 9
-          ? '知己礼已收到，绷带 ＋1，人缘 ＋2。'
-          : f.points >= 5
-            ? '每天在家可以招待一位好友，好友也会帮忙招揽生意。'
-            : '交情满 5 点可以邀到家里。'),
-      [...ops, ['通讯录', contacts], back],
-    )
+    return ops
   }
   function skating() {
     if (!frozen(g))
@@ -623,5 +570,5 @@ export function neighbourhood(
       ],
     )
   }
-  return { hub, go, visit, contacts, friend, garage, front }
+  return { social, hub, go, visit, contacts, friend, garage, front }
 }

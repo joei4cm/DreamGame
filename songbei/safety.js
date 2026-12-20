@@ -1,3 +1,4 @@
+import { hurt as upset, note } from './residents.js'
 import { overlap, taxi, blocked } from './life.js'
 
 export function alarm(g, level, reason) {
@@ -88,6 +89,7 @@ export function impact(g, body) {
   if (human) {
     const n = g.people.find((n) => !n.hidden && overlap(n, body))
     if (n) {
+      upset(g, n.id, '你开车撞伤了我，那天我连楼梯都上不去。')
       n.hurtUntil = g.minutes + 60
       n.moving = false
     }
@@ -121,6 +123,7 @@ export function aid(g, n) {
     Math.hypot(n.x - g.x, n.z - g.z) > 3.5
   )
     return
+  note(g, n.id, '救助', '你下车扶我去了路边，还打了急救电话。')
   n.hurtUntil = 0
   n.rest = 4
   g.rep += 2

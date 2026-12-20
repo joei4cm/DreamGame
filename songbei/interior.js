@@ -1,3 +1,4 @@
+import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { identity } from './life.js'
 import * as T from 'three'
@@ -44,6 +45,88 @@ function furnish(put, sign, obj, b, t, on) {
     pipe(x, y + 0.541, z, 0.086, 0.035, 0.086, red)
   }
   switch (type) {
+    case '君子兰':
+      pipe(0, 0.32, 0, 0.68, 0.64, 0.68, 0xb44b28)
+      pipe(0, 0.6, 0, 0.79, 0.13, 0.79, 0xe48545)
+      for (let i = 0; i < 10; i++) {
+        const a = (2 * pi * i) / 10
+        p(
+          'ball',
+          0.3 * Math.cos(a),
+          0.94,
+          0.25 * Math.sin(a),
+          0.18,
+          0.98,
+          0.17,
+          i % 2 ? 0x428349 : 0x296043,
+          -a,
+          -0.77,
+        )
+        p(
+          'ball',
+          0.19 * Math.cos(a),
+          1.42,
+          0.19 * Math.sin(a),
+          0.23,
+          0.25,
+          0.22,
+          i % 2 ? 0xffaa23 : 0xf04b24,
+        )
+      }
+      break
+    case '落地灯':
+      pipe(0, 0.08, 0, 0.8, 0.12, 0.8, ink)
+      pipe(0, 0.9, 0, 0.067, 1.66, 0.067, brass)
+      p('glow', 0, 1.8, 0, 0.83, 0.68, 0.83, 0xffc959)
+      p('halo', 0, 1.73, 0.18, 3.4, 3.4, 1, 0xff9f18)
+      p('pool', 0, 0.05, 0, 3.8, 3.8, 1, 0xf7ac35, 0, 0, -pi / 2)
+      break
+    case '金鱼缸':
+      block(0, 0.45, 0, 1.24, 0.9, 0.78, oak)
+      block(0, 1.25, -0.15, 1.23, 0.79, 0.53, 0x388891)
+      for (const y of [0.87, 1.65]) block(0, y, 0, 1.32, 0.085, 0.86, brass)
+      for (let i = 0; i < 2; i++) {
+        const a = t * 1.4 + pi * i,
+          x = 0.34 * Math.sin(a),
+          y = 1.08 + i * 0.28 + 0.053 * Math.sin(3 * t)
+        p('ball', x, y, 0.23, 0.31, 0.17, 0.15, i ? 0xff7729 : 0xffb81c)
+        p('tip', x - 0.16 * Math.cos(a), y, 0.23, 0.19, 0.22, 0.12, red, 0, pi / 2)
+        for (let j = 0; j < 4; j++)
+          p(
+            'ball',
+            i ? 0.45 : -0.45,
+            1 + ((t * 0.36 + j / 4) % 1) * 0.55,
+            0.18,
+            0.04,
+            0.04,
+            0.04,
+            paper,
+          )
+      }
+      break
+    case '小电视':
+      block(0, 0.36, 0, 1.29, 0.72, 0.74, oak)
+      round(0, 1.2, 0, 1.32, 0.98, 0.83, ink)
+      round(-0.11, 1.2, 0.42, 0.92, 0.73, 0.08, 0x518492)
+      for (let i = 0; i < 3; i++)
+        p('glow', -0.11, 1.16 + 0.21 * Math.sin(t * 2 + i), 0.468, 0.85, 0.039, 0.02, 0x9af2df)
+      for (const s of [-1, 1]) pipe(s * 0.18, 1.9, 0, 0.024, 0.64, 0.024, steel, 0, -s * 0.6)
+      break
+    case '积木箱':
+      block(0, 0.21, -0.12, 1.27, 0.42, 0.6, brass)
+      for (let i = 0; i < 8; i++)
+        block(
+          (i % 4) * 0.29 - 0.43,
+          0.55 + (i > 3 ? 0.23 : 0),
+          -0.13,
+          0.26,
+          0.26,
+          0.26,
+          inventory[i % 6],
+          i * 0.17,
+        )
+      for (let i = -1; i <= 1; i++) round(i * 0.34, 0.14, 0.36, 0.31, 0.22, 0.2, inventory[1 + i])
+      break
     case '幕布':
       block(0, 1.997, 0, 5.28, 2.775, 0.248, ink)
       p('glow', 0, 2, 0.137, 4.494, 2.404, 0.025, on ? 0xffe5a3 : 0x758ba1)
@@ -259,7 +342,7 @@ export function interior(art) {
     camera.updateProjectionMatrix()
     const room = g.inside,
       b = buildings[room.key],
-      { host, objects } = roomOf[b.key]
+      { host, objects } = layout(g, roomOf[b.key])
     const home = homeRoom(g),
       style = home ? g.block.decor[b.id] || 0 : 0
     const wall = home
@@ -305,10 +388,13 @@ export function interior(art) {
     }
     for (let i = 0; i < 9; i++) box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
     if (home) {
-      sign(g.block.owned.includes(b.id) ? '福' : '春', -2.541, 2.2, -3.834, 0.826, 0.832)
+      const newlywed = g.block.family?.married != null
+      sign(newlywed ? '囍' : g.block.owned.includes(b.id) ? '福' : '春', 0, 2.15, -3.29, 1.04, 1.04)
+      box(0, 0.946, -3.063, 3.1, 0.128, 0.6, oak)
       for (let i = 0; i < 4; i++) {
-        put('pole', -3.15 + i * 0.21, 1.28, 1, 0.161, 0.165, 0.161, 0x933624)
-        put('ball', -3.15 + i * 0.21, 1.4, 1, 0.21, 0.22, 0.21, 0x4b8446)
+        const u = -0.73 + i * 0.48
+        put('pole', u, 1.18, -3.03, 0.32, 0.31, 0.32, 0xa23f28)
+        put('ball', u, 1.45, -3.03, 0.4, 0.37, 0.39, 0x467437)
       }
       if (room.guest != null)
         sign(identity({ id: room.guest }) + ' 来串门', host.x, 2.34, host.z, 1.9, 0.418)
@@ -338,6 +424,27 @@ export function interior(art) {
         false,
         home ? room.guest + 1 : 0,
       )
+    const kin = occupants(g)
+
+    for (const k of kin) {
+      const size = k.child ? 0.66 : 1
+      const draw = (type, x, y, z, w, h, d, ...args) =>
+        put(type, k.x + x * size, y * size, k.z + z * size, w * size, h * size, d * size, ...args)
+      person(
+        draw,
+        0,
+        0,
+        Math.atan2(room.x - k.x, room.z - k.z),
+        k.child ? 3 : 3 + (k.id % 3),
+        0,
+        t,
+        true,
+        0,
+        false,
+        k.child ? 0 : k.id + 1,
+      )
+      sign(k.name, k.x, 2.38 * size, k.z, 1.48 * size, 0.44 * size)
+    }
     person(put, room.x, room.z, room.angle, g.role, room.walk * 3.16, t, true, room.moving ? 1 : 0)
     flush()
     renderer.render(scene, camera)

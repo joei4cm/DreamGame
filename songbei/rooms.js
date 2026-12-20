@@ -1,3 +1,4 @@
+import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { business } from './clock.js'
 import { buildings, doorway } from './addresses.js'
@@ -48,7 +49,7 @@ export function leave(g) {
 }
 export function moveRoom(g, dx, dz, dt) {
   const p = g.inside,
-    room = roomOf[p.key]
+    room = layout(g, roomOf[p.key])
   p.clock += dt
   const speed = Math.hypot(dx, dz)
   p.moving = false
@@ -67,6 +68,7 @@ export function moveRoom(g, dx, dz, dt) {
         Math.abs(next.x) > 4.54 ||
         Math.abs(next.z) > 3.54 ||
         ((!homeRoom(g) || p.guest != null) && overlap(next, room.host)) ||
+        occupants(g).some((o) => overlap(next, o)) ||
         room.objects.some((o) => overlap(next, o))
       )
         continue

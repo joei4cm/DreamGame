@@ -1,3 +1,4 @@
+import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { identity } from './life.js'
 import { roomOf } from './rooms.js'
@@ -8,7 +9,7 @@ export function floor(ctx, g) {
     host =
       home && player.guest != null ? identity({ id: player.guest }) : buildings[player.key].host
   const b = buildings[player.key],
-    room = roomOf[player.key]
+    room = layout(g, roomOf[player.key])
   const s = Math.min((innerWidth - 25) / 10, (innerHeight - 165) / 8)
   ctx.save()
   ctx.translate(innerWidth / 2, innerHeight * 0.507)
@@ -24,8 +25,9 @@ export function floor(ctx, g) {
     ctx.fillStyle = o === room.focus ? '#ffe488' : '#ffeec4'
     ctx.fillText(o.kind, o.x * s, (o.z + 0.149) * s, o.w * 1.9 * s)
   }
-  for (const p of home && player.guest == null ? [player] : [room.host, player]) {
-    ctx.fillStyle = p === player ? '#fff' : '#ffc047'
+  const family = occupants(g)
+  for (const p of [...family, ...(home && player.guest == null ? [player] : [room.host, player])]) {
+    ctx.fillStyle = p === player ? '#fff' : p.child ? '#97eab7' : p.name ? '#ff887e' : '#ffc047'
     ctx.strokeStyle = '#362931'
     ctx.lineWidth = 2
     ctx.beginPath()
@@ -34,8 +36,8 @@ export function floor(ctx, g) {
     ctx.stroke()
     const x = p.x * s,
       y = (p.z - 0.639) * s
-    ctx.strokeText(p === player ? '你' : host, x, y)
-    ctx.fillText(p === player ? '你' : host, x, y)
+    ctx.strokeText(p === player ? '你' : p.name || host, x, y)
+    ctx.fillText(p === player ? '你' : p.name || host, x, y)
   }
   ctx.restore()
 }

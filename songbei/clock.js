@@ -1,3 +1,4 @@
+import { gathering, residents } from './residents.js'
 import { season, frozen, weather } from './seasons.js'
 import { garage, meals } from './night.js'
 import { buildings } from './addresses.js'
@@ -56,6 +57,11 @@ export function routine(n, g) {
   if (call?.accepted && call.id === i && call.day === Math.floor(g.minutes / 1440)) {
     return road(byId(call.place), '去和你赴约')
   }
+  const date = gathering(g, i)
+  if (date)
+    return road(byId(date.place), '和' + residents[i === date.a ? date.b : date.a].name + date.what)
+  if (g.block?.family?.id === i && g.block.family.married != null && (hour(g) >= 18 || hour(g) < 7))
+    return inside(byId(g.block.home), '回家等你')
   if (i >= 24) {
     const h = hour(g)
     if (h >= 5 && h < 10 && i % 3 === 0) return road(byId(16), '去早市赶集')

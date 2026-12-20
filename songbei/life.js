@@ -1,3 +1,4 @@
+import { note, gathering } from './residents.js'
 import { remember, vehicle } from './living.js'
 import { buildings, busStop, streetLamp, oldTownCount } from './addresses.js'
 import { routine } from './clock.js'
@@ -47,6 +48,7 @@ export function converse(g, n, op) {
   }
   if (op === 'greet' && !g.met.includes(n.id)) {
     remember(g, n.id, 1)
+    note(g, n.id, '相识', '还记得第一次在街上跟我打招呼吗？')
     g.rep++
     return identity(n) + '记住了你。人缘 +1'
   }
@@ -56,6 +58,7 @@ export function deliver(g) {
   if (g.delivery == null || g.inside?.key !== parcelFor({ id: g.delivery }).key)
     return '请送到约好的地方。'
   remember(g, g.delivery, 2)
+  note(g, g.delivery, '送件', '那份' + trade({ id: g.delivery })[2] + '，多亏你帮忙送到了。')
   g.sent.push(g.delivery)
   g.delivery = null
   g.rep += 2
@@ -265,7 +268,7 @@ export function tickStreet(g, dt, route, assist = false) {
     // Yield to sirens and leave room for auto-navigation on crowded market days.
     if (
       !n.hidden &&
-      ((g.drive && g.duty?.signal) || (assist && (g.z > 70 || assist === 'outing'))) &&
+      ((g.drive && g.duty?.signal) || (assist && (g.drive || g.z > 70 || assist === 'outing'))) &&
       Math.hypot(n.x - g.x, n.z - g.z) < (g.drive ? 5.4 : 1.65)
     ) {
       const yaw = Math.atan2(n.x - g.x, n.z - g.z)
@@ -307,12 +310,18 @@ export function tickStreet(g, dt, route, assist = false) {
     if (n.hidden && n.at === n.plan.key && n.plan.indoors) continue
     if (n.hidden && !free(g, n, n)) continue
     n.hidden = false
-    const door = buildings[n.plan.key].approach
+    const date = gathering(g, n.id)
+    const dest = buildings[n.plan.key].approach
+    const door = date ? { ...dest, x: dest.x + (date.a === n.id ? -1.44 : 1.44) } : dest
     if (Math.hypot(n.x - door.x, n.z - door.z) < 1.45) {
       n.at = n.plan.key
       n.hidden = n.plan.indoors
       n.rest = 1.5
-      n.angle = buildings[n.at].face > 0 ? Math.PI : 0
+      n.angle = date
+        ? ((date.a === n.id ? 1 : -1) * Math.PI) / 2
+        : buildings[n.at].face > 0
+          ? Math.PI
+          : 0
       continue
     }
     n.at = null
