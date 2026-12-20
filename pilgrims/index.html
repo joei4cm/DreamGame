@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2c28" />
+    <title>天路历程：好奇历险 · Pilgrims</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="cover.webp" as="image" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="scene"></div>
+    <div id="motes" aria-hidden="true"></div>
+    <header>
+      <a href="../">‹ 大厅</a><button id="menu" hidden>营地</button>
+      <div id="clock"></div>
+      <button id="reading">伴读</button><button id="sound">♫ 声音</button><button id="help">玩法</button>
+    </header>
+    <section id="home">
+      <div id="title">
+        <small>PILGRIMS</small>
+        <h1>天路历程<span>：好奇历险</span></h1>
+        <div>CURIOUS ADVENTURES</div>
+      </div>
+      <div id="config"></div>
+    </section>
+    <main hidden>
+      <section id="players"></section>
+      <aside id="market"></aside>
+      <div id="stage">
+        <div id="world"></div>
+        <nav id="tools">
+          <button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="缩小">−</button
+          ><button id="fit">全景</button><button id="tilt">视角</button>
+        </nav>
+        <output hidden></output>
+      </div>
+      <section id="right">
+        <div id="team"></div>
+        <div id="prompt"></div>
+        <div id="options"></div>
+      </section>
+      <div id="hand"></div>
+      <div id="shortcuts"></div>
+    </main>
+    <dialog>
+      <div id="modal"></div>
+      <button id="close">返回</button>
+    </dialog>
+    <div id="veil" hidden></div>
+    <div id="flight" aria-hidden="true"></div>
+    <script src="game.js"></script>
+  </body>
+</html>
