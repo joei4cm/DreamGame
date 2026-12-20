@@ -2688,3 +2688,24 @@ dialog:has(.postcard) {
 #ocean.portrait-board #news {
   max-width: 145px;
 }
+
+/* A full landscape board leaves little space beside Iceland and Greenland.
+   Place the short reader and alerts above the Pacific routes instead. */
+#ocean:has(#window.board):not(.wide-board, .tall-board) #sight {
+  top: 6px;
+  left: 30%;
+  max-width: 34%;
+  padding: 4px 9px;
+}
+#ocean:has(#window.board):not(.wide-board, .tall-board) #sight .miniature {
+  display: none;
+}
+#ocean:has(#window.board):not(.wide-board, .tall-board) #sight strong {
+  font-size: 13px;
+}
+#ocean:has(#window.board):not(.wide-board, .tall-board) #news {
+  top: 6px;
+  left: 65%;
+  right: auto;
+  max-width: 26%;
+}
