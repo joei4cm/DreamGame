@@ -137,7 +137,7 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点城市听当地主题，地图上方能读简介。点开卡片可旋转地标，从「地点册」查其他城市。扬声器可开关音乐。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点城市听当地主题，地图上方能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
 <h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是上方四张牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
@@ -481,6 +481,7 @@ function inspect(i) {
     place(i),
     postcard(i) +
       `<div class="player">${button('music', '播放')}${button('album', '地点册 ↗')}</div>
+  <div class="track-info"><b>${guide[i].edition}</b>${guide[i].context}</div>
   <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, active(game).at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
   )
   syncMusic()
@@ -490,22 +491,31 @@ function album() {
   show(
     'album',
     '环球地点册',
-    `<input id="find" type="search" placeholder="输入地点、编号或地标" aria-label="查找地点">
+    `<input id="find" type="search" placeholder="地点、编号、地标或曲名" aria-label="查找地点">
+ <div class="music-index"><button type="button" aria-pressed="true" data-list="all">全部地点</button><button type="button" aria-pressed="false" data-list="historic">名曲与老唱片</button><button type="button" aria-pressed="false" data-list="original">原创配乐</button></div>
  <div id="gallery"></div>`,
   )
   const filter = () => {
-    const q = $('#find').value.trim()
+    const q = $('#find').value.trim().toLowerCase()
+    const list = $('.music-index [aria-pressed=true]').dataset.list
     $('#gallery').innerHTML =
       guide
         .map((c, i) =>
           c &&
-          [c.city, c.country, sights[i], c.track, String(i).padStart(2, '0')].some((text) =>
-            text.includes(q),
+          (list === 'all' || (list === 'original') === (c.edition === '原创配乐')) &&
+          [c.city, c.country, sights[i], c.track, c.context, String(i).padStart(2, '0')].some((text) =>
+            text.toLowerCase().includes(q),
           )
-            ? `<button data-do="view-${i}" style="${tint(i)}">${model(i)}<span>${i} · ${c.city}<small>${sights[i]}</small></span></button>`
+            ? `<button data-do="view-${i}" style="${tint(i)}">${model(i)}<span>${i} · ${c.city}<small>${sights[i]}</small><em>♫ ${c.track}</em></span></button>`
             : '',
         )
         .join('') || '<p>没有匹配的地点</p>'
+  }
+  $('.music-index').onclick = (e) => {
+    if (!e.target.dataset.list) return
+    for (const b of document.querySelectorAll('.music-index button'))
+      b.setAttribute('aria-pressed', String(b === e.target))
+    filter()
   }
   $('#find').oninput = filter
   filter()

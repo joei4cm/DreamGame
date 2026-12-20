@@ -218,11 +218,20 @@ export function atlas(choose) {
   }
   win.onpointermove = (e) => {
     if (!fingers.has(e.pointerId) || travel) return
-    const old = vector()
+    const old = stop ? vector() : start
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const next = vector()
     if (!stop && Math.hypot(next.x - start.x, next.y - start.y) < 6) return
-    win.setPointerCapture(e.pointerId)
+    if (!win.hasPointerCapture(e.pointerId)) win.setPointerCapture(e.pointerId)
+    // The fitted map has no room to pan. Drag into a local view around the finger.
+    if (!stop && e.pointerType === 'touch' && W * z <= win.clientWidth && H * z <= win.clientHeight) {
+      const box = win.getBoundingClientRect()
+      zoom(
+        Math.max(1, (win.clientHeight / H) * 1.5, (win.clientWidth / W) * 1.5) / z,
+        start.x - box.left,
+        start.y - box.top,
+      )
+    }
     stop = true
     x += next.x - old.x
     y += next.y - old.y
@@ -231,12 +240,12 @@ export function atlas(choose) {
       zoom(next.len / old.len, next.x - box.left, next.y - box.top)
     } else adjust()
   }
-  win.onlostpointercapture =
-    win.onpointercancel =
-    win.onpointerup =
-      (e) => {
-        fingers.delete(e.pointerId)
-      }
+  win.onpointercancel = win.onpointerup = (e) => fingers.delete(e.pointerId)
+  win.onlostpointercapture = (e) => {
+    // Touch begins with implicit capture by the child under the finger. Transferring
+    // it to the viewport bubbles a loss from that child, not the end of this drag.
+    if (e.target === win) fingers.delete(e.pointerId)
+  }
   stage.onclick = (e) => {
     const b = e.target.closest('[data-city]')
     if (b && !travel && (!stop || !e.detail)) choose(+b.dataset.city)

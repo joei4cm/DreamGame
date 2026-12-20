@@ -7,7 +7,16 @@ await build({
   outfile: 'dist/game.js',
   banner: { js: '/* ' + readFileSync('node_modules/peerjs/LICENSE', 'utf8') + ' */' },
 })
-for (const name of ['index.html', 'style.css', 'cover.png', 'atlas.svg', 'instruments.mp3', 'MUSIC.md'])
+for (const name of [
+  'index.html',
+  'style.css',
+  'cover.png',
+  'atlas.svg',
+  'instruments.mp3',
+  'timbres.mp3',
+  'lisboa.mp3',
+  'MUSIC.md',
+])
   copyFileSync(name, 'dist/' + name)
 cpSync('flags', 'dist/flags', { recursive: true })
 await import('./bake.js')
