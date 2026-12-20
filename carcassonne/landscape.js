@@ -1,6 +1,25 @@
 // A square of the Aude valley. One metre in scene space is a single carved tile.
 // Geometry and the top-down map share the same roads, walls and pasture ports.
 import * as T from 'three'
+import {
+  brush,
+  scale,
+  ground,
+  finish,
+  seed,
+  sheet,
+  tree,
+  crops,
+  ink,
+  earth,
+  straw,
+  lime,
+  cottage,
+  turret,
+  arms,
+} from './painter.js'
+import { bush } from './alleys.js'
+import { bridge, cloister, road, river, town } from './etching.js'
 import { shape } from './rules.js'
 export const colors = ['#ce4333', '#277ac2', '#168865', '#ebae27', '#64459c']
 const compass = [
@@ -17,9 +36,6 @@ export const turn = ([x, z], r) =>
     [z, -x],
   ][r % 4]
 const lerp = ([x, z], [a, b], t) => [x + (a - x) * t, z + (b - z) * t]
-const pick = (arr, r) => arr[Math.floor(r() * arr.length)]
-const curve = (a, b, k) =>
-  Array.from({ length: 15 }, (_, i) => lerp(lerp(a, k, i / 14), lerp(k, b, i / 14), i / 14))
 const adjacent = (s) => s.length === 2 && Math.abs(s[0] - s[1]) !== 2
 function city(sides) {
   if (sides.length === 4)
@@ -35,10 +51,10 @@ function city(sides) {
   if (sides.length === 1) {
     const wall = [
       [-0.5, -0.5],
-      [-0.32, -0.33],
+      [-0.314, -0.365],
       [-0.13, -0.24],
       [0.11, -0.24],
-      [0.32, -0.33],
+      [0.312, -0.366],
       [0.5, -0.5],
     ].map((p) => turn(p, sides[0]))
     return { walls: [wall], poly: wall }
@@ -48,7 +64,7 @@ function city(sides) {
     const wall = [
       [-0.5, -0.5],
       [-0.23, -0.24],
-      [-0.03, -0.035],
+      [-0.014, -0.037],
       [0.22, 0.22],
       [0.5, 0.5],
     ].map((p) => turn(p, r))
@@ -80,10 +96,42 @@ function city(sides) {
   }
 }
 const abbeyAt = (id, r) => (id === 'RiverAbbey' ? turn([0.25, 0], r) : [0, 0])
-export function line(f, id, r) {
-  const [a, b] = f.sides.map((s) => compass[s])
-  const end = id === 'RiverAbbey' && f.type === 'R' ? abbeyAt(id, r) : [0, 0]
-  return b ? curve(a, b, [0, 0]) : [a, end]
+
+// The animated water highlights and follower positions read the same
+// polyline. Keep it between frames rather than sampling each river again.
+const routes = new Map()
+export function line(f, id, r = 0) {
+  const key = id + ':' + r + ':' + f.type + f.sides.join('')
+  if (routes.has(key)) return routes.get(key)
+  const [a, b] = f.sides.map((side) => compass[side])
+  const end = b || (id === 'RiverAbbey' && f.type === 'R' ? abbeyAt(id, r) : [0, 0])
+  const bend = b && adjacent(f.sides)
+  const water = f.type === 'W'
+  const amount =
+    id === 'RiverBridge'
+      ? 0.012
+      : id === 'RiverAbbey' || id === 'S' || id === 'T'
+        ? 0.013
+        : water
+          ? 0.033
+          : 0.044
+  const phase = ((id.charCodeAt(id.length - 1) * 17 + ((f.sides[0] + 4 - r) % 4) * 29) % 23) * 0.32
+  const path = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40,
+      d = Math.min(1, t * 5, (1 - t) * 5)
+    const wave =
+      amount *
+      d *
+      d *
+      (3 - 2 * d) *
+      (Math.sin(t * Math.PI * 3 + phase) * 0.8 + Math.cos(t * Math.PI * 5 + phase) * 0.2)
+    const [x, y] = bend ? lerp(lerp(a, [0, 0], t), lerp([0, 0], b, t), t) : lerp(a, end, t)
+    const [dx, dy] = bend ? lerp([-a[0], -a[1]], b, t) : [end[0] - a[0], end[1] - a[1]]
+    const q = ((id === 'RiverBridge' ? Math.cos(t * Math.PI) ** 2 : 1) * wave) / Math.hypot(dx, dy)
+    return [x - q * dy, y + q * dx]
+  })
+  routes.set(key, path)
+  return path
 }
 export function anchor(id, r, f) {
   if (f.type === 'M') return abbeyAt(id, r)
@@ -111,8 +159,9 @@ export function anchor(id, r, f) {
   }
   if (f.type === 'R') {
     const path = line(f, id, r)
-    if (path.length === 2) return lerp(...path, id === 'S' || id === 'T' ? 0.255 : 0.48)
-    return path[id === 'RiverBridge' ? 3 : 7]
+    if (id === 'S' || id === 'T') return path[10]
+    if (f.sides.length === 1) return path[18]
+    return path[id === 'RiverBridge' ? 9 : 20]
   }
   if (f.sides.length === 1) return turn([0, -0.36], f.sides[0])
   if (adjacent(f.sides)) return lerp(...f.sides.map((v) => compass[v]), 0.5)
@@ -125,237 +174,175 @@ export function seatHeight(id, f) {
   return id === 'RiverBridge' ? 0.058 : 0.008
 }
 const mapCache = new Map()
-function createMap(id, r, detail = true) {
-  const key = id + ':' + r + detail
-  if (mapCache.has(key)) return mapCache.get(key)
-  const { features } = shape(id, r)
-  let n = 3817 + id.charCodeAt(id.length - 1) * 11
-  const rand = () => (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296
-  const tex = document.createElement('canvas')
-  tex.width = tex.height = 320
-  const c = tex.getContext('2d')
-  c.scale(320, 320)
-  c.translate(0.5, 0.5)
-  const wash = c.createLinearGradient(-0.4, -0.5, 0.48, 0.4)
-  wash.addColorStop(0, '#a5c362')
-  wash.addColorStop(0.55, '#b7c963')
-  wash.addColorStop(1, '#789b49')
-  c.fillStyle = wash
-  c.fillRect(-0.5, -0.5, 1, 1)
-  for (let i = 0; i < 440; i++) {
-    c.fillStyle = pick(['#38622c12', '#fff49723', '#d9d97c27'], rand)
-    c.beginPath()
-    c.arc(rand() - 0.5, rand() - 0.5, 0.008 + rand() * 0.076, 0, 7)
-    c.fill()
-  }
-  const path = (p) => {
-    c.beginPath()
-    for (const [x, z] of p) c.lineTo(x, z)
-  }
-  c.lineJoin = c.lineCap = 'round'
-  function stroke(pts, width, color) {
-    path(pts)
-    c.lineWidth = width
-    c.strokeStyle = color
-    c.stroke()
-  }
-  // Rows of lavender and vines appear behind roads and town paving.
-  for (let i = 0; i < (detail ? 4 : 1); i++) {
-    c.save()
-    c.translate(rand() * 0.88 - 0.44, rand() * 0.88 - 0.44)
-    c.rotate(rand() * 1.4 - 0.7)
-    const length = 0.11 + rand() * 0.2
-    c.fillStyle = i % 2 ? '#d1a44062' : '#456c2c2e'
-    c.fillRect(-0.01, -0.01, length + 0.02, 0.143)
-    for (let row = 0; row < 7; row++) {
-      const y = row * 0.02
-      stroke(
-        [
-          [0, y],
-          [length, y],
-        ],
-        0.009,
-        i % 2 ? '#ffde718a' : '#304b3450',
-      )
-      c.setLineDash([0.009, 0.006])
-      stroke(
-        [
-          [0, y - 0.004],
-          [length, y - 0.004],
-        ],
-        0.006,
-        i % 2 ? '#fff7bdcc' : '#c1bbd5bc',
-      )
-      c.setLineDash([])
-    }
-    c.restore()
-  }
+const s = scale
+const pixel = ([x, y]) => [x * s, y * s]
+const millSites = { V: [0.298, -0.25], E: [0.29, 0.25], River: [-0.321, -0.07] }
+const farms = { U: [0.26, 0], H: [-0.31, 0], RiverCity: [-0.31, 0] }
+const village = [
+  [-0.078, -0.035, 0.718],
+  [0.057, -0.064, 0.934],
+  [0.071, 0.077, 0.827],
+  [-0.085, 0.071, 0.752],
+]
+function createMap(id, flat = false, r = 0) {
+  if (!flat && mapCache.has(id)) return mapCache.get(id)
+  const { features } = shape(id)
+  const code = [...id].reduce((n, c) => (Math.imul(n, 33) + c.charCodeAt(0)) | 0, 17)
+  const rand = seed(code + 9091),
+    tex = sheet(),
+    k = brush(tex, rand),
+    { c, at, oval, shade } = k
+  c.translate(256, 256)
+  k.stand = (x, y, s, paint, angle = 0) => at(x, y, s, paint, angle - (r * Math.PI) / 2)
+  k.depth = (x, y) => turn([x, y], r)[1]
+  ground(k, code)
   const cities = features.filter((f) => f.type === 'C').map((f) => ({ ...city(f.sides), f }))
-  const roads = features
-    .filter((f) => f.type === 'R' || f.type === 'W')
-    .sort((a, b) => b.type.localeCompare(a.type))
-  for (const f of roads) {
-    const water = f.type === 'W',
-      p = line(f, id, r)
-    const stack = water
-      ? [
-          [0.185, '#5c8d5d'],
-          [0.153, '#f3db98'],
-          [0.134, '#2d808d'],
-          [0.102, '#52c4c6'],
-        ]
-      : [
-          [0.117, '#865f2b73'],
-          [0.097, '#f8e2ad'],
-          [0.078, '#ae8454'],
-          [0.065, '#d6a867'],
-          [0.035, '#f3cd85'],
-        ]
-    for (const [w, col] of stack) stroke(p, w, col)
-    // Short broken glints on water, scattered cobbles along the wagon ruts.
-    const n = water ? 31 : 65
-    for (let i = 0; i < n; i++) {
-      const q = rand() * (p.length - 1),
-        j = Math.floor(q)
-      const [x, z] = lerp(p[j], p[j + 1], q - j)
-      const sx = x + (rand() - 0.5) * (water ? 0.084 : 0.068),
-        sz = z + (rand() - 0.5) * (water ? 0.084 : 0.068)
-      c.fillStyle = water ? '#ddffffab' : i % 2 ? '#fff3be96' : '#6b472f57'
-      c.fillRect(sx, sz, water ? 0.022 : 0.008, 0.005)
-    }
-    if (water && p.length === 2) {
-      for (const [rad, col] of [
-        [0.23, '#f3db98'],
-        [0.2, '#3695ac'],
-        [0.15, '#4abac0'],
-      ]) {
-        c.beginPath()
-        c.arc(0, 0, rad, 0, 7)
-        c.fillStyle = col
-        c.fill()
-      }
-    }
+  const streams = features.filter((f) => f.type === 'W').map((f) => line(f, id, 0).map(pixel))
+  const roads = features.filter((f) => f.type === 'R').map((f) => line(f, id, 0).map(pixel))
+  const monastery = features.some((f) => f.type === 'M') && pixel(abbeyAt(id, 0))
+  const masks = []
+  // Exclude castles and transport routes before sowing fields and orchards.
+  const belt = (pts, width, inside = false) => {
+    const path = new Path2D()
+    pts.forEach(([x, y]) => path.lineTo(x, y))
+    if (inside) path.closePath()
+    masks.push({ path, width, inside })
   }
-  const inside = ([x, z], poly) => {
-    path(poly)
-    return c.isPointInPath((x + 0.5) * 320, (z + 0.5) * 320)
-  }
-  for (const { poly, walls, f } of cities) {
-    path(poly)
-    c.fillStyle = '#ba8a60'
-    c.fill()
-    c.save()
-    c.clip()
-    for (let i = 0; i < 26; i++)
-      for (let j = 0; j < 17; j++) {
-        c.fillStyle = pick(['#daac7c', '#d7a16f', '#e7ba8c', '#c89868'], rand)
-        c.fillRect(j * 0.063 - 0.533 + (i % 2) * 0.031, i * 0.039 - 0.5, 0.061, 0.037)
-      }
-    c.restore()
-    for (const w of walls) {
-      stroke(w, 0.064, '#694739')
-      stroke(w, 0.039, '#fff0c2')
+  for (const t of cities) belt(t.poly.map(pixel), 17, true)
+  streams.forEach((pts) => belt(pts, 53))
+  roads.forEach((pts) => belt(pts, 28))
+  const landmarks = []
+  if (monastery) landmarks.push([...monastery, id === 'RiverAbbey' ? 79 : 109])
+  if (id === 'Spring' || id === 'Lake') landmarks.push([0, 0, 126])
+  if (millSites[id]) landmarks.push([...pixel(millSites[id]), 67])
+  if (farms[id]) landmarks.push([...pixel(farms[id]), 81])
+  if (roads.length >= 3) landmarks.push([0, 0, 76])
+  const space = (x, y, r) => {
+    if (Math.max(Math.abs(x), Math.abs(y)) + r > 255) return false
+    if (landmarks.some(([a, b, h]) => Math.hypot(x - a, y - b) < h + r)) return false
+    for (const { path, width, inside } of masks) {
+      c.lineWidth = (width + r) * 2
+      if ((inside && c.isPointInPath(path, x + 256, y + 256)) || c.isPointInStroke(path, x + 256, y + 256))
+        return false
     }
-    if (f.shield && !detail) {
-      const [x, z] = anchor(id, r, f)
-      c.fillStyle = '#164474'
-      c.beginPath()
-      c.arc(x, z, 0.083, 0, 7)
-      c.fill()
-      c.fillStyle = 'white'
-      c.fillRect(x - 0.05, z - 0.012, 0.1, 0.024)
-      c.fillRect(x - 0.012, z - 0.05, 0.024, 0.1)
+    return true
+  }
+  for (let j = 0, n = 0; j < 26 && n < 2; j++) {
+    const x = rand() * 396 - 198,
+      y = rand() * 396 - 198
+    if (!space(x, y, 44)) continue
+    const a = rand() * 0.98 - 0.49,
+      w = rand() * 49 + 63
+    at(x, y, 1, () => crops(k, w, 39 + rand() * 27, n ? true : rand() < 0.47), a)
+    landmarks.push([x, y, w * 0.36])
+    n++
+  }
+  // Tiny patches of heather, loose stone and wild poppies.
+  for (let j = 0; j < 25; j++) {
+    const x = rand() * 491 - 246,
+      y = rand() * 486 - 244
+    if (!space(x, y, 6)) continue
+    const color = k.pick('#c34116', '#fff7c5', '#ffdb46', '#7772b1')
+    for (let i = 0; i < 12; i++) {
+      const a = x + rand() * 24 - 12,
+        b = y + rand() * 15 - 8
+      oval(a + 1, b + 2, 2.5, 1.8, '#496326')
+      oval(a, b, 1.6, 1.4, color)
     }
   }
-  if (!detail && features.some((f) => f.type === 'M')) {
-    const [x, z] = abbeyAt(id, r)
-    c.fillStyle = '#964229'
-    c.fillRect(x - 0.14, z - 0.09, 0.28, 0.18)
-    c.fillStyle = '#fff2bf'
-    c.fillRect(x - 0.1, z - 0.015, 0.2, 0.03)
-    c.fillRect(x - 0.015, z - 0.08, 0.03, 0.16)
-  }
-  if (detail) {
-    for (let i = 0; i < 750; i++) {
-      c.fillStyle = pick(['#fffbb880', '#2761323d', '#f9f0b655'], rand)
-      c.fillRect(rand() - 0.5, rand() - 0.5, 0.005, 0.007)
-    }
-    for (const { f } of cities)
-      for (const side of f.sides) {
-        const [x, z] = turn([0, -0.36], side)
-        c.beginPath()
-        c.ellipse(x + 0.027, z + 0.02, 0.224, 0.133, (side * Math.PI) / 2, 0, 7)
-        c.fillStyle = '#64351f46'
-        c.fill()
-      }
-  }
-  // Bake a contact wash at the wall base for devices without shadow maps.
-  if (detail)
-    for (const { walls } of cities)
-      for (const w of walls) {
-        stroke(
-          w.map(([x, y]) => [x + 0.014, y + 0.007]),
-          0.119,
-          '#4625102b',
-        )
-        stroke(w, 0.069, '#25180f66')
-      }
-  let points = []
-  for (let i = 0; i < 95; i++) {
-    const p = [rand() * 0.88 - 0.44, rand() * 0.88 - 0.44]
-    if (
-      cities.some((o) => inside(p, o.poly)) ||
-      points.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.074)
-    )
-      continue
-    if (
-      roads.some((f) => {
-        path(line(f, id, r))
-        c.lineWidth = f.type === 'W' ? 0.27 : 0.196
-        return c.isPointInStroke((p[0] + 0.5) * 320, (p[1] + 0.5) * 320)
+  // Deterministic green clusters, a few are cut out into solid trees.
+  const points = [],
+    groves = []
+  const occupied = features.filter((f) => f.type === 'F').map((f) => pixel(anchor(id, 0, f)))
+  for (let j = 0, n = 0; j < 90 && n < 5; j++) {
+    const x = rand() * 458 - 229,
+      y = rand() * 416 - 188
+    if (!space(x, y, 23) || groves.some((z) => Math.hypot(x - z.x, y - z.y) < 88)) continue
+    for (let i = 0; i < 4; i++) {
+      const a = x + (i ? (rand() - 0.5) * 94 : 0),
+        b = y + (i ? (rand() - 0.5) * 66 : 0)
+      if (!space(a, b, 20) || groves.some((z) => Math.hypot(a - z.x, b - z.y) < 21)) continue
+      const tall = i === 0 && !occupied.some(([u, v]) => Math.hypot(u - a, v - b) < 61)
+      if (tall) points.push([a / s, b / s])
+      groves.push({
+        x: a,
+        y: b,
+        tall,
+        size: tall ? 1.25 : 0.58 + rand() * 0.42,
+        kind: k.pick('pine', 'oak', 'oak', 'cypress'),
       })
-    )
-      continue
-    const [x, z] = abbeyAt(id, r)
-    if (Math.hypot(p[0] - x, p[1] - z) < 0.228 || Math.hypot(...p) < 0.25) continue
-    if (
-      cities.some((o) =>
-        o.walls.some((w) => {
-          path(w)
-          c.lineWidth = 0.175
-          return c.isPointInStroke((p[0] + 0.5) * 320, (p[1] + 0.5) * 320)
-        }),
-      )
-    )
-      continue
-    if (
-      features.some(
-        (f) =>
-          f.type === 'F' && Math.hypot(anchor(id, r, f)[0] - p[0], anchor(id, r, f)[1] - p[1]) < 0.135,
-      )
-    )
-      continue
-    if (rand() > 0.42 && points.length > 3) continue
-    points.push(p)
-    if (points.length === 12) break
+    }
+    n++
   }
-  for (const [x, z] of points) {
-    c.beginPath()
-    c.ellipse(x + 0.019, z + 0.013, 0.056, 0.042, 0.54, 0, 7)
-    c.fillStyle = detail ? '#32532964' : '#467c37'
-    c.fill()
+  groves.sort((a, b) => k.depth(a.x, a.y) - k.depth(b.x, b.y))
+  for (const t of groves) {
+    if (flat) k.stand(t.x, t.y, t.size, () => at(0, 15, 1, () => tree(k, t.kind)), rand() * 0.18 - 0.09)
+    else if (t.tall) shade(t.x + 6, t.y + 2, 45, 24)
+    else bush(k, t.x, t.y, t.size * 1.2)
   }
-  c.strokeStyle = '#fff8c978'
-  c.lineWidth = 0.007
-  c.strokeRect(-0.493, -0.493, 0.986, 0.986)
-  c.strokeStyle = '#52391b88'
-  c.lineWidth = 0.009
-  c.strokeRect(-0.499, -0.499, 0.998, 0.998)
+  streams.forEach((pts) => river(k, pts, id))
+  roads.forEach((pts) => road(k, pts))
+  if (id === 'RiverBridge' && flat) bridge(k)
+  town(k, cities, flat, (f) => anchor(id, 0, f), id)
+  if (monastery) {
+    const [x, y] = monastery
+    if (flat) k.stand(x, y, id === 'RiverAbbey' ? 0.74 : 1, () => cloister(k))
+    else {
+      shade(x, y, 121, 93)
+      for (const dx of [-83, 83]) bush(k, x + dx, y + 26, 1.1)
+    }
+  }
+  if (roads.length >= 3) {
+    shade(0, 1, 78, 49)
+    if (flat) {
+      oval(0, 0, 40, 40, '#dcc08a', ink, 2)
+      for (const [x, y, h] of village)
+        k.stand(x * s, y * s, h * 1.17, () => at(0, 12, 1, () => cottage(k)), x * 2)
+      oval(0, 0, 13, 8, '#98613e', ink)
+      oval(0, -6, 13, 8, straw, ink)
+      oval(0, -6, 7, 4, '#425443')
+    }
+  }
+  if (flat && millSites[id])
+    k.stand(...pixel(millSites[id]), 1.05, () => {
+      turret(k)
+      for (let j = 0; j < 4; j++)
+        at(0, -36, 1, () => k.draw('M-2 0V-50L-7-55H10V-19H2V0Z', lime, ink, 1.5), (j * Math.PI) / 2 + 0.4)
+      oval(0, -36, 5, 5, earth, ink)
+    })
+  if (flat && farms[id])
+    k.stand(...pixel(farms[id]), 1, () => {
+      k.draw('M-56-49L54-59M-48-59V-44M-17-61V-46M18-66V-50M45-69V-52', null, '#67421c', 5)
+      for (const [x, y] of [
+        [-34, -23],
+        [22, 5],
+        [-32, 42],
+      ])
+        at(x, y, 1, () => {
+          shade(5, 2, 26, 8)
+          k.draw('M-12 0V9M8 0V10', null, ink, 3)
+          oval(0, -6, 17, 12, lime, ink, 1.5)
+          oval(15, -6, 8, 6, '#523123')
+        })
+    })
+  finish(k)
   const data = { tex, points, cities }
-  mapCache.set(key, data)
+  if (!flat) mapCache.set(id, data)
   return data
 }
-export const paint = (id, r) => createMap(id, r, false).tex
+const previews = new Map()
+export function paint(id, r = 0) {
+  const key = id + (r & 3)
+  if (previews.has(key)) return previews.get(key)
+  const a = sheet(320),
+    c = a.getContext('2d')
+  c.translate(160, 160)
+  c.rotate(((r & 3) * Math.PI) / 2)
+  c.imageSmoothingQuality = 'low'
+  c.drawImage(createMap(id, true, r & 3).tex, -160, -160, 320, 320)
+  previews.set(key, a)
+  return a
+}
 
 // Bake coloured meshes into one solid per design. No scene node per roof or crenellation.
 const templates = new Map()
@@ -400,13 +387,32 @@ function solid() {
 }
 const stone = new T.MeshLambertMaterial({ vertexColors: true })
 const cache = new Map()
-export function land(id, r) {
+let crest
+function heraldry(x, y, z) {
+  if (!crest) {
+    const img = sheet(144),
+      k = brush(img, seed(1))
+    k.at(72, 72, 1.62, () => arms(k))
+    const map = new T.CanvasTexture(img)
+    map.colorSpace = T.SRGBColorSpace
+    crest = new T.SpriteMaterial({ map, alphaTest: 0.1 })
+  }
+  const flag = new T.Sprite(crest)
+  flag.position.set(x, y, z)
+  // Screen-space offset keeps the player marker and its central support
+  // unobstructed even when the physical tile is turned by a quarter turn.
+  flag.center.set(-0.33, 0.52)
+  flag.scale.setScalar(0.197)
+  return flag
+}
+export function land(id, r = 0) {
   if (cache.has(id)) {
     const obj = cache.get(id).clone()
     obj.rotation.y = (-r * Math.PI) / 2
     return obj
   }
-  const { points, cities, tex } = createMap(id, 0)
+  const { points, cities, tex } = createMap(id)
+  let badge
   const { add, mesh } = solid(),
     cube = (...p) => add('cube', ...p)
   cube(0x452516, 0, -0.119, 0, 0.966, 0.043, 0.966)
@@ -415,7 +421,7 @@ export function land(id, r) {
   cube(0x9b672d, 0, -0.022, 0, 0.991, 0.028, 0.991)
   cube(0xf0d693, 0, -0.007, 0, 0.995, 0.011, 0.995)
   for (const [i, [x, z]] of points.entries()) {
-    const millSite = { V: [0.298, -0.25], E: [0.29, 0.25], River: [-0.321, -0.07] }[id]
+    const millSite = millSites[id]
     if (millSite && Math.hypot(x - millSite[0], z - millSite[1]) < 0.178) continue
     if (
       (id === 'U' || id === 'H' || id === 'RiverCity') &&
@@ -426,15 +432,19 @@ export function land(id, r) {
     const h = 0.09 + 0.052 * (i % 3)
     cube(0x795532, x, 0.035, z, 0.02, 0.07, 0.02)
     if (i % 3 === 0) {
-      add('leaf', 0x79963a, x, 0.085, z, 0.122, 0.126, 0.122)
+      add('leaf', 0x3f5928, x, 0.078, z, 0.112, 0.107, 0.105)
+      add('leaf', 0x6d952f, x + 0.032, 0.09, z + 0.024, 0.077, 0.087, 0.071)
+      add('leaf', 0x8ea938, x - 0.032, 0.081, z + 0.03, 0.068, 0.063, 0.076)
+      add('leaf', 0x57852a, x + 0.02, 0.098, z - 0.025, 0.081, 0.065, 0.079)
       add('leaf', 0xb2c746, x - 0.02, 0.111, z - 0.01, 0.086, 0.078, 0.096)
     } else {
-      add('cone', 0x2f683e, x, h * 0.47, z, 0.113, h * 0.82, 0.113)
-      add('cone', 0x62974b, x, h * 0.76, z, 0.085, h * 0.64, 0.085)
+      add('cone', 0x265427, x, h * 0.45, z, 0.11, h * 0.64, 0.11)
+      add('cone', 0x40772a, x, h * 0.63, z, 0.094, h * 0.56, 0.094)
+      add('cone', 0x63882b, x, h * 0.81, z, 0.071, h * 0.54, 0.071)
     }
   }
-  const tower = (x, z, h, w, roof = 0x355269) => {
-    add('tower', 0xe8c497, x, h / 2, z, w, h, w)
+  const tower = (x, z, h, w, roof = 0x984024) => {
+    add('tower', 0xe3ac54, x, h / 2, z, w, h, w)
     add('tower', 0xb6936b, x, h * 0.81, z, w * 1.09, 0.018, w * 1.09)
     add('tower', 0xfde1b9, x, h * 0.91, z, w * 1.13, h * 0.16, w * 1.13)
     for (let i = 0; i < 4; i++) {
@@ -443,18 +453,41 @@ export function land(id, r) {
     }
     add('tower', 0x6f553e, x, h * 0.98, z, w * 1.23, 0.016, w * 1.23)
     add('cone', roof, x, h + w * 0.45, z, w * 1.43, w * 0.96, w * 1.43)
-    add('cone', roof === 0x355269 ? 0x24425a : roof, x, h + w * 0.705, z, w * 0.88, w * 0.78, w * 0.88)
-    add('tower', 0xb9965a, x, h * 0.12, z, w * 1.08, 0.021, w * 1.08)
+    add('cone', roof === 0x984024 ? 0xb43924 : roof, x, h + w * 0.705, z, w * 0.88, w * 0.78, w * 0.88)
+    add('tower', 0x785129, x, h * 0.08, z, w * 1.16, 0.019, w * 1.16)
+    add('tower', 0x8d4a24, x, h * 0.71, z, w * 1.031, 0.009, w * 1.031)
+    add('tower', 0x502819, x, h + w * 0.012, z, w * 1.45, 0.009, w * 1.45)
+    add('tower', roof === 0x365777 ? 0x163459 : 0x853221, x, h + w * 0.32, z, w * 0.955, 0.008, w * 0.955)
     add('tower', 0xe4b644, x, h + w * 1.06, z, 0.011, 0.045, 0.011)
   }
-  function cottage(x, z, w, h, roof) {
+  function cottage(x, z, w, h, roof, angle = 0) {
+    const part = (kind, col, u, y, v, ww, hh, dd) => {
+      const dx = u - x,
+        dz = v - z
+      add(
+        kind,
+        col,
+        x + Math.cos(angle) * dx + Math.sin(angle) * dz,
+        y,
+        z + Math.cos(angle) * dz - Math.sin(angle) * dx,
+        ww,
+        hh,
+        dd,
+        angle,
+      )
+    }
+    const cube = (...args) => part('cube', ...args)
     const dark = 0x553225
     cube(0xd5b088, x, h * 0.25, z, w * 0.95, h * 0.5, w * 0.75)
-    cube(0xffe6b0, x, h * 0.72, z, w, h * 0.56, w * 0.8)
+    cube(0xffdb92, x, h * 0.72, z, w, h * 0.56, w * 0.8)
     cube(dark, x, h * 0.47, z, w * 1.01, 0.01, w * 0.82)
     cube(dark, x, h, z, w * 1.08, 0.013, w * 0.89)
     // Prism roof with a sunlit ridge and chimney.
-    add('gable', roof, x, h + 0.036, z, w * 1.14, 0.077, w * 0.94)
+    part('gable', roof, x, h + 0.036, z, w * 1.14, 0.077, w * 0.94)
+    for (const side of [-1, 1]) {
+      cube(0x77251b, x, h + 0.009, z + side * w * 0.445, w * 1.14, 0.011, w * 0.055)
+      cube(0xad361c, x, h + 0.038, z + side * w * 0.238, w * 1.14, 0.009, w * 0.04)
+    }
     cube(0xd58151, x, h + 0.075, z, w * 1.14, 0.011, 0.014)
     for (const side of [-1, 1]) {
       cube(dark, x - w * 0.24, h * 0.245, z + side * w * 0.388, w * 0.19, h * 0.46, 0.005)
@@ -467,6 +500,11 @@ export function land(id, r) {
     cube(0xd7ad7c, x - w * 0.3, h + 0.073, z, 0.022, 0.051, 0.02)
     cube(0x67392a, x - w * 0.3, h + 0.098, z, 0.026, 0.009, 0.024)
   }
+  if (shape(id).features.filter((f) => f.type === 'R').length >= 3) {
+    for (const [x, z, h] of village) cottage(x, z, 0.118 * h, 0.081 * h, x > 0 ? 0xd8441b : 0xad2c18, x * 2)
+    add('tower', 0xf0c471, 0, 0.04, 0, 0.052, 0.082, 0.052)
+    add('tower', 0x42322a, 0, 0.083, 0, 0.035, 0.004, 0.035)
+  }
   for (const { walls, f } of cities) {
     for (const pts of walls) {
       for (let i = 1; i < pts.length; i++) {
@@ -475,26 +513,42 @@ export function land(id, r) {
           dz = pts[i][1] - pts[i - 1][1],
           l = Math.hypot(dx, dz)
         const a = -Math.atan2(dz, dx)
-        cube(0xdcb889, x, 0.051, z, l + 0.01, 0.105, 0.051, a)
-        cube(0xf6dab0, x, 0.108, z, l + 0.01, 0.019, 0.064, a)
+        cube(0xda9f50, x, 0.051, z, l + 0.01, 0.105, 0.051, a)
+        cube(0x76461f, x, 0.09, z, l + 0.01, 0.012, 0.064, a)
+        cube(0x995b29, x, 0.013, z, l + 0.01, 0.025, 0.06, a)
+        cube(0xfcda86, x, 0.108, z, l + 0.01, 0.019, 0.064, a)
         for (let j = 0; j < l / 0.061; j++) {
           const [u, v] = lerp(pts[i - 1], pts[i], (j * 0.061) / l)
-          cube(0xeac898, u, 0.13, v, 0.029, 0.037, 0.049, a)
+          cube(0xf5bc65, u, 0.13, v, 0.029, 0.037, 0.049, a)
           if (j % 2) cube(0x765341, u, 0.07, v, 0.011, 0.031, 0.054, a)
         }
-        if (i === 1 || i === pts.length - 2) tower(pts[i][0], pts[i][1], 0.184, 0.092)
+        if (i === 1 || i === pts.length - 2) tower(pts[i][0], pts[i][1], 0.175, 0.086)
       }
     }
     if (f.sides.length === 1) {
-      for (const v of [-0.16, 0.015, 0.17]) {
-        const [x, z] = turn([v, -0.398], f.sides[0])
-        cottage(x, z, 0.127, 0.103, 0xa03c21)
+      for (const v of [-0.16, -0.044, 0.099, 0.193]) {
+        const [x, z] = turn([v, -0.381 + v * 0.13], f.sides[0])
+        cottage(
+          x,
+          z,
+          v > 0 ? 0.082 : 0.102,
+          0.093 + v * 0.153,
+          v > 0 ? 0xbb3b16 : 0x9f3a21,
+          -0.16 - (f.sides[0] * Math.PI) / 2,
+        )
       }
     } else {
       for (const side of f.sides) {
-        for (const v of [-0.107, 0.079]) {
-          const [x, z] = turn([v, -0.36], side)
-          cottage(x, z, 0.156, 0.12, v < 0 ? 0xa34321 : 0xcd5c2d)
+        for (const v of [-0.181, -0.063, 0.139]) {
+          const [x, z] = turn([v, -0.36 + v * 0.15], side)
+          cottage(
+            x,
+            z,
+            v > 0 ? 0.118 : 0.094,
+            0.119 + v * 0.144,
+            v > 0 ? 0xcd4d20 : v < -0.1 ? 0xb43a14 : 0x923218,
+            (-side * Math.PI) / 2 - 0.15,
+          )
         }
       }
       const [x, z] = anchor(id, 0, f)
@@ -512,20 +566,16 @@ export function land(id, r) {
         const y = f.sides.length === 4 ? 0.717 : 0.49
         cube(0x70401b, x, y - 0.056, z, 0.011, 0.223, 0.011)
         add('leaf', 0xffdf8e, x, y + 0.064, z, 0.028, 0.028, 0.028)
-        for (let i = 0; i < 6; i++) {
-          const dx = 0.016 + i * 0.022,
-            dz = 0.016 * Math.sin(i * 1.28)
-          cube(0x1d517e, x + dx, y, z + dz, 0.024, 0.102 - i * 0.004, 0.019)
-          cube(0xffd76f, x + dx, y, z + dz, 0.024, 0.012, 0.021)
-          if (i === 1) cube(0xffd76f, x + dx, y, z + dz, 0.012, 0.08, 0.022)
-        }
+        // A cut-out holds its shape from a bird's-eye camera too.
+
+        badge = heraldry(x, y, z)
       }
     }
   }
   if (shape(id, 0).features.some((f) => f.type === 'M')) {
     const [x, z] = abbeyAt(id, 0)
     cottage(x, z, 0.233, 0.15, 0xb14423)
-    tower(x + 0.086, z - 0.049, 0.279, 0.113, 0x964125)
+    tower(x + 0.086, z - 0.049, 0.279, 0.113, 0xc63117)
     cube(0x8a5929, x + 0.086, 0.433, z - 0.049, 0.011, 0.082, 0.011)
     cube(0x8a5929, x + 0.086, 0.448, z - 0.049, 0.05, 0.012, 0.012)
   }
@@ -556,11 +606,10 @@ export function land(id, r) {
       cube(0xd59e5f, 0, 0.092, d, 0.257, 0.012, 0.011)
     }
   if (id === 'RiverBridge')
-    for (let i = -4; i <= 4; i++)
-      cube(0x875332, i * 0.032, 0.035 - 0.001 * i * i, 0, 0.028, 0.031, 0.134)
+    for (let i = -4; i <= 4; i++) cube(0x875332, i * 0.032, 0.035 - 0.001 * i * i, 0, 0.028, 0.031, 0.134)
   // Dress larger meadows. Rotors are one small moving mesh; everything
   // else, down to the fence posts, stays in the static tile batch.
-  const mill = { V: [0.298, -0.25], E: [0.29, 0.25], River: [-0.321, -0.07] }[id]
+  const mill = millSites[id]
   let rotor
   if (mill) {
     const [x, z] = mill
@@ -583,8 +632,14 @@ export function land(id, r) {
   if (id === 'A' || id === 'B' || id === 'RiverAbbey') {
     const [x, z] = abbeyAt(id, 0)
     cube(0x654238, x, 0.034, z + 0.095, 0.057, 0.068, 0.009)
-    add('tower', 0x8f542b, x - 0.088, 0.12, z - 0.039, 0.086, 0.245, 0.086)
-    add('cone', 0x8e472a, x - 0.088, 0.28, z - 0.039, 0.124, 0.1, 0.124)
+    for (const d of [-1, 1]) {
+      cube(0x8e421d, x, 0.031, z + d * 0.112, 0.092, 0.062, 0.047)
+      add('gable', 0xce3816, x, 0.084, z + d * 0.112, 0.096, 0.055, 0.053)
+      cube(0x482018, x, 0.022, z + d * 0.138, 0.038, 0.045, 0.009)
+      cube(0x9b3d1d, x, 0.117, z + d * 0.112, 0.1, 0.009, 0.008)
+    }
+    add('tower', 0xe1a95a, x - 0.088, 0.12, z - 0.039, 0.086, 0.245, 0.086)
+    add('cone', 0xdb4827, x - 0.088, 0.28, z - 0.039, 0.124, 0.1, 0.124)
     for (const d of [-1, 1]) {
       cube(0xe6c29d, x + d * 0.128, 0.071, z, 0.042, 0.142, 0.135)
       cube(0x9a3823, x + d * 0.134, 0.143, z, 0.062, 0.027, 0.16)
@@ -607,7 +662,10 @@ export function land(id, r) {
   const canvas = new T.CanvasTexture(tex)
   canvas.colorSpace = T.SRGBColorSpace
   canvas.anisotropy = 4
-  const plane = new T.Mesh(new T.PlaneGeometry(0.997, 0.997), new T.MeshLambertMaterial({ map: canvas }))
+  const plane = new T.Mesh(
+    new T.PlaneGeometry(0.997, 0.997),
+    new T.MeshLambertMaterial({ map: canvas, emissiveMap: canvas, emissive: 0x3d4451 }),
+  )
   plane.rotation.x = -Math.PI / 2
   plane.receiveShadow = true
   const relief = mesh()
@@ -615,6 +673,7 @@ export function land(id, r) {
   const group = new T.Group()
   group.add(plane, relief)
   if (rotor) group.add(rotor)
+  if (badge) group.add(badge)
   cache.set(id, group)
   return land(id, r)
 }
