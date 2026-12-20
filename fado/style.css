@@ -1214,3 +1214,15 @@ body:not([data-view='live']) .caption {
 .samples button {
   margin: 0;
 }
+
+dialog select {
+  display: block;
+  width: 100%;
+  margin: 6px 0 12px;
+  padding: 10px;
+  border: 1px solid #ae915e;
+  background: #192f3a;
+  color: #fff2cc;
+  border-radius: 8px;
+  font: inherit;
+}
