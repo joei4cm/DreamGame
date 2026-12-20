@@ -1,0 +1,739 @@
+/* Walnut table, velvet inlays and a personal, persistent brass cash tray. */
+.playing {
+  --wood:
+    repeating-linear-gradient(
+      7deg,
+      #0001 1px,
+      transparent 2px 6px,
+      #cf844110 7px 9px,
+      transparent 10px 16px
+    ),
+    linear-gradient(100deg, #21141c, #553223 42%, #291822 88%);
+  --felt:
+    repeating-linear-gradient(45deg, #ffedaa04 1px, transparent 2px 4px),
+    radial-gradient(ellipse at top, #25524e, #112e32);
+  background: var(--wood);
+}
+.playing .stage,
+.playing aside {
+  border: 2px solid #a77342;
+  box-shadow:
+    0 4px 7px #0c0807ad,
+    0 0 0 3px #29160e,
+    inset 0 1px #fecc82;
+}
+.playing .stage {
+  background: linear-gradient(#10222e 33px, transparent 47px);
+}
+.playing aside {
+  background:
+    repeating-linear-gradient(10deg, #6f371406 1px, transparent 2px 4px),
+    linear-gradient(110deg, #ead3ad, #fff2d6 47%, #ecd2ac);
+  box-shadow:
+    inset 0 0 17px #75472347,
+    0 4px 7px #0c0807ad,
+    0 0 0 3px #29160e;
+}
+.playing .players button {
+  background: var(--felt);
+  border-color: #946c43;
+  box-shadow:
+    inset 0 0 8px #0008,
+    0 2px 0 #1e1210;
+}
+.playing .players .viewing {
+  border-color: #fdd281;
+}
+.playing .players .current {
+  box-shadow:
+    inset 0 -3px #e4ad64,
+    inset 0 0 14px #090504,
+    0 2px #261612;
+}
+.mini,
+.tag::before {
+  content: '';
+  display: inline-block;
+  width: 0.84em;
+  height: 0.84em;
+  border-radius: 50%;
+  vertical-align: -0.06em;
+  background: radial-gradient(ellipse at 34% 25%, #fff1a0, #f9bd3e 52%, #bf701a 56%, #ffd97a 72%);
+  border: 1px solid #945319;
+  box-shadow: 0 1px 0 #642b0d;
+  margin-right: 3px;
+}
+.playing .cafe {
+  background: var(--felt);
+  border-top: 2px solid #bd824b;
+  box-shadow: inset 0 2px 10px #07060780;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 12px;
+}
+.playing .tables {
+  grid-column: 1/-1;
+  grid-row: 2;
+  gap: 5px;
+  background: none;
+  padding: 0;
+}
+.playing .tables button {
+  background: #071e218f;
+  box-shadow: inset 0 2px 4px #040a0c80;
+  border: 1px solid #b89c605e;
+  color: #fbf0d5;
+  border-radius: 6px;
+}
+.playing .tables button:hover {
+  border-color: #ffce83;
+}
+.playing .ledger {
+  font-size: 13px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.playing .ledger b {
+  font-weight: 500;
+}
+.cashtray {
+  grid-column: 1/-1;
+  grid-row: 1;
+  width: 100%;
+  display: flex;
+  gap: clamp(9px, 1.2vw, 21px);
+  text-align: left;
+  align-items: center;
+  color: #f4dfae;
+  line-height: 1.12;
+  background: linear-gradient(125deg, #33191a, #592927 49%, #351813);
+  border: 1px solid #ba874e;
+  padding: 4px 10px;
+  box-shadow:
+    inset 0 3px 8px #100607,
+    0 1px #e0b26b7d;
+  border-radius: 10px;
+}
+.cashtray:hover {
+  background: linear-gradient(125deg, #3f1d1f, #743633 49%, #412117);
+}
+.cashtray strong {
+  font-family: Georgia, serif;
+  color: #ffdf87;
+  font-size: 29px;
+  white-space: nowrap;
+}
+.cashtray em {
+  font: normal 14px system-ui;
+}
+.cashtray small {
+  color: #dec196;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.cash-coins,
+.bill-coins {
+  display: grid;
+  place-items: center;
+  color: #dcb49496;
+  height: 49px;
+  width: clamp(140px, 15vw, 227px);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #106055, #082123);
+  border: 1px solid #926132;
+  box-shadow:
+    inset 0 4px 10px #020403c9,
+    0 1px #ffdf8966;
+}
+.lastmoney {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dues {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.dues b {
+  font: 700 21px Georgia;
+  color: #fff1bf;
+}
+.book-spine {
+  padding: 10px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  background: linear-gradient(100deg, #87502f, #421c16 10%, #86452b 16%, #74351c);
+  border: 1px solid #c2884c;
+  box-shadow: 0 2px 3px #0d0a04;
+  border-radius: 4px;
+}
+#money-pieces,
+#coin-fallback {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+.menu #money-pieces,
+.menu #coin-fallback {
+  display: none;
+}
+#coin-fallback i {
+  margin-top: -3px;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffdb8d, #eda53c, #fff4b3 54%, #d48923);
+  box-shadow:
+    0 3px #bc7418,
+    0 6px #7b4114,
+    0 8px 6px #15060496,
+    inset 0 0 0 2px #ffda7d;
+  color: #703a0e;
+  font: bold 24px Georgia;
+  border: 3px double #a15a14;
+}
+#cash-note {
+  opacity: 0;
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+  left: 50%;
+  top: 18%;
+  transform: translate(-50%, -10px);
+  transition: 0.3s;
+  padding: 9px 18px;
+  white-space: nowrap;
+  border-radius: 8px;
+  font-size: 15px;
+  background: #193232f5;
+  color: #ffdc93;
+  box-shadow: 0 7px 18px #100c0b77;
+  border: 1px solid #f6c068;
+}
+#cash-note.mine,
+#cash-note.other {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#cash-note.other {
+  background: #251924ed;
+  color: #ffe6ce;
+}
+.playing .options {
+  grid-auto-rows: max-content;
+  padding: 3px 3px 9px;
+  gap: 10px;
+}
+.playing .opt {
+  position: relative;
+  box-shadow:
+    inset 0 0 0 2px #fff8dc,
+    inset 0 0 0 3px #c4905166,
+    0 3px #a47845,
+    0 5px 5px #55241148;
+  background: linear-gradient(160deg, #fffcef, #f9e6c9);
+  border: 1px solid #bd905d;
+  border-radius: 7px;
+}
+.playing .opt:hover,
+.playing .opt:focus-visible,
+.playing .best {
+  background: linear-gradient(140deg, #ffe4a0, #ffce7d);
+  border-color: #a66416;
+  transform: translateY(-1px);
+}
+.playing .opt:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 4px #532c1138;
+}
+.place .medal {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  border-radius: 50%;
+  font:
+    700 14px/1 'Noto Serif CJK SC',
+    serif;
+  background: linear-gradient(135deg, #477267, #123637);
+  box-shadow:
+    0 2px #6e431f,
+    inset 0 0 0 2px #ebbd75;
+  color: #ffdf9f;
+}
+.place:has(.worker) .medal {
+  display: none;
+}
+.opt.place b {
+  display: inline;
+}
+.worker {
+  position: relative;
+  background: #933c3a;
+  display: inline-block;
+  margin-left: 7px;
+  width: 12px;
+  height: 14px;
+  border-radius: 6px 6px 2px 2px;
+  box-shadow:
+    inset 2px 0 #ffffff60,
+    1px 2px #402215;
+}
+.worker:before {
+  position: absolute;
+  content: '';
+  background: inherit;
+  top: -6px;
+  left: 2px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
+.worker.owner0 {
+  background: #127984;
+}
+.worker.owner2 {
+  background: #33774a;
+}
+.worker.owner3 {
+  background: #b75c22;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 2px 9px;
+  background: #63282c;
+  color: #ffe7a7;
+  border-radius: 20px;
+  box-shadow: 0 1px #b28452;
+  margin-top: 4px;
+}
+.tag.in {
+  background: #18574b;
+}
+.playing .opt:has(.tag) small {
+  padding: 0 6px;
+}
+.playing .opt:has(.tag) {
+  min-height: max-content;
+  padding-block: 7px;
+}
+.bill-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.bill-top button {
+  padding: 5px 10px;
+}
+.slip {
+  background: linear-gradient(95deg, #fff9e8, #fffcf2 68%, #f4e2c4);
+  box-shadow: 0 3px 5px #69391755;
+  border: 1px solid #b49563;
+  padding: 14px 17px;
+  overflow: auto;
+  scrollbar-width: thin;
+  min-height: 0;
+  line-height: 1.4;
+}
+.serial {
+  text-align: center;
+  font:
+    13px Georgia,
+    serif;
+  letter-spacing: 0.13em;
+  color: #945735;
+  border-bottom: 1px dashed #ba955a;
+  padding-bottom: 11px;
+  margin-bottom: 9px;
+}
+.charge {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  gap: 9px;
+  margin: 7px 0;
+}
+.charge b {
+  color: #852c31;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.charge .earned {
+  color: #126453;
+}
+.subtotal {
+  border-top: 1px dashed #ba955a;
+  padding-top: 11px;
+}
+.slip small {
+  color: #704f38;
+  text-align: center;
+}
+.slip .coin-pad {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  background: var(--felt);
+  padding: 5px;
+  margin: 15px 0 8px;
+  width: 100%;
+  border: 2px solid #c8944a;
+  color: #ffe3a1;
+  font-size: 20px;
+}
+.bill-coins {
+  height: 64px;
+  width: 64%;
+  background: none;
+  box-shadow: none;
+  border: none;
+}
+aside .commit {
+  background: linear-gradient(#a34a41, #742730);
+  font-size: 17px;
+  color: #fff2c5;
+  border-color: #ae7e40;
+  font-weight: bold;
+  box-shadow:
+    inset 0 0 0 2px #e5ad66,
+    0 3px 0 #512123;
+}
+aside .commit:hover,
+aside .commit:focus-visible {
+  background: #933e34;
+}
+[data-transfer] {
+  cursor: grab;
+  touch-action: none;
+}
+[data-drop].receiving {
+  outline: 3px solid #efb63b;
+  outline-offset: -3px;
+}
+.paying [data-transfer] .cash-coins,
+.paying [data-transfer].coin-pad {
+  outline: 2px solid #f5c86a;
+  outline-offset: -2px;
+}
+.paying footer {
+  display: none;
+}
+.tabs {
+  display: flex;
+  gap: 7px;
+}
+.tabs button {
+  flex: 1;
+  font-size: 14px;
+  padding: 7px 3px;
+}
+.statement details {
+  border-top: 1px dashed #caad7a69;
+  font-size: 14px;
+  margin-top: 8px;
+  padding-top: 9px;
+}
+.statement summary {
+  cursor: pointer;
+}
+.statement strong {
+  float: right;
+  color: #ffde92;
+}
+.statement .charge b {
+  color: #ffa997;
+}
+.statement .charge .earned {
+  color: #87dbbf;
+}
+.speed {
+  padding: 8px 12px;
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .playing {
+    --base: 156px;
+  }
+  .playing .cafe {
+    height: calc(var(--base) - var(--pad));
+  }
+  .playing .tables button b {
+    display: inline;
+    margin-left: 5px;
+  }
+}
+@media (max-width: 1140px) {
+  .playing .cafe {
+    padding: 4px 6px;
+    gap: 3px 7px;
+  }
+  .cash-coins {
+    height: 43px;
+    width: 134px;
+  }
+  .playing .ledger {
+    font-size: 12px;
+  }
+  .lastmoney {
+    display: none;
+  }
+  .playing .players button {
+    gap: 5px;
+  }
+  .playing .players span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 899px), (max-height: 599px), (orientation: portrait) {
+  .playing {
+    --base: 124px;
+  }
+  .playing .cashtray {
+    padding: 3px 6px;
+    gap: 9px;
+  }
+  .cash-coins {
+    width: 119px;
+    height: 39px;
+  }
+  .cashtray strong {
+    font-size: 21px;
+  }
+  .cashtray small {
+    font-size: 11px;
+  }
+  .dues b {
+    font-size: 17px;
+  }
+  .book-spine {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .playing .opt {
+    padding: 5px 3px;
+  }
+  .playing .options {
+    gap: 8px;
+  }
+  .bill-coins {
+    height: 45px;
+  }
+  .bill-top h2 {
+    font-size: 18px;
+  }
+  .slip {
+    padding: 7px 10px;
+  }
+  .serial {
+    font-size: 11px;
+    padding-bottom: 5px;
+    margin: 0;
+  }
+  .charge {
+    margin: 3px 0;
+    font-size: 14px;
+  }
+  .charge b {
+    font-size: 15px;
+  }
+  .subtotal {
+    padding-top: 5px;
+  }
+  .slip .coin-pad {
+    margin: 5px 0;
+    padding: 2px;
+  }
+  .slip small {
+    font-size: 12px;
+  }
+  .playing .ledger {
+    font-size: 11px;
+  }
+  .playing .tables button {
+    padding: 0 1px;
+  }
+  .playing .players button {
+    font-size: 12px;
+  }
+  .playing .players span {
+    font-size: 11px;
+  }
+  .playing .players .mini {
+    margin-left: 2px;
+  }
+  .playing .opt .medal {
+    width: 19px;
+    height: 19px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 699px), (max-height: 599px) {
+  .playing .cafe {
+    grid-template-columns: 1fr;
+    height: var(--base);
+    gap: 2px;
+  }
+  .playing .ledger {
+    gap: 2px;
+  }
+  .playing .tables button {
+    font-size: 11px;
+  }
+  .playing .players span {
+    font-size: 10px;
+  }
+  .players button b {
+    font-size: 11px;
+  }
+  #cash-note {
+    font-size: 13px;
+  }
+  .playing .opt:has(.tag) {
+    padding: 5px;
+  }
+  .tag {
+    font-size: 12px;
+  }
+  .playing .options {
+    gap: 6px;
+  }
+  .playing .ledger b {
+    font-weight: 500;
+  }
+  .paying .serial {
+    display: none;
+  }
+  .paying .commit {
+    padding: 8px;
+  }
+}
+@media (max-height: 710px) {
+  .playing.paying .slip small {
+    display: none;
+  }
+  .playing.paying .bill-coins {
+    height: 33px;
+  }
+  .playing .charge {
+    margin: 2px 0;
+  }
+}
+@media (max-height: 599px) and (orientation: landscape) {
+  .playing {
+    --base: 101px;
+  }
+  .playing .cafe {
+    height: calc(var(--base) - var(--pad));
+    padding: 2px;
+  }
+  .playing .tables button b {
+    display: inline;
+    margin-left: 3px;
+  }
+  .playing .tables button {
+    line-height: 1.12;
+  }
+  .playing .cash-coins {
+    width: 87px;
+    height: 29px;
+  }
+  .playing .balance small {
+    display: none;
+  }
+  .playing .dues small {
+    display: none;
+  }
+  .playing .cashtray {
+    padding: 1px 4px;
+  }
+  .playing .book-spine {
+    padding: 3px;
+  }
+  .playing .players span {
+    font-size: 10px;
+  }
+  .playing .players button {
+    display: block;
+  }
+  .playing .players b {
+    display: block;
+  }
+}
+@media (max-width: 365px) {
+  .playing .cash-coins {
+    width: 92px;
+  }
+  .playing .cashtray {
+    gap: 5px;
+  }
+  .playing .players span {
+    font-size: 9px;
+  }
+  .playing .dues small {
+    font-size: 10px;
+  }
+  .playing .opt.place small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 675px) and (orientation: portrait) {
+  .playing.paying[data-view] {
+    --scene: 17dvh;
+  }
+  .paying .band,
+  .paying .caption {
+    display: none;
+  }
+  .paying .cafe {
+    margin-top: auto;
+    flex-shrink: 0;
+  }
+  .paying aside {
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  .paying .charge {
+    font-size: 12px;
+    margin: 0;
+    line-height: 1.24;
+  }
+  .paying .charge b {
+    font-size: 13px;
+  }
+  .paying .subtotal {
+    padding-top: 3px;
+    margin-top: 2px;
+  }
+  .paying .slip {
+    padding: 4px 8px;
+  }
+  .paying .bill-top button {
+    padding: 3px 8px;
+  }
+  .paying .slip .coin-pad {
+    margin: 3px 0 0;
+    padding: 1px;
+  }
+  .playing.paying .bill-coins {
+    height: 29px;
+  }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .playing .players button {
+    padding: 0 2px;
+    line-height: 1.27;
+  }
+}
