@@ -32,7 +32,6 @@ button:hover {
   background: #744338;
 }
 header,
-section,
 article,
 footer,
 dialog,
@@ -65,9 +64,8 @@ b {
 section {
   left: 5vw;
   bottom: 7vh;
-  padding: 1.8em 2em;
-  border-left: 5px solid #e05238;
-  background: linear-gradient(120deg, #10212af7, #233841ee);
+  position: fixed;
+  text-shadow: 0 2px 6px #080b14;
 }
 h1,
 h2,
@@ -202,9 +200,6 @@ dialog div button:first-child {
     padding: 0.75em;
   }
   section {
-    padding: 1em;
-    left: 3%;
-    right: 3%;
     bottom: 4%;
   }
   h1 {
@@ -295,5 +290,106 @@ dialog div button:first-child {
       opacity: 0.15;
       translate: 0 8px;
     }
+  }
+}
+
+body:has(section:not([hidden])) header {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+body:has(section:not([hidden])) header span,
+body:has(section:not([hidden])) #menu {
+  display: none;
+}
+section:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(32deg, #091220f5 0%, #12203795 26%, transparent 55%),
+    linear-gradient(180deg, #10172e44, transparent 19%);
+}
+section h1 {
+  text-shadow:
+    2px 3px #913024,
+    0 4px 20px #080c19;
+}
+section button {
+  background: #172437dd;
+  border-color: #f2dfb66b;
+  border-top: 3px solid #c0905c;
+}
+section button:hover,
+section button:focus-visible {
+  background: #9b3724;
+  border-color: #ffc079;
+}
+section button:nth-child(2) {
+  border-top-color: #f7bd3d;
+}
+section button:nth-child(3) {
+  border-top-color: #7599bb;
+}
+@media (max-aspect-ratio: 1/1) {
+  section:before {
+    background: linear-gradient(0deg, #0a1223 0%, #0a1223bd 23%, transparent 49%);
+  }
+  section {
+    left: 5%;
+    right: 5%;
+  }
+  section div {
+    gap: 4px;
+  }
+  section button {
+    padding: 0.82em 0.36em;
+  }
+}
+#camera {
+  position: fixed;
+  top: 86px;
+  right: 14px;
+  background: #172437cb;
+}
+.flat #camera {
+  display: none;
+}
+body:not(.flat) output {
+  top: auto;
+  bottom: 23px;
+  width: max-content;
+  background: #10192bca;
+  font-size: 13px;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #camera {
+    top: 64px;
+    right: 6px;
+  }
+  body:not(.flat) article {
+    max-width: calc(100% - 66px);
+    padding: 0.65em 0.7em;
+  }
+  body:not(.flat) output {
+    bottom: 119px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 950px) and (orientation: landscape) {
+  section {
+    left: 3%;
+    font-size: clamp(10px, 1.54vw, 14px);
+  }
+  section p {
+    margin-bottom: 1em;
+  }
+}
+@media (min-width: 621px) and (max-width: 850px) and (min-height: 481px) {
+  body:not(.flat) output {
+    bottom: 152px;
   }
 }
