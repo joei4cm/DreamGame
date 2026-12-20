@@ -5,6 +5,9 @@ const primitives = {
   block: new T.BoxGeometry(),
   mast: new T.CylinderGeometry(0.5, 0.5, 1, 9),
   rock: new T.DodecahedronGeometry(0.5),
+  body: new T.CylinderGeometry(0.53, 0.414, 1, 10),
+  ball: new T.SphereGeometry(0.5, 10, 7),
+  shade: new T.CircleGeometry(0.5, 12),
   cap: new T.ConeGeometry(0.5, 1, 9),
   ring: new T.TorusGeometry(0.443, 0.057, 5, 16),
   arc: new T.TorusGeometry(0.451, 0.049, 5, 12, Math.PI),
@@ -62,7 +65,8 @@ function pieces() {
   const coords = [],
     norms = [],
     index = [],
-    rgb = []
+    rgb = [],
+    flex = []
   const m = new T.Matrix4(),
     n = new T.Matrix3(),
     v = new T.Vector3(),
@@ -80,29 +84,136 @@ function pieces() {
     for (let j = 0; j < position.count; j++) {
       v.fromBufferAttribute(position, j).applyMatrix4(m)
       coords.push(v.x, v.y, v.z)
+      flex.push(
+        type === 'pennant' ? position.getX(j) : type === 'palm' ? 0.32 * position.getX(j) : 0,
+      )
+      const vertical = Math.max(-0.5, Math.min(0.5, position.getY(j)))
       v.fromBufferAttribute(normal, j).applyNormalMatrix(n)
       norms.push(v.x, v.y, v.z)
-      rgb.push(color.r, color.g, color.b)
+      // Slightly darken the heel of every carved piece and the sides of the planks.
+      const shade = type === 'block' ? 0.86 + 0.28 * vertical : 0.9 + 0.2 * vertical
+      rgb.push(color.r * shade, color.g * shade, color.b * shade)
     }
     for (let i = 0; i < (g.index?.count ?? position.count); i++)
       index.push(base + (g.index ? g.index.getX(i) : i))
+  }
+  function yard(c, a, b, r = 0.024) {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2]
+    const length = Math.hypot(dx, dy, dz)
+    put(
+      'mast',
+      c,
+      a[0] + dx * 0.5,
+      a[1] + dy * 0.5,
+      a[2] + dz * 0.5,
+      r,
+      length,
+      r,
+      Math.atan2(dx, dz),
+      0,
+      Math.acos(dy / length),
+    )
+  }
+  // A triangular lateen sheet, individually cut battens and two ropes. Flex is zero
+  // at the mast, yard and tack, highest halfway into the belly of the cloth.
+  function sail(c) {
+    const point = (u, v) => {
+      const belly = Math.sin(u * pi) * Math.sin(v * pi)
+      return [
+        -0.865 - 0.607 * u - 0.053 * belly,
+        1.085 + 0.886 * v - 0.29 * u * v,
+        -0.31 + 0.114 * u - 0.266 * v + 0.187 * belly,
+      ]
+    }
+    const xCount = 8,
+      yCount = 10
+    for (let j = 0; j < yCount; j++)
+      for (let i = 0; i < xCount; i++) {
+        const base = coords.length / 3
+        const accent = j === 0 || j === yCount - 1 || i === xCount - 1 || i === 0
+        color.set(accent ? c : j % 3 === 0 ? cream : ivory)
+        for (const [dx, dy] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          const u = (i + dx) / xCount,
+            v = (j + dy) / yCount
+          coords.push(...point(u, v))
+          const sweep = Math.cos(pi * u)
+          const normal = new T.Vector3(0.57 * sweep, -0.41 * Math.cos(pi * v), 1).normalize()
+          norms.push(normal.x, normal.y, normal.z)
+          const light = 0.72 + 0.24 * v + 0.11 * sweep
+          rgb.push(color.r * light, color.g * light, color.b * light)
+          flex.push(Math.sin(u * pi) * Math.sin(v * pi))
+        }
+        index.push(base, base + 2, base + 1, base, base + 3, base + 2)
+      }
+    for (const row of [0, 0.46, 1])
+      yard(
+        row === 0.46 ? 0xc38d54 : dark,
+        point(0, row),
+        point(1, row),
+        row === 0.46 ? 0.016 : 0.037,
+      )
+    yard(dark, [-0.865, 0.478, -0.177], [-0.865, 2.1, -0.608], 0.049)
+    yard(cream, point(1, 1), [-1.357, 0.496, 0.291], 0.018)
+    yard(cream, point(0, 1), [0.561, 0.638, -0.483], 0.021)
+    yard(cream, point(1, 0), [-1.331, 0.465, -0.128], 0.019)
+    put('pennant', c, -0.867, 2, -0.604, 0.548, 0.174, 0.371)
   }
   function finish() {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(norms, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    g.setAttribute('flex', new T.Float32BufferAttribute(flex, 1))
     g.setIndex(index)
-    const mesh = new T.Mesh(
-      g,
-      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-    )
+    const material = new T.MeshPhongMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      shininess: 19,
+      specular: 0x33322a,
+    })
+    const breeze = { value: 0 }
+    material.userData.breeze = breeze
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.windTime = breeze
+      shader.vertexShader =
+        'attribute float flex;uniform float windTime;varying vec3 wood;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+      #include <begin_vertex>
+      wood=position;
+      if(flex>0.001) {
+        float pulse=windTime*3.3-position.x*5.3+position.y*1.9;
+        transformed.z+=flex*(.079*sin(pulse)+.036*cos(pulse*1.97));
+        transformed.y+=flex*.052*sin(pulse*.93);
+      }
+      `,
+        )
+      shader.fragmentShader =
+        'varying vec3 wood;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      float grain=sin(wood.z*177.+1.15*sin(wood.x*14.)+wood.y*29.);
+      diffuseColor.rgb*=.986+.056*grain;
+      `,
+        )
+    }
+    const mesh = new T.Mesh(g, material)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
   const box = (...args) => put('block', ...args)
   const rod = (...args) => put('mast', ...args)
-  return { put, box, rod, finish }
+  return { put, box, rod, finish, yard, sail }
 }
 
 function cask({ rod }, x, y, z, s = 1) {
@@ -191,7 +302,27 @@ export function barge(color, pirate = false, kind = -1) {
     box(color, 0.162, 0.515, -0.001, 0.917, 0.042, 0.796)
     cask(b, 0.418, 0.498, 0.197)
     cask(b, 0.419, 0.492, -0.132, 0.866)
-    flag(b, -0.648, 0.503, 0, color, 1.31)
+    // Lashed bowsprit, scalloped rubbing strakes, bow fenders and stern rudder.
+    b.sail(color)
+    b.yard(dark, [1.119, 0.521, 0], [1.83, 0.823, 0], 0.053)
+    for (const a of [-1, 1]) {
+      b.yard(cream, [1.807, 0.804, 0], [0.868, 0.638, 0.444 * a], 0.017)
+      box(cream, -0.081, 0.374, 0.547 * a, 1.343, 0.035, 0.029)
+      for (let k = -1; k <= 2; k++) {
+        const x = k * 0.318
+        rod(gold, x, 0.427, 0.561 * a, 0.119, 0.029, 0.118, 0, 0, pi * 0.5)
+        rod(navy, x, 0.427, 0.582 * a, 0.078, 0.023, 0.078, 0, 0, pi * 0.5)
+      }
+      box(gold, -1.414, 0.539, a * 0.246, 0.148, 0.269, 0.038, 0, 0.18)
+      put('ball', 0xffad36, -1.196, 0.782, a * 0.396, 0.149, 0.187, 0.154)
+      rod(dark, -1.19, 0.899, a * 0.397, 0.086, 0.101, 0.084)
+    }
+    box(dark, -1.46, 0.363, 0, 0.119, 0.664, 0.115, 0, 0.168)
+    box(oak, -1.54, 0.159, 0, 0.208, 0.323, 0.047)
+    box(cream, -0.729, 1.007, 0, 0.054, 0.059, 0.93)
+    for (let k = 0; k < 8; k++) {
+      box(gold, -0.087 + 0.193 * k, 0.642, 0.558, 0.036, 0.026, 0.024)
+    }
   } else {
     rod(dark, 0, 1.163, 0, 0.066, 1.381, 0.066)
     box(dark, 0, 1.71, 0, 1.356, 0.059, 0.062)
@@ -205,22 +336,43 @@ export function barge(color, pirate = false, kind = -1) {
       box(cream, 0, 1.311, 0.461, 0.542, 0.043, 0.052, a * 0.329, 0, 0.52)
     }
     flag(b, 0, 1.355, 0, 0xe63617, 0.691)
+    b.yard(cream, [0, 1.73, 0], [1.371, 0.492, 0], 0.02)
+    b.yard(cream, [0, 1.73, 0], [-1.366, 0.492, 0], 0.02)
+    for (const k of [-1, 0, 1]) {
+      rod(navy, k * 0.316, 0.634, 0.498, 0.129, 0.307, 0.129, 0, 0, pi * 0.5)
+      rod(0x03060a, k * 0.316, 0.634, 0.659, 0.088, 0.015, 0.088, 0, 0, pi * 0.5)
+    }
   }
   return b.finish()
 }
 export function sailor(color) {
-  const { rod, put, box, finish } = pieces()
-  rod(dark, 0, 0.016, 0, 0.321, 0.043, 0.321)
+  const { rod, put, box, finish, yard } = pieces()
+  const skin = 0xe4a575
+  rod(0x362623, 0, 0.013, 0, 0.327, 0.041, 0.327)
+  rod(gold, 0, 0.035, 0, 0.309, 0.014, 0.309)
+  // Flat-soled shoes, striped sash and kerchief, a woven brim and inset face.
   for (const s of [-1, 1]) {
-    rod(navy, 0.058 * s, 0.138, 0, 0.098, 0.225, 0.094)
-    rod(cream, 0.122 * s, 0.337, 0, 0.074, 0.185, 0.087, 0, 0.403 * s)
+    box(dark, s * 0.056, 0.066, 0.026, 0.092, 0.052, 0.143)
+    put('body', navy, s * 0.054, 0.144, 0.005, 0.097, 0.142, 0.102, 0, s * 0.087)
+    put('body', color, s * 0.127, 0.359, 0, 0.081, 0.162, 0.103, 0, s * 0.286)
+    rod(ivory, s * 0.145, 0.308, 0, 0.087, 0.035, 0.091, 0, s * 0.286)
+    yard(skin, [s * 0.147, 0.301, 0.005], [s * 0.133, 0.263, 0.087], 0.055)
+    put('ball', skin, s * 0.129, 0.261, 0.09, 0.073, 0.069, 0.076)
+    put('ball', skin, s * 0.099, 0.502, 0.009, 0.041, 0.056, 0.045)
   }
-  rod(color, 0, 0.317, 0, 0.216, 0.224, 0.208)
-  rod(gold, 0, 0.244, 0, 0.221, 0.028, 0.209)
-  put('rock', 0xcf8756, 0, 0.498, 0, 0.196, 0.218, 0.196)
-  rod(color, 0, 0.59, 0, 0.293, 0.031, 0.293)
-  rod(color, 0, 0.629, 0, 0.177, 0.062, 0.171)
-  box(cream, 0, 0.608, 0.052, 0.09, 0.024, 0.088)
+  put('body', color, 0, 0.322, 0, 0.228, 0.226, 0.194)
+  rod(cream, 0, 0.239, 0, 0.219, 0.039, 0.192)
+  rod(dark, 0, 0.263, 0, 0.226, 0.022, 0.198)
+  rod(ivory, 0, 0.421, 0.004, 0.181, 0.046, 0.174)
+  box(ivory, 0.036, 0.383, 0.093, 0.037, 0.089, 0.028, 0, 0.345)
+  put('ball', dark, 0, 0.531, -0.032, 0.208, 0.212, 0.196)
+  put('ball', skin, 0, 0.519, 0.032, 0.199, 0.19, 0.191)
+  for (const s of [-1, 1]) put('ball', 0x2d1914, s * 0.037, 0.53, 0.118, 0.022, 0.031, 0.018)
+  box(0x8a4638, 0, 0.478, 0.117, 0.048, 0.009, 0.011)
+  rod(color, 0, 0.593, -0.026, 0.307, 0.033, 0.308, 0, 0, -0.263)
+  rod(color, 0, 0.629, -0.034, 0.198, 0.073, 0.192, 0, 0, -0.253)
+  rod(gold, 0, 0.614, -0.031, 0.205, 0.018, 0.196, 0, 0, -0.253)
+  put('ball', ivory, 0, 0.636, 0.061, 0.042, 0.047, 0.035)
   return finish()
 }
 function palm({ put, rod }, x, y, z, h) {
@@ -293,6 +445,29 @@ function house(b, x, y, z, w, h, c) {
     box(cream, x + s * w * 0.509, y + h * 0.36, z, 0.061, h * 0.702, 0.779)
   }
   box(0xe78842, x, y + h + 0.339, z, w + 0.152, 0.089, 0.112)
+  box(oak, x, y + h * 0.275, z + 0.662, w, 0.072, 0.135)
+  for (const side of [-1, 1]) {
+    for (const sign of [-1, 1]) {
+      const u = x + side * 0.229 * w + sign * 0.16
+      box(0x376562, u, y + h * 0.48, z + 0.611, 0.08, h * 0.414, 0.047)
+    }
+    box(0xffc268, x + side * 0.229 * w, y + h * 0.59, z + 0.607, 0.139, 0.082, 0.026)
+  }
+  for (let i = 0; i < 6; i++)
+    box(
+      i % 2 ? cream : 0x276d72,
+      x + (w * (i - 2.5)) / 6,
+      y + h * 0.777,
+      z + 0.74,
+      w / 6,
+      0.041,
+      0.369,
+      0,
+      0,
+      0.245,
+    )
+  box(oak, x + 0.253, y + h + 0.317, z + 0.216, 0.159, 0.315, 0.145)
+  box(cream, x + 0.253, y + h + 0.493, z + 0.216, 0.207, 0.071, 0.179)
 }
 export function town(length) {
   const b = pieces(),
@@ -336,6 +511,10 @@ export function pier(repair = false) {
       rod(cream, 0.781 * s, 0.441, 1.142 * k, 0.204, 0.072, 0.204)
       rod(pine, 0.781 * s, 0.517, 1.142 * k, 0.187, 0.025, 0.187)
     }
+  }
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2; k++)
+      b.yard(cream, [0.781 * side, 0.461, 1.142 * (k - 1)], [0.781 * side, 0.461, 1.142 * k], 0.032)
   }
   if (repair) {
     box(oak, -0.513, 0.998, -0.814, 0.112, 1.529, 0.112)

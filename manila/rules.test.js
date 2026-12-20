@@ -255,6 +255,25 @@ test('完整电脑对局 · 3–5 人、轮换首家、股票守恒和信息隔�
         assert.deepEqual(ai(hidden(g, g.turn)), proposed)
         assert.ok(apply(g, proposed))
         assert.ok(g.players.every((p) => Number.isInteger(p.cash) && p.cash >= 0 && p.workers >= 0))
+        const occupied = [
+          ...g.pirates,
+          ...g.pilots,
+          g.insurer,
+          ...g.dock,
+          ...g.repair,
+          ...g.boats.flatMap((b) => b.crew),
+        ]
+        for (const [seat, p] of g.players.entries()) {
+          assert.equal(p.workers + occupied.filter((i) => i === seat).length, count === 3 ? 4 : 3)
+          assert.equal(
+            p.shareCount,
+            p.shares.reduce((a, b) => a + b, 0),
+          )
+          assert.equal(
+            p.loanCount,
+            p.loans.reduce((a, b) => a + b, 0),
+          )
+        }
         for (let i = 0; i < 4; i++)
           assert.equal(g.stock[i] + g.players.reduce((n, p) => n + p.shares[i] + p.loans[i], 0), 5)
       }
@@ -263,4 +282,45 @@ test('完整电脑对局 · 3–5 人、轮换首家、股票守恒和信息隔�
       assert.ok(g.winners.length)
       assert.deepEqual(actions(g), [])
     }
+})
+test('同次到港无海盗时，13 与越线按船序进入空港', () => {
+  const g = leg(sail(), 3, [11, 12, 9])
+  take(g, 'roll')
+  assert.deepEqual(
+    g.boats.map((b) => b.dock),
+    [0, 1, 2],
+  )
+})
+test('海盗船长离开即时递补，挤下的工人、遇劫船员与终局工人归队', () => {
+  const g = leg(sail(3, true), 2, [11, 0, 0])
+  g.boats[0].crew = [1, 1, 2]
+  g.pirates = [0, 2]
+  g.players[1].workers = 2
+  take(g, 'roll', 'board:0:0')
+  assert.deepEqual(g.pirates, [2, null])
+  assert.equal(g.players[1].workers, 3)
+  deny(g, 'board:0:0')
+  take(g, 'skip')
+  leg(g, 3, [11, 12, 0])
+  g.prices[1] = 20
+  take(g, 'roll')
+  assert.equal(g.players[1].workers, 4)
+  take(g, 'send:0', 'pay')
+  assert.equal(g.phase, 'end')
+  assert.ok(g.players.every((p) => p.workers === 4))
+  assert.ok(g.boats.every((b) => b.crew.length === 0))
+  assert.deepEqual(g.pirates, [null, null])
+})
+test('修船工收入已有保障，电脑不重复计入保险净收益', () => {
+  const g = leg(sail(), 3, [2, 3, 4])
+  g.phase = 'place'
+  g.repair = [0, 0, 0]
+  assert.notEqual(ai(g).id, 'insurance')
+})
+test('末段有海盗，领航员保护 12 上的船员并绕开劫船', () => {
+  const g = leg(sail(), 3, [12, 3, 4])
+  g.phase = 'pilot'
+  g.pirates = [2, null]
+  g.boats[0].crew = [0, 0]
+  assert.equal(ai(g).id, 'pilotMove:1:0:0')
 })

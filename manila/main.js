@@ -115,6 +115,221 @@ function hud() {
   $('help').innerHTML = icon('rules') + '<span>规则</span>'
   if (!game) $('steps').innerHTML = ''
 }
+let drag
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const soundMix = { music: 1, ambience: 1, effects: 1 }
+function mixer() {
+  const tracks = { music: '背景音乐', ambience: '海风与港湾', effects: '棋子与船只' }
+  const channels = Object.entries(tracks)
+    .map(
+      ([k, title]) =>
+        '<label class="track">' +
+        title +
+        '<input type="range" min="0" max="100" value="' +
+        Math.round(soundMix[k] * 100) +
+        '" data-mix="' +
+        k +
+        '"><output>' +
+        Math.round(soundMix[k] * 100) +
+        '%</output></label>',
+    )
+    .join('')
+  popup(
+    'mixer',
+    '港湾留声机',
+    '<div class="disc">' +
+      icon('ship') +
+      '<div>季风回航<small>原创配乐　·　6/8 拍</small></div></div>' +
+      channels +
+      button('mute', muted ? '开启全局声音' : '全部静音', 'big'),
+  )
+  for (const slider of book.querySelectorAll('[data-mix]')) {
+    slider.oninput = () => {
+      soundMix[slider.dataset.mix] = Number(slider.value) / 100
+      slider.nextElementSibling.textContent = slider.value + '%'
+      audio.mix?.(soundMix)
+    }
+  }
+}
+const workerToken = (i) => '<span class="deckhand" style="--p:' + color[i] + '"><i></i></span>'
+const waiting = () => !$('curtain').hidden
+function dragFinish() {
+  const was = drag
+  drag = null
+  $('hand').hidden = true
+  chart.aim()
+  if (was?.target.hasPointerCapture(was.pointer)) was.target.releasePointerCapture(was.pointer)
+}
+function dragAim(e) {
+  if (!drag || e.pointerId !== drag.pointer) return
+  if (!drag.started && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
+  drag.started = true
+  const hand = $('hand')
+  hand.hidden = false
+  hand.style.left = e.clientX + 'px'
+  hand.style.top = e.clientY + 'px'
+  const a = chart.aim(e.clientX, e.clientY)
+  const hint = hand.querySelector('b')
+  hint.classList.toggle('target', !!a)
+  hint.textContent = a?.label || '移到亮起的空位'
+  const d =
+    Math.min(innerWidth - hint.offsetWidth / 2 - 8, Math.max(hint.offsetWidth / 2 + 8, e.clientX)) -
+    e.clientX
+  hint.style.left = d + 'px'
+  hint.style.top = e.clientY < 96 ? '26px' : '-91px'
+}
+$('orders').addEventListener('click', (e) => {
+  if (e.detail === 0 && e.target.closest('.drag-worker')) popup('jobs', '派工到哪里？', jobs(snap.game))
+})
+$('orders').addEventListener('pointerdown', (e) => {
+  const target = e.target.closest('.drag-worker')
+  if (!target || !e.isPrimary || e.button !== 0 || waiting() || pending) return
+  e.preventDefault()
+  drag = {
+    target,
+    pointer: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    revision: snap.revision,
+    started: false,
+  }
+  target.setPointerCapture(e.pointerId)
+  $('hand').innerHTML = workerToken(snap.seat) + '<b></b>'
+})
+$('orders').addEventListener('pointermove', dragAim)
+$('orders').addEventListener('pointerup', (e) => {
+  if (!drag || e.pointerId !== drag.pointer) return
+  dragAim(e)
+  const valid = drag.started && drag.revision === snap.revision
+  const choice = valid && chart.pick(e.clientX, e.clientY)
+  const moved = drag.started
+  dragFinish()
+  if (choice) choose(choice.id)
+  else if (!moved) popup('jobs', '派工到哪里？', jobs(snap.game))
+})
+for (const event of ['lostpointercapture', 'pointercancel'])
+  $('orders').addEventListener(event, (e) => {
+    if (e.pointerId === drag?.pointer) dragFinish()
+  })
+window.addEventListener('blur', () => {
+  if (drag) dragFinish()
+})
+function renderMap(previous) {
+  const { game: g, seat, revision } = snap
+  const draft =
+    !waiting() && seat === g.turn && ['start', 'pilot'].includes(g.phase)
+      ? g.boats.map((b, i) => moves[i] + (g.phase === 'start' ? 0 : b.pos))
+      : null
+  chart.draw(g, waiting() ? [] : g.actions, {
+    seat,
+    names: snap.seats.map((p) => p.name),
+    revision,
+    previous,
+    draft,
+  })
+}
+// The public chart can stay visible during a handover. All personal graphics live in the covered desk.
+function blackMarket(g) {
+  const mine = g.players[snap.seat]
+  const personal = !waiting() && mine.shares && (mode !== 'multi' || g.turn === snap.seat)
+  return (
+    GOODS.map((v, i) => {
+      const paid = personal ? mine.shares[i] : 0,
+        debt = personal ? mine.loans[i] : 0
+      const owned =
+        paid || debt
+          ? '<em class="owned" aria-label="持有 ' +
+            paid +
+            ' 股，抵押 ' +
+            debt +
+            ' 股">' +
+            (paid ? '×' + paid : '') +
+            (debt ? ' 押' + debt : '') +
+            '</em>'
+          : ''
+      return button('bank', cargo(i) + '<b>' + g.prices[i] + '</b>' + owned, 'stock')
+    }).join('') + button('bank', icon('bank') + '账房', 'bank')
+  )
+}
+function detail(i) {
+  const { game: g, seats } = snap,
+    p = g.players[i]
+  const deployments = []
+  const row = (title, n) => {
+    if (n) deployments.push('<div class="item">' + title + '<strong>× ' + n + '</strong></div>')
+  }
+  g.boats.forEach((b) => row(cargo(b.good) + '船', b.crew.filter((v) => v === i).length))
+  for (const [key, label] of [
+    ['dock', '港口'],
+    ['repair', '修船区'],
+    ['pilots', '领航员'],
+    ['pirates', '海盗'],
+  ]) {
+    g[key].forEach((s, j) => {
+      const suffix =
+        key === 'pirates' ? ['船头', '船尾'][j] : key === 'pilots' ? ' ±' + (j + 1) : ' ' + 'ABC'[j]
+      if (s === i) row(label + suffix, 1)
+    })
+  }
+  if (g.insurer === i) row('保险公司', 1)
+  popup(
+    'detail',
+    seats[i].name,
+    '<div class="item">' +
+      pin(i) +
+      (g.master === i && g.phase !== 'auction' ? '船长' : '海商') +
+      '　' +
+      coin(p.cash) +
+      '<strong>' +
+      icon('pawn') +
+      ' ' +
+      p.workers +
+      ' 待命</strong></div>' +
+      '<p>在手 ' +
+      p.shareCount +
+      ' 股　抵押 ' +
+      p.loanCount +
+      ' 股</p>' +
+      '<h3>本航次派工</h3>' +
+      (deployments.join('') || '<p>暂无在岗工人</p>') +
+      (i === snap.seat ? button('bank', '管理我的股票', 'primary big') : ''),
+  )
+}
+// Prices can advance by different amounts. Animate only values that actually changed.
+function updateFeedback(g, old) {
+  const event = g.event
+  if (!event || !old || reduced.matches) return
+  const seats = $('seats').children
+  g.players.forEach((p, i) => {
+    const d = p.cash - old.players[i].cash
+    if (!d) return
+    const label = document.createElement('i')
+    label.textContent = format(d)
+    label.className = 'receipt ' + (d > 0 ? 'earn' : 'spent')
+    seats[i].appendChild(label)
+  })
+  g.prices.forEach((n, i) => {
+    if (n === old.prices[i]) return
+    const target = $('market').children[i]
+    target.classList.add('rise')
+    target.title = GOODS[i].name + '从 ' + old.prices[i] + ' 涨至 ' + n
+  })
+  if (event.type === 'pay') {
+    const bill = $('dividend')
+    bill.hidden = false
+    bill.innerHTML =
+      '<b>第 ' +
+      event.round +
+      ' 航次分红</b>' +
+      g.ledger.map((d, i) => '<span>' + pin(i) + ' ' + format(d) + '</span>').join('')
+    const token = String(snap.revision)
+    bill.dataset.show = token
+    setTimeout(() => {
+      if (bill.dataset.show === token) bill.hidden = true
+    }, 2250)
+  }
+}
+
 function preview() {
   const g = createGame({ count: 3, seed: 1821 })
   g.boats = [0, 1, 3].map((good, i) => ({
@@ -226,6 +441,7 @@ function start(reconnect) {
   hud()
 }
 function leave() {
+  if (book.open) book.close()
   session?.close()
   session = snap = null
   mode = 'solo'
@@ -233,9 +449,10 @@ function leave() {
   handed = -1
   history.replaceState(null, '', location.pathname + location.search)
   $('curtain').hidden = true
-  $('layout').inert = document.querySelector('header').inert = false
+  $('game').inert = $('sea').inert = document.querySelector('header').inert = false
+  $('dividend').hidden = true
+  if (drag) dragFinish()
   $('effects').innerHTML = ''
-  book.close()
   preview()
   menu()
 }
@@ -269,6 +486,7 @@ function rooms() {
   )
 }
 function receive(next) {
+  if (drag) dragFinish()
   const old = snap
   pending = false
   snap = next
@@ -289,11 +507,12 @@ function receive(next) {
     if (g.event) {
       audio.play(g.event)
       if (g.event.type === 'roll') dice(g)
+      if (g.phase === 'end') audio.play({ type: 'end' })
     }
   }
   const handoff = mode === 'multi' && active && handed !== seat
   $('curtain').hidden = !handoff
-  $('layout').inert = !!handoff
+  $('game').inert = $('sea').inert = !!handoff
   document.querySelector('header').inert = !!handoff
   if (handoff) {
     if (book.open) book.close()
@@ -307,7 +526,7 @@ function receive(next) {
       ' 航次 · ' +
       flow[g.phase] +
       '</p>' +
-      button('reveal', '我是本人，查看手牌', 'primary') +
+      button('reveal', '接手 · 查看我的股票', 'primary') +
       '</div>'
   }
   // Never keep another player's assets in a dialog or the covered UI.
@@ -317,13 +536,9 @@ function receive(next) {
       dialogKind === 'connection')
   )
     book.close()
+  if (book.open && changed && dialogKind === 'detail') book.close()
   if (book.open && dialogKind === 'room') popup('room', '联机房间', rooms())
-  chart.draw(g, handoff ? [] : g.actions, {
-    seat,
-    names: snap.seats.map((p) => p.name),
-    revision: snap.revision,
-    previous: old?.game,
-  })
+  renderMap(old?.game)
   const phase = ['auction', 'buy', 'load', 'start'].includes(g.phase)
     ? 0
     : ['place', 'roll', 'board', 'pilot', 'plunder'].includes(g.phase)
@@ -341,7 +556,11 @@ function receive(next) {
       const peer = snap.seats[i],
         mine = seat === i && mode !== 'multi'
       return (
-        '<div class="seat ' +
+        '<button data-key="detail/' +
+        i +
+        '" style="--p:' +
+        color[i] +
+        '" class="seat ' +
         (g.phase !== 'end' && i === g.turn ? 'active' : '') +
         '">' +
         pin(i) +
@@ -359,13 +578,12 @@ function receive(next) {
         '<span class="worker">' +
         icon('pawn') +
         p.workers +
-        '</span></div>'
+        '</span></button>'
       )
     })
     .join('')
-  $('market').innerHTML =
-    GOODS.map((v, i) => button('bank', cargo(i) + '<b>' + g.prices[i] + '</b>')).join('') +
-    button('bank', icon('bank') + '账房', 'bank')
+  $('market').innerHTML = blackMarket(g)
+  if (changed) updateFeedback(g, old?.game)
   $('ticker').textContent = g.event
     ? seats()[g.event.seat] + ' · ' + g.event.text
     : '第 ' + g.round + ' 航次　' + seats()[g.turn] + ' 率先出价'
@@ -373,6 +591,20 @@ function receive(next) {
   if (g.phase === 'end' && changed) results()
   if (session.link && session.host && snap.seats.some((p) => !p.online && !p.ai) && !book.open)
     popup('room', '海商暂时离线', rooms())
+}
+// Explicit recessed pips remain legible on devices without Unicode dice glyphs.
+function face(n) {
+  const cells = [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]][n]
+  return (
+    '<i>' +
+    cells
+      .map(
+        (k) =>
+          '<b style="grid-column:' + (((k - 1) % 3) + 1) + ';grid-row:' + Math.ceil(k / 3) + '"></b>',
+      )
+      .join('') +
+    '</i>'
+  )
 }
 function dice(g) {
   $('effects').innerHTML = g.dice
@@ -383,21 +615,19 @@ function dice(g) {
         '<div class="cube" style="--g:' +
         GOODS[g.boats[i].good].color +
         '">' +
-        [n, a, 7 - n, 7 - a, b, 7 - b]
-          .map((m) => '<i>' + String.fromCharCode(9855 + m) + '</i>')
-          .join('') +
+        [n, a, 7 - n, 7 - a, b, 7 - b].map(face).join('') +
         '</div>'
       )
     })
     .join('')
 }
 const mainActs = (g) => g.actions.filter((a) => !/^mortgage:|^redeem:/.test(a.id))
-function jobs(g) {
+function jobs(g, hideSkip = false) {
   return (
     '<div class="choices">' +
     mainActs(g)
       .map((a) => {
-        if (a.id === 'skip') return action(a.id, '不派工', 'skip')
+        if (a.id === 'skip') return hideSkip ? '' : action(a.id, '不派工', 'skip')
         const insurance = a.id === 'insurance',
           label = a.label.split('　')[0].split(' · ')[0]
         const hint = insurance
@@ -452,6 +682,12 @@ function configure(g) {
       sum = moves.reduce((n, x) => n + (start ? x : Math.abs(x)), 0),
       budget = start ? 9 : g.pilotIndex + 1
     const choice = (start ? 'start:' : 'pilotMove:') + moves.join(':')
+    const tip =
+      sum > budget
+        ? '超出 ' + (sum - budget) + ' 步'
+        : start && sum < budget
+          ? '余 ' + (budget - sum) + ' 步'
+          : (start ? '起航' : '领航') + ' ' + sum + '/' + budget
     const rows = g.boats
       .map((b, i) => {
         if (!start && (b.dock !== null || b.repair !== null)) return ''
@@ -471,22 +707,19 @@ function configure(g) {
       rows +
       '<div class="segments">' +
       (start ? button('even', '平分') : action('skip', '放弃')) +
-      action(
-        choice,
-        (start ? '起航' : '领航') + ' ' + sum + '/' + budget,
-        'primary',
-        !all.some((a) => a.id === choice),
-      ) +
+      action(choice, tip, 'primary', !all.some((a) => a.id === choice)) +
       '</div>'
     )
   }
   if (g.phase === 'place')
     return (
-      '<div class="segments fieldpick">' +
-      button('jobs', '查看空位', 'primary') +
+      '<div class="dispatch"><button class="drag-worker" aria-label="拖动工人上船或点按选择空位">' +
+      workerToken(snap.seat) +
+      '<span>拖到空位</span></button>' +
+      button('jobs', '空位表', 'fieldpick') +
       action('skip', '不派工') +
       '</div><div class="alljobs">' +
-      jobs(g) +
+      jobs(g, true) +
       '</div>'
     )
   const choices = g.phase === 'redeem' ? g.actions : all
@@ -523,11 +756,12 @@ function orders() {
     : '<div class="working"><strong>' + seats()[g.turn] + ' 正在行动</strong><b>◆ ◆ ◆</b></div>'
   $('orders').innerHTML =
     '<div class="prompt"><h2>' +
+    (me ? '<sup>你的回合</sup>' : '') +
     flow[g.phase] +
     '</h2><small>' +
     status +
     '</small><p>' +
-    esc(g.hint) +
+    esc(g.phase === 'place' && me ? '直接点工位，或把小人拖上棋盘' : g.hint) +
     '</p></div><div class="actions">' +
     body +
     '</div>'
@@ -601,7 +835,18 @@ function bank() {
   popup(
     'bank',
     '黑市与账房',
-    '<p>市价到 30 时结束。持股按市价计分，抵押每股可借 12 元，赎回要付 15 元。</p>' +
+    '<p>任一股价涨至 30 时结束。每股可借 12 元，赎回付 15 元。</p>' +
+      (p.shares
+        ? '<div class="totals">' +
+          [
+            ['现金', p.cash],
+            ['股票市值', p.shares.reduce((n, x, i) => n + x * g.prices[i], 0)],
+            ['欠款', p.loanCount * 15],
+          ]
+            .map(([label, n]) => '<div><small>' + label + '</small>' + coin(n) + '</div>')
+            .join('') +
+          '</div>'
+        : '') +
       GOODS.map((v, i) => {
         const acts = g.actions.filter((a) => a.id === 'mortgage:' + i || a.id === 'redeem:' + i)
         return (
@@ -619,11 +864,11 @@ function bank() {
           '</div>'
         )
       }).join('') +
-      '<p>现金 ' +
-      coin(p.cash) +
-      '　可借 ' +
-      p.shareCount * 12 +
-      ' 元</p>',
+      '<p>剩余额度 ' +
+      coin(p.shareCount * 12) +
+      '　' +
+      (g.turn === seat ? '抵押与赎回不消耗行动。' : '轮到你时可办理。') +
+      '</p>',
   )
 }
 function log() {
@@ -697,19 +942,19 @@ function help() {
       ],
       [
         '二　派工与掷骰',
-        '点棋盘上亮起的空位花钱派工，也可从派工菜单选择。三人局每人四个工人，第一掷前派两轮。四至五人局每人三个工人。每次派工后由船长掷骰，各船按同色骰点前进。每航次共掷三次。',
+        '点棋盘空位、拖动木工人，或点小人打开空位表。点席位查看每人的派工去向。三人局每人四个工人，第一掷前派两轮。四至五人局每人三个工人。每次派工后由船长掷骰，各船按同色骰点前进。每航次共掷三次。',
       ],
       [
         '三　到港或送修',
-        '超过 13 的船依次进港。第三掷后未抵港的船依次送修。押对泊位的工人获得相应收入。只有入港货物的船员能平分该船报酬，保险公司先收 10 元，再负担全体修理费用。',
+        '超过 13 的船依次进港，末掷停在 13 的船按海盗规则结算。其他未抵港的船依次送修。押对泊位的工人获得相应收入。只有入港货物的船员能平分该船报酬，保险公司先收 10 元，再负担全体修理费用。',
       ],
       [
         '领航员与海盗',
-        '第三掷前，领航员可让船前进或后退，正好到 13 也能进港。第二掷停在 13，海盗可上船。第三掷停在 13，海盗可分走薪水并决定船只去向。无人劫掠时正常入港。',
+        '第三掷前，领航员可让船前进或后退，正好到 13 也能进港。第二掷停在 13，海盗可上船。第三掷停在 13，海盗可分走薪水并决定船只去向。无人劫掠时正常入港。被劫船员立即归队，没有薪水。',
       ],
       [
         '四　分红与黑市',
-        '入港货物的股票依次从 0 涨到 5、10、20、30。点账房查看持股和抵押。现金不足时优先自动抵押低价股。资金和抵押额度连最便宜的工位都付不起，可按盲人旅客规则派工。',
+        '入港货物的股票依次从 0 涨到 5、10、20、30。个人持股用红签标记，押字表示抵押。点账房管理股票。现金不足时优先自动抵押低价股。资金和抵押额度连最便宜的工位都付不起，可按盲人旅客规则派工。',
       ],
       [
         '一起玩',
@@ -724,9 +969,8 @@ $('help').onclick = help
 $('log').onclick = $('ticker').onclick = log
 $('room').onclick = () => popup('room', '联机房间', rooms())
 $('sound').onclick = () => {
-  muted = !muted
   audio.enable(!muted)
-  hud()
+  mixer()
 }
 $('exit').onclick = () => {
   if (!session) {
@@ -823,12 +1067,23 @@ document.addEventListener('click', (e) => {
       bid += +value
       orders()
       break
+    case 'detail':
+      detail(+value)
+      break
+    case 'mute':
+      muted = !muted
+      audio.enable(!muted)
+      hud()
+      mixer()
+      break
     case 'offset':
       moves[+value] += +num
+      renderMap(snap.game)
       orders()
       break
     case 'even':
       moves = [3, 3, 3]
+      renderMap(snap.game)
       orders()
       break
     case 'go':

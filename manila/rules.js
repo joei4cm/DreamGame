@@ -379,10 +379,16 @@ function board(g, type, i, j) {
   const slot = g.boardQueue.shift()
   if (type === 'board') {
     const b = g.boats[i]
-    if (j != null) b.crew[j] = g.turn
-    else b.crew.push(g.turn)
+    if (j != null) {
+      g.players[b.crew[j]].workers++
+      b.crew[j] = g.turn
+    } else b.crew.push(g.turn)
     if (slot === 0) b.protected = j ?? b.crew.length - 1
     g.pirates[slot] = null
+    if (slot === 0 && g.pirates[1] != null) {
+      g.pirates = [g.pirates[1], null]
+      g.boardQueue = [0]
+    }
   }
   nextBoard(g)
 }
@@ -401,7 +407,8 @@ function roll(g) {
   for (const [i, b] of g.boats.entries()) {
     if (!dice[i]) continue
     b.pos += dice[i]
-    if (b.pos > 13) berth(g, b)
+    // An unopposed exact 13 arrives together with the other final-roll ships.
+    if (b.pos > 13 || (g.leg === 3 && b.pos === 13 && g.pirates[0] == null)) berth(g, b)
   }
   if (g.leg === 1) {
     g.leg = 2
@@ -415,8 +422,8 @@ function roll(g) {
     for (const [i, b] of g.boats.entries()) {
       if (!afloat(b)) continue
       if (b.pos < 13) berth(g, b, true)
-      else if (!pirates.length) berth(g, b)
       else {
+        for (const seat of b.crew) g.players[seat].workers++
         b.crew = []
         b.looted = true
         g.lootQueue.push(i)
@@ -493,6 +500,15 @@ function pay(g) {
   log(g, delta)
   const result = rises.length ? '入港涨价　' + rises.join(' · ') : '无船进港，股价不变'
   if (g.prices.includes(30)) {
+    // Ordinary voyages reset these in voyage(). On the last voyage the
+    // ships remain in their berths, but everyone has finished working.
+    for (const p of g.players) p.workers = workers(g)
+    for (const b of g.boats) {
+      b.crew = []
+      delete b.protected
+    }
+    for (const slots of [g.dock, g.repair, g.pilots, g.pirates]) slots.fill(null)
+    g.insurer = null
     g.redemption = g.players.flatMap((p, i) => (p.loanCount && p.cash >= 15 ? [i] : []))
     nextRedeem(g)
   } else voyage(g)
@@ -610,16 +626,20 @@ function chanceCount(probs) {
   }
   return p
 }
+function raidChance(g, b, move = 0) {
+  if (g.pirates[0] == null || !afloat(b)) return 0
+  const future = sums[4 - g.leg]
+  return future.filter((d) => b.pos + move + d === 13).length / future.length
+}
 function jobsValue(g, a, probs, counts) {
   const [type, id] = a.id.split(':'),
     i = Number(id)
   const p = g.players[g.turn]
   let reward = 0
   if (type === 'insurance') {
-    // Self-insured repair berths pay us back the corresponding claim.
-    for (let n = 0; n <= 3; n++)
-      reward -=
-        counts[n] * sum(REPAIR.slice(0, 3 - n).map((v, k) => (g.repair[k] === g.turn ? 0 : v.pay)))
+    // Existing repair jobs pay even if we decline the policy. The marginal
+    // cost of taking insurance includes ALL claims, including our own.
+    for (let n = 0; n <= 3; n++) reward -= counts[n] * sum(REPAIR.slice(0, 3 - n).map((v) => v.pay))
   } else if (type === 'dock') reward = DOCK[i].pay * sum(counts.slice(i + 1))
   else if (type === 'repair') reward = REPAIR[i].pay * sum(counts.slice(0, 3 - i))
   else if (type === 'boat') {
@@ -627,10 +647,10 @@ function jobsValue(g, a, probs, counts) {
       goods = GOODS[b.good],
       crew = b.crew.length
     const crowd = Math.min(goods.fees.length, crew + 1 + 0.5 * (3 - g.leg))
-    reward = (probs[i] * goods.pay) / crowd
     const mine = b.crew.filter((s) => s === g.turn).length
-    if (mine) reward *= 0.5 / (mine + 1)
-    if (g.leg === 3 && b.pos <= 6) reward = 0
+    const without = Math.min(goods.fees.length, crew + 0.5 * (3 - g.leg))
+    const safe = probs[i] - raidChance(g, b)
+    reward = safe * goods.pay * ((mine + 1) / crowd - (mine ? mine / without : 0))
   } else if (type === 'pilot') {
     reward = sum(
       g.boats.map((b, j) => {
@@ -714,17 +734,37 @@ function pick(g) {
     })
   }
   if (g.phase === 'pilot') {
-    return best(options, (a) =>
-      sum(
-        g.boats.map((b, i) => {
-          const score =
-            p.shares[b.good] * 7 +
-            sum(b.crew.map((s) => (s === g.turn ? 9 : -3))) +
-            (g.insurer === g.turn ? 5 : 0)
-          return score * expected(b, 3, a.moves?.[i] ?? 0)
-        }),
-      ),
-    )
+    // A pilot can protect a crew by moving directly to 13, set up a raid,
+    // or steer to protect a port, shipyard, or insurance investment.
+    const pirates = g.pirates.filter((s) => s != null)
+    const pirateShare = pirates.length ? pirates.filter((s) => s === g.turn).length / pirates.length : 0
+    return best(options, (a) => {
+      let value = 0
+      const probabilities = g.boats.map((b, i) => {
+        const move = a.moves?.[i] ?? 0
+        const raid = raidChance(g, b, move)
+        const safe = expected(b, 3, move) - raid
+        // The captain chooses the fate of plundered ships. Treat an
+        // unknown decision as equally likely to lead to either berth.
+        const docking = safe + raid * 0.5
+        const wage = GOODS[b.good].pay
+        const crewShare = b.crew.length
+          ? sum(b.crew.map((s) => (s === g.turn ? 1 : -0.25))) / b.crew.length
+          : 0
+        const price = g.prices[b.good]
+        value += docking * p.shares[b.good] * (PRICES[PRICES.indexOf(price) + 1] - price)
+        value += wage * (safe * crewShare + raid * pirateShare)
+        return docking
+      })
+      const counts = chanceCount(probabilities)
+      for (let i = 0; i < 3; i++) {
+        if (g.dock[i] === g.turn) value += DOCK[i].pay * sum(counts.slice(i + 1))
+        const due = REPAIR[i].pay * sum(counts.slice(0, 3 - i))
+        if (g.repair[i] === g.turn) value += due
+        if (g.insurer === g.turn) value -= due
+      }
+      return value
+    })
   }
   if (g.phase === 'plunder') {
     const b = g.boats[g.lootQueue[0]]
@@ -738,7 +778,7 @@ function pick(g) {
   return options[0]
 }
 export function ai(g) {
-  if (g.phase === 'end') return null
+  if (g.phase === 'end' || !g.players[g.turn]?.shares) return null
   // Restrict the bot to exactly the same view as an online player.
   return pick(hidden(g, g.turn))
 }

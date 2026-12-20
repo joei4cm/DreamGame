@@ -108,6 +108,58 @@ function voice(ctx, kind, m) {
   return out
 }
 
+const instruments = {
+  pizz: [0, [57.04, 36.02, 49.96, 43]],
+  cello: [4, [57.04, 49.96, 43]],
+  horn: [7, [57, 59.99, 49.9, 55]],
+  short: [11, [68.92, 61.87, 75.97]],
+  fiddle: [14, [57.04, 69.02, 64.07, 76.06]],
+  flute: [18, [68.98, 81, 63.97, 75.98, 88.01]],
+  tambourine: [23, [60]],
+  click: [24, [60]],
+  drum: [25, [60]],
+  glock: [26, [79.08]],
+}
+// One gapless file of individually recorded notes. See MUSIC.md for sources and assembly.
+// Playback schedules a fresh envelope for every note. No samples block game startup.
+function ensemble(ctx) {
+  let bank
+  fetch('ensemble.mp3')
+    .then((r) => {
+      if (!r.ok) throw new Error('sample bank unavailable')
+      return r.arrayBuffer()
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((buffer) => {
+      bank = buffer
+    })
+    .catch(() => {})
+  return (out, kind, m, t, len, volume, pan = 0, bend = 0) => {
+    if (!bank) return false
+    const [first, keys] = instruments[kind]
+    let n = 0
+    for (let i = 1; i < keys.length; i++) if (Math.abs(keys[i] - m) < Math.abs(keys[n] - m)) n = i
+    const voice = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      place = ctx.createStereoPanner()
+    voice.buffer = bank
+    const rate = 2 ** ((m - keys[n]) / 12)
+    const end = t + Math.min(2.14 / rate, len)
+    const hold = Math.min(0.11, (end - t) * 0.3)
+    voice.playbackRate.setValueAtTime(rate * 2 ** (bend / 12), t)
+    if (bend) voice.playbackRate.exponentialRampToValueAtTime(rate, t + Math.min(0.065, hold))
+    place.pan.value = pan
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(volume, t + 0.004)
+    gain.gain.setValueAtTime(volume, end - hold)
+    gain.gain.linearRampToValueAtTime(0, end)
+    voice.connect(gain).connect(place).connect(out)
+    voice.start(t, (first + n) * 2.25 + 0.017)
+    voice.stop(end + 0.004)
+    return true
+  }
+}
+
 export function Sound() {
   let ctx,
     bus,
@@ -118,19 +170,38 @@ export function Sound() {
     next = 0,
     circuit = 0
   const samples = new Map()
+  let sampled,
+    phase = 'auction'
+  const volumes = { music: 1, ambience: 1, effects: 1 }
+  const tracks = {}
+  function mix(settings) {
+    for (const [key, value] of Object.entries(settings)) {
+      if (!(key in volumes) || !Number.isFinite(+value)) continue
+      volumes[key] = Math.min(1, Math.max(0, +value))
+      if (ctx) tracks[key].gain.setTargetAtTime(volumes[key], ctx.currentTime, 0.04)
+    }
+  }
   function init() {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return
     ctx = new AC()
     bus = ctx.createGain()
-    bus.gain.value = 0.66
+    bus.gain.value = 0.64
+    sampled = ensemble(ctx)
+    for (const [key, volume] of Object.entries(volumes)) {
+      const fader = ctx.createGain()
+      fader.gain.value = volume
+      fader.connect(bus)
+      tracks[key] = fader
+    }
     const limiter = ctx.createDynamicsCompressor()
     limiter.threshold.value = -12
     limiter.ratio.value = 5
     bus.connect(limiter).connect(ctx.destination)
     // Parallel early and late reflections over the quay.
     wet = ctx.createGain()
-    wet.gain.value = 0.22
+    wet.gain.value = 0.132
+    tracks.music.connect(wet)
     const filter = ctx.createBiquadFilter()
     filter.frequency.value = 2800
     wet.connect(filter)
@@ -140,7 +211,14 @@ export function Sound() {
       filter.connect(echo).connect(bus)
     }
   }
-  function note(kind, m, start, volume, pan = 0, duration = 2.9) {
+  function sound(track, kind, m, start, volume, pan = 0, duration = 2.9) {
+    const out = tracks[track]
+    if (kind === 'bass' && sampled(out, 'pizz', m, start, Math.min(duration, 1.3), volume * 1.45, pan))
+      return
+    if (kind === 'drum' && sampled(out, 'drum', m + 23, start, 0.85, volume * 1.41, pan)) return
+    if (kind === 'string' && sampled(out, m < 56 ? 'cello' : 'fiddle', m, start, duration, volume, pan))
+      return
+    if (kind === 'dice') sampled(out, 'click', m - 17, start, 0.124, volume * 0.45, pan)
     const anchor = kind === 'lute' || kind === 'string' || kind === 'bass' ? Math.round(m / 5) * 5 : m
     const key = kind + anchor
     if (!samples.has(key)) samples.set(key, voice(ctx, kind, anchor))
@@ -159,37 +237,71 @@ export function Sound() {
     const stereo = ctx.createStereoPanner()
     stereo.pan.value = pan
     s.connect(gain).connect(stereo)
-    stereo.connect(bus)
-    if (kind !== 'surf') stereo.connect(wet)
+    stereo.connect(out)
     s.start(start)
     s.stop(start + duration + 0.005)
   }
+  function soundscape(j, t) {
+    const pan = j % 4 ? -0.36 : 0.34
+    sound('ambience', 'surf', 55, t, 0.223, pan, 3.4)
+    if (j % 6 === 2) sound('ambience', 'surf', 55, t + 1.23, 0.144, -pan, 2.82)
+    if (j % 12 === 4) {
+      sampled(tracks.ambience, 'glock', 62, t + 0.52, 1.96, 0.096, -0.66)
+      sampled(tracks.ambience, 'glock', 57, t + 1.1, 1.81, 0.088, 0.32)
+    }
+    // Distant seabirds rise in pitch before gliding back down.
+    if (j % 14 !== 0) return
+    for (const off of [0.6, 1.07]) {
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        place = ctx.createStereoPanner()
+      const at = t + off
+      osc.frequency.setValueAtTime(853, at)
+      osc.frequency.exponentialRampToValueAtTime(1432, at + 0.11)
+      osc.frequency.exponentialRampToValueAtTime(806, at + 0.345)
+      gain.gain.setValueAtTime(0, at)
+      gain.gain.linearRampToValueAtTime(0.011, at + 0.09)
+      gain.gain.linearRampToValueAtTime(0, at + 0.36)
+      place.pan.value = -0.61
+      osc.connect(gain).connect(place).connect(tracks.ambience)
+      osc.start(at)
+      osc.stop(at + 0.39)
+    }
+  }
   function score(i, t) {
+    const note = (...args) => sound('music', ...args)
     const j = Math.floor(i / 6),
       k = i % 6
     const [chord, ...line] = bars[j]
     const [root, a, b, c] = chords[chord]
+    const atSea = ['start', 'roll', 'pilot', 'board', 'plunder'].includes(phase)
+    const danger = phase === 'plunder' || phase === 'board'
     const bridge = j >= 16 && j < 24
-    const swell = (j >= 8 && j < 16) || j >= 24
+    const swell = (j >= 8 && j < 16) || j >= 24 || atSea
     if (!k) {
-      note('bass', root, t, 0.33, -0.1)
-      if (j % 2 === 0) note('surf', 55, t, 0.11, j % 4 ? -0.4 : 0.4)
-      if (swell || bridge) note('string', b - 12, t, 0.19, -0.35, 1.67)
-      if (swell) note('string', c - 12, t + 0.04, 0.13, 0.41, 1.49)
+      note('bass', root, t, 0.325, -0.1)
+      if (j % 2 === 0) soundscape(j, t)
+      if (swell || bridge) note('string', b - 12, t, 0.204, -0.35, 1.67)
+      if (swell) note('string', c - 12, t + 0.04, 0.132, 0.41, 1.49)
+      if (danger) sampled(tracks.music, 'horn', root + 12, t, 1.14, 0.25, -0.35)
     }
-    if (k === 3) note('bass', root + 7, t, 0.18, 0.05, 0.78)
-    note('lute', [a, b, c, a, c, b][k], t + 0.013, 0.154, -0.43, 0.86)
+    if (k === 3) note('bass', root + 7, t, 0.175, 0.05, 0.78)
+    const pick = (circuit % 2 ? [a, c, b, a, b, c] : [a, b, c, a, c, b])[k]
+    note('lute', pick, t + 0.013, 0.122, -0.43, 0.86)
+    if (atSea && k % 3 === 1) sampled(tracks.music, 'short', c, t + 0.01, 0.4, 0.219, -0.25)
     const m = line[k]
     if (m) {
       const sustain = line.slice(k + 1).findIndex(Boolean)
       const length = (sustain === -1 ? 6 - k : sustain + 1) * pulse
-      if (bridge || circuit % 2) note('string', m, t, 0.235, 0.22, length + 0.135)
-      note('lute', m, t, bridge ? 0.16 : 0.31, 0.27, length + 0.31)
+      if (danger || bridge || circuit % 2) note('string', m, t, 0.254, 0.22, length + 0.135)
+      else sampled(tracks.music, 'flute', m, t + 0.016, length + 0.065, 0.18, 0.4)
+      note('lute', m, t, bridge ? 0.134 : 0.213, 0.27, length + 0.31)
       if (swell && length >= 0.73)
-        for (let n = 1; n < 5; n++) note('lute', m, t + 0.105 * n, 0.12, 0.3, 0.24)
+        for (let n = 1; n < 5; n++) note('lute', m, t + 0.105 * n, 0.092, 0.3, 0.24)
     }
-    if (swell && (k === 0 || k === 3)) note('drum', 37, t, k === 0 ? 0.18 : 0.11)
-    if (j % 8 === 7 && k === 0) note('metal', a + 12, t, 0.096, 0.48)
+    if (swell && (k === 0 || k === 3 || (danger && k === 5))) note('drum', 37, t, k === 0 ? 0.26 : 0.15)
+    if (atSea && k === 3) sampled(tracks.music, 'tambourine', 62, t, 0.37, 0.134, 0.57)
+    if (j % 8 === 7 && !k) note('metal', a + 12, t, 0.081, 0.48)
   }
   function pump() {
     if (!enabled || document.hidden) return
@@ -230,6 +342,9 @@ export function Sound() {
   }
   function play(event) {
     if (!ctx || !enabled || document.hidden || !event) return
+    const note = (...args) => sound('effects', ...args)
+    if (!['wake', 'arrival', 'skip', 'pass', 'redeem', 'mortgage'].includes(event.type))
+      phase = event.type
     const t = ctx.currentTime + 0.016
     const coin = (count = 3) => {
       for (let i = 0; i < count; i++)
@@ -237,6 +352,14 @@ export function Sound() {
     }
     const hit = (m, delay = 0) => note('dice', m, t + delay, 0.4)
     switch (event.type) {
+      case 'wake':
+        note('surf', 55, t, 0.47, -0.4, 1.3)
+        note('surf', 55, t + 0.31, 0.32, 0.55, 1.89)
+        break
+      case 'arrival':
+        sampled(tracks.effects, 'glock', 66, t, 1.54, 0.45, -0.2)
+        sampled(tracks.effects, 'glock', 74, t + 0.29, 1.47, 0.44, 0.2)
+        break
       case 'roll':
         for (let i = 0; i < 13; i++)
           note(
@@ -250,6 +373,9 @@ export function Sound() {
           if (n) note('lute', [62, 65, 69][j], t + 0.7 + j * 0.08, 0.24, (j - 1) * 0.4)
         break
       case 'bid':
+        hit(46)
+        coin(1)
+        break
       case 'buy':
       case 'mortgage':
       case 'redeem':
@@ -275,8 +401,13 @@ export function Sound() {
         note('string', 48, t + 0.04, 0.34, 0.25, 0.86)
         note('metal', 67, t + 0.19, 0.3)
         break
-      case 'pay':
       case 'end':
+        sampled(tracks.effects, 'horn', 50, t + 0.64, 1.71, 0.36, -0.32)
+        sampled(tracks.effects, 'horn', 57, t + 0.86, 1.71, 0.33, 0.31)
+        sampled(tracks.effects, 'flute', 74, t + 1.14, 1.56, 0.31, 0.04)
+        note('drum', 37, t + 0.62, 0.433)
+        break
+      case 'pay':
         coin(7)
         for (const [j, m] of [50, 57, 62, 65, 69, 74].entries())
           note('lute', m, t + 0.085 * j, 0.35, j * 0.12 - 0.34)
@@ -293,7 +424,9 @@ export function Sound() {
     ctx?.close().catch(() => {})
     ctx = null
     samples.clear()
+    sampled = bus = wet = null
+    for (const key of Object.keys(tracks)) delete tracks[key]
     next = index = circuit = 0
   }
-  return { enable, play, close }
+  return { enable, play, close, mix }
 }

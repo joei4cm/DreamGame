@@ -9,7 +9,7 @@ const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n))
 const ease = (n) => n * n * (3 - 2 * n)
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 function layout(w, h) {
-  const tall = w < h * 1.053
+  const tall = w < h * 1.053 || (w < 505 && w < h * 1.27)
   const lane = (i) => (tall ? 0.231 + i * 0.245 : 0.318 + i * 0.187)
   const route = (i, n) => (tall ? [lane(i), 0.785 - n * 0.0399] : [0.115 + n * 0.0493, lane(i)])
   const bay = (key, i) => {
@@ -42,10 +42,13 @@ function harbor3D(canvas) {
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   const sun = new T.DirectionalLight(0xffedcb, 2.46)
   sun.position.set(-9, 17, 7)
-  scene.add(new T.HemisphereLight(0xfff8eb, 0x87b0bf, 1.916), sun)
+  const fill = new T.HemisphereLight(0xfff4e2, 0x739caf, 1.602)
+  const cool = new T.Color(0xffebca),
+    amber = new T.Color(0xffa45c)
+  scene.add(fill, sun)
   const sea = ocean()
   scene.add(sea)
-  const sine = 0.764,
+  const sine = 0.689,
     cosine = Math.sqrt(1 - sine * sine)
   camera.position.set(0, sine * 53, cosine * 53)
   camera.lookAt(0, 0, 0)
@@ -106,7 +109,11 @@ function harbor3D(canvas) {
     camera.top = H / 2
     camera.bottom = -H / 2
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(software ? 1 : Math.min(1.85, window.devicePixelRatio))
+    // Keep the route overlay at native resolution; cap water shading work on dense screens.
+    const budget = software ? 640000 : 1750000
+    renderer.setPixelRatio(
+      Math.min(software ? 1 : 1.72, window.devicePixelRatio, Math.sqrt(budget / (w * h))),
+    )
     renderer.setSize(w, h, false)
     sea.scale.set(W, H / sine, 1)
     sea.material.uniforms.ratio.value = w / h
@@ -116,7 +123,12 @@ function harbor3D(canvas) {
     preview = previewing
     const { bay, tall } = L
     sea.material.uniforms.tall.value = tall
-    const townScale = tall ? Math.min(1.026, W * 0.146) : Math.min(1.161, W * 0.07)
+    const hour = preview ? 0.13 : [0, 0.18, 0.75, 0.345][(game.round - 1) % 4] || 0
+    sea.material.uniforms.hour.value = hour
+    sun.color.copy(cool).lerp(amber, hour)
+    sun.intensity = 2.371 + hour * 0.21
+    fill.intensity = 1.604 - hour * 0.444
+    const townScale = tall ? Math.min(1.026, W * 0.135) : Math.min(1.161, W * 0.066)
     place(port, tall ? [0.5, 0.012] : [0.975, 0.5], townScale, tall ? 0.02 : -pi / 2 + 0.027)
     const size = tall ? Math.min(0.818, W * 0.096) : Math.min(1.047, W * 0.062, H * 0.071)
     for (const [j, key] of ['dock', 'repair'].entries())
@@ -133,6 +145,17 @@ function harbor3D(canvas) {
     const point = (key, i = 0) => {
       const [x, y] = bay(key, i)
       return [x, y - (tall ? 0.012 : 0.006)]
+    }
+    for (const [i, coords] of [
+      point('insurance'),
+      point('pilot'),
+      point('pilot', 1),
+      point('pirate'),
+    ].entries()) {
+      sea.material.uniforms.islands.value[i].set(
+        ...coords,
+        (size / H) * (i === 0 ? 0.92 : i === 3 ? 1 : 0.728),
+      )
     }
     place(bank, point('insurance'), size * (tall ? 1 : 0.887))
     place(light, point('pilot'), size * (tall ? 0.85 : 0.681))
@@ -176,6 +199,7 @@ function harbor3D(canvas) {
   }
   function paint(points, t) {
     sea.material.uniforms.seconds.value = t
+    for (const m of pool) m.material.userData.breeze.value = t
     pirate.position.y = 0.048 * Math.sin(t * 1.7)
     pirate.rotation.z = 0.055 * Math.sin(t * 1.375)
     for (const [i, f] of figures.entries()) f[0].position.y = f[1] + 0.043 * Math.sin(t * 3.2 + i)
@@ -193,7 +217,7 @@ function harbor3D(canvas) {
       ship.rotation.z = 0.031 * Math.sin(t * 1.979 + i * 2.09)
       sea.material.uniforms.boats.value[i].set(x, y, (3 * sc) / H, Math.max(0, v))
     }
-    if (preview) camera.zoom = 1 + 0.011 * Math.sin(t * 0.272)
+    if (preview) camera.zoom = 1.009 + 0.009 * Math.sin(t * 0.272)
     else camera.zoom = 1
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
@@ -256,12 +280,14 @@ export function harbor(canvas, choose) {
     w = x
     h = y
     L = layout(w, h)
+    hit = []
     const dpr = Math.min(2, devicePixelRatio)
     ink.width = w * dpr
     ink.height = h * dpr
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
     model?.resize(w, h)
     model?.build(game, L, options.preview)
+    lastScene = -Infinity
     force = true
   }
   const ro = new ResizeObserver(size)
@@ -283,60 +309,92 @@ export function harbor(canvas, choose) {
       start = performance.now()
     }
     game = g
+    hover = undefined
+    canvas.style.cursor = ''
     actions = legal
     options = opts
     hit = []
     const prev = L
     size()
-    if (prev === L && L && changed) model?.build(g, L, opts.preview)
+    if (prev === L && L && changed) {
+      model?.build(g, L, opts.preview)
+      lastScene = -Infinity
+    }
     force = true
     if (!frame) frame = requestAnimationFrame(tick)
   }
-  function find(e) {
+  // The canvas may be scaled by its parent during an orientation change.
+  function pick(clientX, clientY) {
+    if (!hit.length || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return
     const r = canvas.getBoundingClientRect()
-    const x = e.clientX - r.left,
-      y = e.clientY - r.top
-    return hit
-      .filter((a) => Math.abs(a.x - x) < a.w / 2 && Math.abs(a.y - y) < a.h / 2)
-      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.action
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return
+    const x = ((clientX - r.left) * w) / r.width,
+      y = ((clientY - r.top) * h) / r.height
+    let action,
+      best = Infinity
+    for (const target of hit) {
+      const dx = Math.abs(target.x - x),
+        dy = Math.abs(target.y - y)
+      if (dx > target.w * 0.5 || dy > target.h * 0.5) continue
+      const score = dx * dx + dy * dy - (target.priority || 0)
+      if (score < best) {
+        action = target.action
+        best = score
+      }
+    }
+    return action
   }
-  function motion(e) {
-    const a = find(e)
-    if (a !== hover) {
-      hover = a
-      canvas.style.cursor = a ? 'pointer' : ''
+  function aim(x, y) {
+    const action = pick(x, y)
+    if (action !== hover) {
+      hover = action
+      canvas.style.cursor = action ? 'pointer' : ''
       force = true
     }
+    return action
+  }
+  function motion(e) {
+    aim(e.clientX, e.clientY)
+  }
+  function leave() {
+    aim()
   }
   function click(e) {
-    const a = find(e)
+    const a = pick(e.clientX, e.clientY)
     if (a && actions.includes(a)) choose(a)
   }
-  canvas.addEventListener('pointerleave', motion)
+  canvas.addEventListener('pointerleave', leave)
   canvas.addEventListener('pointermove', motion)
   canvas.addEventListener('click', click)
+  let lastScene = -Infinity
   function tick(now) {
     frame = requestAnimationFrame(tick)
     if (!game || !L || document.hidden || !canvas.getClientRects().length) return
     const quiet = reduced(),
       t = quiet ? 0 : now * 0.001,
       dt = quiet ? 10 : Math.max(0, (now - start) * 0.001)
-    if (!force && (quiet || now - last < (model?.software ? 135 : 33))) return
+    if (!force && (quiet || now - last < (model?.software ? 82 : 32))) return
     const points = [0, 1, 2].map((i) => {
       const b = game.boats[i],
         a = old?.boats[i]
       const [x, y] = L.position(b, i)
       const dock = b && (b.dock != null || b.repair != null)
-      if (!a || dt > 1.66) return [x, y, dock ? -1 : 0]
+      if (!a || dt > 1.68) return [x, y, dock ? -1 : 0]
       const [u, v] = L.position(a, i)
-      const p = ease(clamp((dt - i * 0.071) / 1.216))
+      if (u === x && v === y) return [x, y, dock ? -1 : 0]
+      const rolling = game.event?.type === 'roll'
+      const p = ease(clamp((dt - i * 0.044 - (rolling ? 0.291 : 0)) / (rolling ? 1.19 : 0.63)))
       return [
         u + (x - u) * p,
         v + (y - v) * p,
         p === 1 && dock ? -1 : Math.min(1, Math.hypot(u - x, v - y) * 14) * Math.sin(p * pi),
       ]
     })
-    model?.paint(points, t)
+    const moving = dt < 1.7 && points.some((p) => p[2] > 0)
+    if (lastScene < 0 || (!quiet && now - lastScene > (model?.software && !moving ? 164 : 32))) {
+      model?.paint(points, t)
+      lastScene = now
+    }
     c.clearRect(0, 0, w, h)
     if (!model) paperChart(c, w, h, L, pixel, t)
     hit = []
@@ -346,10 +404,12 @@ export function harbor(canvas, choose) {
   }
   return {
     draw,
+    pick,
+    aim,
     dispose() {
       cancelAnimationFrame(frame)
       ro.disconnect()
-      canvas.removeEventListener('pointerleave', motion)
+      canvas.removeEventListener('pointerleave', leave)
       canvas.removeEventListener('pointermove', motion)
       canvas.removeEventListener('click', click)
       ink.remove()
@@ -381,7 +441,8 @@ function paintChart({
 }) {
   const { tall, bay, route } = L,
     small = w < 690 || h < 406
-  const font = clamp(Math.min(w / 58, h / 37), small ? 11 : 12, 16)
+  const font = clamp(Math.min(w / 58, h / 37), w < 355 || h < 280 ? 10 : small ? 11 : 12, 16)
+  const compact = w < 505
   const letter = (s, x, y, color = cream, px = font, align = 'center') => {
     c.font = 'bold ' + px + 'px Georgia, "Noto Sans CJK SC",sans-serif'
     c.textAlign = align
@@ -416,22 +477,34 @@ function paintChart({
     const a = actions.find((item) => item.id === id)
     const active = !!a
     const on = active && (hover === a || options.focus === id)
-    let price = active && a.fee != null ? (a.fee < 0 ? ' +' : ' −') + Math.abs(a.fee) : ''
-    const txt = label + price
+    const price = active && a.fee != null ? (a.fee < 0 ? ' +' : ' −') + Math.abs(a.fee) : ''
+    const txt = label + (price ? (compact ? ' ' : '  ') + price : '')
     c.font = 'bold ' + font + 'px Georgia, "Noto Sans CJK SC",sans-serif'
-    const width = Math.max(39, Math.ceil(c.measureText(txt).width) + (seat != null ? 30 : 14))
+    const width = Math.max(
+      39,
+      Math.ceil(c.measureText(txt).width) +
+        (seat != null ? (compact ? 26 : 30) : compact ? 11 : 14),
+    )
     const height = font * 1.924
     x = clamp(x, width * 0.5 + 3, w - width * 0.5 - 3)
     y = clamp(y, height * 0.5 + 3, h - height * 0.5 - 3)
     if (active) {
+      if (on) {
+        c.beginPath()
+        c.roundRect(x - width / 2 - 5, y - height / 2 - 5, width + 10, height + 10, height * 0.6)
+        c.strokeStyle = '#fff8cf'
+        c.lineWidth = 2.6
+        c.stroke()
+      }
       const pulse = 1 + Math.sin(t * 4) * 0.5
       c.shadowColor = '#ffe284'
       c.shadowBlur = on ? 19 : pulse * 6
       rect(x, y, width + 3, height + 3, '#ab6718', on ? 'white' : '#fdc36b', height * 0.49)
       c.shadowBlur = 0
+      hit.push({ x, y, w: width + 3, h: height + 3, priority: 10000, action: a })
       hit.push({
         x,
-        y: y - (wide ? height * 0.6 : height * 0.18),
+        y: y - (wide ? height * 0.48 : height * 0.084),
         w: width + 3,
         h: Math.max(36, height * (wide ? 2.45 : 1.67)),
         action: a,
@@ -450,12 +523,44 @@ function paintChart({
       dot(x - width / 2 + 12, y, 7, colors[seat], cream)
       letter(seat + 1, x - width / 2 + 12, y, seat === 2 ? dark : 'white', 10)
     }
-    letter(txt, x + (seat != null ? 8 : 0), y, active ? '#421e13' : cream)
+    if (price) {
+      const split = x + width / 2 - (compact ? 4 : 6) - c.measureText(price).width
+      const left = x - width / 2 + (seat != null ? (compact ? 21 : 22) : compact ? 4 : 6)
+      letter(label, left, y, '#421e13', font, 'left')
+      letter(price, split, y, a.fee < 0 ? '#0b5833' : '#942810', font, 'left')
+      c.fillStyle = '#ae7636ac'
+      c.fillRect(split - 1, y - font * 0.58, 1, font * 1.16)
+    } else letter(txt, x + (seat != null ? 8 : 0), y, active ? '#421e13' : cream)
     if (details && !small && y + height * 0.5 + font * 1.21 < h) {
       c.save()
       c.shadowBlur = 3
       c.shadowColor = 'black'
       letter(details, x, y + height * 0.5 + font * 0.7, cream, font * 0.85)
+      c.restore()
+    }
+  }
+  // Lanterns are projected from the chart anchors, independent of render resolution.
+  if (model && !options.preview && (game.round - 1) % 4 === 2) {
+    for (let i = 0; i < 2; i++) {
+      const [x, y] = pixel(bay('pilot', i))
+      const length = Math.min(h, w) * 0.257
+      const top = y - Math.min(tall ? w * 0.13 : w * 0.061, h * 0.092)
+      c.save()
+      c.translate(x, top)
+      c.rotate(((tall ? -1 : 1) * pi) / 2 + Math.sin(t * 0.457 + i * 3.23) * 1.17)
+      const beam = c.createLinearGradient(0, 0, length, 0)
+      beam.addColorStop(0, '#ffec97ad')
+      beam.addColorStop(1, '#ffef9100')
+      c.fillStyle = beam
+      c.beginPath()
+      c.moveTo(0, -1)
+      c.lineTo(length, -length * 0.158)
+      c.lineTo(length, length * 0.158)
+      c.lineTo(0, 1)
+      c.fill()
+      c.shadowColor = '#ffab26'
+      c.shadowBlur = 10
+      dot(0, 0, 3, '#fffbc8')
       c.restore()
     }
   }
@@ -497,8 +602,19 @@ function paintChart({
       const [x, y] = pixel(route(i, 0)),
         [a, b] = pixel(route(i, 13))
       c.beginPath()
+      const [px, py] = pixel(points[i])
+      const gap = Math.min(w * 0.069, h * 0.098)
       c.moveTo(x, y)
-      c.lineTo(a, b)
+      if (points[i][2] === -1) c.lineTo(a, b)
+      else if (tall) {
+        c.lineTo(x, Math.min(y, py + gap))
+        c.moveTo(x, Math.max(b, py - gap))
+        c.lineTo(a, b)
+      } else {
+        c.lineTo(Math.max(x, px - gap), y)
+        c.moveTo(Math.min(a, px + gap), y)
+        c.lineTo(a, b)
+      }
       c.lineWidth = 1
       c.strokeStyle = '#e8ffff70'
       c.setLineDash([4, 4])
@@ -506,6 +622,7 @@ function paintChart({
       c.setLineDash([])
       for (let k = 0; k <= 13; k++) {
         const [u, v] = pixel(route(i, k))
+        if (Math.hypot(u - px, v - py) < gap) continue
         dot(u, v, k === 13 ? 4 : 2.33, k === 13 ? '#f99b37' : '#e2f7dcbd', seaInk)
       }
     }
@@ -538,7 +655,9 @@ function paintChart({
       const filled = game.boats.find((b) => b[key] === i)
       const label =
         (key === 'dock' ? '港' : '修') + 'ABC'[i] + (filled ? ' ' + GOODS[filled.good].name : '')
-      const action = key + ':' + i
+      const berthChoice =
+        game.phase === 'plunder' && i === game.boats.filter((b) => b[key] != null).length
+      const action = berthChoice ? (key === 'dock' ? 'send:0' : 'send:1') : key + ':' + i
       const details = (key === 'dock' ? DOCK : REPAIR)[i]
       const at = pixel([
         x,
@@ -613,13 +732,80 @@ function paintChart({
       chip([x, y + (tall ? -32 : 26)], '待装', null, null, color)
       continue
     }
+    if (velocity > 0) {
+      // White spray runs down both sides of the bow.
+      const size = Math.min(w * (tall ? 0.184 : 0.147), h * 0.203)
+      c.save()
+      c.translate(x, y)
+      if (tall) c.rotate(-pi / 2)
+      for (let j = 0; j < 28; j++) {
+        const p = (dt * 3.58 + j * 0.2373) % 1
+        const side = j % 2 ? -1 : 1
+        const lift = Math.sin(p * pi)
+        c.globalAlpha = velocity * lift
+        dot(
+          size * (0.531 - p * 0.97),
+          size * side * (0.054 + lift * (0.15 + j * 0.003) + p * 0.139),
+          0.6 + lift * 1.37,
+          '#f1fff4',
+        )
+      }
+      c.restore()
+    }
+    const before = old?.boats[i]
     if (docked) {
+      if (before && before.dock == null && before.repair == null) {
+        const p = (dt - i * 0.044 - (game.event?.type === 'roll' ? 1.481 : 0.63)) / 0.61
+        if (p >= 0 && p < 1) {
+          c.save()
+          c.globalAlpha = 1 - p
+          for (let k = 0; k < 20; k++) {
+            const angle = (pi * k) / 10,
+              d = (0.48 + p) * (23 + (k % 4) * 6)
+            dot(
+              x + Math.cos(angle) * d,
+              y + Math.sin(angle) * d * 0.641 - 17 * Math.sin(p * pi),
+              2 + p,
+              boat.dock != null ? gold : '#bcf6ff',
+              cream,
+            )
+          }
+          c.restore()
+        }
+      }
       continue
     }
-    const qx = x,
-      qy = y + (tall ? Math.min(h * 0.063, 50) : Math.min(h * 0.055, 34))
+    const draft = options.draft?.[i]
+    const previewing = Number.isFinite(draft) && draft !== boat.pos
+    if (previewing) {
+      const [endX, endY] = pixel(route(i, clamp(draft, 0, 13)))
+      const entering = draft >= 13
+      const ring = font * 1.06
+      c.save()
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(endX, endY)
+      c.lineWidth = 4
+      c.strokeStyle = '#1e290c99'
+      c.stroke()
+      c.setLineDash([5, 4])
+      c.lineDashOffset = -t * 23
+      c.lineWidth = 2.6
+      c.strokeStyle = gold
+      c.stroke()
+      c.restore()
+      dot(endX, endY, ring + 3 + Math.sin(t * 4), '#fcb93142', gold)
+      dot(endX, endY, ring, entering ? '#ae341b' : dark, cream)
+      letter(entering ? '港' : draft, endX, endY, gold, font * 1.16)
+    }
+    const qx = compact ? Math.min(x, w * (tall ? 0.705 : 0.668)) : x,
+      qy =
+        y +
+        (tall
+          ? (previewing && draft < boat.pos ? -1 : 1) * Math.min(h * 0.063, 50)
+          : Math.min(h * 0.055, 34))
     const id = game.phase === 'board' ? 'board:' + i : 'boat:' + i
-    const label = good.name + ' ' + boat.pos
+    const label = good.name + (boat.looted ? ' 遭劫' : (compact ? ' ' : ' · ') + boat.pos)
     chip([qx, qy], label, id, null, color, null, true)
     const act = actions.find((a) => a.id === id)
     if (act) {
@@ -627,21 +813,30 @@ function paintChart({
     }
     const slots = good.fees.length
     for (let j = 0; j < slots; j++) {
+      const boarding =
+        game.phase === 'board' && boat.pos === 13 && game.variant && boat.crew.length === slots
       const stack = tall || small
-      const cx = stack
-          ? Math.min(w - 7, x + (tall ? Math.min(w * 0.072, 37) : Math.min(h * 0.117, 64)))
-          : x + (j - (slots - 1) / 2) * 12,
-        cy = stack ? y - 8 + (j - (slots - 1) / 2) * 11 : y - Math.min(h * 0.073, 56),
+      const cx = boarding
+          ? x + (j - (slots - 1) / 2) * 22
+          : stack
+            ? Math.min(w - 7, x + (tall ? Math.min(w * 0.072, 37) : Math.min(h * 0.117, 64)))
+            : x + (j - (slots - 1) / 2) * 12,
+        cy = boarding
+          ? y - Math.min(37, h * 0.058)
+          : stack
+            ? y - 8 + (j - (slots - 1) / 2) * 11
+            : y - Math.min(h * 0.073, 56),
         seat = boat.crew[j]
       dot(cx, cy, 5.55, seat == null ? '#113337c4' : colors[seat], seat == null ? color : cream)
       if (seat != null) letter(seat + 1, cx, cy, seat === 2 ? dark : cream, 9)
       const replace = actions.find((a) => a.id === 'board:' + i + ':' + j)
       if (replace) {
-        dot(cx, cy, 7, '#ffffff12', gold)
-        hit.push({ x: cx, y: cy, w: 21, h: 18, action: replace })
+        dot(cx, cy, hover === replace ? 12 : 10, colors[seat], hover === replace ? cream : gold)
+        letter(seat + 1, cx, cy, seat === 2 ? dark : cream, 11)
+        hit.push({ x: cx, y: cy, w: 22, h: 32, priority: 20000, action: replace })
       }
     }
-    if (game.dice?.[i]) {
+    if (game.dice?.[i] && !previewing) {
       const roll = game.event?.type === 'roll' && dt < 0.658
       const face = roll ? 1 + (Math.floor(dt * 22 + i) % 6) : game.dice[i]
       const s = font * (roll ? 2.45 : 1.62)
@@ -662,13 +857,39 @@ function paintChart({
       c.restore()
     }
   }
-  if (game.event?.type === 'place' && dt < 0.62) {
+  if (game.event?.type === 'pay' && dt < 1.37) {
+    for (const [i, n] of game.ledger.entries()) {
+      if (n <= 0) continue
+      const x = (w * (i + 0.5)) / game.ledger.length
+      const p = clamp((dt - i * 0.053) / 1.11)
+      const y = h * (0.58 - p * 0.22)
+      c.save()
+      c.globalAlpha = Math.min(1, Math.sin(pi * p) * 3)
+      for (let k = 0; k < 10; k++) {
+        const q = clamp(p * 1.31 - k * 0.033)
+        const a = x + Math.sin(k * 19.13) * q * font * 2.86
+        const b = y + q * 61 - Math.sin(q * pi) * (27 + 4 * (k % 5))
+        c.save()
+        c.translate(a, b)
+        c.scale(0.21 + 0.79 * Math.abs(Math.cos(p * 8 + k)), 1)
+        dot(0, 0, 6.9, gold, '#78471a')
+        dot(0, 0, 5, '#dd8632', cream)
+        c.restore()
+      }
+      rect(x, y, font * 4.72, font * 2.18, dark, gold)
+      dot(x - font * 1.45, y, font * 0.67, colors[i], cream)
+      letter(i + 1, x - font * 1.45, y, i === 2 ? dark : cream, font * 0.86)
+      letter('+' + n, x + font * 0.45, y, gold, font * 1.19)
+      c.restore()
+    }
+  }
+  if (['place', 'board'].includes(game.event?.type) && dt < 0.62) {
     const a = game.event
     const arc = Math.sin((pi * dt) / 0.62)
     let target
     if (old) {
       for (const [i, b] of game.boats.entries())
-        if (b.crew.length > old.boats[i].crew.length) target = points[i]
+        if (b.crew.some((v, j) => v !== old.boats[i].crew[j])) target = points[i]
       for (const [key, group] of [
         ['dock', 'dock'],
         ['repair', 'repair'],
@@ -682,8 +903,9 @@ function paintChart({
     }
     if (!target) return
     const p = ease(dt / 0.62)
-    const x = w * (0.5 + (target[0] - 0.5) * p),
-      y = h * (0.52 + (target[1] - 0.52) * p) - arc * 69
+    const [ox, oy] = a.type === 'board' ? bay('pirate', 0) : [0.5, 0.52]
+    const x = w * (ox + (target[0] - ox) * p),
+      y = h * (oy + (target[1] - oy) * p) - arc * 69
     c.globalAlpha = Math.min(1, arc * 1.69)
     dot(x, y + arc * 69, 10, '#08171355')
     dot(x, y, 13 + 6 * arc, colors[a.seat], cream)
