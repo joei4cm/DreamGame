@@ -1,3 +1,4 @@
+import { guide } from './postcards.js'
 import { weather } from './weather.js'
 import { cities, graph, links, ids, place, dye } from './cities.js'
 import { badges, dangerAt, effects } from './incidents.js'
@@ -51,11 +52,65 @@ export function atlas(choose) {
     previousW,
     previousH
   const fingers = new Map()
-  const minZoom = () => Math.min(win.clientWidth / W, win.clientHeight / H, 0.8)
-  const defaultZoom = () =>
-    win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85)
-  let lastZoom = 0
+  const minZoom = () => Math.min((win.clientWidth - 12) / W, (win.clientHeight - 12) / H)
+  const defaultZoom = () => (win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85))
+  let lastZoom = 0,
+    overview = false
   const copies = []
+  // Work in display pixels. Reserve the station numbers and the larger goal badges
+  // first, then fit ordinary names in the space between adjacent stations.
+  function placeLabels() {
+    if (z < 0.32 || z >= 1.22 || !host.firstChild) return
+    const inv = clamp(1 / z, 0.31, 2.15),
+      unit = z * inv
+    const spots = ids.map((i) => {
+      const el = host.children[i - 1],
+        x = cities[i].x * z,
+        y = cities[i].y * z
+      const key = el.matches('.star,.current,.occupied,.picked,.home')
+      return { i, el, x, y, key }
+    })
+    const used = spots.map(({ x, y, key }) => [
+      x - (key ? 17 : 9),
+      y - (key ? 34 : 22),
+      x + (key ? 17 : 9),
+      y + 8,
+    ])
+    for (const { i, el, x, y, key } of spots.sort(
+      (a, b) => Number(b.key) - Number(a.key) || place(a.i).length - place(b.i).length,
+    )) {
+      const w = (place(i).length * (key ? 12 : 10) + 10) * unit
+      const h = (key ? 19 : 14) * unit
+      const options = [
+        [0, 10],
+        [-w / 2 - 10, -h / 2],
+        [w / 2 + 10, -h / 2],
+      ]
+      let found = false
+      for (const [dx, dy] of options) {
+        const l = x + dx - w / 2,
+          r = l + w,
+          t = y + dy,
+          b = t + h
+        if (
+          l < 0 ||
+          r > W * z ||
+          t < 0 ||
+          b > H * z ||
+          used.some(([u, v, a, d]) => l < a && r > u && t < d && b > v)
+        )
+          continue
+        used.push([l, t, r, b])
+        el.style.setProperty('--tx', dx / unit + 'px')
+        el.style.setProperty('--ty', dy / unit + 'px')
+        found = true
+        break
+      }
+      if (!found && key) used.push([x - w / 2, y + 9, x + w / 2, y + 9 + h])
+      el.classList.toggle('caption', found)
+    }
+  }
+
   function adjust() {
     const w = win.clientWidth,
       h = win.clientHeight
@@ -64,10 +119,20 @@ export function atlas(choose) {
     y = H * z <= h ? (h - H * z) / 2 : clamp(y, h - H * z - 48, 48)
     stage.style.transform = `translate3d(${x}px,${y}px,0) scale(${z})`
     stage.classList.toggle('full', full)
-    if (z !== lastZoom) {
+    win.classList.toggle('board', full && win.clientWidth >= 720)
+    if (z !== lastZoom || !copies.length) {
+      const desk = win.parentNode
+      const room = (w - W * z) / 2
+      desk.classList.toggle('wide-board', full && room >= 172)
+      desk.classList.toggle('tall-board', full && h - H * z >= 145 && w >= 720)
+      desk.classList.toggle('portrait-board', full && h - H * z >= 302 && w >= 720)
+      desk.classList.toggle('edge-tools', full && room < 62 && w >= 720)
+      desk.style.setProperty('--rail', Math.min(room - 20, 245) + 'px')
+      placeLabels()
       lastZoom = z
       stage.classList.toggle('far', z < 1.22)
-      stage.classList.toggle('overview', z < 0.75)
+      stage.classList.toggle('overview', z < 0.86)
+      stage.classList.toggle('tiny', z < 0.32)
       stage.style.setProperty('--inv', clamp(1 / z, 0.31, 2.15))
       stage.style.setProperty('--size', clamp(z * 42, 28, 92) + 'px')
     }
@@ -89,19 +154,28 @@ export function atlas(choose) {
     adjust()
   }
   function fit() {
+    overview = false
     z = defaultZoom()
     center()
   }
   function world() {
+    overview = true
     z = minZoom()
     center()
+  }
+  function initialView() {
+    if (win.clientWidth >= 720 && win.clientHeight >= 350) world()
+    else fit()
   }
   const observer = new ResizeObserver(() => {
     const w = win.clientWidth,
       h = win.clientHeight
     if (!w || !h) return
-    if (!previousW || Math.abs(w - previousW) > 100) fit()
-    else {
+    if (!previousW || Math.abs(w - previousW) > 100) initialView()
+    else if (overview) {
+      lastZoom = 0
+      world()
+    } else {
       x += (w - previousW) / 2
       y += (h - previousH) / 2
       adjust()
@@ -111,6 +185,7 @@ export function atlas(choose) {
   })
   observer.observe(win)
   function zoom(r, a = win.clientWidth / 2, b = win.clientHeight / 2) {
+    overview = false
     const old = z
     z = clamp(z * r, minZoom(), 3.5)
     x = a + ((x - a) * z) / old
@@ -210,7 +285,7 @@ export function atlas(choose) {
           others.length ? 'occupied' : '',
           route[1] === i ? 'next' : '',
         ].join(' ')
-        const title = place(i) + ' · ' + names[i] + ' ' + hazard
+        const title = place(i) + ' · ' + names[i] + ' · ' + guide[i].teaser + ' ' + hazard
         return `<button class="marker ${cls}" style="top:${cities[i].y}px" data-city="${i}" aria-label="${title}" title="${title}">
  ${model(i)}<span class="dot">${goal ? '★' : home ? '⌂' : i}</span>
  <span class="town">${place(i)}</span>
@@ -219,7 +294,8 @@ export function atlas(choose) {
       })
       .join('')
     copies.length = 0
-    if (reset) fit()
+    if (reset) initialView()
+    else if (overview) world()
     else if (changed) {
       center()
     } else adjust()
@@ -252,7 +328,7 @@ export function atlas(choose) {
     fingers.clear()
     stop = false
     travel = { done }
-    if (z < 1.05) z = defaultZoom()
+    if (!overview && z < 1.05) z = defaultZoom()
     const duration = clamp(1000 + Math.hypot(dx, dy) * 1.45, 1100, 1750)
     const airborne = [4, 5].includes(type)
     jet.hidden = false
@@ -274,9 +350,11 @@ export function atlas(choose) {
       const followX = Math.max(0, 1 - (w * 0.49) / (Math.abs(dx) * z || 1)),
         followY = Math.max(0, 1 - (h * 0.48) / (Math.abs(dy) * z || 1))
       const drift = Math.sin(Math.PI * s)
-      x = w * 0.5 - (from.x + dx * (s + (0.5 - s) * (1 - followX) * drift)) * z
-      y = h * 0.54 - (from.y + dy * (s + (0.5 - s) * (1 - followY) * drift)) * z
-      adjust()
+      if (!overview) {
+        x = w * 0.5 - (from.x + dx * (s + (0.5 - s) * (1 - followX) * drift)) * z
+        y = h * 0.54 - (from.y + dy * (s + (0.5 - s) * (1 - followY) * drift)) * z
+        adjust()
+      }
       const px = w * 0.5 + wrap(u - (w * 0.5 - x) / z) * z
       const py = y + v * z
       // Reserve headroom for the balloon on short landscape screens.
@@ -293,6 +371,7 @@ export function atlas(choose) {
   }
   return {
     frameRoute(sites) {
+      if (overview) return
       const xs = [cities[sites[0]].x],
         ys = sites.map((i) => cities[i].y)
       for (const id of sites.slice(1)) xs.push(xs.at(-1) + wrap(cities[id].x - xs.at(-1)))
@@ -312,6 +391,7 @@ export function atlas(choose) {
       adjust()
     },
     frameSites(sites) {
+      overview = false
       // Pick the nearest world copy to include routes across the map seam.
       const w = win.clientWidth,
         h = win.clientHeight
@@ -325,6 +405,7 @@ export function atlas(choose) {
       center()
     },
     locate(i) {
+      overview = false
       z = Math.max(z, defaultZoom())
       center(i)
     },

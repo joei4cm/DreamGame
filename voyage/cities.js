@@ -2,7 +2,7 @@
 // Antarctica has three transit stations but no location cards.
 export const regions = ['欧洲', '亚洲', '大洋洲', '北美洲', '南美洲', '非洲', '南极洲']
 export const tickets = ['绿', '紫', '橙', '蓝', '红']
-export const dye = ['#558920', '#8b4ca1', '#e28214', '#0090ac', '#d73a3a']
+export const dye = ['#898219', '#995685', '#e47521', '#169998', '#d72b35']
 export const regionColor = [1, 0, 4, 2, 3, 2, null]
 const groups = [
   [

@@ -1,3 +1,6 @@
+import { guide } from './postcards.js'
+import { coupon, postcard, tint } from './paper.js'
+import { soundtrack } from './music.js'
 import { travelPlans, breakdown } from './itinerary.js'
 import { cities, place, regions, tickets, regionColor, dye } from './cities.js'
 import { create, drill, active, act, bot, choices, phase, roads, total, events } from './rules.js'
@@ -15,6 +18,7 @@ const $ = (s) => document.querySelector(s),
 const key = 'voyage.journal.2'
 let riding = false,
   inspectCity,
+  showArrival = false,
   fast = matchMedia('(prefers-reduced-motion: reduce)').matches
 let game,
   seats,
@@ -27,6 +31,30 @@ let game,
   pending = false,
   muted = false,
   audio
+const radio = soundtrack()
+let listening,
+  musicOff = false
+try {
+  musicOff = localStorage.getItem('voyage.music') === 'off'
+} catch {}
+function syncMusic() {
+  const selected = view === 'landmark' ? listening : inspectCity
+  const silence = muted || musicOff || document.hidden
+  if (!selected) return
+  if (silence) radio.stop()
+  else
+    radio.tune(selected).then((ok) => {
+      if (ok === false) tell('配乐加载失败，请检查网络后重试')
+    })
+  const action = musicOff || muted ? '播放' : '暂停'
+  for (const el of document.querySelectorAll('[data-do="music"]')) {
+    el.innerHTML =
+      (musicOff || muted ? icon('mute') : icon('sound')) +
+      (el.id === 'radio' ? '' : '《' + guide[selected].track + '》')
+    el.title = action + ' · ' + place(selected) + '《' + guide[selected].track + '》'
+    el.setAttribute('aria-label', el.title)
+  }
+}
 const save = () => {
   if (online || game?.practice) return
   try {
@@ -62,7 +90,9 @@ const button = (op, label, cls = '') => `<button class="${cls}" data-do="${op}">
 const seat = (i) => `<b class="badge" style="background:${colors[i]}">${i + 1}</b>`
 const name = (i) => nickname(seats[i].name, i) + (seats[i].ai ? ' · AI' : '')
 function show(id, title, html, sticky = false) {
+  const wasCard = view === 'landmark'
   view = id
+  if (wasCard && id !== 'landmark') syncMusic()
   $('#sheet').innerHTML =
     `<div class="topline">VOYAGE　 /　 环球旅行家</div>${sticky ? '' : button('close', icon('close'), 'x')}<h2>${title}</h2>${html}`
   if (!dialog.open) dialog.showModal()
@@ -71,12 +101,12 @@ function show(id, title, html, sticky = false) {
 function close() {
   view = ''
   dialog.close()
+  syncMusic()
   queueBot()
 }
 function fixed() {
   return (
-    ['lobby', 'connection', 'lost', 'exit', 'replace'].includes(view) ||
-    (view === 'room' && invited())
+    ['lobby', 'connection', 'lost', 'exit', 'replace'].includes(view) || (view === 'room' && invited())
   )
 }
 dialog.oncancel = (e) => {
@@ -88,8 +118,7 @@ function options(start = 2) {
     '<label>总人数<select id="count">' +
     Array.from(
       { length: 5 },
-      (_, i) =>
-        `<option value="${i + 2}" ${i + 2 === start ? 'selected' : ''}>${i + 2} 人</option>`,
+      (_, i) => `<option value="${i + 2}" ${i + 2 === start ? 'selected' : ''}>${i + 2} 人</option>`,
     ).join('') +
     '</select></label>'
   )
@@ -108,13 +137,13 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点左上地标可旋转查看。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点城市听当地主题，左上角能读简介。点开卡片可旋转地标，从「地点册」查其他城市。扬声器可开关音乐。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
 <h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是上方四张牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
       .map(([title, t]) => `<p><b>${title}</b>　${t}</p>`)
       .join('')}</details>
-<small>根据上传的 YaoFish《Globetrotter》规则书改编。地图局部线路、事件张数分配为推定值。单人计回合是本版附加玩法。</small>
+<small>根据上传的 YaoFish《Globetrotter》规则书改编。地图局部线路、事件张数分配为推定值。单人计回合是本版附加玩法。<a href="MUSIC.md" target="_blank" rel="noopener">配乐来源与许可 ↗</a></small>
 ${button('close', '知道了', 'main')}`,
   )
 }
@@ -201,13 +230,11 @@ const bundle = (h) =>
     .map((n, i) => (n ? tickets[i] + '×' + n : ''))
     .filter(Boolean)
     .join('、') || '无'
+function stub(n, i) {
+  return `<b class="stub ${n ? '' : 'zero'}" style="--c:${dye[i]}" data-color="${i}"><em>TICKET</em>${tickets[i]}<strong>${n}</strong></b>`
+}
 function handHTML(h) {
-  return h
-    .map(
-      (n, i) =>
-        `<b class="stub ${n ? '' : 'zero'}" style="--c:${dye[i]}">${tickets[i]}<strong>${n}</strong></b>`,
-    )
-    .join('')
+  return h.map(stub).join('')
 }
 const actionTitle = {
   roll: '掷骰领票',
@@ -242,14 +269,25 @@ function paint(reset = false) {
   nextStep = plan?.path[0]
   $('#table').classList.toggle('quiet', fast)
   map.paint(g, selected, locationTask() ? null : plan, reset)
-  inspectCity = target ?? p.at
+  inspectCity = showArrival ? p.at : (target ?? p.at)
+  showArrival = false
+  const info = guide[inspectCity]
+  $('#neighbours').innerHTML = roads(g, p)
+    .map((e) =>
+      button(
+        'city-' + e.to,
+        model(e.to) +
+          `<span>${place(e.to)}<small style="--c:${dye[e.color]}">${vehicles[transport(p.at, e.to)]} · ${e.blocked ? '封路' : tickets[e.color] + '票 × ' + e.cost}</small></span>`,
+        e.legal ? 'available' : '',
+      ),
+    )
+    .join('')
+  $('#sight').style.cssText = tint(inspectCity)
   $('#sight').innerHTML =
     model(inspectCity) +
-    '<span><small>' +
-    place(inspectCity) +
-    ' · 3D</small><strong>' +
-    sights[inspectCity] +
-    '</strong></span>  ›'
+    `<span><strong>${place(inspectCity)} · ${sights[inspectCity]}</strong><small>${info.teaser}</small><span class="long-read">${info.story}</span><em>♫ ${info.track}</em></span> ›`
+  $('#sight').setAttribute('aria-label', place(inspectCity) + ' · ' + info.teaser + ' 查看地点牌')
+  syncMusic()
   $('#seats').innerHTML = g.players
     .map((o) =>
       button(
@@ -291,9 +329,7 @@ function paint(reset = false) {
                     : plans[i].path.length + ' 段可达'
                 : '封锁') +
             '</small></span>',
-          (i === selected ? 'chosen ' : '') +
-            (i === p.at ? 'arrived ' : '') +
-            (home ? 'house' : ''),
+          (i === selected ? 'chosen ' : '') + (i === p.at ? 'arrived ' : '') + (home ? 'house' : ''),
         )
       })
       .join('')
@@ -375,14 +411,12 @@ function paint(reset = false) {
       hint =
         g.task.reason +
         ' · ' +
-        ({ 核污染: '途经或停留，每回合一次', 疫情: '停留疫区，弃一半票并向上取整' }[
-          g.task.reason
-        ] ?? '所在洲每人弃一张票')
+        ({ 核污染: '途经或停留，每回合一次', 疫情: '停留疫区，弃一半票并向上取整' }[g.task.reason] ??
+          '所在洲每人弃一张票')
     if (type === 'spread') hint = '疫情扩散 · 点相邻绿圈或查看列表'
     if (type === 'clear') hint = '万能面 · 选一处疫区解除'
     if (locationTask() && choices(g).includes(target))
-      buttons =
-        button('choose-' + target, '确认' + place(target), 'main') + button('task', '其他地点')
+      buttons = button('choose-' + target, '确认' + place(target), 'main') + button('task', '其他地点')
   }
   const opening = g.practice && !p.cards.length && type === 'move' && p.at === 34
   if (opening) {
@@ -441,17 +475,40 @@ function select(i) {
   else if (phase(game) === 'move' && active(game).at !== i && !nextStep) tell('暂无可通行的路线')
 }
 function inspect(i) {
-  const current = active(game)
+  listening = i
   show(
     'landmark',
-    sights[i],
-    `<div class="exhibit">
- <canvas aria-label="拖动旋转地标" tabindex="0" width="360" height="360"></canvas>
- <div>${place(i)}　·　${regions[cities[i].region]}　/　${String(i).padStart(2, '0')}</div></div>
- <p>左右拖动旋转，上下拖动调整视角。</p>
- <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, current.at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
+    place(i),
+    postcard(i) +
+      `<div class="player">${button('music', '播放')}${button('album', '地点册 ↗')}</div>
+  <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, active(game).at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
   )
+  syncMusic()
   spin($('.exhibit canvas'), i)
+}
+function album() {
+  show(
+    'album',
+    '环球地点册',
+    `<input id="find" type="search" placeholder="输入地点、编号或地标" aria-label="查找地点">
+ <div id="gallery"></div>`,
+  )
+  const filter = () => {
+    const q = $('#find').value.trim()
+    $('#gallery').innerHTML =
+      guide
+        .map((c, i) =>
+          c &&
+          [c.city, c.country, sights[i], c.track, String(i).padStart(2, '0')].some((text) =>
+            text.includes(q),
+          )
+            ? `<button data-do="view-${i}" style="${tint(i)}">${model(i)}<span>${i} · ${c.city}<small>${sights[i]}</small></span></button>`
+            : '',
+        )
+        .join('') || '<p>没有匹配的地点</p>'
+  }
+  $('#find').oninput = filter
+  filter()
 }
 function previewRoute(id) {
   const path = plans[id]?.path
@@ -467,8 +524,7 @@ function itinerary() {
       (plans[a]?.missing ?? Infinity) - (plans[b]?.missing ?? Infinity) ||
       (plans[a]?.weight ?? Infinity) - (plans[b]?.weight ?? Infinity),
   )
-  const chosen =
-    target ?? (p.cards.length >= 6 ? p.home : goals.find((i) => game.board.includes(i)))
+  const chosen = target ?? (p.cards.length >= 6 ? p.home : goals.find((i) => game.board.includes(i)))
   const preview = plans[chosen]
   const options = goals
     .map((i) => {
@@ -538,8 +594,7 @@ function itinerary() {
       : game.board.includes(p.at)
         ? '已到达，结束回合即可收牌。'
         : '你就在这里。'
-    if (game.exposed || preview.pollution)
-      info += '<small>本回合有核污染风险，另计一次弃票。</small>'
+    if (game.exposed || preview.pollution) info += '<small>本回合有核污染风险，另计一次弃票。</small>'
   }
   show(
     'itinerary',
@@ -578,7 +633,7 @@ function passport(i) {
     'passport',
     seat(i) + name(i),
     `<p>家在${place(p.home)}，当前在${place(p.at)}。</p><div class="hand">${handHTML(p.hand)}</div>
- <h3>地点牌 · ${p.cards.length} / 6</h3><p>${p.cards.map(place).join('　') || '还没有收集到地点牌'}</p><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
+ <h3>地点牌 · ${p.cards.length} / 6</h3><p>${p.cards.map((i) => button('view-' + i, model(i) + place(i))).join('') || '还没有收集到地点牌'}</p><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
   )
 }
 function bulletin() {
@@ -638,7 +693,9 @@ function travel(previous) {
     })
   } else arrived()
   function arrived() {
+    showArrival = !!flew
     paint()
+    if (phase(g) === 'wild' && canMove() && !dialog.open) task()
     const diff = g.log.findIndex((x) => JSON.stringify(x) === JSON.stringify(previous.log[0]))
     const recent = g.log.slice(0, diff < 0 ? 1 : diff)
     const msg = recent.find((x) => x.text.includes('收集')) ?? a
@@ -749,13 +806,22 @@ function task() {
     lose: g.task?.reason + ' · 还需弃 ' + g.task?.count + ' 张',
     wild: '任选一张票。剩余 ' + g.wild + ' 次选择。',
   }
+  if (t === 'wild' || t === 'lose') {
+    const take = t === 'wild'
+    const stack = take ? g.bank : p.hand
+    const legal = choices(g)
+    show(
+      'task',
+      title,
+      `<p>${names[t]} · ${take ? '票库余量' : '你的持票'}</p><div class="rack">${stack.map((n, i) => coupon(i, n, take ? '领取' : '弃掉', !legal.includes(i))).join('')}</div>`,
+    )
+    return
+  }
   const list = choices(g)
     .map((i) => {
       const text = locationTask()
         ? label(i) + (i === p.home ? ' ⌂' : g.board.includes(i) ? ' ★' : '')
-        : t === 'protest'
-          ? regions[i]
-          : tickets[i] + '票 · ' + (t === 'wild' ? '余 ' + g.bank[i] : '持有 ' + p.hand[i])
+        : regions[i]
       return button('choose-' + i, text)
     })
     .join('')
@@ -767,15 +833,13 @@ function task() {
 }
 function market() {
   const p = active(game)
-  const options = (h, min) =>
-    h
-      .map((n, i) => (n >= min ? `<option value="${i}">${tickets[i]}票 × ${n}</option>` : ''))
-      .join('')
+  const options = (h, min, id) =>
+    `<div class="hand barter">${h.map((n, i) => `<label><input type="radio" name="${id}" value="${i}" ${n < min ? 'disabled' : ''}>${stub(n, i)}</label>`).join('')}</div>`
   const others = game.players.filter((o) => o !== p && total(o.hand))
   show(
     'market',
     '自由市场',
-    `<h3>向票库兑换</h3>${Math.max(...p.hand) < 3 ? '<p>攒够三张同色票可换一张其他颜色的票。</p>' : `<label>交出三张<select id="give">${options(p.hand, 3)}</select></label><label>换一张<select id="get">${options(game.bank, 1)}</select></label>${button('exchange', '确认兑换', 'main')}`}
+    `<h3>向票库兑换</h3>${Math.max(...p.hand) < 3 ? '<p>攒够三张同色票可换一张其他颜色的票。</p>' : `<p>交出三张</p>${options(p.hand, 3, 'give')}<p>换一张</p>${options(game.bank, 1, 'get')}${button('exchange', '确认兑换', 'main')}`}
  <h3>旅客间交易</h3>${
    !total(p.hand) || !others.length
      ? '<p>双方都要有票才能交换。</p>'
@@ -795,8 +859,12 @@ function market() {
   $('#other').onchange()
 }
 function exchange() {
-  const from = +$('#give').value,
-    color = +$('#get').value
+  const from = Number($('[name=give]:checked')?.value),
+    color = Number($('[name=get]:checked')?.value)
+  if (!Number.isInteger(from) || !Number.isInteger(color)) {
+    $('#error').textContent = '请各选一种旅行票'
+    return
+  }
   if (from === color) {
     $('#error').textContent = '请选择另一种颜色'
     return
@@ -898,7 +966,7 @@ function menu() {
     '旅行菜单',
     `<p>${game.practice ? '灾难演练采用预设牌序。可继续玩到终局，退出不保留演练进度。' : online ? '联机进度暂存在当前标签页。' : '本机旅程会自动保存。'}</p>
  <div class="stack">
- ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('scores', '查看记录')}${button('sound', muted ? '开启音效' : '关闭音效')}
+ ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('scores', '查看记录') + button('album', '环球地点册')}${button('sound', muted ? '开启声音' : '关闭所有声音')}
  ${online ? button('room', '好友房间') : button('home', '返回首页')}</div>`,
   )
 }
@@ -964,6 +1032,19 @@ function handle(op) {
     return
   }
   const functions = {
+    album,
+    music: () => {
+      radio.unlock()
+      musicOff = !(musicOff || muted)
+      if (muted) {
+        muted = false
+        $('.sound').innerHTML = icon('sound')
+      }
+      try {
+        localStorage.setItem('voyage.music', musicOff ? 'off' : 'on')
+      } catch {}
+      syncMusic()
+    },
     help,
     close,
     menu,
@@ -1034,6 +1115,7 @@ function handle(op) {
     sound: () => {
       muted = !muted
       $('.sound').innerHTML = icon(muted ? 'mute' : 'sound')
+      syncMusic()
       if (view === 'menu') menu()
       chime()
     },
@@ -1052,7 +1134,16 @@ function handle(op) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) map.finish()
+  syncMusic()
 })
+document.addEventListener(
+  'click',
+  () => {
+    radio.unlock()
+    if (game) syncMusic()
+  },
+  { capture: true, once: true },
+)
 document.onclick = (e) => {
   const b = e.target.closest('[data-do]')
   if (b && !b.disabled) handle(b.dataset.do)
