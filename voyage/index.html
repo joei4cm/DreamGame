@@ -9,11 +9,13 @@
     <link rel="stylesheet" href="desk.css" />
     <link rel="stylesheet" href="collection.css" />
     <link rel="stylesheet" href="effects.css" />
+    <link rel="stylesheet" href="photos.css" />
   </head>
   <body>
     <section id="intro">
       <header>
         <a class="glass" href="../"><i data-icon="back"></i>游戏大厅</a>
+        <button class="glass album-link" data-do="photos" aria-label="旅行相册"><i data-icon="photo"></i><span>旅行相册</span></button>
         <button class="glass" data-do="help"><i data-icon="book"></i>怎么玩</button>
         <button class="glass sound" data-do="sound" aria-label="音效"></button>
       </header>
@@ -40,6 +42,7 @@
         <b class="mini"><i data-icon="plane"></i> 环球旅行家</b>
         <div id="seats"></div>
         <button data-do="room" id="room" hidden><i data-icon="users"></i>房间</button>
+        <button data-do="photos" id="camera" aria-label="旅行相册" title="旅行相册"><i data-icon="photo"></i></button>
         <button data-do="scores" aria-label="旅行记录"><i data-icon="book"></i></button>
         <button data-do="help" aria-label="玩法说明">？</button>
       </header>
