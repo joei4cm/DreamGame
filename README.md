@@ -69,6 +69,7 @@ python3 -m http.server 4173 --directory _site
 
 ## 新游戏试玩
 
+- [天路历程](https://joei4cm.github.io/DreamGame/narrow-way/) · [班扬原著第一部 ARPG 操作与改编说明](./narrow-way/README.md)
 - [基顺河之歌](https://joei4cm.github.io/DreamGame/kishon/) · [战役、经文和考证说明](./kishon/README.md)
 - [松北往事](https://joei4cm.github.io/DreamGame/songbei/) · [角色、案件和操作说明](./songbei/README.md)
 - [环球旅行家](https://joei4cm.github.io/DreamGame/voyage/) · [单人挑战、多人对战与进阶规则](./voyage/README.md)

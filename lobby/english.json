@@ -135,5 +135,20 @@
       "Pan with one finger and pinch to zoom. Read city notes, rotate landmark models and hear music. Open your album to favorite or save photos. Travelers in one city pose together. Replay, export or share your trip at the end.",
       "Enable special events for ten kinds of surprises. Solo disaster drills let you try four hazards without changing your save. Markets and congestion have separate switches."
     ]
+  },
+  "narrow-way": {
+    "title": "The Pilgrim’s Progress",
+    "subtitle": "The narrow way",
+    "description": "Walk from the City of Destruction to the Celestial City. Face Apollyon, escape Doubting Castle and cross the river with Hopeful.",
+    "tags": [
+      "Action RPG",
+      "Solo",
+      "3D"
+    ],
+    "instructions": [
+      "Use WASD or the touch stick. Drag to look, press E to interact, F to follow the route and V to switch views.",
+      "Strike with J, hit hard with K, block with Q or dodge with Space. T toggles turn-based combat.",
+      "Use I for equipment, M for the journal and the menu for local saves."
+    ]
   }
 }

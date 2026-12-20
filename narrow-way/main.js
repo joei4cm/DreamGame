@@ -1,0 +1,893 @@
+import { createView } from './scene.js'
+import { road, foeTypes, weapons, relics } from './story.js'
+import {
+  available,
+  improve,
+  wrap,
+  heading,
+  face,
+  clamp,
+  current,
+  shrine,
+  distance,
+  resolve,
+  act,
+  tick,
+  weather,
+  start,
+  decode,
+  maxHp,
+  takeSeal,
+  patterns,
+} from './journey.js'
+import { route } from './routing.js'
+import { icon } from './icons.js'
+import { enable, mute, score, sound } from './sound.js'
+const $ = (id) => document.getElementById(id)
+const label = (id, t) => {
+  if ($(id).dataset.text !== String(t)) {
+    $(id).textContent = t
+    $(id).dataset.text = t
+  }
+}
+const html = (id, t) => {
+  if ($(id).dataset.html !== t) {
+    $(id).innerHTML = t
+    $(id).dataset.html = t
+  }
+}
+const btn = (id, txt, cls = 'outline', ic = '') =>
+  '<button class="' + cls + '" data-a="' + id + '">' + (ic ? icon(ic) : '') + txt + '</button>'
+const round = (id, ic, t, k = '', count = '') =>
+  '<button data-a="' +
+  id +
+  '" title="' +
+  t +
+  '" aria-label="' +
+  t +
+  '">' +
+  icon(ic) +
+  (count !== '' ? '<strong>' + count + '</strong>' : '') +
+  (k ? '<kbd>' + k + '</kbd>' : '') +
+  '<span hidden>' +
+  t +
+  '</span></button>'
+const roman = 'I II III IV V VI VII VIII IX X XI XII'.split(' ')
+const title = (s) => roman[s.c] + ' · ' + road[s.c].name
+let s,
+  view,
+  modal = '',
+  noticeTime = 0,
+  hitTime = 0,
+  damageTime = 0,
+  muted = false,
+  auto = false,
+  cache = '',
+  checkpoint,
+  oldWeather = ''
+const prefix = 'dreamgame.narrow-way.v1.'
+const locks = [
+  [1, 2],
+  [2, 0, 1],
+  [3, 1, 0, 2],
+]
+let waypoints = [],
+  combo = []
+const keys = new Set(),
+  joy = { f: 0, r: 0 }
+const load = (n) => {
+  try {
+    return decode(localStorage.getItem(prefix + n))
+  } catch {
+    return null
+  }
+}
+function save(n) {
+  if (s.dead) return
+  if (n === 0) checkpoint = structuredClone(s)
+  try {
+    localStorage.setItem(prefix + n, JSON.stringify(s))
+    if (n) toast('存档已保存')
+    return true
+  } catch {
+    toast('无法写入本地存档')
+    return false
+  }
+}
+function toast(text) {
+  noticeTime = 2.4
+  label('notice', text)
+}
+function nav() {
+  const music = round('music', muted ? 'mute' : 'sound', muted ? '开启声音' : '静音')
+  html(
+    'nav',
+    (s
+      ? round('view', 'eye', '切换视角') +
+        round('bag', 'bag', '行囊') +
+        round('mode', 'turn', s.turn ? '回合制' : '实时制')
+      : '') +
+      music +
+      round('pause', 'menu', '菜单'),
+  )
+}
+function home() {
+  s = null
+  auto = false
+  modal = ''
+  $('screen').hidden = $('hud').hidden = true
+  $('home').hidden = false
+  $('chapter').className = ''
+  $('blood').style.opacity = 0
+  const old = load(0)
+  html(
+    'playMenu',
+    btn(
+      old && !old.finished ? 'continue' : 'new',
+      old && !old.finished ? '继续旅程' : '开始旅程',
+      'primary',
+      'sword',
+    ),
+  )
+  nav()
+}
+function clearControls() {
+  keys.clear()
+  joy.f = joy.r = 0
+  $('stick').firstChild.style.transform = ''
+  auto = false
+  drag = null
+}
+function close() {
+  modal = ''
+  $('hud').hidden = !s
+  $('screen').hidden = true
+  clearControls()
+  cache = ''
+}
+function show(id, name, body, noClose = false) {
+  $('chapter').className = ''
+  clearControls()
+  modal = id
+  $('screen').className = id
+  $('screen').hidden = false
+  $('panel').innerHTML =
+    (noClose ? '' : btn('close', '', 'close', 'close')) + '<h2>' + name + '</h2>' + body
+  $('panel').scrollTop = 0
+}
+function select(slot) {
+  const state = load(slot)
+  if (!state) {
+    toast('没有存档')
+    return
+  }
+  if (s && !s.finished)
+    show(
+      'confirm',
+      '读取存档',
+      '<p>当前未保存的进度将丢失。</p>' + btn('load' + slot, '读取存档', 'primary wide'),
+    )
+  else enter(state)
+}
+function enter(state) {
+  try {
+    view ??= createView($('land'))
+    view.stage(state)
+  } catch (e) {
+    console.error(e)
+    show('error', '无法开启三维场景', '<p>请使用支持 WebGL 2 的浏览器，并启用硬件加速。</p>')
+    return
+  }
+  s = state
+  close()
+  $('home').hidden = true
+  $('hud').hidden = false
+  hitTime = damageTime = noticeTime = 0
+  nav()
+  save(0)
+  introTitle()
+  if (s.finished) ending()
+}
+function introTitle() {
+  label('chapter', title(s))
+  $('chapter').className = ''
+  void $('chapter').offsetWidth
+  $('chapter').className = 'show'
+}
+function ending() {
+  save(0)
+  show(
+    'finish',
+    '天城之门',
+    '<p>门内的街道铺着黄金，众人手持琴和冠冕。我看见那道光，恨不得自己也在那里。</p><p>基督徒与盼望已抵天城。梦醒时，窄路仍在眼前。</p><div class="tags"><span>章节 12 / 12</span><span>战胜仇敌 ' +
+      s.wins +
+      '</span><span>星印 ' +
+      s.seals.length +
+      ' / 12</span><span>' +
+      Math.floor(s.elapsed / 60) +
+      ' min</span></div>' +
+      btn('home', '返回标题', 'primary wide'),
+    true,
+  )
+}
+function menu() {
+  show(
+    'menu',
+    s ? '旅途暂停' : '天路历程',
+    (s ? '<small>' + title(s) + ' · ' + current(s).name + '</small>' : '') +
+      '<div class="grid">' +
+      (s
+        ? btn('close', '继续旅程', 'primary', 'arrow') +
+          btn('bag', '行囊', 'outline', 'bag') +
+          btn('journal', '旅途手记', 'outline', 'book')
+        : '') +
+      btn('new', '新的旅程', 'outline', 'compass') +
+      btn('slots', '本地存档', 'outline', 'save') +
+      btn('help', '操作指南', 'outline', 'book') +
+      (s ? btn('mode', s.turn ? '回合制' : '实时制', 'outline', 'turn') + btn('home', '返回标题') : '') +
+      '</div>',
+  )
+}
+function slots() {
+  let list = ''
+  for (let i = 0; i < 4; i++) {
+    const file = load(i)
+    list +=
+      '<div class="slot">' +
+      icon('save') +
+      '<div><b>' +
+      (i ? '手动存档 ' + i : '自动存档') +
+      '</b><small>' +
+      (file ? title(file) + ' · ' + (file.finished ? '抵达天城' : current(file).name) : '空位') +
+      '</small></div>' +
+      (s && i ? btn('write' + i, '保存') : '') +
+      (file ? btn('select' + i, '读取') : '') +
+      '</div>'
+  }
+  show('slots', '本地存档', list + '<small>进度仅保存在本机浏览器。完成目标后自动记录。</small>')
+}
+function virtues() {
+  show(
+    'virtues',
+    '旅途成长',
+    '<small>可用点数 ' +
+      available(s) +
+      '</small>' +
+      ['坚忍', '警醒', '勇毅']
+        .map(
+          (name, i) =>
+            '<div class="row">' +
+            icon(['cross', 'shield', 'sword'][i]) +
+            '<div><b>' +
+            name +
+            '　' +
+            s.gifts[i] +
+            '</b><small>' +
+            ['生命上限 +8', '延长格挡，恢复体力', '攻击 +2'][i] +
+            '</small></div>' +
+            (available(s) > 0 ? btn('boost' + i, '提升') : '') +
+            '</div>',
+        )
+        .join('') +
+      btn('bag', '行囊', 'outline wide', 'back'),
+  )
+}
+function bag() {
+  const items = [0, ...(s.bag.includes(4) ? [1] : []), ...(s.c >= 5 ? [2] : [])]
+  show(
+    'bag',
+    '行囊',
+    '<div class="tags">' +
+      s.bag.map((n) => '<span>' + relics[n] + '</span>').join('') +
+      '</div><h3>武器</h3>' +
+      items
+        .map(
+          (n) =>
+            '<div class="row">' +
+            icon(['staff', 'sword', 'book'][n]) +
+            '<div><b>' +
+            weapons[n] +
+            '</b><small>' +
+            ['长距打击，延缓敌人', '近战高伤，格挡后反击', '远距圣光，驱散幽影'][n] +
+            '</small></div>' +
+            btn(
+              'weapon' + n,
+              s.weapon === n ? '已装备' : '装备',
+              s.weapon === n ? 'outline sel' : 'outline',
+            ) +
+            '</div>',
+        )
+        .join('') +
+      '<h3>补给</h3>' +
+      ['bread', 'leaves']
+        .map(
+          (k, i) =>
+            '<div class="row">' +
+            icon(i ? 'leaf' : 'bread') +
+            '<div>' +
+            ['面包', '生命树叶'][i] +
+            ' × ' +
+            s[k] +
+            '<small>生命 +' +
+            [38, 75][i] +
+            '</small></div>' +
+            (s[k] && s.hp < maxHp(s) ? btn(k, '使用') : '') +
+            '</div>',
+        )
+        .join('') +
+      '<small>星印 ' +
+      s.seals.length +
+      ' / 12 · 每两枚提升生命与攻击。</small>' +
+      btn('virtues', '旅途成长 · ' + available(s), 'outline wide', 'heavy'),
+  )
+}
+function journal() {
+  const list = road
+    .map(
+      (q, i) =>
+        '<div class="row"><div><b>' +
+        roman[i] +
+        ' · ' +
+        q.name +
+        '</b><small>' +
+        q.steps
+          .map((a, j) =>
+            i < s.c || (i === s.c && j < s.i)
+              ? '✓ ' + a.name
+              : i === s.c && j === s.i
+                ? '◆ ' + a.name
+                : a.name,
+          )
+          .join(' · ') +
+        '</small></div>' +
+        (s.seals.includes(i) ? icon('heavy') : '') +
+        '</div>',
+    )
+    .join('')
+  show(
+    'journal',
+    '旅途手记',
+    '<p>' +
+      current(s).name +
+      ' · ' +
+      (s.battle ? '战斗中' : '沿金色路标前行') +
+      '</p>' +
+      (!s.battle && !s.seals.includes(s.c) ? btn('find', '寻找本章星印', 'primary wide', 'heavy') : '') +
+      list,
+  )
+}
+function help() {
+  show(
+    'help',
+    '操作指南',
+    '<p>你是基督徒。从毁灭城走到天城，循金色路标接近目标，按 E 互动。沿途紫金星印会强化你。</p><p>WASD 移动，拖动视野或用方向键转身。Shift 奔跑，F 自动引路，V 切换视角。触屏使用左摇杆，右侧划动视野。</p><p>鼠标轻点或 J 普攻，K 重击，Q 举盾，空格闪避，H 治疗。挡下攻击后趁隙反击，震地必须闪避。</p><p>T 切换战斗模式。回合制下敌人等你出招，格挡可恢复体力。I 行囊，M 手记，Esc 菜单。</p>' +
+      btn('close', '明白了', 'primary wide'),
+  )
+}
+function toggleMode() {
+  s.turn = !s.turn
+  if (s.battle) {
+    face(s, s.battle)
+    s.battle.timer = Math.max(s.battle.timer, 1.4)
+    s.dash = s.guard = 0
+  }
+  toast(s.turn ? '回合制' : '实时制')
+  nav()
+  cache = ''
+  if (modal === 'menu') menu()
+}
+function unlock(next = false) {
+  if (!next) combo = []
+  const symbols = ['heavy', 'cross', 'leaf', 'book']
+  const pattern = locks[s.i - 2]
+  if (combo.length === pattern.length) {
+    close()
+    resolve(s, emit)
+    return
+  }
+  show(
+    'lock',
+    current(s).name,
+    '<p>依次点亮锁上的印记</p><div class="sequence">' +
+      pattern
+        .map((k, i) => '<b class="' + (i < combo.length ? 'gold' : '') + '">' + icon(symbols[k]) + '</b>')
+        .join('') +
+      '</div><div class="keypad">' +
+      symbols.map((name, k) => btn('glyph' + k, '', 'outline', name)).join('') +
+      '</div>',
+  )
+}
+function use() {
+  if (s.battle) {
+    act(s, 'recover', emit)
+    return
+  }
+  if (takeSeal(s, emit)) {
+    save(0)
+    return
+  }
+  const q = current(s)
+  if (distance(s, q) > 3.21) {
+    face(s)
+    toast('沿金色路标前行')
+    return
+  }
+  face(s)
+  s.pitch = q.kind === 'giant' ? 0.32 : q.kind === 'cross' ? 0.39 : 0
+
+  show(
+    'talk',
+    q.name,
+    '<p>' +
+      q.text +
+      '</p><footer>' +
+      (q.wrong ? btn('wrong', q.wrong) : '') +
+      btn(
+        'accept',
+        {
+          duel: '迎战',
+          end: '呈上书卷',
+          truth: '只买真理',
+          awake: '彼此交谈',
+          refuse: '远离矿坑',
+          gate: '回到窄路',
+          oil: '察看墙后',
+          heal: '继续前行',
+          key: '取出钥匙',
+          unlock: '使用应许之钥',
+        }[q.effect] || '继续',
+        'primary',
+      ) +
+      '</footer>',
+    q.effect === 'duel',
+  )
+}
+function emit(id, n) {
+  view.trigger(id, n)
+  if (
+    [
+      'strike',
+      'dash',
+      'heavy',
+      'armor',
+      'enemy',
+      'hurt',
+      'hit',
+      'won',
+      'death',
+      'seal',
+      'end',
+      'chapter',
+      'heal',
+      'fight',
+      'free',
+      'block',
+      'unlock',
+      'fall',
+    ].includes(id)
+  )
+    sound(id)
+  switch (id) {
+    case 'checkpoint':
+      save(0)
+      break
+    case 'chapter':
+      view.stage(s)
+      introTitle()
+      break
+    case 'end':
+      ending()
+      break
+    case 'death':
+      show(
+        'dead',
+        '跌倒之后',
+        '<p>我虽跌倒，却要起来。</p>' +
+          btn('retry', '从检查点再起', 'primary wide') +
+          btn('home', '返回标题', 'outline wide'),
+        true,
+      )
+      break
+    case 'fight':
+      save(0)
+      toast(s.c === 5 ? '使用万般祷告' : '格挡后反击，震地时闪避')
+      break
+    case 'danger':
+      toast(n)
+      break
+    case 'hurt':
+      damageTime = 0.46
+      break
+    case 'hit':
+      hitTime = 0.61
+      label('speech', '− ' + n)
+      break
+    default: {
+      const msg = {
+        rescue: '盼望扶住了你',
+        miss: '靠近并面对敌人',
+        prayer: '使用万般祷告',
+        block: '格挡成功，趁隙反击',
+        evade: '闪避成功',
+        won: '仇敌退去',
+        seal: '获得星印与面包',
+        heal: '恢复生命',
+        tired: '体力不足',
+        fall: '我虽跌倒，却要起来。',
+        free: '重担卸下',
+      }
+      if (msg[id]) toast(id === 'seal' && available(s) > 0 ? '打开行囊分配成长点' : msg[id])
+    }
+  }
+}
+function doAction(id) {
+  if (!id) return
+  enable()
+  if (id === 'music') {
+    muted = mute()
+    nav()
+    return
+  }
+  if (!['strike', 'heavy', 'dash', 'guard'].includes(id)) sound('ui')
+  if (id === 'close') return close()
+  if (id === 'pause') return menu()
+  if (id === 'help') return help()
+  if (id === 'slots') return slots()
+  if (id === 'new') {
+    if (load(0) && !load(0).finished)
+      show(
+        'confirm',
+        '新的旅程',
+        '<p>新的旅程会替换自动存档，手动存档将保留。</p>' + btn('begin', '开始旅程', 'primary wide'),
+      )
+    else doAction('begin')
+    return
+  }
+  if (id === 'begin' || id === 'continue') {
+    const state = id === 'begin' ? start() : load(0)
+    if (!state) return slots()
+    enter(state)
+    return
+  }
+  if (id.startsWith('select')) return select(+id.at(-1))
+  if (id.startsWith('load')) return enter(load(+id.at(-1)))
+  if (!s) return
+  if (id === 'retry') return enter(structuredClone(checkpoint))
+  if (id === 'home') {
+    if (!s.dead) save(0)
+    return home()
+  }
+  if (id.startsWith('write')) {
+    const n = +id.at(-1)
+    if (load(n)) show('confirm', '覆盖存档', btn('save' + n, '确认覆盖', 'primary wide'))
+    else doAction('save' + n)
+    return
+  }
+  if (id.startsWith('save')) {
+    if (save(+id.at(-1))) close()
+    else show('error', '无法写入本地存档', '<p>请检查浏览器存储权限。</p>')
+    return
+  }
+  if (id === 'virtues') return virtues()
+  if (id.startsWith('boost')) {
+    if (improve(s, +id.at(-1))) {
+      sound('seal')
+      save(0)
+    }
+    return virtues()
+  }
+  if (id === 'bag') return bag()
+  if (id === 'journal') return journal()
+  if (id === 'mode') return toggleMode()
+  if (id === 'view') {
+    s.third = !s.third
+    return
+  }
+  if (id === 'use') return use()
+  if (id.startsWith('glyph')) {
+    const pattern = locks[s.i - 2]
+    if (+id.at(-1) === pattern[combo.length]) {
+      combo.push(+id.at(-1))
+      sound('unlock')
+    } else {
+      combo = []
+      sound('hurt')
+    }
+    return unlock(true)
+  }
+  if (id === 'accept' && current(s).kind === 'lock') return unlock()
+  if (id === 'accept' || id === 'wrong') {
+    close()
+    resolve(s, emit, id === 'wrong')
+    if (id === 'wrong' && !s.dead) toast('偏离正路，重试')
+    return
+  }
+  if (id === 'guide' || id === 'find') {
+    if (s.battle) {
+      face(s, s.battle)
+      return
+    }
+    const prev = auto
+    close()
+    auto = prev === id ? false : id
+    if (auto) {
+      const goal = id === 'guide' ? current(s) : shrine(s.c)
+      waypoints = route(s, goal, view.canWalk)
+      face(s, waypoints[0])
+    }
+    return
+  }
+  if (id.startsWith('weapon')) {
+    s.weapon = +id.at(-1)
+    close()
+    return
+  }
+  if (id === 'switch') {
+    s.weapon = (s.weapon + 1) % (s.c >= 5 ? 3 : s.bag.includes(4) ? 2 : 1)
+    toast(weapons[s.weapon])
+    return
+  }
+  if (id === 'heal') id = s.bread ? 'bread' : 'leaves'
+  if (id === 'bread' || id === 'leaves') {
+    if (!s[id] || s.hp >= maxHp(s)) {
+      toast(s[id] ? '生命已满' : '补给用尽')
+      return
+    }
+    close()
+  }
+  if (s.battle && id !== 'dash' && id !== 'guard') face(s, s.battle)
+  act(s, id, emit)
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button')
+  if (btn) doAction(btn.dataset.a)
+  else if (e.target === $('screen') && $('panel').querySelector('.close')) close()
+})
+const bindings = {
+  KeyE: 'use',
+  KeyI: 'bag',
+  KeyM: 'journal',
+  KeyV: 'view',
+  KeyT: 'mode',
+  KeyH: 'heal',
+  KeyJ: 'strike',
+  KeyK: 'heavy',
+  KeyQ: 'guard',
+  Space: 'dash',
+  KeyF: 'guide',
+  KeyR: 'switch',
+}
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.composedPath()[0]?.tagName === 'SELECT') return
+  const code = e.code
+  if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault()
+  if (e.repeat) return
+  if (code === 'Escape') {
+    if (!modal) menu()
+    else if ($('panel').querySelector('.close')) close()
+    return
+  }
+  if (modal) {
+    if (modal === 'talk' && ['KeyE', 'Enter', 'Space'].includes(code)) {
+      e.preventDefault()
+      doAction('accept')
+    }
+    return
+  }
+  if (!s) return
+  if (bindings[code]) {
+    e.preventDefault()
+    doAction(bindings[code])
+    return
+  }
+  if (code.startsWith('Arrow') || ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) auto = false
+  keys.add(code)
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => {
+  clearControls()
+  if (s && !modal) menu()
+})
+addEventListener('pagehide', () => {
+  if (s && !s.dead) save(0)
+})
+let drag = null
+$('land').oncontextmenu = (e) => e.preventDefault()
+$('land').onpointerdown = (e) => {
+  if (!s || modal) return
+  $('land').setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, y: e.clientY, dist: 0, id: e.pointerId }
+}
+$('land').onpointermove = (e) => {
+  if (!drag || drag.id !== e.pointerId || modal) return
+  const x = e.clientX - drag.x,
+    y = e.clientY - drag.y
+  drag.dist += Math.hypot(x, y)
+  drag.x = e.clientX
+  drag.y = e.clientY
+  if (!s.turn || !s.battle) {
+    s.yaw += x * 0.005
+    s.pitch = clamp(s.pitch - y * 0.004, -1.08, 1.1)
+  }
+  if (drag.dist > 5) auto = false
+}
+$('land').onpointerup = (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  if (drag.dist < 7 && !modal)
+    doAction(e.button === 2 ? 'guard' : !s.battle && distance(s, current(s)) < 3.21 ? 'use' : 'strike')
+  drag = null
+}
+$('land').onpointercancel = () => (drag = null)
+const stick = $('stick')
+function moveStick(e) {
+  const r = stick.getBoundingClientRect(),
+    x = e.clientX - r.x - r.width / 2,
+    y = e.clientY - r.y - r.height / 2,
+    k = Math.max(r.width * 0.34, Math.hypot(x, y))
+  joy.f = -y / k
+  joy.r = x / k
+  stick.firstChild.style.transform = 'translate(' + joy.r * 31 + 'px,' + -joy.f * 31 + 'px)'
+}
+stick.onpointerdown = (e) => {
+  auto = false
+  stick.setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+stick.onpointermove = (e) => {
+  if (stick.hasPointerCapture(e.pointerId)) moveStick(e)
+}
+stick.onlostpointercapture = () => {
+  joy.f = joy.r = 0
+  stick.firstChild.style.transform = ''
+}
+function input(dt) {
+  const k = (code) => +keys.has(code)
+  s.yaw += dt * 2.4 * (k('ArrowRight') - k('ArrowLeft'))
+  s.pitch = clamp(s.pitch + dt * 1.36 * (k('ArrowUp') - k('ArrowDown')), -1.07, 1.07)
+  const move = {
+    f: joy.f + k('KeyW') - k('KeyS'),
+    r: joy.r + k('KeyD') - k('KeyA'),
+    run: k('ShiftLeft') || k('ShiftRight'),
+  }
+  if (auto && !s.battle) {
+    const p = auto === 'find' ? shrine(s.c) : current(s)
+    if (distance(s, p) < 2.47) {
+      auto = false
+      face(s, p)
+    } else {
+      if (waypoints.length > 1 && distance(s, waypoints[0]) < 0.6) waypoints.shift()
+      const next = waypoints[0] || p
+      s.yaw = heading(s, next)
+      s.pitch *= 0.83
+      move.f = 1
+    }
+  }
+  if (s.battle && s.turn) face(s, s.battle)
+  return move
+}
+function hud() {
+  const b = s.battle,
+    q = current(s),
+    near = distance(s, q) < 3.21,
+    seal = !s.seals.includes(s.c) && distance(s, shrine(s.c)) < 3
+  const val = [s.c, s.i, s.weapon, s.bread, s.leaves, !!b, s.turn, s.third, b?.disarmed].join(':')
+  if (cache !== val) {
+    nav()
+    cache = val
+    $('hud').className = b && s.turn ? 'turn' : ''
+    $('quest').hidden = !!b
+    $('guide').hidden = !!b
+    $('compass').hidden = $('distance').hidden = !!b
+    $('weather').hidden = !!b
+    html(
+      'quest',
+      '<b>' +
+        title(s) +
+        '</b><div>◆ ' +
+        q.name +
+        '　' +
+        (s.i + 1) +
+        ' / ' +
+        road[s.c].steps.length +
+        '</div>',
+    )
+    html(
+      'quick',
+      round('heal', 'bread', '治疗', 'H', s.bread + s.leaves) +
+        round('switch', ['staff', 'sword', 'book'][s.weapon], weapons[s.weapon], 'R'),
+    )
+    html(
+      'actions',
+      round('dash', 'dash', '闪避', '␣') +
+        (s.bag.includes(4) ? round('guard', 'shield', '格挡', 'Q') : '') +
+        round('heavy', 'heavy', '重击', 'K') +
+        round('strike', ['staff', 'sword', 'book'][s.weapon], '普攻', 'J'),
+    )
+    $('boss').hidden = !b
+    if (b)
+      html(
+        'boss',
+        '<b>' + q.name + '</b><div class="bar"><s id="enemyHp"></s></div><span id="attack"></span>',
+      )
+  }
+  $('notice').style.top = b ? '67%' : ''
+  if (b) {
+    $('enemyHp').style.width = (100 * b.hp) / foeTypes[q.kind].hp + '%'
+    label(
+      'attack',
+      (s.turn ? '回合制' : '实时制') +
+        ' · ' +
+        patterns[b.intent] +
+        (s.turn ? '' : ' ' + b.timer.toFixed(1) + 's') +
+        ' · ' +
+        (b.intent === 2 ? '闪避' : '格挡'),
+    )
+  }
+  const t = auto === 'find' ? shrine(s.c) : q,
+    angle = wrap(heading(s, t) - s.yaw)
+  $('needle').style.left = clamp(50 + angle * 49, 1, 99) + '%'
+  label(
+    'distance',
+    (Math.abs(angle) > 1 ? (angle > 0 ? '→ ' : '← ') : '') + Math.round(distance(s, t)) + ' m',
+  )
+  label('weather', weather(s) + ' · ' + (s.turn ? '回合制' : '实时制'))
+  label('hpnum', s.hp + ' / ' + maxHp(s))
+  $('hp').style.width = (s.hp / maxHp(s)) * 100 + '%'
+  $('sp').style.width = s.sp + '%'
+  const hint = b ? (b.disarmed ? '拾回圣剑' : '') : seal ? '收集星印' : near ? q.name : ''
+  html('prompt', hint ? '<kbd>E</kbd>' + hint : '')
+  $('notice').style.opacity = noticeTime > 0 ? 1 : 0
+  $('blood').style.opacity = Math.min(1, damageTime * 2)
+  $('speech').style.opacity = hitTime > 0 ? 1 : 0
+  $('actions')
+    .querySelector('[data-a=guard]')
+    ?.classList.toggle('lit', s.guard > 0)
+}
+let prev = performance.now()
+function frame(now) {
+  const dt = clamp((now - prev) / 1000, 0, 0.092)
+  prev = now
+  requestAnimationFrame(frame)
+  if (!s) {
+    score(null, '', false)
+    return
+  }
+  if (modal && modal !== 'talk' && modal !== 'finish') return
+  const move = modal ? { f: 0, r: 0 } : input(dt)
+  const moving = !!(move.f || move.r) && !(s.turn && s.battle)
+  if (!modal) {
+    tick(s, dt, move, emit, view.canWalk)
+    noticeTime -= dt
+    hitTime = Math.max(0, hitTime - dt)
+    damageTime = Math.max(0, damageTime - dt)
+  }
+  const w = weather(s)
+  if (w !== oldWeather) {
+    if (w === '风暴') sound('thunder')
+    oldWeather = w
+  }
+  score(s, w, moving)
+  $('hud').hidden = !!modal
+  view.draw(s, dt, moving, modal === 'talk')
+  hud()
+}
+document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)))
+for (let i = 0; i < 56; i++) {
+  const b = document.createElement('b'),
+    k = 1 + Math.random() * 3
+  b.style.cssText =
+    'left:' +
+    Math.random() * 98 +
+    '%;top:' +
+    Math.random() * 104 +
+    '%;width:' +
+    k +
+    'px;height:' +
+    k +
+    'px;animation-delay:-' +
+    Math.random() * 10 +
+    's'
+  $('embers').append(b)
+}
+home()
+requestAnimationFrame(frame)

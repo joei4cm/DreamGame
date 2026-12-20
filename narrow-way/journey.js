@@ -1,0 +1,437 @@
+import { road, foeTypes } from './story.js'
+export const clamp = (a, b, c) => Math.max(b, Math.min(c, a))
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.d - b.d)
+export const current = (s) => road[s.c].steps[s.i]
+export const heading = (a, b) => Math.atan2(b.x - a.x, b.d - a.d)
+export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+export const shrine = (c) => ({ x: c === 5 ? 4 : c === 7 ? 7 : c % 2 ? -7 : 7, d: c === 1 ? 3 : 14 })
+export const power = (s) => Math.floor(s.seals.length / 2) + s.wins
+export const maxHp = (s) => 100 + power(s) * 5 + 8 * s.gifts[0]
+export const available = (s) => Math.floor(s.seals.length / 2) - s.gifts.reduce((a, b) => a + b, 0)
+export function improve(s, i) {
+  if (!Number.isInteger(i) || i < 0 || i > 2 || available(s) <= 0) return false
+  s.gifts[i]++
+  if (i === 0) heal(s, 8)
+  return true
+}
+export const reach = [4.8, 3.7, 18]
+export const patterns = ['爪击', '火箭', '震地', '扑击']
+export function start(turn = false, third = false) {
+  return {
+    version: 1,
+    c: 0,
+    i: 0,
+    hp: 100,
+    sp: 100,
+    x: 0,
+    d: 0,
+    yaw: 0,
+    pitch: 0,
+    turn,
+    third,
+    bag: [0],
+    bread: 2,
+    leaves: 0,
+    seals: [],
+    gifts: [0, 0, 0],
+    weapon: 0,
+    freed: false,
+    party: '',
+    wins: 0,
+    elapsed: 0,
+    weatherTime: 0,
+    dead: false,
+    finished: false,
+    battle: null,
+    cd: 0,
+    guard: 0,
+    dash: 0,
+    slow: 0,
+  }
+}
+export function decode(raw) {
+  const s = JSON.parse(raw)
+  if (s?.version === 1 && s.gifts === undefined) s.gifts = [0, 0, 0]
+  if (
+    s?.version !== 1 ||
+    !Number.isInteger(s.c) ||
+    !road[s.c] ||
+    !Number.isInteger(s.i) ||
+    !current(s) ||
+    ![
+      'x',
+      'd',
+      'hp',
+      'sp',
+      'yaw',
+      'pitch',
+      'elapsed',
+      'weatherTime',
+      'bread',
+      'leaves',
+      'wins',
+      'cd',
+      'guard',
+      'dash',
+      'slow',
+    ].every((k) => Number.isFinite(s[k])) ||
+    Math.abs(s.x) > 26 ||
+    s.d < -6 ||
+    s.d > 110 ||
+    s.dead ||
+    s.hp <= 0 ||
+    ![0, 1, 2].includes(s.weapon) ||
+    !Array.isArray(s.gifts) ||
+    s.gifts.length !== 3 ||
+    s.gifts.some((n) => !Number.isInteger(n) || n < 0) ||
+    !Array.isArray(s.bag) ||
+    !Array.isArray(s.seals) ||
+    s.seals.some((n) => !Number.isInteger(n) || n < 0 || n > s.c) ||
+    new Set(s.seals).size !== s.seals.length ||
+    available(s) < 0 ||
+    s.hp > maxHp(s) ||
+    !['', 'friend', 'hope'].includes(s.party) ||
+    s.bag.some((n) => !Number.isInteger(n) || n < 0 || n > 6) ||
+    (s.battle &&
+      (!foeTypes[current(s).kind] ||
+        !['hp', 'x', 'd', 'timer', 'round', 'intent'].every((k) => Number.isFinite(s.battle[k]))))
+  )
+    throw Error('invalid save')
+  return s
+}
+export function face(s, target = current(s)) {
+  s.yaw = heading(s, target)
+  s.pitch = 0
+}
+export function heal(s, n) {
+  s.hp = Math.min(s.hp + n, maxHp(s))
+}
+export function hurt(s, n, emit) {
+  s.hp = Math.max(0, s.hp - n)
+  emit('hurt', n)
+  if (!s.hp) {
+    s.dead = true
+    emit('death')
+  }
+}
+export function takeSeal(s, emit) {
+  if (s.seals.includes(s.c) || distance(s, shrine(s.c)) > 3 || s.battle) return false
+  s.seals.push(s.c)
+  s.bread++
+  heal(s, 20)
+  emit('seal')
+  return true
+}
+export function proceed(s, emit) {
+  const q = current(s)
+  if (q.effect === 'end') {
+    s.finished = true
+    emit('end')
+    return
+  }
+  if (++s.i === road[s.c].steps.length) {
+    s.c++
+    s.i = 0
+    s.x = s.d = s.weatherTime = s.slow = 0
+    heal(s, 30)
+    s.sp = 100
+    emit('chapter')
+  }
+  face(s)
+  emit('checkpoint')
+}
+export function resolve(s, emit, wrong = false) {
+  const q = current(s)
+  if (s.finished || s.dead || s.battle || distance(s, q) > 4) return
+  if (wrong) {
+    hurt(s, 14, emit)
+    return
+  }
+  const add = (n) => {
+    if (!s.bag.includes(n)) s.bag.push(n)
+  }
+  switch (q.effect) {
+    case 'duel': {
+      const type = foeTypes[q.kind]
+      s.battle = {
+        hp: type.hp,
+        x: q.x,
+        d: q.d,
+        round: 0,
+        intent: 0,
+        timer: 2.3,
+        disarmed: false,
+        fallen: false,
+      }
+      s.cd = s.guard = s.dash = 0
+      s.sp = 100
+      face(s)
+      emit('fight')
+      return
+    }
+    case 'oil':
+      add(1)
+      break
+    case 'free':
+      s.freed = true
+      add(2)
+      heal(s, 100)
+      emit('free')
+      break
+    case 'scroll':
+      add(3)
+      break
+    case 'lost':
+      s.bag = s.bag.filter((n) => n !== 3)
+      break
+    case 'armor':
+      add(4)
+      s.weapon = 1
+      s.bread += 2
+      emit('armor')
+      break
+    case 'prayer':
+      s.weapon = 2
+      break
+    case 'leaves':
+      s.leaves += 3
+      heal(s, 100)
+      break
+    case 'faithful':
+      s.party = 'friend'
+      break
+    case 'martyr':
+      s.party = ''
+      emit('free')
+      break
+    case 'hope':
+      s.party = 'hope'
+      break
+    case 'key':
+      add(5)
+      break
+    case 'unlock':
+      if (!s.bag.includes(5)) return
+      emit('unlock')
+      break
+    case 'map':
+      add(6)
+      break
+    case 'heal':
+    case 'hand':
+    case 'home':
+      heal(s, 160)
+      break
+    case 'bread':
+      s.bread += 2
+      break
+    case 'storm':
+      s.weatherTime = 34
+      break
+  }
+  proceed(s, emit)
+}
+export function intent(s) {
+  const b = s.battle
+  return [0, 1, 2, 3][b.intent]
+}
+export function enemyHit(s, emit) {
+  const b = s.battle,
+    range = distance(s, b),
+    k = intent(s)
+  const hit = s.turn || range < [4.6, 22, 6.6, 7.4][k]
+  const parry = s.guard > 0 && k !== 2,
+    avoid = s.dash > 0
+  emit('enemy', k)
+  if (hit && !avoid && !parry) {
+    const damage = foeTypes[current(s).kind].power + (k === 2 ? 8 : 0)
+    if (s.party === 'hope' && !b.rescued && s.hp <= damage) {
+      b.rescued = true
+      heal(s, 38)
+      emit('rescue')
+    } else hurt(s, damage, emit)
+    if (current(s).kind === 'wraith') s.sp = Math.max(0, s.sp - 16)
+  } else if (parry) {
+    emit('block')
+    s.sp = clamp(s.sp + 40, 0, 100)
+    b.open = true
+  } else emit('evade')
+  b.round++
+  const order =
+    s.c === 10
+      ? [0, 3, 1, 2]
+      : current(s).kind === 'shade'
+        ? [0, 1, 1, 3]
+        : current(s).kind === 'wraith'
+          ? [0, 2, 1, 2, 3]
+          : [0, 1, 2, 3]
+  b.intent = order[b.round % order.length]
+  b.timer = b.open ? 2.85 : current(s).kind === 'fiend' && b.hp < 110 ? 1.65 : 2.25
+  if (s.turn) {
+    s.guard = s.dash = 0
+    s.sp = Math.min(100, s.sp + 28 + s.gifts[1] * 2)
+  }
+}
+export function act(s, a, emit) {
+  if (s.dead || s.finished) return
+  const b = s.battle,
+    tactical = b && s.turn
+  if (b?.disarmed) {
+    if (a === 'strike' || a === 'recover') {
+      b.disarmed = false
+      b.timer = 2.3
+      s.weapon = 1
+      s.sp = 100
+      emit('armor')
+    }
+    return
+  }
+  if (s.cd > 0 && !tactical) return
+  if (a === 'bread' || a === 'leaves') {
+    if (!s[a] || s.hp >= maxHp(s)) return
+    s[a]--
+    heal(s, a === 'bread' ? 38 : 75)
+    emit('heal')
+    s.cd = 0.3
+  } else if (a === 'dash' || a === 'guard') {
+    const cost = a === 'dash' ? (tactical ? 18 : 24) : 0
+    if (s.sp < cost) {
+      emit('tired')
+      return
+    }
+    if (a === 'dash') {
+      s.dash = 0.42
+      s.cd = 0.6
+      s.sp -= cost
+    } else {
+      s.guard = 0.85 + 0.06 * s.gifts[1]
+      s.cd = 0.94
+      s.sp = Math.min(100, s.sp + 16)
+    }
+    emit(a)
+  } else if (a === 'strike' || a === 'heavy') {
+    const big = a === 'heavy',
+      w = s.weapon,
+      cost = (big ? 35 : 0) + [0, 0, 9][w]
+    if (s.sp < cost) {
+      emit('tired')
+      return
+    }
+    s.sp -= cost
+    s.cd = (big ? 0.94 : 0.48) + (w === 2 ? 0.16 : 0)
+    emit(a, w)
+    if (!b) return
+    const diff = Math.abs(wrap(s.yaw - heading(s, b)))
+    if (!tactical && (distance(s, b) > reach[w] || diff > (w === 2 ? 0.52 : 1.08))) {
+      emit('miss')
+      return
+    }
+    const ghost = s.c === 5
+    const multiplier = ghost && w !== 2 ? 0.14 : w === 2 && ghost ? 1.36 : 1
+    const damage = Math.round(
+      ([14, 26, 23][w] + power(s) * 2 + s.gifts[2] * 2) *
+        (big ? 1.85 : 1) *
+        multiplier *
+        (b.open ? 1.65 : 1),
+    )
+    b.hp -= damage
+    b.open = false
+    emit('hit', damage)
+    if (ghost && w !== 2) emit('prayer')
+    if (!b.fallen && current(s).kind === 'fiend' && b.hp <= 114) {
+      b.hp = Math.max(38, b.hp)
+      b.disarmed = b.fallen = true
+      emit('fall')
+      return
+    }
+    if (b.hp <= 0) {
+      s.battle = null
+      s.wins++
+      s.sp = 100
+      heal(s, 30)
+      emit('won')
+      proceed(s, emit)
+      return
+    }
+    if (!tactical && w === 0) b.timer += 0.25
+    // In the valley, the shadows retreat after a hit and strike from a new angle.
+    if (!tactical && ghost) {
+      b.x = clamp(s.x + (b.x <= s.x ? 3.6 : -3.6), -5, 5)
+      b.d = clamp(s.d + 4.6, 0, 98)
+    }
+  } else return
+  if (tactical) enemyHit(s, emit)
+}
+export function weather(s) {
+  const initial = road[s.c].weather
+  const stage = Math.floor(s.weatherTime / 30) % 3
+  if (s.c === 11 && s.i > 2) return '晨辉'
+  if (!stage) return initial
+  return stage === 2
+    ? '暮色'
+    : { 晴光: '暮色', 夕照: '雨幕', 雨幕: '风暴', 风暴: '雨幕', 夜雾: '风暴', 暮色: '晴光', 晨辉: '晴光' }[
+        initial
+      ]
+}
+export function peril(s) {
+  const { x, d, c } = s
+  if (c === 0 && d > 40 && d < 64 && Math.abs(x) > 2.5) return '泥沼'
+  if (c === 1 && d > 4 && d < 13 && Math.abs(x + 2) > 2.8) return '飞箭'
+  if (c === 3 && d > 80 && d < 91 && Math.abs(x) > 2.3) return '狮群'
+  if (c === 5 && Math.abs(x) > 5) return '深渊'
+  if (c === 8 && s.i === 4 && Math.abs(x) > 4) return '巨人'
+  if (c === 11 && s.i === 2 && d > 38 && d < 65) return '河水'
+  return ''
+}
+export function tick(s, dt, input, emit, canWalk = () => true) {
+  if (s.dead || s.finished) return
+  const b = s.battle
+  s.elapsed += dt
+  s.weatherTime += dt
+  if (b && (s.turn || b.disarmed)) return
+  for (const k of ['cd', 'dash', 'guard', 'slow']) s[k] = Math.max(0, s[k] - dt)
+  const danger = peril(s)
+  if (danger && !s.slow && !s.dash) {
+    s.slow = 1.35
+    emit('danger', danger)
+    hurt(s, danger === '河水' ? 6 : 9, emit)
+    if (s.dead) return
+  }
+  const run = input.run && s.sp > 1 && input.f
+  let speed = (run ? 9 : s.freed ? 5.7 : 4.65) * (danger ? 0.55 : 1)
+  let f = input.f,
+    r = input.r
+  if (s.dash > 0.14) {
+    speed = 16
+    if (!f && !r) f = b ? -1 : 1
+  }
+  const k = (speed * dt) / Math.max(1, Math.hypot(f, r))
+  const a = s.yaw,
+    x = clamp(s.x + k * (f * Math.sin(a) + r * Math.cos(a)), -23, 23)
+  const d = clamp(
+    s.d + k * (f * Math.cos(a) - r * Math.sin(a)),
+    -4,
+    Math.min(106, Math.max(...road[s.c].steps.slice(0, s.i + 1).map((q) => q.d)) + 9),
+  )
+  if (canWalk(x, s.d)) s.x = x
+  if (canWalk(s.x, d)) {
+    const q = current(s)
+    // A closed door cannot be crossed with a dash, even on a slow frame.
+    if ((q.kind !== 'lock' && q.kind !== 'arch') || d < q.d - 0.85) s.d = d
+  }
+  s.sp = clamp(s.sp + dt * (run ? -13 : s.cd > 0 ? 3 : 19 + s.gifts[1] * 3), 0, 100)
+  if (b) {
+    const type = foeTypes[current(s).kind],
+      dist = distance(b, s)
+    if (dist < 1.8) {
+      const v = dist > 0.005 ? heading(b, s) : s.yaw + Math.PI
+      b.x = s.x - Math.sin(v) * 1.8
+      b.d = s.d - Math.cos(v) * 1.8
+    } else if (dist > 2.62) {
+      const v = Math.min(dist - 2.62, (dist > 9 ? 10 : type.pace) * dt)
+      b.x += ((s.x - b.x) * v) / dist
+      b.d += ((s.d - b.d) * v) / dist
+    }
+    if ((b.timer -= dt) <= 0) enemyHit(s, emit)
+  }
+}

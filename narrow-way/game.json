@@ -1,0 +1,14 @@
+{
+  "title": "天路历程",
+  "subtitle": "The Pilgrim’s Progress",
+  "description": "背起重担，循光离开毁灭城。在死荫幽谷中祷告，与忠信和盼望同行，穿过最后的河流。",
+  "tags": ["动作冒险", "单人", "3D", "角色扮演"],
+  "instructions": [
+    "沿金色路标前行，按 E 互动或点击目标提示。F 引路，V 切换视角。",
+    "J 普攻，K 重击，Q 格挡，空格闪避。T 切换实时与回合制。",
+    "按 I 管理行囊，M 查看路线。菜单提供本地存档。"
+  ],
+  "npm": true,
+  "site": "dist",
+  "cover": "dawn.webp"
+}
