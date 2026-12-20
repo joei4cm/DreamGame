@@ -1,7 +1,18 @@
+import { business } from './clock.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildings, doorway, streetLamp } from './addresses.js'
-import { begin, changeSeat, dist, follow, restoreStreet, route, update, walkable } from './town.js'
+import {
+  begin,
+  changeSeat,
+  dist,
+  follow,
+  restoreStreet,
+  route,
+  update,
+  walkable,
+  waitUntil,
+} from './town.js'
 import { blocked, converse, deliver, nearby, overlap, parcelFor, taxi, walker } from './life.js'
 import { enter, inspect, leave, moveRoom, roomOf, within } from './rooms.js'
 
@@ -14,6 +25,7 @@ test('58 个独立地址，门口、首层、屋主和物件都能到达，出�
     assert.ok(walkable(x, z))
     Object.assign(g, { x, z })
     assert.equal(doorway(g), b)
+    if (!business(g, b).open) waitUntil(g, business(g, b).start)
     assert.ok(enter(g))
     assert.ok(!changeSeat(g))
     const room = roomOf[b.key]
@@ -118,6 +130,7 @@ test('驾驶巡访全城 58 栋楼并在入口下车，遇到车流自动绕行'
     for (let i = 0; i < 1800 && path.length; i++) follow(g, path, b.approach, 0.025)
     assert.ok(changeSeat(g))
     assert.equal(doorway(g)?.key, b.key, b.address)
+    if (!business(g, b).open) waitUntil(g, business(g, b).start)
     assert.ok(enter(g))
     leave(g)
     assert.ok(changeSeat(g))

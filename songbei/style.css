@@ -252,10 +252,10 @@ dialog div button:first-child {
   .flat output {
     left: auto;
     right: 6px;
-    top: 65px;
+    top: 111px;
     bottom: auto;
     transform: none;
-    max-width: 24vw;
+    max-width: 19vw;
   }
 }
 @media (max-width: 380px) {
@@ -463,9 +463,13 @@ dialog.directory #close {
     font-size: 12px;
     padding: 9px 6px;
   }
-  body:not(.flat) output,
-  .flat output {
+  body:not(.flat) output {
     bottom: 132px;
+  }
+  @media (orientation: portrait) {
+    .flat output {
+      bottom: 132px;
+    }
   }
   body.indoors output {
     top: 114px;
@@ -499,5 +503,68 @@ dialog.directory #close {
     left: auto;
     transform: none;
     top: 62px;
+  }
+}
+
+#radio {
+  position: fixed;
+  left: 12px;
+  top: 143px;
+  text-align: left;
+  background: linear-gradient(110deg, #142735f7, #183445e8);
+  padding: 6px 13px;
+  border-left: 4px solid #68c7b8;
+  border-radius: 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#radio span {
+  display: block;
+}
+#vitals {
+  color: #bce2e6;
+}
+#dispatch {
+  font-weight: bold;
+  color: #ffd491;
+}
+#radio.alert {
+  background: #612a2bef;
+  border-color: #ff6841;
+}
+#vitals.low {
+  color: #ffb284;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #radio {
+    top: 109px;
+    left: 6px;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  article {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.indoors output {
+    top: 165px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .flat article,
+  body.indoors article {
+    white-space: normal;
+    max-width: 26vw;
+    font-size: 11px;
+  }
+  #radio {
+    font-size: 10px;
+    padding: 4px;
+    top: 144px;
+  }
+  body.indoors output {
+    top: 62px;
+    bottom: auto;
   }
 }

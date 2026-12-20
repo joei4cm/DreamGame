@@ -80,6 +80,7 @@ export function pavement(scene) {
   const street = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshBasicMaterial({ map }))
   street.rotation.x = -Math.PI / 2
   scene.add(street)
+  return street.material
 }
 
 export function surfaces() {

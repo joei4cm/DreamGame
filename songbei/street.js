@@ -1,8 +1,11 @@
+import { buildings, pins } from './addresses.js'
+import { business, daylight } from './clock.js'
+import { effect, stopAt } from './radio.js'
 import * as T from 'three'
 import { batch, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
-import { person, sedan } from './models.js'
+import { person, sedan, cruiser } from './models.js'
 import { interior } from './interior.js'
 
 export function street(canvas) {
@@ -11,11 +14,13 @@ export function street(canvas) {
   const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  const software =
+    debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   r.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, 1.65))
   const sky = new T.Mesh(
     new T.SphereGeometry(119, 32, 16),
     new T.ShaderMaterial({
+      uniforms: { day: { value: 0 }, sunset: { value: 0 } },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying float elevation;
@@ -24,8 +29,12 @@ export function street(canvas) {
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
       fragmentShader: `varying float elevation;
+    uniform float day;
+    uniform float sunset;
     void main(){
       vec3 sky=mix(vec3(.122,.184,.332),vec3(.016,.035,.11),smoothstep(.0,.52,elevation));
+      sky=mix(sky,mix(vec3(.90,.92,.95),vec3(.13,.43,.84),smoothstep(.0,.56,elevation)),day);
+      sky=mix(sky,vec3(1.,.42,.19),sunset*(1.-smoothstep(-.1,.28,elevation)));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`,
@@ -41,7 +50,12 @@ export function street(canvas) {
   scene.add(sun, rim, new T.HemisphereLight('#b3ccff', '#9e8492', 1.48))
   const art = surfaces()
   const drawRoom = interior(art)
-  pavement(scene)
+  const road = pavement(scene)
+  const nightFog = new T.Color('#62779c'),
+    dayFog = new T.Color('#d3e4f4'),
+    orange = new T.Color('#eda07f')
+  const nightSun = new T.Color('#ffd1a7'),
+    daySun = new T.Color('#fff6e3')
   const { vents, blocks } = district(scene, art)
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
@@ -70,6 +84,29 @@ export function street(canvas) {
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
       portrait = camera.aspect < 0.86
+    const day = menu ? 0 : daylight(g),
+      twilight = 4 * day * (1 - day)
+    const event = menu ? '' : effect(g)
+    sky.material.uniforms.day.value = day
+    sky.material.uniforms.sunset.value = twilight
+    scene.fog.color
+      .copy(nightFog)
+      .lerp(dayFog, day)
+      .lerp(orange, twilight * 0.68)
+    scene.fog.density = event === 'snow' ? 0.033 : 0.021 - day * 0.006
+    sun.position.x = menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51
+    sun.color
+      .copy(nightSun)
+      .lerp(daySun, day)
+      .lerp(orange, twilight * 0.65)
+    sun.intensity = 1.58 + day * 1.16
+    rim.intensity = 1.23 + 0.58 * day
+    road.color.setScalar(0.68 + day * 0.69)
+    art.materials.pool[1].opacity = 0.94 - 0.87 * day
+    art.materials.halo[1].opacity = 1 - 0.83 * day
+    art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
+    snow.material.opacity = event === 'snow' ? 0.98 : 0.72 - day * 0.37
+    snow.material.size = event === 'snow' ? 0.21 : 0.136
     if (menu) {
       camera.up.set(0, 1, 0)
       camera.position.set(-1.5, 1.83, portrait ? 8.54 : 5.85)
@@ -97,13 +134,90 @@ export function street(canvas) {
       for (let i = 0; i < 9; i++) {
         const a = (t * 0.991 + i) % 9,
           size = 3 + a * 0.722
-        put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
+        put(
+          'mist',
+          v.x + a * 0.763,
+          v.h + a,
+          v.z,
+          size * 1.87,
+          size,
+          1,
+          0xa194a7,
+          menu ? -0.48 : yaw,
+        )
       }
     const car = menu ? { x: 3.15, z: -1.272, angle: -1.112 } : g.car
+    if (!menu) {
+      for (const b of buildings) {
+        if (Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
+        const angle = b.face > 0 ? 0 : Math.PI
+        const front = b.z + b.face * 0.51
+        put('box', b.x, 1.36, front, 1.96, 2.73, 0.09, 0x485462)
+        for (let j = 0; j < 12; j++)
+          put('box', b.x, 0.15 + j * 0.218, front, 1.97, 0.023, 0.115, 0x1e2434)
+        art.sign(
+          put,
+          '休 息',
+          b.x,
+          1.58,
+          front + b.face * 0.075,
+          1.27,
+          0.57,
+          '#793426',
+          '#fff3c4',
+          angle,
+        )
+      }
+      const site = pins[stopAt(g)[0]]
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3)
+      put('pool', site.x, 0.045, site.z, 4 + pulse, 4 + pulse, 1, 0x35f9cf, 0, 0, -Math.PI / 2)
+      if (event === 'steam') {
+        for (let i = 0; i < 10; i++) {
+          const a = (t * 0.7 + i * 0.1) % 1
+          put(
+            'mist',
+            pins[13].x + a,
+            0.25 + a * 3,
+            pins[13].z,
+            0.6 + 2 * a,
+            0.6 + 2 * a,
+            1,
+            0xfcfcff,
+            yaw,
+          )
+        }
+      }
+    }
     for (const n of g.people) {
+      if (n.hidden) continue
       const d = Math.hypot(n.x - x, n.z - z)
       if (d > 33 || (menu && d < 6)) continue
-      person(put, n.x, n.z, n.angle, 3 + (n.id % 3), n.step * 2.69, t, d < 15, n.moving ? 1 : 0)
+      person(
+        put,
+        n.x,
+        n.z,
+        n.angle,
+        3 + (n.id % 3),
+        n.step * 2.69,
+        t,
+        d < 15,
+        n.moving ? 1 : 0,
+        n.hurtUntil > g.minutes,
+      )
+      if (n.hurtUntil > g.minutes) {
+        for (const s of [0, 1])
+          put(
+            'glow',
+            n.x,
+            2.35 + 0.07 * Math.sin(t * 3),
+            n.z,
+            0.13 + 0.35 * s,
+            0.48 - 0.35 * s,
+            0.07,
+            0xff6646,
+            yaw,
+          )
+      }
     }
     for (const [i, b] of g.traffic.entries()) {
       const d = Math.hypot(b.x - x, b.z - z)
@@ -117,10 +231,19 @@ export function street(canvas) {
         [0x952f21, 0x214447, 0x494454, 0xfce8bf][i % 4],
         false,
         b.braking,
+        b.crashed > g.time ? 45 : 100,
       )
     }
-    if (!menu && g.patrol)
-      person(put, g.patrol.x, g.patrol.z, Math.atan2(g.x - g.patrol.x, g.z - g.patrol.z), 0, t * 9, t)
+    if (!menu && g.patrol) {
+      const p = g.patrol,
+        next = p.path[0] || g,
+        heading = Math.atan2(next.x - p.x, next.z - p.z)
+      const light = Math.sin(9 * t) > 0 ? 0x3989ff : 0xfe2719
+      if (p.cruiser) cruiser(put, art.sign, p, t)
+      else person(put, p.x, p.z, heading, 0, t * 9, t, true, p.path.length ? 1 : 0)
+      put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
+      put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
+    }
     const actor = menu ? preview : g.role,
       heading = menu ? -0.388 : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
@@ -143,9 +266,21 @@ export function street(canvas) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
       for (const f of footprints) {
         const fade = 1 - (t - f.time) / 5
-        put('shade', f.x, 0.019, f.z, 0.307 * fade, 0.53 * fade, 1, 0x303544, f.heading, 0, -Math.PI / 2)
+        put(
+          'shade',
+          f.x,
+          0.019,
+          f.z,
+          0.307 * fade,
+          0.53 * fade,
+          1,
+          0x303544,
+          f.heading,
+          0,
+          -Math.PI / 2,
+        )
       }
-      person(put, x, z, heading, actor, phase, t, true, walking)
+      person(put, x, z, heading, actor, phase, t, true, walking, !menu && g.hp < 70)
       if (t > 0)
         for (let j = 0; j < 3; j++) {
           const a = (t * 0.61 - j * 0.068 + 1) % 1
@@ -166,7 +301,52 @@ export function street(canvas) {
     }
     previous = g.walk
 
-    sedan(put, art.sign, car.x, car.z, car.angle ?? 0, 0xffb619, true, !menu && g.drive && !!g.contact)
+    sedan(
+      put,
+      art.sign,
+      car.x,
+      car.z,
+      car.angle ?? 0,
+      0xffb619,
+      true,
+      !menu && g.drive && !!g.contact,
+      menu ? 100 : g.condition,
+    )
+    if (!menu && g.condition < 70) {
+      for (let i = 0; i < 8; i++) {
+        const a = (t * 0.72 + i * 0.125) % 1
+        const size = 0.3 + a * 1.6
+        put(
+          'mist',
+          car.x + Math.sin(car.angle) * 1.69 + a * 0.86,
+          1 + a * 2,
+          car.z + Math.cos(car.angle) * 1.69,
+          size,
+          size,
+          1,
+          g.condition < 40 ? 0x312e36 : 0xabafb2,
+          yaw,
+        )
+      }
+    }
+    if (!menu && g.drive && t - g.hit >= 0 && t - g.hit < 0.48) {
+      const age = t - g.hit
+      for (let i = 0; i < 17; i++) {
+        const a = car.angle + i * 2.39
+        put(
+          'glow',
+          car.x + Math.sin(car.angle) * 2.15 + Math.cos(a) * age * 4,
+          0.49 + age * (1 + (i % 6)) - age * age * 9,
+          car.z + Math.cos(car.angle) * 2.15 + Math.sin(a) * age * 4,
+          0.05,
+          0.13,
+          0.04,
+          i % 2 ? 0xffc762 : 0xff7229,
+          0,
+          a,
+        )
+      }
+    }
     flush()
     for (let i = 0; i < coords.length; i += 3) {
       coords[i] = x + ((seeds[i] * 42 + t * 0.479) % 42) - 21 + Math.sin(t + i) * 0.21

@@ -1,4 +1,5 @@
 import { buildings, busStop, streetLamp } from './addresses.js'
+import { routine } from './clock.js'
 
 const trades = [
   ['送报员', '今晚的报纸印晚了。我得赶在夜班下工前跑完这条街。', '晚报'],
@@ -24,7 +25,9 @@ export function nearby(g) {
   let near,
     d = 3.45
   for (const p of g.people) {
+    if (p.hidden) continue
     const r = Math.hypot(g.x - p.x, g.z - p.z)
+    if (r < 3.45 && (p.hurtUntil > g.minutes || g.meeting?.person === p.id)) return p
     if (r < d) {
       near = p
       d = r
@@ -33,7 +36,8 @@ export function nearby(g) {
   return near
 }
 export function converse(g, n, op) {
-  if (!n || g.drive || g.inside || Math.hypot(n.x - g.x, n.z - g.z) > 3.5) return '走近一点再聊吧。'
+  if (!n || n.hidden || g.drive || g.inside || Math.hypot(n.x - g.x, n.z - g.z) > 3.5)
+    return '走近一点再聊吧。'
   n.rest = 3
   n.angle = Math.atan2(g.x - n.x, g.z - n.z)
   if (op === 'accept' && g.delivery == null && !g.sent.includes(n.id)) {
@@ -121,7 +125,8 @@ for (const b of buildings) {
       for (const offset of [0.223, 0.45])
         obstacle({ x: b.x + s * offset * (b.big ? 16 : 8.097), z: b.z + 0.656, r: 0.32 })
   if (b.id === 9)
-    for (const s of [-1, 1]) obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
+    for (const s of [-1, 1])
+      obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
   if (b.id === 3) obstacle({ x: b.x - 2.486, z: b.z + 1, r: 0.5 })
 }
 export function solid(body) {
@@ -138,7 +143,7 @@ export function blocked(g, body, skip) {
   if (solid(body)) return '路边设施'
   if (!g.drive && skip !== g.car && overlap(body, taxi(g.car))) return '出租车'
   for (const b of g.traffic) if (b !== skip && overlap(body, b)) return '来车'
-  for (const b of g.people) if (b !== skip && overlap(body, b)) return '行人'
+  for (const b of g.people) if (!b.hidden && b !== skip && overlap(body, b)) return '行人'
   return ''
 }
 export function populate(g) {
@@ -209,8 +214,12 @@ export function populate(g) {
 function free(g, body, actor) {
   return !blocked(g, body, actor) && !overlap(body, g.drive ? taxi(g) : walker(g))
 }
-export function tickStreet(g, dt) {
+export function tickStreet(g, dt, route) {
   for (const b of g.traffic) {
+    if (b.crashed > g.time) {
+      b.braking = true
+      continue
+    }
     const axis = b.horizontal ? 'x' : 'z'
     const cross = b.horizontal ? 'z' : 'x'
     b.lane ??= b[cross]
@@ -240,35 +249,91 @@ export function tickStreet(g, dt) {
   }
   for (const n of g.people) {
     n.moving = false
+    if (n.hurtUntil > g.minutes) continue
     if (n.rest > 0) {
       n.rest -= dt
       continue
     }
-    const axis = n.horizontal ? 'x' : 'z',
-      cross = n.horizontal ? 'z' : 'x'
-    if (Math.abs(n[axis]) > 73 && n[axis] * n.dir > 0) n.dir *= -1
-    const pace = dt * (1.07 + (n.id % 5) * 0.14)
-    for (const angle of [Math.atan(Math.max(-1, Math.min(1, n.lane - n[cross]))), 0, 1.09, -1.09]) {
-      const step = Math.cos(angle) * n.dir * pace,
-        side = Math.sin(angle) * pace
-      const next = { ...n, [axis]: n[axis] + step, [cross]: n[cross] + side }
+    if (n.checkAt == null || g.minutes >= n.checkAt) {
+      n.checkAt = g.minutes + 3
+      const plan = routine(n, g)
+      if (n.plan?.key !== plan.key || n.plan?.indoors !== plan.indoors) {
+        n.plan = plan
+        n.path = null
+      }
+    }
+    if (n.hidden && n.at === n.plan.key && n.plan.indoors) continue
+    if (n.hidden && !free(g, n, n)) continue
+    n.hidden = false
+    const door = buildings[n.plan.key].approach
+    if (Math.hypot(n.x - door.x, n.z - door.z) < 1.45) {
+      n.at = n.plan.key
+      n.hidden = n.plan.indoors
+      n.rest = 1.5
+      n.angle = buildings[n.at].face > 0 ? Math.PI : 0
+      continue
+    }
+    n.at = null
+    if (!n.path?.length) n.path = route(n, door)
+    while (n.path.length && Math.hypot(n.x - n.path[0].x, n.z - n.path[0].z) < 0.26) n.path.shift()
+    const goal = n.path[0] ?? door
+    const heading = Math.atan2(goal.x - n.x, goal.z - n.z)
+    const pace = dt * (1.45 + (n.id % 5) * 0.14)
+    const side = n.id % 2 ? 1 : -1
+    for (const turn of [0, 0.86 * side, -0.86 * side, 1.48 * side, -1.48 * side]) {
+      const angle = heading + turn
+      const next = walker({ x: n.x + Math.sin(angle) * pace, z: n.z + Math.cos(angle) * pace })
       const edge = (v) => Math.abs(v - Math.round(v / 40) * 40)
-      if (Math.min(edge(next.x), edge(next.z)) > 11.3 || !free(g, next, n)) continue
-      n.angle = Math.atan2(next.x - n.x, next.z - n.z)
+      if (Math.min(edge(next.x), edge(next.z)) > 11.45 || !free(g, next, n)) continue
+      n.angle = angle
       n.x = next.x
       n.z = next.z
       n.step += pace
       n.moving = true
-      n.wait = 0
-      if (n.step > (n.breakAt ?? 7 + (n.id % 7) * 3)) {
-        n.rest = 1.8 + (n.id % 3)
-        n.breakAt = n.step + 18 + (n.id % 8)
-      }
+      if (!turn) n.wait = 0
+      else n.wait += dt
       break
     }
-    if (!n.moving && (n.wait += dt) > 1.8) {
-      n.dir *= -1
+    if (!n.moving) n.wait += dt
+    if (n.wait > 1.15) {
+      n.path = route(
+        {
+          ...n,
+          car: g.drive ? null : g.car,
+          people: g.people.filter((other) => other !== n),
+          traffic: g.traffic,
+        },
+        door,
+        true,
+      )
       n.wait = 0
+      n.rest = 0.45
+    }
+  }
+}
+
+// A time jump skips the commute. Re-enter through the last door when the
+// pavement is clear. A blocked exit must never spawn someone inside a car.
+export function reschedule(g) {
+  for (const n of g.people) n.hidden = true
+  for (const n of g.people) {
+    n.plan = routine(n, g)
+    n.path = null
+    n.wait = n.rest = 0
+    n.checkAt = g.minutes + 3
+    n.hidden = true
+    n.at = n.plan.indoors ? n.plan.key : routine(n, { minutes: g.minutes + 1440 - 100 }).key
+    const door = buildings[n.at].approach
+    n.x = door.x
+    n.z = door.z
+    if (!n.plan.indoors) {
+      for (const offset of [0, 1.12, -1.12, 2.24, -2.24, 3.36, -3.36]) {
+        n.x = door.x + offset
+        if (free(g, n, n)) {
+          n.hidden = false
+          break
+        }
+      }
     }
   }
 }

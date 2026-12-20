@@ -1,3 +1,7 @@
+import { meetings, settle, witness } from './encounters.js'
+import { business, clock, period, daylight, routine } from './clock.js'
+import { story, episodes, news, stopAt, broadcast } from './radio.js'
+import { fine, aid, searchTime } from './safety.js'
 import { buildings, doorway } from './addresses.js'
 import { nearby, converse, deliver, identity, trade, parcelFor } from './life.js'
 import { roomOf, enter, leave, inspect, moveRoom, within } from './rooms.js'
@@ -5,6 +9,8 @@ import { floor } from './floor.js'
 import { street } from './street.js'
 import {
   route,
+  waitUntil,
+  surrender,
   roles,
   pins,
   stories,
@@ -133,13 +139,7 @@ function choose(i, reset = false) {
   $('section').hidden = true
   keys.clear()
   dirty = true
-  message(
-    g.inside
-      ? '走近屋主或查看金色标记'
-      : flat
-        ? '点地名带路，街区可查全部门牌'
-        : '点街区找门牌 · 靠近街坊可以交谈',
-  )
+  message(g.inside ? '走近屋主或查看金色标记' : '点电台接听求助、等到白天或查看伤势')
   persist()
 }
 for (const b of document.querySelectorAll('[data-role]')) {
@@ -179,6 +179,7 @@ function popup(title, body, options) {
     list.appendChild(b)
   }
   dlg.showModal()
+  dlg.scrollTop = 0
 }
 $('#close').onclick = () => dlg.close()
 function stop() {
@@ -202,10 +203,139 @@ function refreshRoom() {
   dirty = true
 }
 const parcel = () => (g.delivery == null ? null : parcelFor({ id: g.delivery }))
-const destination = () => parcel()?.approach ?? pins[target(g)]
+const destination = () =>
+  g.bulletin.taken ? pins[stopAt(g)[0]] : (parcel()?.approach ?? pins[target(g)])
+const venue = pins.map((_, i) => buildings.find((b) => b.id === i))
+function waitFor(b) {
+  const shop = business(g, b)
+  stop()
+  popup(b.name + ' · 已打烊', shop.text + '。可在门口等开门，已接的任务会保留。', [
+    [
+      '等到 ' + shop.start + ' 时进屋',
+      () => {
+        waitUntil(g, shop.start)
+        enterDoor()
+      },
+    ],
+  ])
+}
+function radio() {
+  stop()
+  if (g.patrol) {
+    popup(
+      '巡警通报 · ' + '★'.repeat(g.heat),
+      g.patrol.reason + '。拉开距离或绕过楼角躲开视线，等搜寻结束。追捕期间无法进屋或自动带路。',
+      [['主动接受处理 · 罚款至多 ' + fine(g) + ' 元', () => message(surrender(g))]],
+    )
+    return
+  }
+  const scene = story(g),
+    b = g.bulletin
+  const options = []
+  if (!g.inside) {
+    if (g.meeting) {
+      const n = witness(g)
+      options.push([
+        '街头 · ' + meetings[g.meeting.id][0] + ' · 找' + identity(n),
+        () => navigate({ ...n, name: identity(n), frontX: n.x, person: true }),
+      ])
+    }
+    options.push([
+      b.taken ? '带路 · ' + pins[stopAt(g)[0]].name : '接下求助并带路',
+      () => {
+        b.taken = true
+        navigate(destination())
+      },
+    ])
+    options.push([
+      b.taken ? '交回值班室，换条消息' : '收听下一条',
+      () => {
+        broadcast(g)
+        radio()
+      },
+    ])
+  }
+  if (g.hp < 100 && g.kits)
+    options.push([
+      '用绷带 · 健康 +35（剩 ' + g.kits + '）',
+      () => {
+        g.kits--
+        g.hp = Math.min(100, g.hp + 35)
+        message('包扎好了 · 健康 ' + g.hp)
+      },
+    ])
+  if (!g.inside) {
+    if (g.hp < 100 || !g.kits) options.push(['去职工医院 · 治疗补给', () => guide(6)])
+    if (!g.drive)
+      options.push(['找出租车', () => navigate({ ...g.car, name: '出租车', frontX: g.car.x })])
+    if (g.condition < 100) options.push(['去修车铺 · 需把车开到门口', () => guide(3)])
+    options.push([
+      '等到其他时段',
+      () =>
+        popup(
+          '松北街钟 · ' + clock(g),
+          '等候会改变人流和店铺营业状态。已接的任务会保留。',
+          [6, 12, 19, 1].map((h, i) => [
+            [
+              '清晨 06:00 · 赶早市',
+              '中午 12:00 · 午休',
+              '傍晚 19:00 · 看夜场',
+              '凌晨 01:00 · 夜班',
+            ][i],
+            () => {
+              message(waitUntil(g, h))
+              persist()
+            },
+          ]),
+        ),
+    ])
+  }
+  if (g.clippings.length)
+    options.push([
+      '翻看剪报 · ' + g.completed.length + '/' + episodes.length,
+      () => popup('松北晚报', g.clippings.join('\n\n'), []),
+    ])
+  const stats =
+    '第 ' +
+    (Math.floor(g.minutes / 1440) + 1) +
+    ' 天　' +
+    clock(g) +
+    ' · ' +
+    period(g) +
+    '　街上 ' +
+    g.people.filter((n) => !n.hidden).length +
+    ' 人'
+  popup(
+    '松北电台 · ' + scene.title,
+    stats +
+      '\n健康 ' +
+      g.hp +
+      '　车况 ' +
+      g.condition +
+      '　绷带 ' +
+      g.kits +
+      '\n\n' +
+      news(g) +
+      (g.inside ? '\n出门后可接听和带路。' : ''),
+    options,
+  )
+}
+$('#radio').onclick = radio
+function caption(id) {
+  const status = business(g, venue[id])
+  const lines = [status.text]
+  if (g.bulletin.taken && stopAt(g)[0] === id)
+    lines.push('【' + story(g).title + '】' + stopAt(g)[1])
+  if (current(g)?.[0] === id) lines.push(current(g)[2])
+  if (!status.open) lines.push('仅限已约好的任务在门口交接。')
+  if (id === 3 && dist(g.car, pins[id]) >= 7) lines.push('修车请先把车开到门口。')
+  return lines.join('\n')
+}
 function enterDoor() {
   if (g.drive) return message('请先靠边停车下车。')
   if (g.heat) return message('先处理追捕，再进屋。')
+  const b = doorway(g)
+  if (b && !business(g, b).open) return waitFor(b)
   if (!enter(g)) return message('走近门口再进屋。')
   stop()
   refreshRoom()
@@ -225,12 +355,27 @@ function chat() {
   stop()
   n.angle = Math.atan2(g.x - n.x, g.z - n.z)
   g.angle = Math.atan2(n.x - g.x, n.z - g.z)
-  n.rest = 3
+  if (witness(g) !== n) n.rest = 3
   dirty = true
   const b = parcelFor(n),
     [job, line, item] = trade(n),
     options = []
-  if (!g.met.includes(n.id)) options.push(['打个招呼 · 人缘 +1', () => message(converse(g, n, 'greet'))])
+  if (n.hurtUntil > g.minutes)
+    return popup(identity(n) + ' · 扭伤', '他扶着膝盖，正在等人帮忙。', [
+      ['扶到路旁并呼叫急诊', () => message(aid(g, n))],
+    ])
+  if (g.heat) return radio()
+  if (witness(g) === n) {
+    const [title, intro, choices] = meetings[g.meeting.id]
+    return popup(
+      title + ' · ' + identity(n),
+      intro,
+      choices.map(([name], i) => [name, () => message(settle(g, n, i))]),
+    )
+  }
+  const plan = routine(n, g)
+  if (!g.met.includes(n.id))
+    options.push(['打个招呼 · 人缘 +1', () => message(converse(g, n, 'greet'))])
   if (!g.sent.includes(n.id) && !parcel())
     options.push(['帮送' + item + ' · 报酬 8 元', () => message(converse(g, n, 'accept'))])
   const place = pins[target(g)]
@@ -242,7 +387,14 @@ function chat() {
       : '能把这份' + item + '捎给' + b.name + '的' + b.host + '吗？就在' + b.address + '。'
   popup(
     identity(n) + ' · ' + job,
-    (g.met.includes(n.id) ? '又见面啦！' : '') + line + '\n\n' + request,
+    (g.met.includes(n.id) ? '又见面啦！' : '') +
+      line +
+      '\n' +
+      plan.verb +
+      ' · ' +
+      buildings[plan.key].name +
+      '\n\n' +
+      request,
     options,
   )
 }
@@ -258,15 +410,16 @@ function roomAction() {
   if (parcel() === b)
     options.push(['交付' + trade({ id: g.delivery })[2] + ' · +8 元', () => message(deliver(g))])
   if (b.id >= 0)
-    for (const [title, op] of choices(g, b.id)) options.push([title, () => message(action(g, b.id, op))])
+    for (const [title, op] of choices(g, b.id))
+      options.push([title, () => message(action(g, b.id, op))])
   options.push([
     '聊聊这间屋子',
     () => popup(b.host, b.line + '\n\n走到' + room.focus.kind + '旁边试试。', []),
   ])
   popup(
     b.name + ' · ' + b.host,
-    current(g)?.[0] === b.id
-      ? current(g)[2]
+    b.id >= 0 && (current(g)?.[0] === b.id || (g.bulletin.taken && stopAt(g)[0] === b.id))
+      ? caption(b.id)
       : parcel() === b
         ? '有捎给我的东西？辛苦你跑一趟！'
         : '外边冷，进来暖和暖和。',
@@ -300,7 +453,8 @@ function directory() {
         b.address +
         '　' +
         Math.round(dist(b.approach, g)) +
-        ' 米',
+        ' 米 · ' +
+        business(g, b).text,
       () => navigate(b.approach),
     ]),
   )
@@ -312,27 +466,23 @@ $('#talk').onclick = chat
 $('#enter').onclick = () => (g.inside ? useItem() : enterDoor())
 
 function interact() {
+  if (g.heat) {
+    const n = nearby(g)
+    if (n?.hurtUntil > g.minutes) return chat()
+    return radio()
+  }
   if (g.inside) return roomAction()
   if (doorway(g) && nearest(g) < 0) return enterDoor()
   if (nearby(g) && nearest(g) < 0) return chat()
   path = []
   goal = null
-  const i = nearest(g),
-    task = current(g)
+  const i = nearest(g)
   if (i < 0) return message('靠近街边的地点标记，再按互动。M 可切换街区地图。')
   const list = choices(g, i)
-  popup(
-    pins[i].name,
-    task?.[0] === i
-      ? task[2]
-      : list.length
-        ? '大雪还没停，店门前又积了厚厚一层雪。'
-        : '门前清静了。去别处转转吧。',
-    [
-      ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
-      ...(doorway(g) ? [['进屋看看', enterDoor]] : []),
-    ],
-  )
+  popup(pins[i].name, caption(i), [
+    ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
+    ...(doorway(g) ? [['进屋看看', enterDoor]] : []),
+  ])
 }
 $('#act').onclick = interact
 $('#book').onclick = () => {
@@ -359,9 +509,17 @@ $('#book').onclick = () => {
       g.job !== null
         ? '顺路委托　' + sideJobs[g.job][2] + ' → ' + pins[target(g)].name
         : '街坊委托　' + g.jobs.length + '/3　去报刊亭、电话亭、澡堂看看。',
+      '点电台或按 T 接听求助、等候、用绷带或找车。开车撞到行人或来车会被追捕。重伤会送医，车况越低车越慢。到修车铺、医院、饺子馆按 E 可恢复。',
       '摇杆或 WASD 移动，E 互动，R 进屋或查看物件，Q 交谈，F 上下车或出门，M 切换地图，C 切换俯视。横拖转动镜头，竖拖或滚轮缩放。点任务栏或 2D 地图上的地点自动寻路。黄色为目标，蓝色为出租车。切换角色各自存档。',
     ].join('\n\n'),
     [
+      ['松北电台 · ' + story(g).title, radio],
+      ...(!g.inside && parcel()
+        ? [['送件带路 · ' + parcel().name, () => navigate(parcel().approach)]]
+        : []),
+      ...(!g.inside && g.job !== null
+        ? [['委托带路 · ' + pins[target(g)].name, () => guide(target(g))]]
+        : []),
       ...(!g.inside && current(g)
         ? [['主线带路 · ' + pins[current(g)[0]].name, () => guide(current(g)[0])]]
         : []),
@@ -399,7 +557,9 @@ $('#car').onclick = () => {
   if (g.inside) return leaveDoor()
   if (!changeSeat(g))
     return message(
-      g.drive ? '车旁没有空位，往路边挪一点再下车。' : '靠近黄色出租车再上车。地图蓝点标着停车的位置。',
+      g.drive
+        ? '车旁没有空位，往路边挪一点再下车。'
+        : '靠近黄色出租车再上车。地图蓝点标着停车的位置。',
     )
   path = []
   goal = null
@@ -437,6 +597,7 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      t: radio,
       r: $('#enter').onclick,
       q: g.inside ? roomAction : chat,
       c: toggleCamera,
@@ -508,6 +669,7 @@ function guide(i) {
 }
 function navigate(place) {
   if (!place || g.inside) return
+  if (g.heat) return message('追捕中，请手动移动。')
   goal = place
   path = route(g, goal)
   dirty = true
@@ -522,6 +684,12 @@ canvas.onclick = (e) => {
   if (!flat || role < 0 || g.inside) return
   const x = e.clientX,
     y = e.clientY
+  if (g.meeting) {
+    const npc = witness(g)
+    const k = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
+    if (Math.hypot(x - innerWidth / 2 - npc.x * k, y - innerHeight * 0.54 - npc.z * k) < 12)
+      return navigate({ ...npc, name: identity(npc), frontX: npc.x, person: true })
+  }
   const tag = markers.find((m) => Math.abs(m.a - x) < m.w / 2 + 1 && Math.abs(m.b - y) <= 13)
   if (tag) return guide(tag.i)
   const nearest = markers
@@ -538,11 +706,12 @@ function drawMap() {
   const k = Math.min((W - 14) / 157, (H - 102) / 157)
   const X = (x) => W / 2 + k * x,
     Y = (z) => H * 0.54 + z * k
-  ctx.fillStyle = '#233542'
+  const day = daylight(g) > 0.45
+  ctx.fillStyle = day ? '#5e8194' : '#233542'
   ctx.fillRect(0, 0, W, H)
   for (const x of [-80, -40, 0, 40, 80])
     for (const z of [-80, -40, 0, 40, 80]) {
-      ctx.fillStyle = '#49606c'
+      ctx.fillStyle = day ? '#849eac' : '#49606c'
       ctx.fillRect(X(x - 7), 0, 14 * k, H)
       ctx.fillRect(0, Y(z - 7), W, 14 * k)
     }
@@ -598,14 +767,17 @@ function drawMap() {
     ctx.fillStyle =
       b.approach === goal || b === parcel()
         ? '#ffd267'
-        : g.visited.includes(b.key)
-          ? '#8de0bd'
-          : '#f1dec0'
+        : !business(g, b).open
+          ? '#543e44'
+          : g.visited.includes(b.key)
+            ? '#8de0bd'
+            : '#f1dec0'
     ctx.fillRect(u - 2.4, v - 2.4, 4.8, 4.8)
   }
   if (role >= 0) {
     for (const n of g.people) {
-      ctx.fillStyle = '#8de8bf'
+      if (n.hidden) continue
+      ctx.fillStyle = n.hurtUntil > g.minutes ? '#ff8063' : '#8de8bf'
       ctx.beginPath()
       ctx.arc(X(n.x), Y(n.z), 2.14, 0, Math.PI * 2)
       ctx.fill()
@@ -638,7 +810,12 @@ function drawMap() {
     }
   }
   for (const { i, a, b } of markers)
-    label(a, b + 6, pins[i].name, pins[i] === selectedPlace || buildings[selectedPlace?.key]?.id === i)
+    label(
+      a,
+      b + 6,
+      pins[i].name,
+      pins[i] === selectedPlace || buildings[selectedPlace?.key]?.id === i,
+    )
   if (selectedPlace?.key != null) {
     ctx.strokeStyle = '#ffab3a'
     ctx.lineWidth = 3
@@ -656,7 +833,11 @@ function drawMap() {
   ctx.fill()
   ctx.stroke()
   if (g.patrol) {
-    ctx.fillStyle = '#ff4642'
+    ctx.fillStyle = t % 1 > 0.5 ? '#67baff' : '#ff4642'
+    ctx.strokeStyle = ctx.fillStyle
+    ctx.beginPath()
+    ctx.arc(X(g.patrol.x), Y(g.patrol.z), 10 + 3 * Math.sin(t * 4), 0, Math.PI * 2)
+    ctx.stroke()
     ctx.fillRect(X(g.patrol.x) - 5, Y(g.patrol.z) - 5, 10, 10)
   }
 }
@@ -675,8 +856,42 @@ function draw() {
       preview,
     )
   if (role < 0) return
+  const radioButton = $('#radio')
+  const age = g.time - g.hit
+  const hurt = age >= 0 && age < 0.55
+  if (hurt && !reduce.matches) {
+    const red = ctx.createRadialGradient(
+      innerWidth / 2,
+      innerHeight / 2,
+      innerWidth * 0.12,
+      innerWidth / 2,
+      innerHeight / 2,
+      Math.hypot(innerWidth, innerHeight) * 0.55,
+    )
+    red.addColorStop(0, 'transparent')
+    red.addColorStop(1, 'rgba(255,63,16,' + (0.65 - age) + ')')
+    ctx.fillStyle = red
+    ctx.fillRect(0, 0, innerWidth, innerHeight)
+  }
+  radioButton.classList.toggle('alert', !!g.heat)
+  $('#vitals').textContent =
+    clock(g) + ' · ' + period(g) + '　健康 ' + g.hp + '　车况 ' + g.condition
+  $('#vitals').classList.toggle('low', g.hp < 70 || g.condition < 70)
+  const dispatch = g.patrol
+    ? (g.patrol.arrival > g.time
+        ? '出警中 · ' + Math.ceil(g.patrol.arrival - g.time) + ' 秒'
+        : g.patrol.lost > 0
+          ? '搜寻剩 ' + Math.ceil(searchTime(g) - g.patrol.lost) + ' 秒'
+          : '追捕 · ' + Math.round(dist(g.patrol, g)) + ' 米') + '　处理 ↗'
+    : (g.meeting ? '街头 !　' : '') + '电台 · ' + story(g).title + ' ↗'
+  if ($('#dispatch').textContent !== dispatch) $('#dispatch').textContent = dispatch
   const p = destination()
   if (!flat && !g.inside) {
+    if (g.patrol) {
+      const [x, y, d] = world.project(g.patrol, 2.7)
+      if (d > 0 && d < 1 && y > 105 && y < innerHeight - 90)
+        label(x, y, g.patrol.lost ? '搜寻中' : g.patrol.cruiser ? '警车' : '巡警')
+    }
     const active = goal || p
     for (const pin of active && !pins.includes(active) ? [active, ...pins] : pins) {
       const selected = pin === active
@@ -731,17 +946,42 @@ function draw() {
   const inside = g.inside,
     place = inside ? buildings[inside.key] : doorway(g),
     n = nearby(g)
+  if (g.meeting && !g.heat) {
+    const npc = witness(g)
+    const k = Math.min((innerWidth - 14) / 157, (innerHeight - 102) / 157)
+    const [x, y, d] = flat
+      ? [innerWidth / 2 + npc.x * k, innerHeight * 0.54 + npc.z * k, 0.5]
+      : world.project(npc, 2.7)
+    if (d > 0 && d < 1 && y > 80 && (!flat ? dist(g, npc) < 26 : true)) {
+      ctx.fillStyle = '#fcce6a'
+      ctx.beginPath()
+      ctx.arc(x, y, flat ? 7 : 10, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#341e09'
+      ctx.font = 'bold 13px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('!', x, y + 4)
+    }
+  }
   const status =
     roles[role] + '　¥' + g.cash + '　人缘 ' + g.rep + (g.heat ? '　' + '★'.repeat(g.heat) : '')
   if ($('b').textContent !== status) $('b').textContent = status
   const talk = $('#talk'),
     door = $('#enter')
-  talk.hidden = !n
+  talk.hidden = !n || (g.heat > 0 && !(n.hurtUntil > g.minutes))
   if (n) {
-    talk.textContent = '交谈 · ' + identity(n)
-    if (!flat) {
+    talk.textContent =
+      (n.hurtUntil > g.minutes ? '施救 · ' : witness(g) === n ? '求助 · ' : '交谈 · ') + identity(n)
+    if (!flat && !talk.hidden) {
       const [x, y, depth] = world.project(n, 2.29)
-      if (depth > 0 && depth < 1 && x > 32 && x < innerWidth - 32 && y > 135 && y < innerHeight - 111)
+      if (
+        depth > 0 &&
+        depth < 1 &&
+        x > 32 &&
+        x < innerWidth - 32 &&
+        y > 135 &&
+        y < innerHeight - 111
+      )
         label(x, y, identity(n))
     }
   }
@@ -757,28 +997,40 @@ function draw() {
     $('#car').textContent = '出门'
     return
   }
-  door.hidden = !place || path.length > 0
-  if (place) door.textContent = '进屋 · ' + place.name
+  door.hidden = !!g.heat || !place || path.length > 0
+  if (place) door.textContent = (business(g, place).open ? '进屋 · ' : '打烊 · ') + place.name
   const task =
     goal && goal !== p
       ? '街区寻路'
-      : parcel()
-        ? '捎带' + trade({ id: g.delivery })[2]
-        : g.job !== null
-          ? sideJobs[g.job][2]
-          : current(g)?.[1] || '自由活动'
+      : g.bulletin.taken
+        ? '电台 ' + (g.bulletin.step + 1) + '/3'
+        : parcel()
+          ? '捎带' + trade({ id: g.delivery })[2]
+          : g.job !== null
+            ? sideJobs[g.job][2]
+            : current(g)?.[1] || '自由活动'
   const dst = goal || p
   const line =
     '<strong>' +
     task +
     '</strong>　' +
     (dst
-      ? dst.name + ' · ' + Math.round(dist(dst, g)) + ' 米 · ' + (path.length ? '行进中' : '带路 ↗')
+      ? dst.name +
+        ' · ' +
+        Math.round(dist(dst, g)) +
+        ' 米 · ' +
+        (path.length ? '行进中' : '带路 ↗')
       : '街坊委托全部完成')
   if ($('article').innerHTML !== line) $('article').innerHTML = line
   const near = nearest(g)
   $('#act').classList.toggle('near', near >= 0)
-  $('#act').textContent = near === -1 ? '互动' : pins[near].name
+  $('#act').textContent = g.heat
+    ? n?.hurtUntil > g.minutes
+      ? '施救'
+      : '处理追捕'
+    : near === -1
+      ? '互动'
+      : pins[near].name
   $('#car').textContent = g.drive ? '下车' : '上车'
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
@@ -812,12 +1064,13 @@ function frame(now) {
     if (!flat && turnTo !== null) {
       if (arrivalZoom) zoom += (1.23 - zoom) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
       const diff = turnTo - yaw
-      yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
+      yaw +=
+        Math.atan2(Math.sin(diff), Math.cos(diff)) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
     }
     const c = flat ? 1 : Math.cos(yaw),
       s = flat ? 0 : Math.sin(yaw)
     if (g.inside) moveRoom(g, x, z, dt)
-    while (!g.inside && dt > 0) {
+    while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)
       if (x || z) {
         path = []
@@ -825,16 +1078,27 @@ function frame(now) {
       }
       const msg = goal ? follow(g, path, goal, step) : update(g, c * x + s * z, c * z - s * x, step)
       if (msg) {
+        lastImpact = g.time + 1
+        persist()
         message(msg)
         path = []
       }
+      if (goal?.person && g.meeting?.person !== goal.id) {
+        stop()
+        message('街坊已经离开了。')
+      }
+      if (goal?.person && dist(goal, g) < (g.drive ? 4.5 : 2.95)) path = []
       if (goal && !path.length) {
         if (!msg && dist(goal, g) < 4.9) {
-          message('已到达' + goal.name + (g.drive ? '，下车可进屋' : '，可以进屋了'))
-          if (!flat && !orbit && !high) {
+          message(
+            '已到达' +
+              goal.name +
+              (goal.name === '出租车' ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
+          )
+          if (!flat && !orbit && !high && !goal.person && goal.name !== '出租车') {
             const north =
               goal.key != null ? buildings[goal.key].face === -1 : goal.z === 9 || goal.z === -31
-            const facadeX = goal.frontX
+            const facadeX = goal.frontX ?? goal.x
             arrivalZoom = innerWidth < innerHeight && zoom === 1
             turnTo = (north ? Math.PI : 0) + Math.atan2((north ? 1 : -1) * (facadeX - g.x), 3.7)
           }

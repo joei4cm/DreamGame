@@ -14,9 +14,14 @@ const uniforms = [
   [0x63405c, 0x282138, 0x9b4d41, 0xdca178],
 ]
 
-export function person(put, x, z, yaw, role, step, time, detail = true, motion = 1) {
+export function person(put, x, z, yaw, role, step, time, detail = true, motion = 1, hurt = false) {
   const p = local(put, x, z, yaw)
   const [coat, pants, hat, scarf] = uniforms[role]
+  if (hurt) {
+    motion *= 0.62 + 0.32 * Math.sin(step)
+    p('box', 0, 1.56, 0.165, 0.39, 0.067, 0.102, 0xffebcf)
+    p('box', 0.145, 1.57, 0.219, 0.068, 0.037, 0.008, 0xab4134)
+  }
   const stride = Math.sin(step) * 0.29 * motion,
     bob = Math.abs(stride) * 0.21 + 0.011 * Math.sin(time * 3)
   const part = (type, u, y, v, w, h, d, c, a = 0, roll = 0, pitch = 0) =>
@@ -63,7 +68,15 @@ export function person(put, x, z, yaw, role, step, time, detail = true, motion =
       -s * 0.08,
       -swing * 1.7 - 0.3,
     )
-    oval(s * 0.356, 0.756 + Math.abs(swing) * 0.41, swing * 1.31 + 0.132, 0.173, 0.205, 0.185, leather)
+    oval(
+      s * 0.356,
+      0.756 + Math.abs(swing) * 0.41,
+      swing * 1.31 + 0.132,
+      0.173,
+      0.205,
+      0.185,
+      leather,
+    )
     if (detail) {
       pad(
         s * 0.364,
@@ -150,7 +163,7 @@ function axle(p, z, s, x, r) {
   }
 }
 
-export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false) {
+export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false, condition = 100) {
   const p = local(put, x, z, yaw)
   const box = (...args) => p('box', ...args)
   p('shade', 0, 0.022, 0, 3.65, 7, 1, 0x080719, 0, 0, -Math.PI / 2)
@@ -191,7 +204,7 @@ export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false
     box(0, 0.391, s * 2.199, 1.851, 0.169, 0.189, black)
     box(0, 0.43, s * 2.285, 1.802, 0.029, 0.019, chrome)
     box(s * 0.583, 0.68, 2.229, 0.533, 0.243, 0.038, black)
-    p('glow', s * 0.557, 0.68, 2.258, 0.39, 0.163, 0.027, 0xfffac3)
+    if (condition >= 70 || s === 1) p('glow', s * 0.557, 0.68, 2.258, 0.39, 0.163, 0.027, 0xfffac3)
     p('glow', s * 0.794, 0.68, 2.253, 0.079, 0.162, 0.028, 0xff851c)
     p('glow', s * 0.599, 0.678, -2.237, 0.456, 0.185, 0.041, braking ? 0xff4233 : 0xc91916)
     if (braking) {
@@ -199,14 +212,33 @@ export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false
       p('pool', s * 0.573, 0.036, -2.461, 1.84, 2.594, 1, 0xf6260e, 0, 0, -Math.PI / 2)
     }
     p('glow', s * 0.41, 0.68, -2.26, 0.078, 0.137, 0.023, 0xffb253)
-    p('halo', s * 0.57, 0.67, 2.303, 1.36, 1.16, 1, 0xffaf45)
+    if (condition >= 70 || s === 1) p('halo', s * 0.57, 0.67, 2.303, 1.36, 1.16, 1, 0xffaf45)
     p('pool', s * 0.68, 0.018, 4.43, 2.459, 6.62, 1, 0xffae48, -s * 0.065, 0, -Math.PI / 2)
     p('pool', s * 0.66, 0.017, -2.65, 1.4, 2.7, 1, 0xbd2221, 0, 0, -Math.PI / 2)
     if (taxi) {
       box(s * 0.917, 0.628, -0.1, 0.018, 0.107, 2.135, black)
       for (let i = 0; i < 16; i++)
-        box(s * 0.929, 0.628 + ((i % 2) - 0.5) * 0.055, i * 0.133 - 1.101, 0.012, 0.052, 0.11, 0xffffff) // checker trim
-      sign(p, '出租', s * 0.926, 0.756, 0.359, 0.432, 0.169, '#186052', '#fff3be', (s * Math.PI) / 2)
+        box(
+          s * 0.929,
+          0.628 + ((i % 2) - 0.5) * 0.055,
+          i * 0.133 - 1.101,
+          0.012,
+          0.052,
+          0.11,
+          0xffffff,
+        ) // checker trim
+      sign(
+        p,
+        '出租',
+        s * 0.926,
+        0.756,
+        0.359,
+        0.432,
+        0.169,
+        '#186052',
+        '#fff3be',
+        (s * Math.PI) / 2,
+      )
       sign(
         p,
         'TAXI',
@@ -239,6 +271,15 @@ export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false
     box(s * 0.341, 0.925, 1.146, 0.547, 0.027, 0.042, black, -0.157)
     box(s * 0.472, 0.916, 1.575, 0.026, 0.019, 0.163, black)
   }
+  if (condition < 100) {
+    for (let i = 0; i < 5; i++)
+      box(-0.6 + i * 0.055, 0.912, 1.8, 0.025, 0.012, 0.38 - i * 0.047, 0x4e4143, 0.7)
+    for (const s of [-1, 1])
+      for (let i = 0; i < 3; i++)
+        box(s * 0.93, 0.76 + i * 0.031, -1.51, 0.021, 0.022, 0.49 - i * 0.103, 0x574438, 0, 0, 0.14)
+    if (condition < 70) box(-0.45, 0.974, 1.676, 0.85, 0.094, 1.12, color, 0.04, 0.092, -0.15)
+    if (condition < 40) box(-0.18, 0.28, 2.36, 1.89, 0.15, 0.13, black, 0.18, 0.13)
+  }
   if (taxi) box(0, 1.639, -0.264, 0.59, 0.249, 0.266, 0xffb818)
 }
 
@@ -261,7 +302,36 @@ export function bus(put, sign, x, z, yaw) {
     }
     p('glow', s * 0.912, 0.911, 4.68, 0.281, 0.232, 0.103, 0xfffca5)
     p('pool', s * 0.984, 0.025, 6.1, 3, 6, 1, 0xffb55c, 0, 0, -Math.PI / 2)
-    sign(p, '松 北 公 交', s * 1.297, 0.929, 0, 2.37, 0.466, '#146761', '#fff8cb', (s * Math.PI) / 2)
+    sign(
+      p,
+      '松 北 公 交',
+      s * 1.297,
+      0.929,
+      0,
+      2.37,
+      0.466,
+      '#146761',
+      '#fff8cb',
+      (s * Math.PI) / 2,
+    )
   }
   sign(p, '1 路　火车站', 0, 2.728, 4.709, 1.703, 0.346, '#ffefbe', '#9d2819')
+}
+
+export function cruiser(put, sign, patrol, t) {
+  const { x, z, angle } = patrol
+  sedan(put, sign, x, z, angle, 0xf2f3f4, false, !patrol.path.length)
+  const p = local(put, x, z, angle)
+  p('box', 0, 1.59, -0.24, 1.34, 0.12, 0.32, black)
+  for (const s of [-1, 1]) {
+    p('box', s * 0.915, 0.57, 0, 0.022, 0.25, 2.02, 0x185392)
+    sign(p, '公 安', s * 0.94, 0.661, 0.23, 0.72, 0.32, '#eff2f3', '#15437a', (s * Math.PI) / 2)
+    const pulse = Math.sin(t * 9) * s > 0,
+      c = s > 0 ? 0xff2820 : 0x2977ff
+    p('glow', s * 0.37, 1.73, -0.24, 0.61, 0.18, 0.29, pulse ? c : 0x323241)
+    if (pulse) {
+      for (const yaw of [0, Math.PI]) p('halo', s * 0.37, 1.78, -0.24, 3.5, 3.5, 1, c, yaw)
+      p('pool', s * 1.7, 0.047, 0, 5, 7, 1, c, 0, 0, -Math.PI / 2)
+    }
+  }
 }

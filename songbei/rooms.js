@@ -1,3 +1,4 @@
+import { business } from './clock.js'
 import { buildings, doorway } from './addresses.js'
 import { overlap, walker } from './life.js'
 
@@ -33,7 +34,7 @@ export const roomOf = buildings.map((b) => {
 
 export function enter(g) {
   const b = doorway(g)
-  if (!b || g.heat) return false
+  if (!b || g.heat || !business(g,b).open) return false
   g.inside = { key: b.key, x: 0, z: 2.975, angle: Math.PI, walk: 0, clock: 0 }
   if (!g.visited.includes(b.key)) g.visited.push(b.key)
   return true
