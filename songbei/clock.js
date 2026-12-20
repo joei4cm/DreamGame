@@ -1,3 +1,4 @@
+import { season, frozen, weather } from './seasons.js'
 import { garage, meals } from './night.js'
 import { buildings } from './addresses.js'
 
@@ -6,7 +7,10 @@ export const minute = (g) => Math.floor(g.minutes) % 1440
 export const hour = (g) => minute(g) / 60
 const pad = (n) => String(n).padStart(2, '0')
 export const clock = (g) => pad(Math.floor(hour(g))) + ':' + pad(minute(g) % 60)
-export const daylight = (g) => Math.max(0, Math.min(1, (hour(g) - 5.5) / 2, (18.5 - hour(g)) / 2))
+export const daylight = (g) => {
+  const extra = [0, 1, 2, 0.6][season(g)]
+  return Math.max(0, Math.min(1, (hour(g) - 5.5 + extra) / 2, (18.5 + extra - hour(g)) / 2))
+}
 export const period = (g) =>
   ['夜班', '早市', '白班', '晚市', '夜班'][[5, 9, 16, 21, 24].findIndex((h) => hour(g) < h)]
 const hours = {
@@ -48,11 +52,20 @@ export function routine(n, g) {
     work = jobs[job]
   const road = (b, verb) => ({ key: b.key, verb, indoors: false })
   const inside = (b, verb) => ({ key: b.key, verb, indoors: true })
+  const call = g.block?.invite
+  if (call?.accepted && call.id === i && call.day === Math.floor(g.minutes / 1440)) {
+    return road(byId(call.place), '去和你赴约')
+  }
   if (i >= 24) {
     const h = hour(g)
     if (h >= 5 && h < 10 && i % 3 === 0) return road(byId(16), '去早市赶集')
     if (h >= 8 && h < 16 && i % 3 === 1) return road(byId(15), '去学校帮忙')
-    if (h >= 16 && h < 21 && i % 3 === 2) return road(byId(19), '去江边滑冰')
+    if (h >= 16 && h < 21 && i % 3 === 2)
+      return frozen(g)
+        ? road(byId(19), '去江边滑冰')
+        : weather(g) === '雷雨'
+          ? inside(home, '在家躲雨')
+          : road(byId(21), '去江边散步')
   }
   if (elapsed < 2) return road(work, '赶去上班')
   if (elapsed < 4) return road(errands[job], '出门办事')

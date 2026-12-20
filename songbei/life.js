@@ -265,7 +265,7 @@ export function tickStreet(g, dt, route, assist = false) {
     // Yield to sirens and leave room for auto-navigation on crowded market days.
     if (
       !n.hidden &&
-      ((g.drive && g.duty?.signal) || (assist && g.z > 70)) &&
+      ((g.drive && g.duty?.signal) || (assist && (g.z > 70 || assist === 'outing'))) &&
       Math.hypot(n.x - g.x, n.z - g.z) < (g.drive ? 5.4 : 1.65)
     ) {
       const yaw = Math.atan2(n.x - g.x, n.z - g.z)

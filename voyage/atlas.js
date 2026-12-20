@@ -52,7 +52,8 @@ export function atlas(choose) {
     previousH
   const fingers = new Map()
   const minZoom = () => Math.min(win.clientWidth / W, win.clientHeight / H, 0.8)
-  const defaultZoom = () => (win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85))
+  const defaultZoom = () =>
+    win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85)
   let lastZoom = 0
   const copies = []
   function adjust() {
@@ -125,7 +126,11 @@ export function atlas(choose) {
   const vector = () => {
     const [a, b] = fingers.values()
     return b
-      ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, len: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+      ? {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+          len: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        }
       : { ...a, len: 1 }
   }
   let start
@@ -287,6 +292,25 @@ export function atlas(choose) {
     step(start)
   }
   return {
+    frameRoute(sites) {
+      const xs = [cities[sites[0]].x],
+        ys = sites.map((i) => cities[i].y)
+      for (const id of sites.slice(1)) xs.push(xs.at(-1) + wrap(cities[id].x - xs.at(-1)))
+      const mid = (a) => (Math.max(...a) + Math.min(...a)) / 2
+      const w = win.clientWidth,
+        h = win.clientHeight
+      z = clamp(
+        Math.min(
+          (w - 78) / Math.max(1, Math.max(...xs) - Math.min(...xs)),
+          Math.max(50, h - 155) / Math.max(1, Math.max(...ys) - Math.min(...ys)),
+        ),
+        minZoom(),
+        defaultZoom(),
+      )
+      x = w / 2 - mid(xs) * z
+      y = h * 0.53 - mid(ys) * z
+      adjust()
+    },
     frameSites(sites) {
       // Pick the nearest world copy to include routes across the map seam.
       const w = win.clientWidth,

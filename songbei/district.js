@@ -23,11 +23,11 @@ export function district(scene, { materials, sign }) {
     }
     const roof = (y, W, D, offset, trim) => {
       box(0, y, offset, W, 0.317, D, trim)
-      box(0, y + 0.197, offset, W + 0.1, 0.139, D + 0.124, white)
+      p('snowCap', 0, y + 0.197, offset, W + 0.1, 0.139, D + 0.124, white)
       for (let i = 0; i < W * 2; i++) {
         const a = rand()
         p(
-          'tip',
+          'icicle',
           rand() * (W - 0.15) - W / 2 + 0.06,
           y - 0.14,
           offset + D / 2,
@@ -488,7 +488,7 @@ function furnishings(put, x, z, rand) {
     const p = local(put, x + s * 12, z + c * 12, a)
     for (let j = -5; j <= 5; j++) {
       p('box', j * 2.1, 0.046, 0.408, 2.073, 0.109, 0.268, stone)
-      if (j % 3 === 0) p('rock', j * 2.1, 0.083, 0.18, 1.6 + rand(), 0.49, 0.775, white)
+      if (j % 3 === 0) p('frost', j * 2.1, 0.083, 0.18, 1.6 + rand(), 0.49, 0.775, white)
     }
     const u = streetLamp(x, z, i)
     p('pole', u, 3.156, 0, 0.159, 6.375, 0.159, iron)
@@ -533,7 +533,8 @@ function furnishings(put, x, z, rand) {
       branch('pole', 0.571, y, 0, 0.108, 2.298, 0.108, 0x483039, 0, -0.536)
       branch('pole', 1.518, y + 0.943, 0, 0.059, 1.662, 0.059, 0x483039, 0, -0.983)
       branch('pole', 1.237, y + 1.539, 0, 0.069, 1.547, 0.069, 0x483039, 0, -0.196)
-      branch('rock', 1.533, y + 1.068, 0, 0.88, 0.143, 0.196, white, 0, 0.562)
+      branch('leaf', 1.33, y + 1.28, 0, 2.82, 2.87, 2.62, k % 2 ? 0xffffff : 0xddd9c6)
+      branch('frost', 1.533, y + 1.068, 0, 0.88, 0.143, 0.196, white, 0, 0.562)
     }
     if (i !== 0 || (x === 60 && z === -20)) continue
     // Roadster bicycle with a rear rack.

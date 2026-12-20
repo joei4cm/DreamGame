@@ -1,3 +1,4 @@
+import { frozen, dayTitle } from './seasons.js'
 import { pins, buildings, doorway } from './addresses.js'
 import { clock, hour, routine } from './clock.js'
 import { identity, trade } from './life.js'
@@ -68,7 +69,10 @@ const messages = [
     '我还留着咱头一回见面的日历页呢。',
   ],
 ]
-export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, leaveDoor, message }) {
+export function neighbourhood(
+  g,
+  { year, popup, stop, navigate, dialog, enterDoor, leaveDoor, message },
+) {
   const b = g.block
   const show = (title, body, ops, kind) => {
     stop()
@@ -101,6 +105,7 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
         g.drive ? '我的座驾 · ' + vehicle(g) : '找车 · ' + vehicle(g),
         () => (g.drive ? garage() : travel({ ...g.car, name: vehicle(g), frontX: g.car.x })),
       ],
+      [dayTitle(g) + ' · 翻日历与赴约', () => year().open()],
       ...(b.race
         ? [
             [
@@ -116,6 +121,8 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
     ]
     show('松北生活簿', wallet(), ops, 'townbook')
     const sub = [house, g.met.length + ' 位街坊 · ' + friends(g) + ' 位好友', ...description]
+    if (!frozen(g)) sub[7] = '冰场休整 · 江边散步'
+    sub[9] = frozen(g) ? '码头短工 · 20 元' : '坐船 · 钓鱼 · 短工'
     sub[8] = stock
     ;[...dialog.querySelectorAll('div button')].slice(0, 10).forEach((el, i) => {
       const tip = document.createElement('small')
@@ -152,7 +159,9 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
           ? '顾老师嗓子哑了，帮她给孩子们讲一道应用题吧。'
           : id === 16
             ? '田婶正忙着招呼人。早市进货比店内补货便宜一半。'
-            : '江面封冻，韩叔要换一批码头的缆绳。沿江往西就是冰场。'
+            : !frozen(g)
+              ? '开江了，船家正等着你。'
+              : '江面封冻，韩叔要换一批码头的缆绳。沿江往西就是冰场。'
       const ops = []
       if (!open && !g.inside)
         ops.push([
@@ -168,7 +177,9 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
           () => work(id),
         ])
       if (id === 16 && b.shop && open) ops.push(['批发进货', () => supply(16)])
-      if (id === 21 && !g.inside)
+      if (id === 21 && !frozen(g))
+        ops.push(['坐船游江', () => year().go(21, 'boat')], ['江边钓鱼', () => year().game('fish')])
+      if (id === 21 && !g.inside && frozen(g))
         ops.push([
           '去江上看大桥',
           () => {
@@ -588,6 +599,12 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
     )
   }
   function skating() {
+    if (!frozen(g))
+      return show('江畔冰场', '开江了，冰场冬季再开放。', [
+        ['去码头坐船', () => year().go(21, 'boat')],
+        ['去钓鱼', () => year().go(21, 'fish')],
+        back,
+      ])
     if (g.inside) return notice('先出门，到江面上试试。')
     show(
       '松花江 · 冰上绕旗',
@@ -601,6 +618,7 @@ export function neighbourhood(g, { popup, stop, navigate, dialog, enterDoor, lea
             if (startRace(g)) travel({ ...gates[0], gate: true })
           },
         ],
+        ['打雪仗', () => year().game('snow')],
         back,
       ],
     )

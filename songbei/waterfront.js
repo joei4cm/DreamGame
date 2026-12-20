@@ -1,3 +1,4 @@
+import { frozen, openWater } from './seasons.js'
 import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
 import { person } from './models.js'
@@ -84,6 +85,8 @@ function iceSheet(scene, rand) {
 export function riverBank(scene, art) {
   const rand = randomSequence(1212),
     ice = iceSheet(scene, rand)
+  const water = riverSurface(scene),
+    flags = batch(scene, art.materials)
   const block = batch(scene, art.materials)
   const { put } = block
   // Riveted through-truss bridge, with snow on the upper chords.
@@ -95,7 +98,7 @@ export function riverBank(scene, art) {
     for (const s of [-1, 1]) {
       const z = 165 + s * 2.24
       put('box', x + 8, 11.4, z, 16, 0.41, 0.38, iron)
-      put('box', x + 8, 11.64, z, 16, 0.12, 0.39, snow)
+      put('snowCap', x + 8, 11.64, z, 16, 0.12, 0.39, snow)
       for (let k = 0; k < 4; k++) {
         const u = x + k * 4
         put('box', u, 8.75, z, 0.24, 5.5, 0.28, iron)
@@ -108,11 +111,11 @@ export function riverBank(scene, art) {
       }
     }
     put('pool', x, 0.026, 160, 2, 11, 1, amber, 0, 0, -pi / 2)
-    put('rock', x + 8, -1, 187, 31, 9, 20, snow)
+    put('bankRock', x + 8, -1, 187, 31, 9, 20, snow)
     for (let k = 0; k < 5; k++) {
       const h = 1.4 + rand() * 3
       put('rock', x + k * 3.2, 0.18, 178 + rand() * 3, 5, h, 6, 0x8498ad)
-      put('rock', x + k * 3.2, 0.48, 178.8, 5, h, 5, snow)
+      put('bankRock', x + k * 3.2, 0.48, 178.8, 5, h, 5, snow)
     }
   }
   for (let i = 0; i < 96; i++) {
@@ -120,19 +123,22 @@ export function riverBank(scene, art) {
       z = 184 + rand() * 8,
       h = 3 + rand() * 8
     put('tip', x, 2 + h / 2, z, h * 0.56, h, h * 0.56, 0x19423e)
-    put('tip', x, 2 + h * 0.68, z, h * 0.43, h * 0.78, h * 0.43, snow)
+    put('treeTop', x, 2 + h * 0.68, z, h * 0.43, h * 0.78, h * 0.43, snow)
     if (i % 4 === 0) put('box', x, h, 197, 8, h * 2, 9, 0x45627c)
   }
   for (let i = 0; i < 6; i++) {
     const { x, z } = gates[i]
-    put('pole', x, 1.32, z, 0.06, 2.67, 0.06, iron)
-    put('pole', x, 0.16, z, 0.58, 0.31, 0.58, red)
-    put('glow', x, 2.68, z, 0.16, 0.16, 0.16, amber)
-    put('shade', x, 0.024, z, 1.6, 1.6, 1, 0x151533, 0, 0, -pi / 2)
+    flags.put('pole', x, 1.32, z, 0.06, 2.67, 0.06, iron)
+    flags.put('pole', x, 0.16, z, 0.58, 0.31, 0.58, red)
+    flags.put('glow', x, 2.68, z, 0.16, 0.16, 0.16, amber)
+    flags.put('shade', x, 0.024, z, 1.6, 1.6, 1, 0x151533, 0, 0, -pi / 2)
   }
   block.flush()
-  return (enabled) => {
-    ice.visible = enabled
+  flags.flush()
+  return (enabled, g, t) => {
+    ice.visible = enabled && frozen(g)
+    flags.show(ice.visible)
+    water(enabled && !ice.visible, t)
     block.show(enabled)
   }
 }
@@ -204,18 +210,20 @@ function stalls(put, sign, t, open) {
 export function onRiver(g, put, sign, t) {
   if (g.z > 74) {
     train(put, g.block.arrival != null && t > 0 ? t - g.block.arrival + 2 : t, g.x)
-    for (let i = 0; i < 6; i++) {
-      const { x, z } = gates[i],
-        next = g.block.race?.next,
-        active = next != null && next % 6 === i
-      const a = 0.14 * Math.sin(t * 4 + i)
-      put('glow', x + 0.53, 2.18, z, 1.1, 0.65, 0.04, active ? 0xffdc40 : 0xd3261c, a)
-      if (active) {
-        put('tip', x, 3.56 + 0.25 * Math.sin(t * 5), z, 0.98, 1.13, 0.98, amber, 0, 0, pi)
-        put('pool', x, 0.031, z, 6, 6, 1, amber, 0, 0, -pi / 2)
+    if (frozen(g))
+      for (let i = 0; i < 6; i++) {
+        const { x, z } = gates[i],
+          next = g.block.race?.next,
+          active = next != null && next % 6 === i
+        const a = 0.14 * Math.sin(t * 4 + i)
+        put('glow', x + 0.53, 2.18, z, 1.1, 0.65, 0.04, active ? 0xffdc40 : 0xd3261c, a)
+        if (active) {
+          put('tip', x, 3.56 + 0.25 * Math.sin(t * 5), z, 0.98, 1.13, 0.98, amber, 0, 0, pi)
+          put('pool', x, 0.031, z, 6, 6, 1, amber, 0, 0, -pi / 2)
+        }
       }
-    }
-    if (g.x < 28 && hour(g) >= 6 && hour(g) < 22)
+    if (openWater(g) && hour(g) >= 5 && hour(g) < 22) ferry(put, g, t)
+    if (frozen(g) && g.x < 28 && hour(g) >= 6 && hour(g) < 22)
       for (let i = 0; i < 5; i++) {
         const a = t * (0.4 + i * 0.041) + i * 1.24,
           x = -13.5 + 12 * Math.sin(a),
@@ -254,5 +262,137 @@ export function onRiver(g, put, sign, t) {
           0.19,
         )
       }
+  }
+}
+
+function riverSurface(scene) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 512
+  const c = canvas.getContext('2d'),
+    rand = randomSequence(77)
+  c.fillStyle = '#208695'
+  c.fillRect(0, 0, 1024, 512)
+  for (let i = 0; i < 2900; i++) {
+    c.fillStyle = ['#d8f6db55', '#3fc1ba55', '#10336345'][i % 3]
+    c.fillRect(rand() * 1024, rand() * 512, rand() * 50, rand() * 3)
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(8, 4)
+  const water = new T.Mesh(
+    new T.PlaneGeometry(204.8, 76.8, 128, 64),
+    new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x93e9e1, emissive: 0x021921 }),
+  )
+  water.rotation.x = -pi / 2
+  water.position.set(2.4, 0.11, 166.4)
+  scene.add(water)
+  const pos = water.geometry.attributes.position
+  return (visible, t) => {
+    water.visible = visible
+    if (!visible) return
+    map.offset.x = t * 0.045
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i)
+      pos.setZ(i, 0.064 * Math.sin(y * 1.9 + t * 2 + 0.45 * x) + 0.025 * Math.sin(x * 2 - t))
+    }
+    pos.needsUpdate = true
+    water.geometry.computeVertexNormals()
+  }
+}
+export function skiff(put, g, t) {
+  const p = local(put, g.x, g.z, g.angle)
+  const bob = 0.06 * Math.sin(t * 2)
+  p('round', 0, 0.26 + bob, 0, 2.05, 0.46, 4.63, 0x732c21)
+  p('round', 0, 0.52 + bob, 0, 1.91, 0.23, 4.4, 0xe7bd79)
+  for (const s of [-1, 1]) {
+    p('round', 0.98 * s, 0.59 + bob, 0, 0.15, 0.63, 4.44, 0x0a4150)
+    p('round', 0.98 * s, 0.91 + bob, 0, 0.17, 0.06, 4.45, 0xf3edc3)
+    for (const v of [-1.36, 1.36]) {
+      p('wheel', 1.08 * s, 0.6 + bob, v, 0.64, 0.64, 0.74, 0xff5d28, pi / 2)
+      p('pole', 0.92 * s, 1.65 + bob, v, 0.075, 2.1, 0.075, iron)
+    }
+    const wake = Math.max(0, 1 - (g.time - (g.block.wake ?? -2)) * 1.6)
+    for (let j = 0; j < 14 && wake > 0; j++) {
+      const a = (t * 0.68 + j / 14) % 1
+      p(
+        'rock',
+        s * (0.99 + a * 1.8),
+        0.175,
+        -1 - a * 6,
+        0.17 * (1 - a) * wake,
+        0.07,
+        0.56,
+        snow,
+        0.32 * -s,
+      )
+    }
+  }
+  for (let i = 0; i < 9; i++)
+    p(
+      'box',
+      (i - 4) * 0.25,
+      2.7 + bob - 0.018 * (i - 4) ** 2,
+      0,
+      0.26,
+      0.12,
+      3.2,
+      i % 2 ? 0xffb342 : 0xfff1cc,
+      0,
+      -0.13 * (i - 4),
+    )
+  p('box', 0, 0.88 + bob, 1.27, 1.7, 0.11, 0.41, 0x764d35)
+  p('pole', 0, 1.03 + bob, -2.06, 0.074, 1.75, 0.074, iron)
+  p('glow', 0, 1.91 + bob, -2.06, 0.14, 0.15, 0.14, amber)
+  person(
+    (type, x, y, z, ...rest) => p(type, x, y + 0.6 + bob, z, ...rest),
+    0,
+    0,
+    0,
+    g.role,
+    0,
+    t,
+    true,
+    0,
+  )
+}
+
+// A separate channel between the playable water and the rail bridge.
+function ferry(put, g, t) {
+  const phase = (t * 3.8 + 146) % 420
+  const x = 105 - Math.abs(phase - 210)
+  if (Math.abs(g.x - x) > 52) return
+  const p = local(put, x, 159, phase < 210 ? pi / 2 : -pi / 2)
+  const bob = 0.07 * Math.sin(2 * t)
+  p('round', 0, 0.39 + bob, 0, 2.56, 0.9, 9.2, 0x153549)
+  p('round', 0, 0.77 + bob, 0, 2.61, 0.16, 9.3, red)
+  p('box', 0, 0.99 + bob, 0, 2.5, 0.27, 8.9, snow)
+  p('round', 0, 1.94 + bob, 0.25, 2.31, 1.71, 6.8, 0xfdf0be)
+  p('round', 0, 2.87 + bob, 0.25, 2.6, 0.22, 7.2, 0x14675e)
+  p('pole', 0, 3.45 + bob, -1.9, 0.63, 1.2, 0.63, iron)
+  p('pole', 0, 3.72 + bob, -1.9, 0.67, 0.25, 0.67, red)
+  p('pole', 0, 3.62 + bob, 2.2, 0.07, 1.44, 0.07, iron)
+  p('glow', 0, 4.34 + bob, 2.2, 0.2, 0.2, 0.2, amber)
+  p('box', 0, 2.15 + bob, 3.66, 1.92, 0.91, 0.06, iron)
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 6; j++)
+      p(
+        'box',
+        side * 1.16,
+        2.11 + bob,
+        j * 1.05 - 2.42,
+        0.05,
+        0.9,
+        0.82,
+        hour(g) > 18 ? amber : 0x265864,
+      )
+    for (let j = -1; j <= 1; j++)
+      p('wheel', side * 1.31, 0.9 + bob, j * 2.95, 0.69, 0.69, 0.81, iron, pi / 2)
+    for (let i = 0; i < 19; i++) {
+      const d = (t + i / 19) % 1
+      p('rock', side * (1.28 + 1.9 * d), 0.19, 2 - 12 * d, 0.23 * (1 - d), 0.1, 0.86, snow)
+    }
   }
 }

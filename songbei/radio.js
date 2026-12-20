@@ -1,3 +1,4 @@
+import { frozen } from './seasons.js'
 import { pins } from './addresses.js'
 import { hour, clock } from './clock.js'
 
@@ -49,6 +50,7 @@ export const episodes = [
   },
   {
     title: '清晨的冻梨',
+    winter: true,
     shift: 'day',
     lead: '一筐冻梨从棚车上滚了下来，纸签上只剩一个王字。',
     stops: [
@@ -141,7 +143,7 @@ export const episodes = [
   },
   {
     title: '两张不同的月票',
-    lead: '有人拿着同号月票坐车，售票员不敢让两个老人冒雪下车。',
+    lead: '有人拿着同号月票坐车，售票员不敢让两个老人中途下车。',
     stops: [
       [12, '月票背面都有编号，再仔细看看。', '比对钢印'],
       [10, '报刊亭留着去年和今年的两份样票。', '核对年份'],
@@ -159,6 +161,9 @@ export function broadcast(g, random = Math.random) {
   const pool = episodes
     .map((_, i) => i)
     .filter((i) => (!episodes[i].shift || episodes[i].shift === shift) && i !== g.bulletin?.id)
+    .filter(
+      (i) => frozen(g) || (!['snow', 'crash'].includes(episodes[i].effect) && !episodes[i].winter),
+    )
   const fresh = pool.filter((i) => !g.completed.includes(i))
   const bag = fresh.length ? fresh : pool
   g.bulletin = {

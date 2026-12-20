@@ -1,6 +1,7 @@
+import { frozen, dateOf } from './seasons.js'
 // All transactions use the same wallet as street jobs. Absolute minutes survive midnight.
 import { pins, buildings } from './addresses.js'
-export const today = (g) => Math.floor(g.minutes / 1440)
+export const today = dateOf
 export const at = (g, id) =>
   !g.heat &&
   !['act', 'chase'].includes(g.duty?.phase) &&
@@ -247,7 +248,7 @@ export const gates = [
   [-20, 132],
 ].map(([x, z], i) => ({ x, z, name: '冰旗 ' + (i + 1) }))
 export function startRace(g) {
-  if (g.drive || g.inside || !at(g, 19) || g.block.race) return false
+  if (!frozen(g) || g.drive || g.inside || !at(g, 19) || g.block.race) return false
   g.block.race = { next: 0, time: 0 }
   return true
 }

@@ -1,18 +1,6 @@
+import { travelPlans, breakdown } from './itinerary.js'
 import { cities, place, regions, tickets, regionColor, dye } from './cities.js'
-import {
-  create,
-  drill,
-  active,
-  act,
-  bot,
-  choices,
-  phase,
-  roads,
-  routes,
-  goal,
-  total,
-  events,
-} from './rules.js'
+import { create, drill, active, act, bot, choices, phase, roads, total, events } from './rules.js'
 import { atlas, colors, model, mascot, spin } from './atlas.js'
 import { names as sights } from './landmarks.js'
 import { vehicles, transport } from './transport.js'
@@ -87,7 +75,8 @@ function close() {
 }
 function fixed() {
   return (
-    ['lobby', 'connection', 'lost', 'exit', 'replace'].includes(view) || (view === 'room' && invited())
+    ['lobby', 'connection', 'lost', 'exit', 'replace'].includes(view) ||
+    (view === 'room' && invited())
   )
 }
 dialog.oncancel = (e) => {
@@ -99,7 +88,8 @@ function options(start = 2) {
     '<label>总人数<select id="count">' +
     Array.from(
       { length: 5 },
-      (_, i) => `<option value="${i + 2}" ${i + 2 === start ? 'selected' : ''}>${i + 2} 人</option>`,
+      (_, i) =>
+        `<option value="${i + 2}" ${i + 2 === start ? 'selected' : ''}>${i + 2} 人</option>`,
     ).join('') +
     '</select></label>'
   )
@@ -234,19 +224,24 @@ const actionTitle = {
 }
 const locationTask = () => ['ice', 'go', 'clear', 'spread'].includes(phase(game))
 const label = (i) => [place(i), ...dangerAt(game, i).map((k) => events[k][0])].join(' · ')
-let nextStep
+let nextStep, plans
 function paint(reset = false) {
   const g = game,
     p = active(g),
-    type = phase(g),
-    plans = routes(g)
+    type = phase(g)
   if (riding) return
-  const selected = target ?? (locationTask() ? null : goal(g, p)?.to)
+  plans = travelPlans(g)
+  const best = (p.cards.length >= 6 ? [p.home] : g.board)
+    .map((id) => plans[id])
+    .filter(Boolean)
+    .sort((a, b) => a.missing - b.missing || a.weight - b.weight)[0]
+  const selected = target ?? (locationTask() ? null : best?.to)
+  $('#itinerary').hidden = locationTask() || g.over
+  $('#itinerary').textContent = '行程单' + (best?.missing === 0 ? ' · 可达' : ' ↗')
   const plan = plans[selected]
-  const adjacent = roads(g, p).find((e) => e.to === selected && (e.legal || plan?.missing))
-  nextStep = adjacent ?? plan?.path[0]
+  nextStep = plan?.path[0]
   $('#table').classList.toggle('quiet', fast)
-  map.paint(g, selected, locationTask() ? null : adjacent ? { path: [adjacent] } : plan, reset)
+  map.paint(g, selected, locationTask() ? null : plan, reset)
   inspectCity = target ?? p.at
   $('#sight').innerHTML =
     model(inspectCity) +
@@ -286,9 +281,19 @@ function paint(reset = false) {
             '<small>' +
             badge +
             ' ' +
-            (home ? '起点' : plans[i] ? plans[i].path.length + ' 段' : '封锁') +
+            (home
+              ? '起点'
+              : plans[i]
+                ? !plans[i].path.length
+                  ? '抵达'
+                  : plans[i].missing
+                    ? '缺 ' + plans[i].missing + ' 张'
+                    : plans[i].path.length + ' 段可达'
+                : '封锁') +
             '</small></span>',
-          (i === selected ? 'chosen ' : '') + (i === p.at ? 'arrived ' : '') + (home ? 'house' : ''),
+          (i === selected ? 'chosen ' : '') +
+            (i === p.at ? 'arrived ' : '') +
+            (home ? 'house' : ''),
         )
       })
       .join('')
@@ -319,7 +324,7 @@ function paint(reset = false) {
               ' 到 ' +
               place(nextStep.to) +
               extra +
-              (plan?.missing && !adjacent ? ' · 全程差 ' + plan.missing + ' 张' : '')
+              (plan?.missing && plan.path.length > 1 ? ' · 全程差 ' + plan.missing + ' 张' : '')
     buttons =
       (g.market && !g.moved ? button('market', '交易') : '') +
       button(
@@ -370,12 +375,14 @@ function paint(reset = false) {
       hint =
         g.task.reason +
         ' · ' +
-        ({ 核污染: '途经或停留，每回合一次', 疫情: '停留疫区，弃一半票并向上取整' }[g.task.reason] ??
-          '所在洲每人弃一张票')
+        ({ 核污染: '途经或停留，每回合一次', 疫情: '停留疫区，弃一半票并向上取整' }[
+          g.task.reason
+        ] ?? '所在洲每人弃一张票')
     if (type === 'spread') hint = '疫情扩散 · 点相邻绿圈或查看列表'
     if (type === 'clear') hint = '万能面 · 选一处疫区解除'
     if (locationTask() && choices(g).includes(target))
-      buttons = button('choose-' + target, '确认' + place(target), 'main') + button('task', '其他地点')
+      buttons =
+        button('choose-' + target, '确认' + place(target), 'main') + button('task', '其他地点')
   }
   const opening = g.practice && !p.cards.length && type === 'move' && p.at === 34
   if (opening) {
@@ -445,6 +452,111 @@ function inspect(i) {
  <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, current.at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
   )
   spin($('.exhibit canvas'), i)
+}
+function previewRoute(id) {
+  const path = plans[id]?.path
+  if (!locationTask() && path?.length) map.frameRoute([active(game).at, ...path.map((e) => e.to)])
+  else map.locate(id)
+}
+function itinerary() {
+  const p = active(game)
+  const goals = [...game.board, p.home]
+  if (target && !goals.includes(target)) goals.push(target)
+  goals.sort(
+    (a, b) =>
+      (plans[a]?.missing ?? Infinity) - (plans[b]?.missing ?? Infinity) ||
+      (plans[a]?.weight ?? Infinity) - (plans[b]?.weight ?? Infinity),
+  )
+  const chosen =
+    target ?? (p.cards.length >= 6 ? p.home : goals.find((i) => game.board.includes(i)))
+  const preview = plans[chosen]
+  const options = goals
+    .map((i) => {
+      const q = plans[i]
+      const summary = !q
+        ? '封锁'
+        : !q.path.length
+          ? '已抵达'
+          : q.missing
+            ? '缺 ' + bundle(breakdown(game, q).missing)
+            : q.path.length + ' 段可达'
+      return button(
+        'detail-' + i,
+        model(i) +
+          '<span>' +
+          (p.home === i ? '⌂ ' : game.board.includes(i) ? '★ ' : '') +
+          place(i) +
+          '</span><small>' +
+          summary +
+          '</small>',
+        chosen === i ? 'picked' : '',
+      )
+    })
+    .join('')
+  let info = '当前无通路。野火和交通拥堵会让路线暂时中断。'
+  if (preview) {
+    const { legs, missing, remaining } = breakdown(game, preview)
+    let from = p.at
+    const line = legs
+      .map((e) => {
+        const mode = vehicles[transport(from, e.to)]
+        from = e.to
+        const risk = [
+          game.storm.includes(e.to) ? '风暴双票' : '',
+          game.nuclear.includes(e.to) ? '核污染' : '',
+          game.plague.includes(e.to) ? '停留弃半' : '',
+          game.board.includes(e.to) ? '★' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return (
+          '<li><em style="--ink:' +
+          dye[e.color] +
+          '">' +
+          tickets[e.color] +
+          ' × ' +
+          e.cost +
+          '</em><div>' +
+          mode +
+          '　' +
+          place(e.to) +
+          (risk ? '<small>' + risk + '</small>' : '') +
+          '</div><strong>' +
+          (e.deficit ? '缺 ' + e.deficit : '✓') +
+          '</strong></li>'
+        )
+      })
+      .join('')
+    info = legs.length
+      ? '<div class="fare">全程 ' +
+        bundle(preview.needs) +
+        '<br>' +
+        (total(missing) ? '还缺 ' + bundle(missing) : '付票后剩 ' + bundle(remaining)) +
+        '</div><ol>' +
+        line +
+        '</ol>'
+      : game.board.includes(p.at)
+        ? '已到达，结束回合即可收牌。'
+        : '你就在这里。'
+    if (game.exposed || preview.pollution)
+      info += '<small>本回合有核污染风险，另计一次弃票。</small>'
+  }
+  show(
+    'itinerary',
+    '从' + place(p.at) + '出发',
+    '<div class="planner"><div class="destinations">' +
+      options +
+      '</div><h3>' +
+      place(p.at) +
+      ' → ' +
+      place(chosen) +
+      '</h3>' +
+      info +
+      '<div class="routebuttons">' +
+      button('plan-' + chosen, '在地图上看路线', 'main') +
+      button('view-' + chosen, '看地标') +
+      '</div></div>',
+  )
 }
 function flights() {
   show(
@@ -656,7 +768,9 @@ function task() {
 function market() {
   const p = active(game)
   const options = (h, min) =>
-    h.map((n, i) => (n >= min ? `<option value="${i}">${tickets[i]}票 × ${n}</option>` : '')).join('')
+    h
+      .map((n, i) => (n >= min ? `<option value="${i}">${tickets[i]}票 × ${n}</option>` : ''))
+      .join('')
   const others = game.players.filter((o) => o !== p && total(o.hand))
   show(
     'market',
@@ -800,6 +914,19 @@ function handle(op) {
     map.fit()
     return
   }
+  if (id === 'detail') {
+    target = +n
+    paint()
+    itinerary()
+    return
+  }
+  if (id === 'plan') {
+    close()
+    target = +n
+    paint()
+    previewRoute(target)
+    return
+  }
   if (id === 'view') return inspect(+n)
   if (id === 'locate') {
     close()
@@ -812,7 +939,7 @@ function handle(op) {
     close()
     if (target === +n && !locationTask()) return inspect(+n)
     select(+n)
-    map.locate(+n)
+    previewRoute(+n)
     return
   }
   if (id === 'choose') return move({ type: 'choose', value: +n })
@@ -842,6 +969,7 @@ function handle(op) {
     menu,
     news: bulletin,
     flights,
+    itinerary,
     task,
     offer,
     exchange,

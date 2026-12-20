@@ -1,3 +1,5 @@
+import { almanac } from './almanac.js'
+import { invite, moor, frozen, dayTitle, weather, season, festival } from './seasons.js'
 import { neighbourhood } from './neighbourhood.js'
 import { at, homeRoom, vehicle, gates, switchCar } from './living.js'
 import { camera } from './camera.js'
@@ -242,8 +244,38 @@ function shoot() {
   }
   camera(g, $('#street'), { popup, dialog: dlg, stop, persist })
 }
+function year() {
+  return almanac(g, {
+    popup,
+    dialog: dlg,
+    stop,
+    navigate,
+    enterDoor,
+    leaveDoor,
+    message,
+    persist,
+    life: lifeBook,
+    face: () => {
+      stop()
+      yaw = Math.PI
+      zoom = 1
+      high = false
+      $('#camera').textContent = '俯视'
+    },
+  })
+}
+$('#almanac').onclick = () => year().open()
 function lifeBook() {
-  return neighbourhood(g, { popup, stop, navigate, dialog: dlg, enterDoor, leaveDoor, message })
+  return neighbourhood(g, {
+    year,
+    popup,
+    stop,
+    navigate,
+    dialog: dlg,
+    enterDoor,
+    leaveDoor,
+    message,
+  })
 }
 $('#living').onclick = () => lifeBook().hub()
 function playerAlbum() {
@@ -463,7 +495,7 @@ function chat() {
   const request = g.sent.includes(n.id)
     ? '上回那趟，多亏你帮忙！'
     : parcel()
-      ? '大雪天可别急，东西送到就好。'
+      ? '路上可别急，东西送到就好。'
       : '能把这份' + item + '捎给' + b.name + '的' + b.host + '吗？就在' + b.address + '。'
   popup(
     identity(n) + ' · ' + job,
@@ -586,6 +618,7 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (g.block.boat) return year().game('fish')
   if (chasing(g) && g.drive && !g.heat) {
     signal(g)
     if (g.duty.signal) startSiren()
@@ -684,7 +717,7 @@ $('#book').onclick = () => {
       [
         '重新开始本角色',
         () =>
-          popup('重开这个雪夜？', '本角色的任务与金额将重置。', [
+          popup('重回除夕夜？', '本角色的任务与金额将重置。', [
             ['确认重开', () => choose(role, true)],
           ]),
       ],
@@ -692,6 +725,7 @@ $('#book').onclick = () => {
   )
 }
 $('#car').onclick = () => {
+  if (g.block.boat) return year().land()
   if (g.inside) return leaveDoor()
   if (!changeSeat(g))
     return message(
@@ -736,6 +770,7 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      y: $('#almanac').onclick,
       g: $('#living').onclick,
       b: listen,
       h: shoot,
@@ -828,6 +863,10 @@ function guide(i) {
   navigate(pins[i])
 }
 function navigate(place) {
+  if (g.block.boat) {
+    moor(g)
+    restoreStreet(g)
+  }
   if (!place || g.inside) return
   if (g.heat) return message('追捕中，请手动移动。')
   if (chasing(g)) g.duty.follow = false
@@ -835,7 +874,8 @@ function navigate(place) {
   if (!place.gate) delete g.block.race
   else if (!g.block.race.next) turnTo = Math.PI
   goal = place
-  path = route(g, goal)
+  path = route(g, goal, !!goal.activity)
+  if (goal.activity && (!path.length || dist(path.at(-1), goal) > 2.1)) path = route(g, goal)
   dirty = true
   if (path.length) {
     $('#enter').hidden = true
@@ -906,7 +946,9 @@ function drawMap() {
     t = reduce.matches ? 0 : performance.now() / 1000
   const { X, Y, k, sx } = atlas()
   const day = daylight(g) > 0.45
-  ctx.fillStyle = day ? '#5e8194' : '#233542'
+  ctx.fillStyle = day
+    ? ['#5e8194', '#678874', '#397b6a', '#946342'][season(g)]
+    : ['#233542', '#223837', '#163639', '#493531'][season(g)]
   ctx.fillRect(0, 0, W, H)
   for (const x of [-80, -40, 0, 40, 80])
     for (const z of [-80, -40, 0, 40, 80, 120]) {
@@ -940,7 +982,7 @@ function drawMap() {
   }
   ctx.restore()
   const ice = ctx.createLinearGradient(0, Y(127), 0, Y(179))
-  ice.addColorStop(0, day ? '#7dcbdc' : '#286795')
+  ice.addColorStop(0, frozen(g) ? (day ? '#7dcbdc' : '#286795') : day ? '#20a6a3' : '#0b6275')
   ice.addColorStop(1, '#122e49')
   ctx.fillStyle = ice
   ctx.fillRect(0, Y(127), W, H)
@@ -952,18 +994,28 @@ function drawMap() {
   ctx.fillText('松　花　江', X(30), Y(147))
   for (let i = 0; i < 52; i++)
     ctx.fillRect(X(((i * 37) % 156) - 78), Y(130 + ((i * 19) % 41)), 10 + (i % 13), 0.7)
-  ctx.strokeStyle = '#c7e8fa'
-  ctx.lineWidth = 1.4
-  ctx.beginPath()
-  ctx.ellipse(X(-14), Y(140), 20 * sx, 10 * k, 0, 0, 2 * Math.PI)
-  ctx.stroke()
-  for (const [i, p] of gates.entries()) {
-    const active = g.block.race?.next === i
-    if (i === 6 && !active) continue
-    ctx.fillStyle = active ? '#ffe543' : '#fc8b72'
+  if (frozen(g)) {
+    ctx.strokeStyle = '#c7e8fa'
+    ctx.lineWidth = 1.4
     ctx.beginPath()
-    ctx.arc(X(p.x), Y(p.z), active ? 7 : 2.7, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.ellipse(X(-14), Y(140), 20 * sx, 10 * k, 0, 0, 2 * Math.PI)
+    ctx.stroke()
+    for (const [i, p] of gates.entries()) {
+      const active = g.block.race?.next === i
+      if (i === 6 && !active) continue
+      ctx.fillStyle = active ? '#ffe543' : '#fc8b72'
+      ctx.beginPath()
+      ctx.arc(X(p.x), Y(p.z), active ? 7 : 2.7, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else {
+    ctx.fillStyle = '#ffedbf'
+    ctx.fillText('⚓ 松北码头', X(56), Y(136))
+    if (g.block.boat) {
+      ctx.fillStyle = '#fff'
+      ctx.font = 'bold 16px sans-serif'
+      ctx.fillText('船', X(g.x), Y(g.z) - 12)
+    }
   }
   if (path.length) {
     ctx.save()
@@ -1156,6 +1208,12 @@ function draw() {
       preview,
     )
   if (role < 0) return
+  if (!g.inside && !reduce.matches) skyEffects()
+  const badge = $('#almanac')
+  const call = g.block.invite
+  badge.textContent =
+    dayTitle(g) + (call ? ' · ' + identity(call) + (call.accepted ? '有约' : '来电') : ' · 日历')
+  badge.classList.toggle('call', !!call && !call.accepted)
   const duty = $('#duty')
   duty.hidden = role !== 0
   const running = chasing(g) && !g.heat
@@ -1439,6 +1497,11 @@ function draw() {
     $('article').textContent =
       '滑冰 · 第 ' + (r.next + 1) + '/7 旗　' + r.time.toFixed(1) + ' 秒 · 带路 ↗'
   }
+  if (g.block.boat) {
+    $('#act').textContent = '钓鱼'
+    $('#car').textContent = '靠岸'
+    $('article').textContent = '松花江 · 驾船中'
+  }
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
     message(g.drive ? '刹车 · ' + g.contact : '前面有' + g.contact + '，绕一下')
@@ -1537,6 +1600,18 @@ function frame(now) {
         message(msg)
         path = []
       }
+      if (
+        goal?.activity &&
+        dist(g, goal) < (g.drive ? 4.6 : goal.activity === 'visit' ? 2.2 : 4.1)
+      ) {
+        const picked = goal
+        stop()
+        message('')
+        yaw = picked.z === 89 ? Math.PI : 0
+        year().arrive(picked)
+        persist()
+        break
+      }
       if (goal?.gate && gate !== g.block.race?.next) {
         stop()
         if (g.block.race) {
@@ -1614,6 +1689,13 @@ function frame(now) {
       }
       dt -= step
     }
+    if (!dlg.open) {
+      const call = invite(g)
+      if (call) {
+        message(identity(call) + '来电 · 点右侧节气簿接听')
+        persist()
+      }
+    }
     if (now - keyTime > 1800) {
       keyTime = now
       persist()
@@ -1623,3 +1705,47 @@ function frame(now) {
   dirty = false
 }
 requestAnimationFrame(frame)
+
+// Weather is layered below the fixed HUD so rain never interferes with taps.
+function skyEffects() {
+  const w = innerWidth,
+    h = innerHeight,
+    t = g.time,
+    sky = weather(g)
+  ctx.save()
+  if (flat && sky === '雪') {
+    ctx.fillStyle = '#fff9'
+    for (let i = 0; i < 60; i++)
+      ctx.fillRect((734.17 * i + t * 13) % w, (234 * i + t * (30 + (i % 6))) % h, 2, 2)
+  }
+  if (sky.includes('雨')) {
+    ctx.strokeStyle = flat ? '#d4f1ff47' : '#d4f1ff80'
+    ctx.beginPath()
+    for (let i = 0; i < (flat ? 48 : sky === '雷雨' ? 300 : 130); i++) {
+      const x = (i * 734.17 - ((t * 110) % w) + w) % w,
+        y = (i * 563.44 + t * (610 + (i % 6) * 42)) % h
+      ctx.moveTo(x, y)
+      ctx.lineTo(x - 2, y + 15)
+    }
+    ctx.stroke()
+  }
+  const f = g.block.fireworks
+  const launch = f && t - f.at >= 0 && t - f.at < 8
+  if (launch || (!flat && festival(g) && g.minutes % 1440 > 1080)) {
+    const time = launch ? t - f.at : t
+    for (let j = 0; j < 3; j++) {
+      const p = (time + 1.3 * j) % 4
+      if (p > 1.55) continue
+      const x = w * (0.25 + 0.23 * j),
+        y = h * (0.27 + 0.11 * (j % 2))
+      for (let i = 0; i < 56; i++) {
+        const a = (6.283 * i) / 56,
+          r = (50 + (i % 3) * 21) * (1 - Math.exp(-p * 3))
+        ctx.fillStyle = ['#ffe099', '#fb6051', '#8be2fe'][(j + (launch ? f.palette : 0)) % 3]
+        ctx.globalAlpha = Math.max(0, 1 - p / 1.56)
+        ctx.fillRect(x + r * Math.cos(a), y + r * Math.sin(a) + 38 * p * p, 3, 3)
+      }
+    }
+  }
+  ctx.restore()
+}

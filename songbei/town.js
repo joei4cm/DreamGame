@@ -1,3 +1,4 @@
+import { checkRiver, frozen, moor, sail, weather } from './seasons.js'
 import { initLiving, tradeTick, skateTick, cars } from './living.js'
 import { initNight, meals, garage } from './night.js'
 import { initPolice, patrolTick } from './police.js'
@@ -96,6 +97,7 @@ export function begin(role) {
   }
   initCity(g)
   initLiving(g)
+  checkRiver(g)
   initNight(g)
   initPolice(g)
   populate(g)
@@ -127,7 +129,7 @@ export function parkAtCurb(point) {
 }
 // Preserve the direction of the parked car, and step out onto the open side.
 export function changeSeat(g) {
-  if (g.inside) return false
+  if (g.inside || g.block.boat) return false
   g.runup = 0
   if (!g.drive) {
     if (dist(g, g.car) > 4) return false
@@ -164,9 +166,15 @@ export function update(g, dx, dz, dt, assist = false) {
     dt -= h
   }
 }
-export function waitUntil(g, h) {
+export function waitUntil(g, h, daysAhead) {
   if (g.patrol || g.inside) return
-  g.minutes += (h * 60 - (g.minutes % 1440) + 1440) % 1440 || 1440
+  if (daysAhead != null && (!Number.isInteger(daysAhead) || daysAhead < 1 || daysAhead > 16)) return
+  moor(g)
+  g.minutes +=
+    daysAhead == null
+      ? (h * 60 - (g.minutes % 1440) + 1440) % 1440 || 1440
+      : daysAhead * 1440 + h * 60 - (g.minutes % 1440)
+  checkRiver(g)
   if (!g.bulletin.taken && g.minutes >= g.bulletin.until) broadcast(g)
   g.meeting = null
   g.nextMeeting = g.minutes + 10
@@ -185,10 +193,16 @@ export function surrender(g) {
 function advance(g, dx, dz, dt, assist) {
   g.time += dt
   g.minutes += dt * 2
+  const warning = checkRiver(g)
+  if (warning) return warning
   tradeTick(g)
   if (!g.bulletin.taken && g.minutes >= g.bulletin.until) broadcast(g)
   patrolTick(g, dt, !assist && (dx !== 0 || dz !== 0))
   tickStreet(g, dt, route, assist)
+  if (g.block.boat) {
+    sail(g, dx, dz, dt)
+    return
+  }
   encounter(g)
   const n = Math.hypot(dx, dz)
   g.contact = ''
@@ -205,7 +219,7 @@ function advance(g, dx, dz, dt, assist) {
               ? 9
               : g.condition < 70
                 ? 13
-                : cars[g.block.car].speed
+                : cars[g.block.car].speed * (weather(g) === '雷雨' ? 0.74 : 1)
           : g.hp < 40
             ? 4
             : g.hp < 70
@@ -215,6 +229,10 @@ function advance(g, dx, dz, dt, assist) {
                 : 7.6)
     const angle = Math.atan2(dx, dz)
     const tryMove = (u, v) => {
+      if (v >= 128 && !frozen(g)) {
+        g.contact = '江岸 · 生活簿可坐船'
+        return false
+      }
       if (!walkable(u, v, g.drive)) {
         g.contact = '街道边界'
         return false
@@ -292,7 +310,10 @@ export function choices(g, id) {
     out.push([meals(g) ? '夜班留饭 · 免费，健康 +25' : '吃碗热饺子 · 3 元，健康 +25', 'eat'])
   if (side >= 0 && !g.jobs.includes(side) && g.job === null) out.push([sideJobs[side][3], 'accept'])
   if (!g.inside && !g.used.includes(id))
-    out.push(['帮忙扫雪 · +3 元', 'help'], ['顺走零钱 · +15 元 / 触发追捕', 'steal'])
+    out.push(
+      [(frozen(g) ? '帮忙扫雪' : '清扫门前') + ' · +3 元', 'help'],
+      ['顺走零钱 · +15 元 / 触发追捕', 'steal'],
+    )
   return out
 }
 export function action(g, id, op) {
@@ -356,7 +377,7 @@ export function action(g, id, op) {
   }
   g.cash += 3
   g.rep += 1
-  return '门口的雪扫干净了，街坊记下了你的人情。'
+  return '门口扫干净了，街坊记下了你的人情。'
 }
 // A one-metre grid leaves room to turn. Keep static clearance separate from moving traffic.
 const size = 233,
@@ -405,7 +426,7 @@ export function route(from, to, detour = false) {
       const p = decode(k),
         body = walker(p, drive ? 2.58 : 0.68)
       if (!mask[k]) mask[k] = walkable(p.x, p.z, drive) && !solid(body) ? 1 : -1
-      if (mask[k] < 0) continue
+      if (mask[k] < 0 || (p.z >= 128 && from.minutes != null && !frozen(from))) continue
       if (parked && dist(p, parked) < 4 && overlap(walker(p, 0.692), parked)) continue
       prev[k] = a
       queue.push(k)
@@ -443,7 +464,13 @@ export function follow(g, path, destination, dt) {
     }
     return msg
   }
-  const msg = update(g, p ? p.x - g.x : 0, p ? p.z - g.z : 0, dt, true)
+  const msg = update(
+    g,
+    p ? p.x - g.x : 0,
+    p ? p.z - g.z : 0,
+    dt,
+    destination.activity ? 'outing' : true,
+  )
   if (!p || msg) return msg
   if (g.walk - before > 0.05 && path.wait === 0) path.attempts = 0
   // A slower person ahead can allow tiny steps each frame. Accumulate
@@ -459,7 +486,7 @@ export function follow(g, path, destination, dt) {
     path.wait = 0
     path.attempts = (path.attempts || 0) + 1
     if (next.length && dist(next.at(-1), destination) < 3.65) path.splice(0, path.length, ...next)
-    if (g.drive && path.attempts % 3 === 2) {
+    if ((g.drive || destination.activity) && path.attempts % 3 === 2) {
       path.rx = -Math.sin(g.angle)
       path.rz = -Math.cos(g.angle)
       path.backUp = 0.34
@@ -497,6 +524,7 @@ export function restoreStreet(g) {
   }
   initCity(g)
   initLiving(g)
+  checkRiver(g)
   initNight(g)
   initPolice(g)
   populate(g)

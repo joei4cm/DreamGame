@@ -1,4 +1,5 @@
-import { riverBank, onRiver } from './waterfront.js'
+import { season, weather, festival } from './seasons.js'
+import { riverBank, onRiver, skiff } from './waterfront.js'
 import { cars } from './living.js'
 import { lanterns } from './lanterns.js'
 import { crimeScene } from './scene.js'
@@ -77,6 +78,17 @@ export function street(canvas) {
     sun.shadow.bias = -0.0003
   }
   const art = surfaces()
+  const leaves = new T.MeshLambertMaterial(),
+    land = new T.MeshLambertMaterial(),
+    frost = new T.MeshLambertMaterial()
+  Object.assign(art.materials, {
+    leaf: ['rock', leaves],
+    treeTop: ['tip', land],
+    bankRock: ['rock', land],
+    frost: ['rock', frost],
+    icicle: ['tip', frost],
+    snowCap: ['box', frost],
+  })
   const drawRoom = interior(art)
   const road = pavement(scene)
   const nightFog = new T.Color('#62779c'),
@@ -113,7 +125,10 @@ export function street(canvas) {
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
       portrait = camera.aspect < 0.86
-    const day = menu ? 0 : daylight(g),
+    const month = menu ? 0 : season(g),
+      skyNow = menu ? '雪' : weather(g)
+    const rain = skyNow.includes('雨')
+    const day = menu ? 0 : daylight(g) * (rain ? 0.56 : skyNow === '阴' ? 0.78 : 1),
       twilight = 4 * day * (1 - day)
     const event = menu ? '' : effect(g)
     sky.material.uniforms.day.value = day
@@ -122,7 +137,8 @@ export function street(canvas) {
       .copy(nightFog)
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
-    scene.fog.density = event === 'snow' ? 0.033 : 0.021 - day * 0.006
+    scene.fog.density =
+      skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.028 : 0.021 - day * 0.008
     if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.set(
@@ -142,12 +158,20 @@ export function street(canvas) {
       .lerp(orange, twilight * 0.65)
     sun.intensity = 1.58 + day * 1.16
     rim.intensity = 1.23 + 0.58 * day
-    road.color.setScalar(0.48 + day * 0.28)
+    road.color
+      .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
+      .multiplyScalar((0.48 + day * 0.34) * (rain ? 0.7 : 1))
+    frost.visible = month === 0
+    leaves.visible = month !== 0
+    leaves.color.set([0, 0xf7b8ac, 0x67a144, 0xf1912c][month])
+    land.color.set([0xffffff, 0x86b64c, 0x40813a, 0xda7534][month])
+    snow.visible = skyNow === '雪' || (!rain && month % 2 === 1)
+    snow.material.color.set([0xffffff, 0xffb1c4, 0xffffff, 0xffb246][month])
     art.materials.pool[1].opacity = 0.94 - 0.87 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
-    snow.material.opacity = event === 'snow' ? 0.98 : 0.72 - day * 0.37
-    snow.material.size = event === 'snow' ? 0.21 : 0.136
+    snow.material.opacity = !month ? 0.91 : 0.68
+    snow.material.size = !month ? 0.16 : 0.22
     if (menu) {
       camera.up.set(0, 1, 0)
       camera.position.set(-1.5, 1.83, portrait ? 8.54 : 5.85)
@@ -261,6 +285,10 @@ export function street(canvas) {
         n.hurtUntil > g.minutes,
         n.id + 1,
       )
+      if (rain && d < 22) {
+        put('pole', n.x + 0.25, 1.86, n.z, 0.042, 0.98, 0.042, 0x432920)
+        put('tip', n.x, 2.19, n.z, 1.86, 0.56, 1.86, [0xa13221, 0x145761, 0xe99722][n.id % 3])
+      }
       if (n.hurtUntil > g.minutes) {
         for (const s of [0, 1])
           put(
@@ -319,26 +347,28 @@ export function street(canvas) {
       }
     } else walking *= 0.63
     const phase = g.walk * (z >= 128 ? 0.48 : 2.62)
-    if (!g.drive || menu) {
+    if (!menu && g.block.boat) skiff(put, g, t)
+    else if (!g.drive || menu) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
-      for (const f of footprints) {
-        const fade = 1 - (t - f.time) / 5
-        put(
-          'shade',
-          f.x,
-          0.019,
-          f.z,
-          (f.z >= 128 ? 0.067 : 0.307) * fade,
-          (f.z >= 128 ? 1.4 : 0.53) * fade,
-          1,
-          0x303544,
-          f.heading,
-          0,
-          -Math.PI / 2,
-        )
-      }
+      if (!month)
+        for (const f of footprints) {
+          const fade = 1 - (t - f.time) / 5
+          put(
+            'shade',
+            f.x,
+            0.019,
+            f.z,
+            (f.z >= 128 ? 0.067 : 0.307) * fade,
+            (f.z >= 128 ? 1.4 : 0.53) * fade,
+            1,
+            0x303544,
+            f.heading,
+            0,
+            -Math.PI / 2,
+          )
+        }
       person(put, x, z, heading, actor, phase, t, true, walking, !menu && g.hp < 70)
-      if (t > 0)
+      if (!month && t > 0)
         for (let j = 0; j < 3; j++) {
           const a = (t * 0.61 - j * 0.068 + 1) % 1
           if (a > 0.69) continue
@@ -360,7 +390,20 @@ export function street(canvas) {
 
     const police = (menu ? preview : g.role) === 0
     const flash = !menu && police && (chasing(g) ? g.duty.signal : g.duty?.phase === 'act')
-    bank(!menu && z > 48)
+    if (!menu && festival(g)) {
+      for (const b of buildings) {
+        if (b.id < 0 || Math.hypot(b.x - x, b.z - z) > 28) continue
+        for (const dx of [-3, -2, 2, 3]) {
+          const u = b.x + dx,
+            v = b.z + b.face * 1.54,
+            y = 2.86 + Math.abs(dx) * 0.09
+          put('pole', u, y, v, 0.28, 1.08, 0.28, 0xffae34)
+          put('ball', u, y, v, 0.76, 0.84, 0.76, 0xe8270e)
+          put('halo', u, y, v + b.face * 0.42, 2.35, 2.35, 1, 0xff4600, b.face < 0 ? Math.PI : 0)
+        }
+      }
+    }
+    bank(!menu && z > 48, g, t)
     if (!menu && z > 48) onRiver(g, put, art.sign, t)
     lanterns(g, put, art.sign, t, menu, day)
     if (!menu) crimeScene(g, put, art.sign, t)

@@ -1157,3 +1157,94 @@ dialog.townbook div button:nth-child(n + 11) {
     max-width: 27vw;
   }
 }
+#almanac {
+  position: fixed;
+  right: 12px;
+  top: 193px;
+  background: linear-gradient(120deg, #27474b, #17303c);
+  border: 1px solid #afcbb4;
+  border-radius: 5px;
+  color: #ffedb0;
+  font-weight: 600;
+  padding: 0.6em 0.8em;
+}
+#almanac.call {
+  background: linear-gradient(115deg, #a33323, #772623);
+  border-color: #ffe4a5;
+}
+dialog.year.pages div,
+dialog.sports div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+dialog.year.pages div button,
+dialog.sports div button {
+  padding: 0.52em 0.7em;
+  text-align: center;
+  margin: 0;
+}
+dialog.year.pages div button:last-child {
+  grid-column: 1/-1;
+}
+dialog.sports div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+dialog.sports div button:only-child {
+  grid-column: 1/-1;
+}
+canvas.court {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: 40dvh;
+  border-radius: 6px;
+  margin: 8px 0;
+  cursor: crosshair;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #almanac {
+    right: 6px;
+    top: 155px;
+    font-size: 11px;
+  }
+  .flat #almanac {
+    top: 110px;
+  }
+  .indoors #almanac {
+    top: 211px;
+  }
+}
+@media (max-width: 370px) {
+  .flat #almanac {
+    top: 153px;
+  }
+}
+@media (min-height: 481px) and (max-width: 370px) {
+  body.indoors #almanac {
+    top: 211px;
+  }
+}
+@media (max-height: 480px) {
+  #almanac,
+  .flat #almanac {
+    top: 65px;
+    right: 74px;
+  }
+  .flat #almanac {
+    right: 158px;
+  }
+  dialog.sports {
+    padding: 0.5em;
+  }
+  .sports h2 {
+    display: none;
+  }
+  dialog.sports p {
+    margin: 0.2em 0;
+  }
+  canvas.court {
+    width: min(100%, 66dvh);
+    margin: 3px auto;
+  }
+}
