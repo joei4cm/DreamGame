@@ -393,3 +393,111 @@ body:not(.flat) output {
     bottom: 152px;
   }
 }
+#places,
+aside {
+  position: fixed;
+  right: 14px;
+  top: 139px;
+}
+#places {
+  background: #152732dc;
+}
+.flat #places,
+.indoors #places {
+  top: 86px;
+}
+.indoors #places,
+.indoors #camera {
+  display: none;
+}
+aside {
+  top: auto;
+  bottom: 98px;
+  right: 22px;
+  display: flex;
+  gap: 6px;
+}
+aside button {
+  background: #193940ef;
+  border-color: #f2d590a3;
+  box-shadow: 0 2px 12px #0b18258c;
+}
+#enter {
+  background: #8c381dea;
+  color: #ffeaaf;
+}
+.indoors article {
+  max-width: calc(100vw - 24px);
+}
+.indoors #act {
+  background: #a94721;
+}
+dialog.directory div {
+  max-height: 51dvh;
+  overflow: auto;
+  padding: 3px;
+}
+dialog.directory div button {
+  text-align: left;
+}
+dialog.directory #close {
+  margin-top: 12px;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #places {
+    top: 110px;
+    right: 6px;
+  }
+  .flat #places {
+    top: 64px;
+  }
+  .flat article {
+    max-width: calc(100% - 69px);
+  }
+  aside {
+    bottom: 78px;
+    right: 6px;
+    gap: 4px;
+  }
+  aside button {
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+  body:not(.flat) output,
+  .flat output {
+    bottom: 132px;
+  }
+  body.indoors output {
+    top: 114px;
+    bottom: auto;
+  }
+  body.indoors article {
+    max-width: calc(100vw - 12px);
+  }
+}
+@media (max-width: 370px) {
+  aside button {
+    max-width: 112px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 621px) and (max-width: 1100px) {
+  body.indoors output {
+    bottom: 113px;
+    max-width: 45vw;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body.indoors article {
+    max-width: 23vw;
+  }
+  body.indoors output {
+    max-width: 21vw;
+    right: 6px;
+    left: auto;
+    transform: none;
+    top: 62px;
+  }
+}
