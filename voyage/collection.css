@@ -1,4 +1,4 @@
-/* A leather ticket wallet with six brass inlays. */
+/* A leather ticket wallet with a brass inlay for each target card. */
 .origin,
 .passport-pack {
   display: flex;
@@ -464,5 +464,29 @@ dialog:has(.folio-case) {
 @keyframes receive {
   55% {
     transform: scale(1.3) rotate(4deg);
+  }
+}
+.stitches.double {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+.sleeves.extended {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+dialog:has(.sleeves.extended) {
+  width: min(96vw, 79dvh, 680px);
+}
+@media (max-width: 520px) {
+  .sleeves.extended {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  dialog:has(.sleeves.extended) {
+    width: min(96vw, 145dvh);
+  }
+  .sleeves.extended {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

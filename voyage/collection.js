@@ -13,19 +13,19 @@ export function pickup(previous, game) {
   }
 }
 
-export function pocket(player) {
+export function pocket(player, goal = 6) {
   const cards = player.cards
   const tabs = cards
     .slice(-3)
     .map((city) => `<i style="${tint(city)}"></i>`)
     .join('')
   const marks = Array.from(
-    { length: 6 },
+    { length: goal },
     (_, n) => `<i class="${n < cards.length ? 'filled' : ''}"></i>`,
   ).join('')
-  return `<button class="wallet" data-do="pack-${player.id}" aria-label="打开城市卡包，已收藏 ${cards.length} 张" title="城市卡包 · 已收藏 ${cards.length} 张">
+  return `<button class="wallet" data-do="pack-${player.id}" aria-label="打开城市卡包，已收藏 ${cards.length} 张，目标 ${goal} 张" title="城市卡包 · 已收藏 ${cards.length} 张">
  <span class="pouch">${tabs}<span>${icon('plane', 17)}</span></span>
- <span class="pack-label">卡包<span class="stitches">${marks}</span></span></button>`
+ <span class="pack-label">卡包<span class="stitches ${goal > 6 ? 'double' : ''}">${marks}</span></span></button>`
 }
 function souvenir(city) {
   const c = guide[city]
@@ -34,23 +34,23 @@ function souvenir(city) {
  <strong>${names[city]}</strong></span>`
 }
 
-export function contents(p, gameOver = false) {
+export function contents(p, gameOver = false, goal = 6) {
   const list = p.cards
   const text = gameOver
     ? '环球归来 · 共收藏 ' + list.length + ' 张地点牌'
-    : list.length >= 6
+    : list.length >= goal
       ? '已集齐，回到' + place(p.home) + '获胜！'
       : list.length
-        ? '还差 ' + (6 - list.length) + ' 张，点卡牌查看旅途故事'
+        ? '还差 ' + (goal - list.length) + ' 张，点卡牌查看旅途故事'
         : '停在 ★ 城市，选择「收牌结束」收入卡包'
-  const slots = Array.from({ length: Math.max(6, list.length) }, (_, index) => {
+  const slots = Array.from({ length: Math.max(goal, list.length) }, (_, index) => {
     const city = list[index]
     return city
       ? `<button data-do="kept-${p.id}-${index}" style="--order:${index}" aria-label="查看收藏 · ${place(city)}">${souvenir(city)}</button>`
       : `<span class="empty-slot">${icon('world', 32)}<small>${String(index + 1).padStart(2, '0')}</small></span>`
   })
   return `<div class="folio-case"><div class="leather-lid" aria-hidden="true">${icon('plane', 45)}<b>GLOBETROTTER</b></div>
- <div class="sleeves">${slots.join('')}</div><p>${text}</p></div>`
+ <div class="sleeves ${Math.max(goal, list.length) > 6 ? 'extended' : ''}">${slots.join('')}</div><p>${text}</p></div>`
 }
 
 export function unfold(dialog, rect) {

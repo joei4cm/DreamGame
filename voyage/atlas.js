@@ -349,7 +349,7 @@ export function atlas(choose) {
         { duration: 360 },
       )
   }
-  function fly(a, done) {
+  function fly(a, done, remaining = []) {
     const from = cities[a.from],
       to = cities[a.to]
     const dx = wrap(to.x - from.x),
@@ -367,7 +367,7 @@ export function atlas(choose) {
     jet.innerHTML = `<div class="shadow"></div><div class="body">${mascot(a.id, type)}<i></i><i></i><i></i></div>`
     jet.setAttribute('aria-label', vehicles[type] + ' · ' + place(a.from) + ' → ' + place(a.to))
     stage.classList.add('travelling')
-    highlight([a.from, a.to])
+    highlight([a.from, a.to, ...remaining])
     const start = performance.now()
     function step(now) {
       const k = clamp((now - start) / duration, 0, 1),

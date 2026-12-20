@@ -1,3 +1,4 @@
+import { landscape, ground } from './scenery.js'
 import { sculpt, tau } from './miniature.js'
 
 // One named miniature for every board space, including the three polar stations.
@@ -5,11 +6,11 @@ export const names = [
   null,
   ...[
     '帕特农神庙 哈尔格林姆教堂 贝伦塔 西贝莱斯宫 埃菲尔铁塔 大本钟 奥斯陆歌剧院 勃兰登堡门 科学文化宫 罗马斗兽场 美泉宫 圣索菲亚大教堂 斯德哥尔摩市政厅 阿廖沙纪念碑 圣瓦西里大教堂 滴血教堂',
-    '利斯特维扬卡圣尼古拉教堂 祖国母亲在召唤 巴伊杰列克塔 甘丹寺 火焰塔 雷吉斯坦广场 阿扎迪塔 圆顶清真寺 哈利法塔 博达哈大佛塔 印度门 莲花寺 曼德勒皇宫 独柱寺 郑王庙 布达拉宫 大雁塔 天坛祈年殿 圣索菲亚教堂 洪崖洞 东方明珠塔 中银大厦 台北101 世纪大桥 韩服 东京塔 雪景 滨海湾金沙 圣地亚哥堡 国家纪念碑 乌伦达努水神庙',
-    '国民议会大厦 甘瑟姆角灯塔 悉尼歌剧院 弗林德斯街车站 天空塔 蜂巢大厦',
-    '努克大教堂 加拿大广场 加拿大国家电视塔 阿罗哈塔 金门大桥 老忠实旅馆 帝国大厦 格里菲斯天文台 自由塔 艺术宫 国会大厦 美洲大桥',
-    '加拉加斯中央公园双塔 利马主教座堂 基督像 科斯塔内拉大厦 七九大道方尖碑',
-    '哈桑二世清真寺 宰图纳清真寺 红堡 吉萨金字塔群 巴马科大清真寺 非洲联盟会议中心 人民宫 肯雅塔国际会议中心 女王宫 卡尔顿中心 好望角',
+    '蓝冰与贝加尔海豹 祖国母亲在召唤 巴伊杰列克塔 土拉河谷草原 火焰塔 雷吉斯坦广场 阿扎迪塔 圆顶清真寺 哈利法塔 博达哈大佛塔 印度门 莲花寺 曼德勒皇宫 独柱寺 郑王庙 布达拉宫 大雁塔 天坛祈年殿 圣索菲亚教堂 洪崖洞 东方明珠塔 中银大厦 台北101 椰林沙洲 韩服 东京塔 雪景 滨海湾金沙 圣地亚哥堡 国家纪念碑 乌伦达努水神庙',
+    '珊瑚海的鱼群 落日驼铃 悉尼歌剧院 弗林德斯街车站 天空塔 蜂巢大厦',
+    '冰山与鲸尾 加拿大广场 加拿大国家电视塔 火山群岛 金门大桥 老忠实间歇泉 帝国大厦 格里菲斯天文台 自由塔 艺术宫 国会大厦 美洲大桥',
+    '加拉加斯中央公园双塔 利马主教座堂 基督像 安第斯雪峰 七九大道方尖碑',
+    '哈桑二世清真寺 宰图纳清真寺 红堡 吉萨金字塔群 巴马科大清真寺 非洲联盟会议中心 人民宫 金合欢与长颈鹿 高原梯田 卡尔顿中心 好望角',
     '长城站主楼 昆仑站科考舱 麦克默多站雷达罩',
   ].flatMap((s) => s.split(' ')),
 ]
@@ -28,7 +29,8 @@ const snow = 0xfff6dd,
   green = 0x509947
 const sides = [-1, 1]
 export function landmark(i) {
-  const { faces, tri, box: B, drum: D, beam: L, ball: S, lathe: R, quad: Q } = sculpt()
+  const mesh = sculpt()
+  const { faces, tri, box: B, drum: D, beam: L, ball: S, lathe: R, quad: Q } = mesh
   const polar = i > 81
   const ocean = [3, 7, 30, 40, 47, 49, 50, 55, 58, 65, 81].includes(i)
   const sand = [21, 23, 24, 25, 71, 72, 73, 74, 75].includes(i)
@@ -46,11 +48,15 @@ export function landmark(i) {
     16,
   )
   D(0xffdb90, 0, -0.12, 0, 2.68, 0.14, 2.68)
-  D(grass, 0, 0, 0, 2.67, 0.14, 2.58)
+  D(ground[i] ?? grass, 0, 0, 0, 2.67, 0.14, 2.58)
   const tree = (x, z, h, c = green) => {
     D(wood, x, 0.13, z, 0.08, h * 0.5)
     D(c, x, 0.24 + h * 0.18, z, h * 0.31, h * 0.82, 0, 7)
     D(0x7fc043, x, 0.24 + h * 0.55, z, h * 0.205, h * 0.54, 0, 7)
+  }
+  if (ground[i]) {
+    landscape(i, mesh, tree)
+    return faces
   }
   if (!ocean && !sand && !polar && ![18, 41, 43].includes(i)) {
     tree(1.84, -1.05, 1.34)
@@ -275,6 +281,12 @@ export function landmark(i) {
       clock(0, 2.67, 0.89, 0.28)
       break
     case 5:
+      B(cream, 0, 0.14, 0, 3.16, 0.08, 3.16)
+      for (const x of sides)
+        for (const z of sides) {
+          D(navy, x * 1.47, 0.18, z * 1.47, 0.06, 0.72, 0.039)
+          S(gold, x * 1.47, 0.93, z * 1.47, 0.129)
+        }
       lattice(0x985034, false)
       break
     case 6:
@@ -290,7 +302,19 @@ export function landmark(i) {
         B(snow, 0.32 * k - 0.9, 0.15, 1.43 - k * 0.7, 2.41, 0.35 + k * 0.48, 0.85, 1.03, 0.8)
       break
     case 8:
-      for (let j = 0; j < 6; j++) D(cream, 0.7 * (j - 2.5), 0.13, 0, 0.19, 1.94)
+      B(stone, 0, 0.13, 0, 4.56, 0.14, 1.69)
+      for (let j = 0; j < 6; j++)
+        for (const z of sides) {
+          const x = 0.7 * (j - 2.5)
+          D(cream, x, 0.23, z * 0.38, 0.197, 1.83, 0.16)
+          for (const y of [0.24, 1.86]) B(snow, x, y, z * 0.38, 0.48, 0.18, 0.48)
+        }
+      for (let j = -9; j <= 9; j++) B(cream, j * 0.221, 2.2, 0, 0.128, 0.22, 1.16)
+      B(stone, 0, 2.49, 0, 4.46, 0.11, 1.24)
+      D(teal, 0, 2.91, -0.3, 0.178, 0.95, 0.105)
+      S(teal, 0, 3.95, -0.3, 0.145)
+      D(gold, 0.29, 2.91, -0.23, 0.031, 1.39)
+      S(gold, 0.29, 4.23, -0.23, 0.167, 0.124, 0.061)
       B(snow, 0, 2.04, 0, 4.37, 0.59, 1.11)
       B(stone, 0, 2.6, 0, 2.23, 0.33, 1.08)
       for (const x of [-0.62, -0.21, 0.21, 0.62]) {
@@ -401,11 +425,6 @@ export function landmark(i) {
       dome(0, 3.35, 0, 0.77, i === 35 ? teal : gold, true)
       break
     }
-    case 17:
-      hall(2.59, 1.53, wood, teal)
-      tower(0, 0.89, 0.92, 2.7, wood, teal)
-      dome(0, 2, -0.39, 0.78, teal, true)
-      break
     case 19:
       for (let j = 0; j < 12; j++) {
         const t = (tau * j) / 12
@@ -417,9 +436,6 @@ export function landmark(i) {
         )
       }
       S(gold, 0, 3.85, 0, 1.13)
-      break
-    case 20:
-      temple(0, 0.12, 0, 1.78, 3, rust, teal)
       break
     case 21:
       for (let k = -1; k <= 1; k++)
@@ -522,6 +538,16 @@ export function landmark(i) {
     case 30:
       D(stone, 0, 0.12, 0, 0.42, 1.58)
       temple(0, 1.61, 0, 1.42, 1, wood, rust)
+      B(wood, 0, 1.53, 0, 2.35, 0.19, 2.35)
+      for (let j = 0; j < 9; j++)
+        B(stone, 0, 0.13 + j * 0.16, 2.36 - j * 0.19, 0.79, 0.17 + j * 0.16, 0.21)
+      for (const side of sides) {
+        L(red, [0, 1.65, 0.79], [side * 0.79, 0.31, 2.15], 0.066)
+        for (let j = 0; j < 3; j++) {
+          D(green, side * (1.2 + 0.33 * j), 0.14, 1.32 - 0.69 * j, 0.41, 0.07, 0.41, 8)
+          S(0xff8caa, side * (1.2 + 0.33 * j), 0.26, 1.32 - 0.69 * j, 0.16, 0.12, 0.16)
+        }
+      }
       break
     case 31:
       for (let j = 0; j < 9; j++)
@@ -556,6 +582,12 @@ export function landmark(i) {
       }
       break
     case 37:
+      for (const d of sides) {
+        facade(d * 1.06, 0.14, -1.33, 0.68, 2.87 + d * 0.94, 0.72, glass, 6, 2)
+        B(navy, d * 1.06, 3.01 + d * 0.94, -1.33, 0.73, 0.67, 0.76, 0.32, 0.35)
+        D(snow, d * 0.25, 0.19, 0, 0.081, 4.18)
+        for (const h of [1.53, 2.28, 4.17, 4.62]) D(snow, 0, h, 0, h > 3 ? 0.78 : 0.99, 0.055)
+      }
       for (const a of sides) L(cream, [a * 1.56, 0.14, 0], [0, 2, 0], 0.21)
       D(snow, 0, 0.13, 0, 0.31, 5.17)
       for (const [h, r] of [
@@ -584,9 +616,6 @@ export function landmark(i) {
         B(glass, 0, 1.89 + j * 0.58, 0, 1.75, 0.08, 1.75)
       }
       spire(0, 6, 0, 1.25)
-      break
-    case 40:
-      bridge(snow)
       break
     case 41:
       for (const a of sides) {
@@ -660,18 +689,6 @@ export function landmark(i) {
       D(green, 0, 0.14, 0, 1.76, 0.33)
       temple(0, 0.47, 0, 1.43, 5, wood, navy)
       break
-    case 48:
-      facade(0, 0.13, 0, 3.73, 1.22, 1.85, wood, 1, 7)
-      B(red, 0, 1.35, 0, 4.34, 2.15, 2.4, 0.23, 2.4)
-      for (const a of sides) L(cream, [a * 2.16, 1.38, 1.22], [0, 3.74, 1.22], 0.11)
-      break
-    case 49:
-      D(stone, 0, 0.14, 0, 1.81, 0.51, 1.44, 7)
-      D(snow, 0, 0.65, 0, 0.55, 2.49, 0.37)
-      D(red, 0, 3.1, 0, 0.76, 0.25)
-      D(gold, 0, 3.35, 0, 0.43, 0.68)
-      D(red, 0, 4.03, 0, 0.66, 0.58, 0.07)
-      break
     case 51:
       hall(3.98, 1.48, cream, teal)
       dome(-0.95, 1.73, 0, 0.88, teal)
@@ -690,11 +707,6 @@ export function landmark(i) {
       }
       D(teal, 0, 3.45, 0, 1, 0.52, 0.34)
       break
-    case 54:
-      hall(2.56, 1.43, red, navy)
-      tower(0, 1, 0.94, 2.14, red, navy)
-      clock(0, 1.84, 1.49, 0.29)
-      break
     case 55:
       facade(0, 0.12, 0, 3.79, 0.85, 2.01, blue, 1, 9)
       for (let j = -2; j <= 2; j++) B(snow, j * 0.79, 1, 0, 0.88, 1.78, 2.25, 0.04, 0.12)
@@ -703,17 +715,8 @@ export function landmark(i) {
       mast(4.46, red, 1.1)
       D(red, 0, 3.83, 0, 0.69, 0.28)
       break
-    case 57:
-      tower(0, 0, 1.29, 3.35, cream, teal)
-      clock(0, 2.82, 0.69, 0.5)
-      break
     case 58:
       bridge(red)
-      break
-    case 59:
-      hall(3.78, 1.48, wood, rust)
-      B(rust, 0, 1.61, 0, 3.4, 1.92, 2.24, 0.12, 2.24)
-      for (const a of sides) L(cream, [a * 1.74, 1.63, 1.1], [0, 3.62, 1.1], 0.082)
       break
     case 60:
       for (let k = 0; k < 4; k++) skyscraper(0, 0, 2.59 - k * 0.53, 1.65 + k * 1.43, cream, 4 + k * 4)
@@ -747,9 +750,6 @@ export function landmark(i) {
       palace(cream, rust, 1.94)
       for (const a of sides) dome(a * 1.54, 2.52, 0.49, 0.52, stone)
       break
-    case 69:
-      skyscraper(0, 0, 2.08, 5.43, glass, 14, 0.68)
-      break
     case 70:
       B(snow, 0, 0.1, 0, 1.23, 4.7, 1.23, 0.77, 0.77)
       B(cream, 0, 4.8, 0, 0.77, 0.86, 0.77, 0.01, 0.01)
@@ -782,7 +782,11 @@ export function landmark(i) {
         [-1.02, 0.21, 2.41],
         [0.64, 1.29, 1.62],
       ]) {
-        B(cream, x, 0.13, z, w, w * 0.83, w, 0, 0)
+        for (let j = 0; j < 12; j++) {
+          const a = w * (1 - j / 12),
+            b = a - w * 0.069
+          B(j % 2 ? 0xe8a358 : cream, x, 0.13 + (w * 0.83 * j) / 12, z, a, (w * 0.83) / 12, a, b, b)
+        }
         B(snow, x, 0.13 + w * 0.68, z, w * 0.18, w * 0.15, w * 0.18, 0, 0)
       }
       break
@@ -803,15 +807,6 @@ export function landmark(i) {
       hall(4.03, 1.36, stone, red)
       for (let j = -3; j <= 3; j++) D(cream, 0.51 * j, 0.14, 1.06, 0.13, 1.61)
       B(snow, 0, 1.75, 1, 4, 0.24, 0.55)
-      break
-    case 78:
-      D(stone, 0, 0.15, 0, 1.18, 3.07)
-      for (let j = 1; j <= 9; j++) D(rust, 0, j * 0.35, 0, 1.26, 0.14)
-      D(cream, 0, 3.26, 0, 1.43, 0.33)
-      D(wood, 0, 3.59, 0, 0.91, 0.34)
-      break
-    case 79:
-      palace(stone, teal, 2.11)
       break
     case 80:
       skyscraper(0, 0, 2.28, 4.22, navy, 13)
@@ -849,6 +844,10 @@ export function landmark(i) {
       break
     default:
       throw Error('Unknown landmark ' + i)
+  }
+  if (ground[i]) {
+    landscape(i, mesh, tree)
+    return faces
   }
   if (!ocean && !polar && !sand && i !== 43) {
     B(0xf9df9b, 0, 0.142, 1.98, 0.66, 0.02, 1.13, 0.93, 1.13)

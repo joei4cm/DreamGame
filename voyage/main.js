@@ -1,11 +1,26 @@
+import { diceTray, tableChange, playTable } from './tabletop.js'
+import { soundEffect, impact } from './effects.js'
 import { pickup, pocket, contents, unfold, celebrate } from './collection.js'
 import { arrangeTable } from './desk.js'
 import { guide } from './postcards.js'
 import { coupon, postcard, tint } from './paper.js'
 import { soundtrack } from './music.js'
-import { travelPlans, breakdown } from './itinerary.js'
+import { travelPlans, breakdown, alternatives, payable, journey, nextLeg } from './itinerary.js'
 import { cities, place, regions, tickets, regionColor, dye } from './cities.js'
-import { create, drill, active, act, bot, choices, phase, roads, total, events } from './rules.js'
+import {
+  create,
+  drill,
+  goals,
+  quota,
+  active,
+  act,
+  bot,
+  choices,
+  phase,
+  roads,
+  total,
+  events,
+} from './rules.js'
 import { atlas, colors, model, mascot, spin } from './atlas.js'
 import { names as sights } from './landmarks.js'
 import { vehicles, transport } from './transport.js'
@@ -19,7 +34,7 @@ const $ = (s) => document.querySelector(s),
   dialog = $('dialog'),
   map = atlas(select)
 const key = 'voyage.journal.2'
-let finishPickup
+let finishPickup, finishTable
 let riding = false,
   inspectCity,
   showArrival = false,
@@ -71,6 +86,12 @@ function read() {
   } catch {
     return null
   }
+}
+function sound(kind) {
+  if (muted || document.hidden || !window.AudioContext) return
+  audio ??= new AudioContext()
+  if (audio.state === 'suspended') audio.resume().catch(() => {})
+  if (kind) soundEffect(audio, kind)
 }
 function chime(landing = false) {
   if (muted || !window.AudioContext) return
@@ -141,8 +162,8 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点当前位置旁的皮质卡包翻看本局收藏。点城市听当地主题，城市卡上能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或公开地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
-<h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是四张公开牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点当前位置旁的皮质卡包翻看本局收藏。点城市听当地主题，城市卡上能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或公开地点牌预览路线，点路线可选换乘方案，点「自动走」连续旅行，可随时在下一站停。抵达后仍由你决定是否收牌。「邻站」可查当前所有出口。</p>
+<h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是四张公开牌之一，就收下这张牌并补牌。先收集目标张数（开局可选 6–12 张，默认 6 张）再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
       .map(([title, t]) => `<p><b>${title}</b>　${t}</p>`)
@@ -158,7 +179,8 @@ const modeText = (o) =>
     .map((k) => modes[k])
     .join(' · ') || '标准玩法'
 function variants() {
-  return `<label class="event-toggle">${sign('storm')}<span>特殊事件 <small>灾害、探险等 10 类</small></span><input type="checkbox" id="events"></label><details id="advanced"><summary>进阶规则与先手　·　可选</summary>
+  return `<label>获胜所需地点牌<select id="quota">${goals.map((n) => '<option value="' + n + '">' + n + ' 张' + (n === 6 ? ' · 标准' : '') + '</option>').join('')}</select></label>
+<label class="event-toggle">${sign('storm')}<span>特殊事件 <small>灾害、探险等 10 类</small></span><input type="checkbox" id="events"></label><details id="advanced"><summary>进阶规则与先手　·　可选</summary>
  ${Object.keys(modes)
    .filter((k) => k !== 'events')
    .map((k) => `<label>${modes[k]}<input type="checkbox" id="${k}"></label>`)
@@ -175,6 +197,7 @@ function firstOptions() {
 }
 function settings() {
   return {
+    quota: Number($('#quota')?.value) || 6,
     market: !!$('#market')?.checked,
     traffic: !!$('#traffic')?.checked,
     events: !!$('#events')?.checked,
@@ -187,7 +210,7 @@ function setup(mode) {
     mode,
     solo ? '单人旅行' : '同屏对战',
     `
- <p>${solo ? '独自集齐六张地点牌再回家，挑战最少回合。也可以与 1–5 名电脑旅客竞速。' : '每位旅客依次操作。回合中有事件或交易时，按提示交给对应玩家。'}</p>
+ <p>${solo ? '独自集齐目标张数再回家，挑战最少回合。也可以与 1–5 名电脑旅客竞速。' : '每位旅客依次操作。回合中有事件或交易时，按提示交给对应玩家。'}</p>
  ${options(solo ? 3 : 2)}${variants()}
  <div class="stack">${solo ? button('solo-start', '独自挑战', 'main') + button('ai-start', '与电脑对战') + button('drill', sign('fire') + ' 灾难演练 · 不覆盖存档') : button('local-start', '开始对局', 'main')}</div>
  <small>${solo ? '总人数仅用于电脑对战。' : ''}新开局会替换本机进度。</small>`,
@@ -211,6 +234,7 @@ function practice() {
 }
 function enter() {
   clearTimeout(aiTimer)
+  cancelTrip()
   pending = false
   target = null
   $('#intro').hidden = true
@@ -255,14 +279,123 @@ const actionTitle = {
 }
 const locationTask = () => ['ice', 'go', 'clear', 'spread'].includes(phase(game))
 const label = (i) => [place(i), ...dangerAt(game, i).map((k) => events[k][0])].join(' · ')
-let nextStep, plans
+let nextStep, plans, trip
+let transferTimer
+function cancelTrip() {
+  clearTimeout(transferTimer)
+  trip = null
+}
+function depart(plan) {
+  if (!canMove() || !plan || phase(game) !== 'move') return
+  if (dialog.open) close()
+  const route = journey(game, plan)
+  if (!nextLeg(game, route)) return tell('当前车票不足，换一条路线试试')
+  target = plan.to
+  trip = route
+  continueTrip()
+}
+function continueTrip() {
+  if (!trip) return
+  const leg = nextLeg(game, trip)
+  if (!leg || !canMove() || dialog.open || document.hidden) {
+    cancelTrip()
+    paint()
+    return
+  }
+  move({ type: 'move', to: leg.to })
+}
+function transfers() {
+  if (!trip) return
+  const leg = trip.legs[trip.index]
+  if (active(game).at !== leg.to) {
+    cancelTrip()
+    return
+  }
+  trip.index++
+  if (!nextLeg(game, trip)) {
+    const incomplete = trip.index < trip.legs.length || (target && target !== leg.to)
+    cancelTrip()
+    if (!game.over)
+      tell(
+        '抵达' +
+          place(leg.to) +
+          (game.board.includes(leg.to)
+            ? ' · 结束回合即可收牌'
+            : incomplete
+              ? ' · 余票不足，已停靠'
+              : ''),
+        1700,
+      )
+    return
+  }
+  transferTimer = setTimeout(continueTrip, fast ? 55 : 220)
+}
+function fareMark(e) {
+  return (
+    '<i class="fare-dot" style="--ink:' +
+    dye[e.color] +
+    '">' +
+    tickets[e.color] +
+    (e.cost === 2 ? '×2' : '') +
+    '</i>'
+  )
+}
+function routeChoice(id) {
+  if (!canMove() || phase(game) !== 'move' || !plans[id]?.path.length) return
+  const options = alternatives(game, plans[id])
+  const p = active(game)
+  const rows = options
+    .map((plan, j) => {
+      const legs = payable(game, plan)
+      const route = plan.path
+        .map((e, i) => {
+          const from = i ? plan.path[i - 1].to : p.at
+          return (
+            '<span class="transfer' +
+            (i >= legs.length ? ' short' : '') +
+            '">' +
+            fareMark(e) +
+            vehicles[transport(from, e.to)] +
+            ' → ' +
+            (game.board.includes(e.to) ? '★ ' : '') +
+            label(e.to) +
+            '</span>'
+          )
+        })
+        .join('')
+      const cost = plan.missing ? '还缺 ' + bundle(breakdown(game, plan).missing) : bundle(plan.needs)
+      return (
+        '<div class="option-row"><div class="waypoints">' +
+        route +
+        '</div><b>' +
+        cost +
+        '</b>' +
+        (legs.length
+          ? button(
+              'depart-' + id + '-' + j,
+              plan.missing ? '先到' + place(legs.at(-1).to) : '出发 · ' + legs.length + ' 段',
+              j ? '' : 'main',
+            )
+          : '') +
+        '</div>'
+      )
+    })
+    .join('')
+  show(
+    'route',
+    place(p.at) + ' → ' + place(id),
+    '<div class="route-list">' +
+      rows +
+      '</div><small>经过 ★ 不收牌，停下后可选择收牌结束。途中可在下一站停靠。</small>',
+  )
+}
 function paint(reset = false) {
   const g = game,
     p = active(g),
     type = phase(g)
   if (riding) return
   plans = travelPlans(g)
-  const best = (p.cards.length >= 6 ? [p.home] : g.board)
+  const best = (p.cards.length >= quota(g) ? [p.home] : g.board)
     .map((id) => plans[id])
     .filter(Boolean)
     .sort((a, b) => a.missing - b.missing || a.weight - b.weight)[0]
@@ -324,7 +457,9 @@ function paint(reset = false) {
             badge +
             ' ' +
             (home
-              ? '起点'
+              ? p.cards.length >= quota(g)
+                ? '回家获胜'
+                : '目标 ' + quota(g) + ' 张'
               : plans[i]
                 ? !plans[i].path.length
                   ? '抵达'
@@ -341,14 +476,24 @@ function paint(reset = false) {
     buttons = ''
   if (g.over) {
     buttons = button('result', '查看结果', 'main')
+  } else if (trip) {
+    hint = '前往' + place(trip.legs.at(-1).to) + ' · ' + (trip.index + 1) + ' / ' + trip.legs.length
+    buttons = button('halt', '停止连走')
   } else if (!canMove()) {
     buttons = button('scores', '旅行记录')
     hint = pending ? '同步中…' : '等待 ' + name(p.id) + ' · ' + hint
   } else if (type === 'roll') {
     buttons = button('roll', '掷两颗骰子', 'main')
-    hint = p.cards.length >= 6 ? '已集齐，回到' + place(p.home) + '！' : '掷骰领票 · 停在 ★ 收牌'
+    hint = p.cards.length >= quota(g) ? '已集齐，回到' + place(p.home) + '！' : '掷骰领票 · 停在 ★ 收牌'
   } else if (type === 'move') {
     const canCollect = g.board.includes(p.at)
+    const legs = target && plan ? payable(g, plan) : []
+    const stepLabel =
+      legs.length > 1
+        ? (plan.missing ? '先走 ' : '自动走 ') + legs.length + ' 段'
+        : nextStep
+          ? '去' + place(nextStep.to)
+          : ''
     const extra = nextStep && nextStep.to !== selected ? ' → ' + place(selected) : ''
     hint = canCollect
       ? '已抵达！继续走会错过此牌'
@@ -372,7 +517,7 @@ function paint(reset = false) {
         '邻站',
         !canCollect && !nextStep?.legal && roads(g, p).some((e) => e.legal) ? 'main' : '',
       ) +
-      (nextStep?.legal ? button('step', '去' + place(nextStep.to), canCollect ? '' : 'main') : '') +
+      (nextStep?.legal ? button('step', stepLabel, canCollect ? '' : 'main') : '') +
       button(
         'end',
         canCollect ? '收牌结束' : '结束回合',
@@ -397,6 +542,23 @@ function paint(reset = false) {
         (nextStep.cost === 2
           ? '遇风暴 · 需 2 张' + tickets[nextStep.color] + '票'
           : '缺' + tickets[nextStep.color] + '票 · 可攒票或选邻站')
+    if (target && plan?.path.length) {
+      const end = legs.at(-1)?.to
+      const risk = plan.pollution
+        ? ' · 核污染'
+        : g.plague.includes(end)
+          ? ' · 停留弃半'
+          : legs.slice(0, -1).some((e) => g.board.includes(e.to))
+            ? ' · 途经★不收牌'
+            : ''
+      const prefix = canCollect ? '离开不收牌 · ' : plan.missing ? '缺 ' + plan.missing + ' 张 · ' : ''
+      const cost = legs.slice(0, 4).map(fareMark).join('') + (legs.length > 4 ? '…' : '')
+      hint = button(
+        'routes-' + target,
+        '路线 ↗ · ' + prefix + cost + (end ? ' 至' + place(end) : place(target)) + risk,
+        'route-link',
+      )
+    }
   } else {
     if (type === 'go') hint += ' · ' + tickets[g.task.color] + '色路线'
     if (type === 'wild') hint += ' · 剩 ' + g.wild + ' 张'
@@ -434,12 +596,7 @@ function paint(reset = false) {
     news.innerHTML = sign(kind) + '<span>' + title + '</span> ›'
     news.setAttribute('aria-label', title + ' · 查看事件与风险地点')
   }
-  const dice = (g.dice.length ? g.dice : [-1, -1])
-    .map(
-      (c) =>
-        `<b class="die" style="--c:${dye[c] ?? (c === 5 ? 'conic-gradient(#e56854,#faaf39,#8cb360,#4d9ca1,#be72b2,#e56854)' : '#937656')}">${tickets[c] ?? (c === 5 ? '★' : '?')}</b>`,
-    )
-    .join('')
+  const dice = diceTray(g.dice)
   const stops = canMove() && type === 'move' && !opening ? roads(g, p).filter((e) => e.legal) : []
   const quick = stops.length
     ? '<div class="quick">' +
@@ -460,15 +617,13 @@ function paint(reset = false) {
         .join('') +
       '</div>'
     : ''
-  const diceChange = $('#ticket').dataset.dice !== g.dice.join(',')
-  $('#ticket').dataset.dice = g.dice.join(',')
   $('#ticket').innerHTML =
-    `<div class="origin"><span>${seat(p.id)} <b>${place(p.at)}</b></span>${pocket(p)}</div><div class="dice ${diceChange && g.dice.length ? 'rolling' : ''}">${dice}</div><div class="hand">${handHTML(p.hand)}</div>
+    `<div class="origin"><span>${seat(p.id)} <b>${place(p.at)}</b></span>${pocket(p, quota(game))}</div><div class="dice">${dice}</div><div class="hand">${handHTML(p.hand)}</div>
  ${quick}<div class="controls"><div class="hint" aria-live="polite">${hint}</div><div class="actions">${buttons}</div></div>`
   queueBot()
 }
 function select(i) {
-  if (riding) return
+  if (riding || trip) return
   if (target === i && !locationTask()) {
     inspect(i)
     return
@@ -482,7 +637,11 @@ function openPack(owner, animate = true) {
   const source =
     $('dialog[open] [data-do="pack-' + owner + '"]') ?? $('#ticket [data-do="pack-' + owner + '"]')
   const origin = source?.getBoundingClientRect()
-  show('pack', name(owner) + '的城市卡包', contents(game.players[owner], game.over))
+  show(
+    'pack',
+    name(owner) + '的城市卡包 · 目标 ' + quota(game) + ' 张',
+    contents(game.players[owner], game.over, quota(game)),
+  )
   if (animate && !fast) unfold(dialog, origin)
   else dialog.querySelector('.folio-case').classList.add('still')
 }
@@ -553,7 +712,8 @@ function itinerary() {
       (plans[a]?.missing ?? Infinity) - (plans[b]?.missing ?? Infinity) ||
       (plans[a]?.weight ?? Infinity) - (plans[b]?.weight ?? Infinity),
   )
-  const chosen = target ?? (p.cards.length >= 6 ? p.home : goals.find((i) => game.board.includes(i)))
+  const chosen =
+    target ?? (p.cards.length >= quota(game) ? p.home : goals.find((i) => game.board.includes(i)))
   const preview = plans[chosen]
   const options = goals
     .map((i) => {
@@ -638,7 +798,9 @@ function itinerary() {
       info +
       '<div class="routebuttons">' +
       button('plan-' + chosen, '在地图上看路线', 'main') +
-      button('view-' + chosen, '看地标') +
+      (canMove() && phase(game) === 'move' && preview?.path.length
+        ? button('routes-' + chosen, '选路线出发')
+        : button('view-' + chosen, '看地标')) +
       '</div></div>',
   )
 }
@@ -662,7 +824,7 @@ function passport(i) {
     'passport',
     seat(i) + name(i),
     `<p>家在${place(p.home)}，当前在${place(p.at)}。</p><div class="hand">${handHTML(p.hand)}</div>
- <div class="passport-pack">${pocket(p)}<b>城市收藏 · ${p.cards.length} 张</b></div><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
+ <div class="passport-pack">${pocket(p, quota(game))}<b>城市收藏 · ${p.cards.length} 张</b></div><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
   )
 }
 function bulletin() {
@@ -672,7 +834,7 @@ function scores() {
   show(
     'scores',
     '旅行记录',
-    `<p>${modeText(game)}　·　第 ${game.round} 轮</p><div class="hand">${handHTML(game.bank)}</div><small>票库余量</small>
+    `<p>${modeText(game)} · 集齐 ${quota(game)} 张　·　第 ${game.round} 轮</p><div class="hand">${handHTML(game.bank)}</div><small>票库余量</small>
  ${game.log.map((a) => `<div class="entry">${seat(a.id)}第 ${a.round} 轮　${a.text}</div>`).join('') || '还没有人出发。'}`,
   )
 }
@@ -698,6 +860,7 @@ function travel(previous) {
     a = g.log[0]
   const actor = active(g).id
   const prize = pickup(previous, g)
+  const change = tableChange(previous, g)
   if (
     previous.turn !== g.turn ||
     active(previous).id !== actor ||
@@ -713,14 +876,37 @@ function travel(previous) {
     riding = true
     clearTimeout(aiTimer)
     $('#notice').hidden = true
-    const label = vehicles[transport(a.from, a.to)] + ' · ' + place(a.from) + ' → ' + place(a.to)
+    const progress = trip ? trip.index + 1 + ' / ' + trip.legs.length + ' · ' : ''
+    const label =
+      progress + vehicles[transport(a.from, a.to)] + ' · ' + place(a.from) + ' → ' + place(a.to)
     $('#ticket .controls').innerHTML =
-      '<div class="hint">' + label + '</div>' + button('finish', '跳过动画')
+      '<div class="hint">' +
+      label +
+      '</div><div class="actions">' +
+      (trip && trip.index + 1 < trip.legs.length ? button('halt', '下一站停') : '') +
+      button('finish', '跳过动画') +
+      '</div>'
     $('#ticket .quick')?.remove()
-    map.fly(a, () => {
-      riding = false
-      if (game === g || (online && state.version === version)) arrived()
-    })
+    const endPayment = change.spent.length
+      ? playTable(
+          change,
+          sound,
+          () => {
+            const hand = $('#ticket .hand')
+            if (hand && game === g) hand.innerHTML = handHTML(g.players[a.id].hand)
+          },
+          true,
+        )
+      : null
+    map.fly(
+      a,
+      () => {
+        endPayment?.()
+        riding = false
+        if (game === g || (online && state.version === version)) arrived()
+      },
+      trip?.legs.slice(trip.index + 1).map((e) => e.to),
+    )
   } else if (prize && !fast && !document.hidden && !dialog.open) {
     riding = true
     clearTimeout(aiTimer)
@@ -747,10 +933,53 @@ function travel(previous) {
         { duration: 350 },
       )
     })
+  } else if (
+    !fast &&
+    !document.hidden &&
+    !dialog.open &&
+    (change.dice.length || change.gains.length || change.spent.length)
+  ) {
+    const version = state?.version
+    riding = true
+    clearTimeout(aiTimer)
+    $('#notice').hidden = true
+    $('#ticket .quick')?.remove()
+    const caption = change.dice.length
+      ? '掷出色骰'
+      : change.spent.length
+        ? change.gains.length
+          ? '兑换旅行票'
+          : '使用旅行票'
+        : '领取旅行票'
+    $('#ticket .controls').innerHTML =
+      '<div class="hint">' +
+      name(active(previous).id) +
+      ' · ' +
+      caption +
+      '</div>' +
+      button('finish', '跳过动画')
+    finishTable = playTable(change, sound, () => {
+      finishTable = null
+      riding = false
+      if (game === g || (online && state.version === version)) arrived()
+    })
   } else arrived()
   function arrived() {
     showArrival = !!flew
+    const automatic = !!trip
+    if (trip) transfers()
     paint()
+    if (!fast && actor === active(previous).id)
+      for (const color of new Set(change.gains)) {
+        $('#ticket .stub[data-color="' + color + '"]')?.animate(
+          [
+            { transform: 'translateY(-7px) rotate(-6deg)' },
+            { transform: 'translateY(1px)' },
+            { transform: 'none' },
+          ],
+          { duration: 330 },
+        )
+      }
     if (phase(g) === 'wild' && canMove() && !dialog.open) task()
     const diff = g.log.findIndex((x) => JSON.stringify(x) === JSON.stringify(previous.log[0]))
     const recent = g.log.slice(0, diff < 0 ? 1 : diff)
@@ -763,6 +992,7 @@ function travel(previous) {
         map.frameSites(reports.map((a) => a.loc))
       const news = $('#news')
       if (!fast) {
+        impact(reports, sound)
         news.animate(
           [
             { transform: 'translateY(-10px) scale(.9)' },
@@ -810,13 +1040,18 @@ function travel(previous) {
           (highlight ? ' · ' + highlight.title : ''),
         2200,
       )
-    else if (!highlight && !prize && msg) tell(name(msg.id) + ' · ' + msg.text, 1350)
+    else if (!automatic && !highlight && !prize && msg) tell(name(msg.id) + ' · ' + msg.text, 1350)
     if (g.over) {
       chime(true)
       results()
       return
     }
-    if (highlight || flew || (prize && fast)) chime(true)
+    if (!highlight && flew && !fast && dangerAt(g, g.flight.to).length)
+      impact(
+        dangerAt(g, g.flight.to).map((kind) => ({ kind, loc: g.flight.to })),
+        sound,
+      )
+    else if (!highlight && (flew || (prize && fast))) chime(true)
     if (!online && actor !== active(previous).id && !seats.some((s) => s.ai))
       show(
         'handoff',
@@ -837,6 +1072,8 @@ function move(a, ai = false) {
   }
   const last = structuredClone(game)
   if (!act(game, a)) {
+    cancelTrip()
+    paint()
     tell('当前无法执行此操作')
     return
   }
@@ -970,7 +1207,7 @@ function lobby() {
   show(
     'lobby',
     '好友房间',
-    `<ul>${rows}</ul><small>${modeText(state.options)} · 座位 ${(state.options.first ?? 0) + 1} 先手</small>
+    `<ul>${rows}</ul><small>${modeText(state.options)} · 集齐 ${quota(state.options)} 张 · 座位 ${(state.options.first ?? 0) + 1} 先手</small>
  <div class="invite"><input readonly id="link" aria-label="邀请链接">${button('copy', '复制链接')}</div>
  <p>${!game ? (id ? '等待房主开始对局。' : '请等朋友到齐后再开局，剩余座位由电脑补齐。') : '请保持此标签页在线。掉线时可在原标签页刷新重连。'}</p>
  <div class="pair">${button('exit', id ? '退出房间' : '解散房间')}${game ? button('close', '返回对局', 'main') : id ? '' : button('begin', '开始对局', 'main')}</div>`,
@@ -987,6 +1224,7 @@ function launch(config) {
       state = next
       seats = state.seats
       game = state.game
+      if (pending && last?.version === state.version) cancelTrip()
       pending = offline = false
       if (!game) {
         lobby()
@@ -1003,6 +1241,7 @@ function launch(config) {
       else paint()
     },
     (message, failed) => {
+      cancelTrip()
       offline = true
       show(
         failed ? 'lost' : 'connection',
@@ -1029,15 +1268,26 @@ function menu() {
   )
 }
 function finishAnimation() {
-  if (finishPickup) finishPickup()
+  if (finishTable) finishTable()
+  else if (finishPickup) finishPickup()
   else map.finish()
 }
 function handle(op) {
-  if (riding) {
+  if (op === 'halt') {
+    cancelTrip()
+    if (riding) {
+      $('#ticket [data-do="halt"]')?.remove()
+      tell('将在下一站停靠')
+    } else paint()
+    return
+  }
+  if (riding || trip) {
     if (op === 'finish') finishAnimation()
     return
   }
   const [id, n, index] = op.split('-')
+  if (id === 'routes') return routeChoice(+n)
+  if (id === 'depart') return depart(alternatives(game, plans[+n])[+index])
   if (id === 'pack' || id === 'returnpack') return openPack(+n, id === 'pack')
   if (id === 'kept') return inspect(game.players[+n].cards[+index], +n)
   if (id === 'quick') {
@@ -1128,7 +1378,10 @@ function handle(op) {
             seats.some((s) => s.ai),
             game,
           ),
-    step: () => move({ type: 'move', to: nextStep.to }),
+    step: () =>
+      target && plans[target]?.path.length > 1
+        ? depart(plans[target])
+        : move({ type: 'move', to: nextStep.to }),
     scores,
     home,
     result: results,
@@ -1197,13 +1450,19 @@ function handle(op) {
   functions[op]?.()
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) finishAnimation()
+  if (document.hidden) {
+    const wasRunning = !!trip
+    cancelTrip()
+    if (riding) finishAnimation()
+    else if (wasRunning) paint()
+  }
   syncMusic()
 })
 document.addEventListener(
   'click',
   () => {
     radio.unlock()
+    sound()
     if (game) syncMusic()
   },
   { capture: true, once: true },

@@ -17,13 +17,13 @@ export function weather(win) {
   }
   function position(x, y, z, copies, width, height, period) {
     visible = []
-    if (z >= 0.75)
+    if (z >= 0.32)
       for (const site of active) {
         const { i } = site
         const px = x + (cities[i].x + copies[i] * period) * z,
           py = y + cities[i].y * z
         if (px >= -65 && px <= width + 65 && py >= 0 && py <= height + 105)
-          visible.push({ ...site, x: px, y: py, size: Math.min(1, z * 0.51) })
+          visible.push({ ...site, x: px, y: py, size: Math.min(1, Math.max(0.46, z * 0.51)) })
       }
     canvas.hidden = !visible.length
     cancelAnimationFrame(frame)

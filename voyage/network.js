@@ -95,6 +95,7 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
     })
   }
   let lastFlight,
+    lastDice,
     collected = 0
   function broadcast() {
     if (stopped) return
@@ -111,12 +112,14 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
     collected = totalCards
     const moving = g?.flight && g.flight !== lastFlight
     lastFlight = g?.flight
+    const rolled = g?.dice.length && g.dice !== lastDice
+    lastDice = g?.dice
     if (g && !g.over && room.seats[active(g).id].ai)
       aiTimer = setTimeout(
         () => {
           if (playAI(room)) broadcast()
         },
-        moving || collecting ? 1880 : 625,
+        moving || collecting ? 1880 : rolled ? 1670 : 935,
       )
   }
   function hostConnection(c) {

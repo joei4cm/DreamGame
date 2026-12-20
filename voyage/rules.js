@@ -21,6 +21,9 @@ export const eventDeck = [
   ...Array(5).fill('prosperity'),
 ]
 export const total = (arr) => arr.reduce((a, b) => a + b, 0)
+// Twelve cards each still fit the 81-place deck with six home cards.
+export const goals = Array.from({ length: 7 }, (_, i) => 6 + i)
+export const quota = (g) => (goals.includes(g?.quota) ? g.quota : 6)
 export const active = (g) => g.players[g.task?.id ?? g.turn]
 export const phase = (g) => (g.over ? 'over' : (g.task?.type ?? g.step))
 const shuffled = (arr, rng) => {
@@ -44,6 +47,7 @@ export function create(n, options = {}, rng = Math.random) {
     players,
     deck: options.events ? shuffled([...deck, ...eventDeck], rng) : deck,
     discard: [],
+    quota: quota(options),
     market: !!options.market,
     traffic: !!options.traffic,
     events: !!options.events,
@@ -142,7 +146,7 @@ function relocate(g, p, to) {
   }
   p.at = to
   log(g, '抵达' + place(to), p.id)
-  if (p.cards.length >= 6 && p.at === p.home) {
+  if (p.cards.length >= quota(g) && p.at === p.home) {
     g.over = true
     g.winner = p.id
     log(g, '集齐地点牌并回家！', p.id)
@@ -373,7 +377,7 @@ export function act(g, a, rng = Math.random) {
     if (g.board.includes(p.at)) {
       p.cards.push(p.at)
       g.board.splice(g.board.indexOf(p.at), 1)
-      log(g, '收集 ' + place(p.at) + ' · ' + p.cards.length + ' / 6')
+      log(g, '收集 ' + place(p.at) + ' · ' + p.cards.length + ' / ' + quota(g))
     }
     g.step = 'refill'
     advance(g)
@@ -412,7 +416,7 @@ export function routes(g, p = active(g)) {
 }
 export function goal(g, p = active(g)) {
   const plans = routes(g, p)
-  return (p.cards.length >= 6 ? [p.home] : g.board)
+  return (p.cards.length >= quota(g) ? [p.home] : g.board)
     .map((i) => plans[i])
     .filter(Boolean)
     .sort((a, b) => a.weight - b.weight)[0]

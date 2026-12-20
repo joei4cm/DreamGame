@@ -12,6 +12,7 @@ for (const name of [
   'style.css',
   'desk.css',
   'collection.css',
+  'effects.css',
   'cover.png',
   'atlas.svg',
   'instruments.mp3',
