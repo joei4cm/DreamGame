@@ -72,11 +72,14 @@ test('邀请、断线重连、补位、防重放且不向对手发送私牌', ()
 test('两到四人多局无人死锁、106 张守恒、积分零和', () => {
   for (let count = 2; count <= 4; count++) {
     const rng = gen(count)
-    const g = createGame({ rounds: 3, count, rng })
+    const rounds = [1, 3, 5][count - 2]
+    const g = createGame({ rounds, count, rng })
     for (let step = 0; step < 1200 && g.phase !== 'end'; step++) {
       const next = g.phase === 'between'
       assert.ok(apply(g, next ? { kind: 'next' } : ai(hidden(g, g.turn)), next ? 0 : g.turn, rng))
-      assert.equal(new Set(g.hands.flat().concat(g.table.flat(), g.pool)).size, 106)
+      const tiles = g.hands.flat().concat(g.table.flat(), g.pool)
+      assert.equal(tiles.length, 106)
+      assert.equal(new Set(tiles).size, 106)
       assert.equal(
         g.totals.reduce((s, t) => s + t),
         0,
@@ -84,6 +87,49 @@ test('两到四人多局无人死锁、106 张守恒、积分零和', () => {
       assert.ok(g.table.every(meld))
     }
     assert.equal(g.phase, 'end')
-    assert.equal(g.history.length, 3)
+    assert.equal(g.history.length, rounds)
+  }
+})
+test('僵局并列时，余分从本局先手沿座次分给赢家', () => {
+  const g = createGame({ count: 4, rounds: 3 })
+  Object.assign(g, { round: 2, turn: 1, hands: [[1], [13], [2], [39]], pool: [] })
+  for (const i of [1, 2, 3, 0]) assert.ok(apply(g, { kind: 'draw' }, i))
+  assert.deepEqual(g.history[0].diff, [-1, 2, -2, 1])
+  assert.equal(ai(g), null)
+})
+test('拒绝无效牌号、重复的同张百搭与非行动方视图', () => {
+  for (const group of [[1, 104, 104], [1, 2, 106], [1, 2, 1.5], null]) assert.equal(meld(group), null)
+  const g = hidden(createGame(), 1)
+  assert.ok(inspect(g, []).error)
+  assert.equal(ai(g), null)
+})
+test('提示可从两组各挪一张组成同点，或换下太阳补入另一组', () => {
+  for (const [table, id] of [
+    [
+      [
+        [0, 1, 2, 3],
+        [13, 14, 15, 16],
+      ],
+      26,
+    ],
+    [
+      [
+        [0, 104, 26, 39],
+        [4, 5, 6],
+      ],
+      13,
+    ],
+  ]) {
+    const g = createGame()
+    g.opened[0] = true
+    g.hands[0] = [id]
+    g.table = table
+    const before = structuredClone(g)
+    const action = ai(hidden(g, 0))
+    assert.equal(action.kind, 'play')
+    assert.deepEqual(g, before)
+    assert.ok(apply(g, action, 0))
+    assert.equal(g.hands[0].length, 0)
+    assert.equal(g.phase, 'end')
   }
 })

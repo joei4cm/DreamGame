@@ -8,4 +8,5 @@ await build({
   legalComments: 'eof',
   banner: { js: '/* PeerJS\n' + readFileSync('node_modules/peerjs/LICENSE', 'utf8') + ' */' },
 })
-for (const f of ['index.html', 'style.css', 'coast.svg']) copyFileSync(f, 'dist/' + f)
+for (const f of ['index.html', 'style.css', 'ensemble.mp3', 'coast.svg', 'jerusalem.svg', 'inlay.css'])
+  copyFileSync(f, 'dist/' + f)

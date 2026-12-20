@@ -54,7 +54,7 @@ body,
   z-index: -1;
   background:
     linear-gradient(#0b293855, #0a183021 33%, #082b40aa),
-    url(coast.svg) center top/cover no-repeat;
+    var(--landscape) center top/cover no-repeat;
 }
 button,
 a,
@@ -178,7 +178,7 @@ header a,
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: url(coast.svg) center top/100% 74% no-repeat;
+  background: var(--landscape) center top/100% 74% no-repeat;
 }
 .home::after {
   content: '';
@@ -413,7 +413,7 @@ dialog {
   padding: 0 clamp(8px, 2.4vw, 40px) max(9px, env(safe-area-inset-bottom));
   background:
     linear-gradient(transparent 3%, #0d323d99 30%, #05252aeb 78%),
-    url(coast.svg) center top/cover;
+    var(--landscape) center top/cover;
 }
 .match header {
   padding: 6px 0 0;
@@ -1220,5 +1220,15 @@ td:last-child {
   }
   .group .add {
     min-width: 30px;
+  }
+}
+@media (max-height: 540px) and (min-width: 621px) {
+  .match .tray {
+    max-height: 35vh;
+  }
+  .match .tray .rack:has(.tile:nth-child(18)) {
+    --tile: clamp(26px, 7.7vh, 37px);
+    padding-top: 3px;
+    gap: 6px 2px;
   }
 }

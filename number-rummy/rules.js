@@ -7,7 +7,14 @@ export const palette = (a, b) =>
   wild(a) || wild(b) ? a - b : color(a) - color(b) || number(a) - number(b) || a - b
 export const ranks = (a, b) => (wild(a) || wild(b) ? a - b : number(a) - number(b) || palette(a, b))
 export function meld(group) {
-  if (group.length < 3 || group.length > 13) return null
+  if (
+    !Array.isArray(group) ||
+    group.length < 3 ||
+    group.length > 13 ||
+    group.some((id) => !Number.isInteger(id) || id < 0 || id >= 106) ||
+    new Set(group).size !== group.length
+  )
+    return null
   const natural = group.filter((id) => !wild(id)).sort(ranks)
   const jokers = group.filter(wild)
   if (!natural.length) return null
@@ -72,6 +79,7 @@ export function inspect(g, table) {
   if (!Array.isArray(table) || table.length > 35) return fail('牌组数量无效')
   const old = g.table.flat(),
     hand = g.hands[g.turn]
+  if (g.phase !== 'play' || !Array.isArray(hand)) return fail('请等待自己的回合')
   const allowed = new Set([...old, ...hand])
   const staged = [],
     used = new Set(),
@@ -109,7 +117,9 @@ function settle(g) {
   const diff = debts.map((v) => minimum - v)
   // A tied deadlock shares the pot. Rotate odd points in seating order from the dealer.
   const pot = -diff.reduce((s, v) => s + v, 0)
-  for (let i = 0; i < pot; i++) diff[winners[(i + g.round - 1) % winners.length]]++
+  const first = (g.round - 1) % debts.length
+  const order = winners.filter((i) => i >= first).concat(winners.filter((i) => i < first))
+  for (let i = 0; i < pot; i++) diff[order[i % order.length]]++
   g.totals = g.totals.map((t, i) => t + diff[i])
   g.history.push({ debts, diff, winners, empty: minimum === 0, turns: g.moves })
   g.phase = g.round < g.rounds ? 'between' : 'end'
@@ -175,16 +185,16 @@ function compose(hand) {
   let best = [],
     max = 0,
     steps = 0
-  const seen = new Set()
+  const seen = new Map()
   function search(left, sets, total) {
     if (total > max) {
       max = total
       best = sets
     }
-    if (++steps > 160 || left.length < 3 || !left.length) return
+    if (++steps > 160 || left.length < 3) return
     const key = left.join(',')
-    if (seen.has(key)) return
-    seen.add(key)
+    if (seen.get(key) >= total) return
+    seen.set(key, total)
     for (const next of choices(left).slice(0, 14)) {
       search(
         left.filter((x) => !next.group.includes(x)),
@@ -198,8 +208,58 @@ function compose(hand) {
   return { best, max }
 }
 
+// Use a table joker immediately after replacing it. Neither the table nor the
+// hand is changed until all resulting rows are known to be valid.
+function rearrange(table, hand) {
+  const spares = []
+  for (const [i, row] of table.entries()) {
+    for (const tile of row) {
+      const rest = row.filter((x) => x !== tile)
+      if (wild(tile)) {
+        for (const id of hand) {
+          const replacement = meld(rest.concat(id))
+          if (!replacement) continue
+          for (const [j, other] of table.entries()) {
+            if (i === j) continue
+            const extension = meld(other.concat(tile))
+            if (!extension) continue
+            table[i] = replacement.group
+            table[j] = extension.group
+            return id
+          }
+        }
+      }
+      const smaller = meld(rest)
+      if (smaller) spares.push({ i, tile, group: smaller.group })
+    }
+  }
+  // Borrow one end from each of two rows to build a new three-tile meld.
+  for (const id of hand) {
+    const fits = spares.filter(
+      ({ tile }) =>
+        wild(id) ||
+        wild(tile) ||
+        number(id) === number(tile) ||
+        (color(id) === color(tile) && Math.abs(number(id) - number(tile)) <= 2),
+    )
+    for (const [k, a] of fits.entries()) {
+      for (let j = 0; j < k; j++) {
+        const b = fits[j]
+        if (a.i === b.i) continue
+        const extra = meld([a.tile, b.tile, id])
+        if (!extra) continue
+        table[a.i] = a.group
+        table[b.i] = b.group
+        table.push(extra.group)
+        return id
+      }
+    }
+  }
+  return null
+}
 export function ai(g) {
   const me = g.turn
+  if (g.phase !== 'play' || !Array.isArray(g.hands[me])) return null
   let hand = g.hands[me].slice().sort((a, b) => number(b) - number(a))
   const { best, max } = compose(hand)
   if (!g.opened[me] && max < 30) return { kind: 'draw' }
@@ -244,7 +304,11 @@ export function ai(g) {
             break shuffle
           }
       }
-      if (!changed) break
+      if (!changed) {
+        const id = rearrange(table, hand)
+        if (id == null) break
+        hand = hand.filter((x) => x !== id)
+      }
     }
   }
   return inspect(g, table).error ? { kind: 'draw' } : { kind: 'play', table }

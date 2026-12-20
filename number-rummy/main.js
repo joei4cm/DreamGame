@@ -1,6 +1,8 @@
 import { points, number, color, wild, palette, ranks, ai, inspect, meld } from './rules.js'
 import { connect, invited, resume, local, saved } from './network.js'
-import { unlock, clack, sound, toggle } from './sound.js'
+import { switcher, stamp, emblem, theme, sceneTo, opposite } from './theme.js'
+import { unlock, clack, sound, toggle, setTheme } from './sound.js'
+setTheme(theme)
 const $ = (s) => document.querySelector(s)
 const app = $('#app'),
   modal = $('#modal')
@@ -31,6 +33,7 @@ let draft = [],
   picked = new Set(),
   undo = [],
   order = palette,
+  arrangements = [],
   noticeTimer,
   scene = 'menu',
   drawn = null
@@ -39,6 +42,7 @@ let name = '旅人',
   rounds = 1,
   mode = invited() ? 'join' : 'ai',
   connectionText = ''
+const musicTitle = () => (theme === 'coast' ? '白帆' : '石巷霍拉')
 const mine = () => g?.phase === 'play' && seat === g.turn && !curtain
 const label = (i) => esc(state.seats[i].name)
 const delta = () => draft.flat().filter((id) => g.hands[seat].includes(id))
@@ -68,9 +72,11 @@ function tile(id, interactive = true, extra = '') {
     : '<span class="' + cls + '">' + inner + '</span>'
 }
 const sample = (ids) => ids.map((id) => tile(id, false)).join('')
-const logo = '<span class="brand"><i>✥</i> 海风拉密</span>'
-const utilities = () =>
-  btn('sound', ['静音', '音效', '乐声'][sound], 'quiet') + btn('guide', '玩法', 'quiet')
+const logo = '<span class="brand"><i>' + emblem + '</i> 海风拉密</span>'
+const utilities = (compact = true) =>
+  switcher(compact) +
+  btn('sound', ['静音', '音效', '乐声'][sound], 'quiet') +
+  btn('guide', '玩法', 'quiet')
 function toast(text) {
   const n = $('#toast')
   n.textContent = text
@@ -88,7 +94,7 @@ function guide() {
       sample([7, 8, 9]) +
       '<span>或</span>' +
       sample([10, 23, 36]) +
-      '</div><p>两套四色 1–13 和两张太阳百搭。每人 14 张，先出完获胜。顺子不跨 13，每组至少三张。百搭可代任意牌，歧义取较高组分。</p><h3>第一手需要 30 点</h3><p>点选或拖动手牌到空处，另选几张可再建一组。第一手只能用自己的牌，几组点数可以相加。凑不齐就摸一张，轮到下家。</p><h3>破冰后自由拆搭</h3><p>把选牌拖到目标组，或点击组右边的加号。点桌上的牌也能选中它，允许拆组、重排、替换百搭。原桌牌必须全部留在有效牌组里，每轮至少出一张手牌。选回本轮的牌可放回架上。整理只改变顺序。</p><h3>结算</h3><p>手牌按牌面扣分，百搭扣 30。赢家收下所有扣分。无牌可摸时可以过牌，一圈无人出牌则按剩余点数最低者获胜，其余人只扣与最低分之差。并列时平分，余数按座次轮流分。多局累计最高获胜。</p>' +
+      '</div><p>两套四色 1–13 和两张太阳百搭。每人 14 张，先出完获胜。顺子不跨 13，每组至少三张。百搭可代任意牌，歧义取较高组分。</p><h3>第一手需要 30 点</h3><p>点选或拖动手牌到空处，另选几张可再建一组。第一手只能用自己的牌，几组点数可以相加。凑不齐就摸一张，轮到下家。</p><h3>破冰后自由拆搭</h3><p>把选牌拖到目标组，或点组旁的加号。加号变金色表示合并后这组有效。拖到桌边可自动滚动。点桌上的牌也能选中它，允许拆组、重排、替换百搭。原桌牌必须全部留在有效牌组里，每轮至少出一张手牌。选回本轮的牌可放回架上。整理只改变顺序。电脑按 Ctrl + Z 撤步，Ctrl + Enter 暂放或确认。</p><h3>结算</h3><p>手牌按牌面扣分，百搭扣 30。赢家收下所有扣分。无牌可摸时可以过牌，一圈无人出牌则按剩余点数最低者获胜，其余人只扣与最低分之差。并列时平分，余数从本局先手起按座次分。多局累计最高获胜。</p>' +
       btn('dismiss', '知道了', 'primary wide'),
   )
 }
@@ -99,10 +105,12 @@ function lobby() {
   const record = saved()
   app.innerHTML =
     '<div class="home"><header><a href="../">‹ 游戏大厅</a><div>' +
-    utilities() +
+    utilities(false) +
     '</div></header>' +
-    '<div class="mast"><div>✦　J A F F A　 •　 N º 　1 3　✦</div><h1>海风拉密</h1><b>数 字 牌 桌　 /　 N U M B E R　 R U M M Y</b></div>' +
-    '<div class="welcome"><div class="sample rack">' +
+    '<div class="mast"><div>' +
+    stamp +
+    '</div><h1>海风拉密</h1><b>数 字 牌 桌　 /　 N U M B E R　 R U M M Y</b></div>' +
+    '<div class="glint" aria-hidden="true"></div><div class="welcome"><div class="sample rack">' +
     sample([10, 23, 36, 49]) +
     '<span class="gap"></span>' +
     sample([4, 5, 104, 7, 8]) +
@@ -172,7 +180,9 @@ function status(message, error) {
     return
   }
   app.innerHTML =
-    '<div class="center"><section class="panel"><h2>' +
+    '<div class="center"><div class="floating-tools">' +
+    utilities() +
+    '</div><section class="panel"><h2>' +
     esc(message) +
     '</h2>' +
     (error ? btn('retry', '重新连接', 'primary') : '') +
@@ -183,7 +193,9 @@ function lounge() {
   scene = 'lounge'
   const link = esc(session.link)
   app.innerHTML =
-    '<div class="center"><section class="panel"><div class="eyebrow">JAFFA　·　私人牌局</div><h2>等待牌友</h2><p>' +
+    '<div class="center"><div class="floating-tools">' +
+    utilities() +
+    '</div><section class="panel"><div class="eyebrow">私人牌局</div><h2>等待牌友</h2><p>' +
     state.limit +
     ' 人桌　共 ' +
     state.options.rounds +
@@ -224,7 +236,11 @@ function leave() {
 }
 function resetDraft() {
   draft = g.table.map((row) => row.slice())
-  rack = g.hands[seat].slice().sort(order)
+  const hand = g.hands[seat],
+    arranged = arrangements[seat]
+  rack = arranged
+    ? arranged.filter((id) => hand.includes(id)).concat(hand.filter((id) => !arranged.includes(id)))
+    : hand.slice().sort(order)
   undo = []
   picked.clear()
 }
@@ -247,6 +263,7 @@ function update(next) {
   const fresh = !before || before.round !== g.round
   const changed = fresh || old.revision !== next.revision
   if (changed) {
+    if (fresh) arrangements = []
     clearDrag()
     clearOverlays()
     if (fresh || g.last?.id === seat || pass) {
@@ -270,9 +287,11 @@ function update(next) {
 }
 function cover() {
   scene = 'cover'
-  if (g.last) clack(g.last.put?.length || 1)
+  if (g.last) clack(g.last.put?.length || 1, g.last.kind === 'open', g.last.kind)
   app.innerHTML =
-    '<div class="center"><section class="panel"><div class="eyebrow">第 ' +
+    '<div class="center"><div class="floating-tools">' +
+    utilities() +
+    '</div><section class="panel"><div class="eyebrow">第 ' +
     g.round +
     ' 局 · 交接牌架</div><h2>请交给 ' +
     label(seat) +
@@ -281,6 +300,7 @@ function cover() {
     '</section></div>'
 }
 function move(a) {
+  if (a.kind !== 'next' && arrangements[seat]) arrangements[seat] = rack.slice()
   session.move({ revision: state.revision, action: a })
 }
 function seatCard(s, i) {
@@ -320,7 +340,9 @@ function eventLine() {
 function groupView(row, i) {
   const fixed = locked(i),
     valid = meld(row)
-  const cls = fixed ? 'fixed' : valid ? 'valid' : 'invalid'
+  const target = mine() && !fixed && picked.size && [...picked].some((id) => !row.includes(id))
+  const fits = target && meld([...new Set([...row, ...picked])])
+  const cls = (fixed ? 'fixed' : valid ? 'valid' : 'invalid') + (fits ? ' fits' : '')
   return (
     '<div class="group ' +
     cls +
@@ -328,7 +350,16 @@ function groupView(row, i) {
     i +
     '">' +
     row.map((id) => tile(id, true, g.last?.put?.includes(id) ? 'recent' : '')).join('') +
-    (mine() && !fixed && picked.size ? btn('add:' + i, '+', 'add') : '') +
+    (target
+      ? '<button type="button" data-act="add:' +
+        i +
+        '" class="add" aria-label="加入第' +
+        (i + 1) +
+        '组">+</button>'
+      : '') +
+    (valid && !fixed && row.some((id) => g.hands[seat].includes(id))
+      ? '<small class="badge">' + valid.value + ' 点</small>'
+      : '') +
     '</div>'
   )
 }
@@ -352,11 +383,12 @@ function progress() {
   if (!undo.length) return opening ? '破冰需要 30 点' : '可拆搭桌牌'
   return result.error || (opening ? '破冰 ' + result.value + ' 点' : '打出 ' + n + ' 张')
 }
-function render(animation = '') {
+function render(animation = '', focusCard = null) {
   if (scene !== 'game') return
-  const prev = positions(),
+  const prev = animation ? positions() : new Map(),
     offset = $('.board')?.scrollTop || 0,
     slide = $('.tray')?.scrollTop || 0
+  for (const old of document.querySelectorAll('.fly')) old.remove()
   const active = mine()
   const allow = active && !inspect(g, draft).error
   const clean = !undo.length || JSON.stringify(draft) === JSON.stringify(g.table)
@@ -364,7 +396,9 @@ function render(animation = '') {
   const canReturn = active && [...picked].some((id) => g.hands[seat].includes(id) && !rack.includes(id))
   const deck = btn(
     'draw',
-    '<span class="back">✥</span><span>' +
+    '<span class="back">' +
+      emblem +
+      '</span><span>' +
       (g.pool ? '摸牌' : '过牌') +
       ' <strong>' +
       g.pool +
@@ -399,11 +433,12 @@ function render(animation = '') {
     '" data-drop="new"><div class="groups">' +
     draft.map(groupView).join('') +
     (!draft.length
-      ? '<div class="empty"><i>✥</i><b>' +
+      ? '<div class="empty"><i>' +
+        emblem +
+        '</i><b>' +
         (active ? '把牌放到这里' : '等待第一组牌') +
         '</b><small>同色顺子　/　异色同点　·　至少三张</small></div>'
       : '') +
-    (picked.size && draft.length ? btn('new', '＋ 新牌组', 'dropfield') : '') +
     '</div></div></div>' +
     '<div class="hand"><div class="tools"><b class="' +
     (allow ? 'ready' : '') +
@@ -426,16 +461,23 @@ function render(animation = '') {
     '</div></div>' +
     '<div class="actions">' +
     (active && picked.size
-      ? btn('new', '成组', 'smallGold') + (canReturn ? btn('return', '收回', 'compact') : '')
+      ? btn('new', meld([...picked]) ? '成组' : '暂放', 'smallGold') +
+        (canReturn ? btn('return', '收回', 'compact') : '')
       : btn(
           'submit',
-          '出牌 <small>' + (allow ? '确认' : rack.length + ' 张') + '</small>',
+          '出牌 <small>' + (allow ? '确认' : '余 ' + rack.length + ' 张') + '</small>',
           'primary',
           !allow,
         )) +
     '</div></div></div></div>'
   $('.board').scrollTop = offset
   $('.tray').scrollTop = slide
+  if (focusCard !== null) {
+    const el = app.querySelector('[data-tile="' + focusCard + '"]')
+    if (el) el.scrollIntoView({ block: 'nearest' })
+  }
+  if (animation === 'turn' && g.last?.kind === 'draw' && g.last.id === seat)
+    app.querySelector('.drawn')?.scrollIntoView({ block: 'nearest' })
   if (animation === 'turn' && g.last?.put)
     $('[data-tile="' + g.last.put.at(-1) + '"]')?.scrollIntoView({ block: 'nearest' })
   animate(prev, animation)
@@ -449,14 +491,16 @@ function positions() {
   )
 }
 function animate(prev, kind) {
-  if (kind === 'deal') clack(11)
-  if (kind === 'turn') clack(g.last?.put?.length || 1, g.last?.kind === 'open')
-  if (!motion) return
+  if (kind === 'deal') clack(11, false, 'deal')
+  if (kind === 'turn') clack(g.last?.put?.length || 1, g.last?.kind === 'open', g.last?.kind)
+  if (!motion || !kind) return
   const deck = $('.deck').getBoundingClientRect()
   const source = g.last
     ? document.querySelectorAll('.seats .seat')[g.last.id]?.getBoundingClientRect()
     : null
   const cards = [...app.querySelectorAll('[data-tile]')].map((n) => [n, n.getBoundingClientRect()])
+  const boardRect = $('.board').getBoundingClientRect(),
+    trayRect = $('.tray').getBoundingClientRect()
   let index = 0
   for (const [n, to] of cards) {
     const id = +n.dataset.tile
@@ -465,6 +509,8 @@ function animate(prev, kind) {
     const deal = !from && (kind === 'turn' || kind === 'deal') && n.closest('.tray')
     if (deal) from = deck
     if (!from) continue
+    const viewport = n.closest('.board') ? boardRect : trayRect
+    if (to.y + to.height <= viewport.top || to.y >= viewport.bottom) continue
     const dx = from.x - to.x + (from.width - to.width) / 2,
       dy = from.y - to.y + (from.height - to.height) / 2
     if (Math.abs(dx) + Math.abs(dy) < 1) continue
@@ -479,8 +525,18 @@ function animate(prev, kind) {
       top: to.y + 'px',
       '--tile': to.width + 'px',
     })
+    ghost.style.setProperty('--tile', to.width + 'px')
+    ghost.setAttribute('aria-hidden', 'true')
+    ghost.tabIndex = -1
+    if (deal) {
+      const verso = document.createElement('span')
+      verso.className = 'verso'
+      verso.innerHTML = emblem
+      ghost.append(verso)
+      ghost.classList.add('flip')
+    }
     document.body.append(ghost)
-    n.style.visibility = 'hidden'
+    n.style.opacity = '0'
     const end = n.getAttribute('aria-pressed') === 'true' ? 'translateY(-8px)' : 'none'
     ghost
       .animate(
@@ -494,14 +550,21 @@ function animate(prev, kind) {
               'px) rotate(' +
               -dx * 0.013 +
               'deg) rotateY(' +
-              (deal ? 90 : 0) +
+              (deal ? 180 : 0) +
               'deg) scale(.95)',
           },
           {
             transform:
-              'translate(' + dx * 0.44 + 'px,' + (dy * 0.44 - 30) + 'px) rotateX(-20deg) scale(1.14)',
+              'translate(' +
+              dx * 0.44 +
+              'px,' +
+              (dy * 0.44 - 30) +
+              'px) rotateX(-20deg) rotateY(' +
+              (deal ? 62 : 0) +
+              'deg) scale(1.14)',
             offset: 0.45,
           },
+          { transform: 'translateY(2px) rotateX(3deg) scale(.985)', offset: 0.91 },
           { transform: end },
         ],
         {
@@ -513,7 +576,7 @@ function animate(prev, kind) {
       )
       .finished.then(() => {
         ghost.remove()
-        n.style.visibility = ''
+        n.style.opacity = ''
       })
   }
   if (kind === 'turn' && g.last?.kind === 'draw' && g.last.id !== seat && source) {
@@ -541,7 +604,7 @@ function animate(prev, kind) {
 }
 function remember() {
   if (undo.length >= 60) undo.shift()
-  undo.push({ draft, rack })
+  undo.push({ draft, rack, arrangement: arrangements[seat] })
 }
 function editable(id) {
   return mine() && (rack.includes(id) || draft.some((row, i) => row.includes(id) && !locked(i)))
@@ -551,25 +614,43 @@ function choose(id) {
     toast(mine() ? '先用自己手牌破冰，下一轮再拆桌牌' : '请等自己的回合')
     return
   }
-  if (picked.has(id)) picked.delete(id)
+  const selected = !picked.has(id)
+  if (!selected) picked.delete(id)
   else picked.add(id)
-  clack()
+  clack(1, false, wild(id) ? 'joker' : undefined)
+  const focus =
+    document.activeElement?.matches('[data-tile]') && document.activeElement.matches(':focus-visible')
   render()
+  const n = app.querySelector('[data-tile="' + id + '"]')
+  if (focus) n?.focus({ preventScroll: true })
+  if (n && motion)
+    n.animate(
+      [
+        { transform: selected ? 'translateY(0)' : 'translateY(-8px)' },
+        { transform: getComputedStyle(n).transform },
+      ],
+      { duration: 150, easing: 'ease-out' },
+    )
 }
 function place(target, index = -1) {
   if (!mine() || !picked.size) return
   const row = [...picked]
   if (!row.every(editable)) return
-  if (target === 'add' && (locked(index) || !draft[index])) return toast('破冰前不能改动其他牌组')
+  if (target === 'add' && (locked(index) || !draft[index])) return invalid('破冰前不能改动其他牌组')
   if (target === 'return' && row.some((id) => !g.hands[seat].includes(id)))
-    return toast('原桌牌不能收回牌架')
-  if (target === 'return' && picked.has(index)) return
+    return invalid('原桌牌不能收回牌架')
+  if (target === 'return' && picked.has(index)) {
+    picked.clear()
+    render()
+    return
+  }
   remember()
   const result = draft.map((list) => list.filter((id) => !picked.has(id)))
   let next = rack.filter((id) => !picked.has(id))
   if (target === 'return') {
     const at = next.indexOf(index)
     next.splice(at < 0 ? next.length : at, 0, ...row)
+    arrangements[seat] = next.concat(g.hands[seat].filter((id) => !next.includes(id)))
   } else if (target === 'new') result.push(row)
   else result[index] = result[index].concat(row)
   draft = result.filter((a) => a.length).map((a) => meld(a)?.group || a)
@@ -577,13 +658,17 @@ function place(target, index = -1) {
   picked.clear()
   if (!meld(row) && row.length < 3 && target === 'new') toast('继续加牌，满三张才能出牌')
   clack(row.length)
-  render('place')
-  if (target === 'new') $('.board').scrollTop = $('.board').scrollHeight
+  render('place', row.at(-1))
+}
+function invalid(message) {
+  clack(1, false, 'invalid')
+  render()
+  toast(message)
 }
 function hint() {
   if (!mine()) return
   const play = ai(g)
-  if (play.kind === 'draw') {
+  if (!play || play.kind === 'draw') {
     toast('暂未找到可行出法，可摸一张再等机会')
     return
   }
@@ -592,10 +677,9 @@ function hint() {
   const result = inspect(g, play.table)
   draft = play.table
   rack = result.hand.sort(order)
-  clack(result.put.length)
-  render('place')
+  clack(result.put.length, false, 'hint')
+  render('place', result.put.at(-1))
   toast('试摆 ' + result.put.length + ' 张　·　确认出牌或撤步')
-  $('.board').scrollTop = $('.board').scrollHeight
 }
 function ledger() {
   return (
@@ -633,7 +717,9 @@ function end() {
   const leaders = g.totals.flatMap((t, i) => (t === Math.max(...g.totals) ? [label(i)] : []))
   const again = localMode ? btn('again', '再开一桌', 'primary') : btn('leave', '返回大厅', 'primary')
   app.innerHTML =
-    '<div class="center"><section class="panel results"><div class="eyebrow">第 ' +
+    '<div class="center"><div class="floating-tools">' +
+    utilities() +
+    '</div><section class="panel results"><div class="eyebrow">第 ' +
     g.round +
     ' 局　·　' +
     (last.empty ? '清空牌架' : '牌池已空，最少余点胜') +
@@ -656,7 +742,7 @@ function end() {
         : '<p>等待房主开始下一局</p>') +
     (final && !localMode ? '' : btn('leave', '退出', 'link')) +
     '</section></div>'
-  clack(3, true)
+  clack(3, true, 'win')
   if (motion)
     for (let i = 0; i < 56; i++) {
       const piece = document.createElement('i')
@@ -678,9 +764,24 @@ function end() {
 let drag = null,
   ignore = 0
 function clearDrag() {
+  if (drag?.scrollId) cancelAnimationFrame(drag.scrollId)
   drag?.clone?.remove()
+  document.querySelectorAll('.lifting').forEach((el) => el.classList.remove('lifting'))
   $('.hot')?.classList.remove('hot')
   drag = null
+}
+// Keep distant groups reachable on small screens while holding a tile.
+function edgeScroll() {
+  if (!drag?.clone) return
+  const { x, y } = drag
+  const target = document.elementFromPoint(x, y)?.closest('.board,.tray')
+  if (target && target.scrollHeight > target.clientHeight) {
+    const bounds = target.getBoundingClientRect()
+    const edge = Math.min(43, bounds.height * 0.18)
+    const n = Math.max(0, y - bounds.bottom + edge) - Math.max(0, bounds.top + edge - y)
+    if (n) target.scrollTop += n * 0.22
+  }
+  drag.scrollId = requestAnimationFrame(edgeScroll)
 }
 app.addEventListener('pointerdown', (e) => {
   unlock()
@@ -695,10 +796,15 @@ addEventListener('pointermove', (e) => {
     if (!picked.has(drag.id)) picked.add(drag.id)
     const clone = document.createElement('div')
     clone.className = 'drag'
-    clone.innerHTML = sample([...picked])
+    clone.innerHTML =
+      sample([...picked].slice(0, 4)) + (picked.size > 4 ? '<b>+' + (picked.size - 4) + '</b>' : '')
+    for (const id of picked) app.querySelector('[data-tile="' + id + '"]')?.classList.add('lifting')
+    drag.scrollId = requestAnimationFrame(edgeScroll)
     document.body.append(clone)
     drag.clone = clone
   }
+  drag.x = e.clientX
+  drag.y = e.clientY
   drag.clone.style.left = e.clientX + 'px'
   drag.clone.style.top = e.clientY + 'px'
   $('.hot')?.classList.remove('hot')
@@ -739,11 +845,23 @@ document.addEventListener('click', async (e) => {
   }
   const [key, idx] = button.dataset.act.split(':'),
     i = Number(idx)
+  if (key === 'scenery') {
+    const next = idx || opposite()
+    if (next === theme) return
+    sceneTo(next)
+    setTheme(next)
+    if (motion) {
+      const panel = $('.home,.match,.panel')
+      panel?.animate([{ filter: 'brightness(.83)' }, { filter: 'brightness(1)' }], { duration: 410 })
+    }
+    if (sound === 2) toast('乐曲　《' + musicTitle() + '》')
+    return
+  }
   if (key === 'guide') return guide()
   if (key === 'sound') {
     toggle()
     button.textContent = ['静音', '音效', '乐声'][sound]
-    return toast(['已静音', '牌桌音效', '拨弦乐与牌桌音效'][sound])
+    return toast(['已静音', '牌桌音效', '《' + musicTitle() + '》与牌桌音效'][sound])
   }
   if (key === 'mode') {
     mode = ['ai', 'pass', 'host'][i]
@@ -809,18 +927,22 @@ document.addEventListener('click', async (e) => {
     )
   if (key === 'sort') {
     order = order === palette ? ranks : palette
+    arrangements[seat] = null
     rack = rack.slice().sort(order)
     return render('place')
   }
   if (!mine()) return
   if (key === 'undo' && undo.length) {
+    clack(1, false, 'undo')
     const old = undo.pop()
+    arrangements[seat] = old.arrangement
     rack = old.rack
     draft = old.draft
     picked.clear()
     return render('place')
   }
   if (key === 'reset') {
+    arrangements[seat] = undo[0]?.arrangement
     resetDraft()
     return render('place')
   }
@@ -831,6 +953,16 @@ document.addEventListener('click', async (e) => {
     return move({ kind: 'draw' })
 })
 document.addEventListener('keydown', (e) => {
+  if (!modal.open && mine() && scene === 'game') {
+    if (e.ctrlKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      return $('[data-act=undo]')?.click()
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      return $(picked.size ? '[data-act=new]' : '[data-act=submit]')?.click()
+    }
+  }
   if (e.key === 'Escape' && picked.size && scene === 'game' && !modal.open) {
     picked.clear()
     render()
