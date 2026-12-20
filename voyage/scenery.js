@@ -13,7 +13,33 @@ export const ground = {
   78: 0xeeb24c,
   79: 0xb35636,
 }
-export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree) {
+export const ice = [2, 7, 13, 14, 15, 16, 17, 19, 35, 43, 54, 69, 82, 83, 84]
+export const coast = [
+  2, 3, 7, 13, 30, 38, 40, 44, 45, 47, 48, 49, 50, 52, 53, 54, 55, 57, 58, 61, 62, 64, 65, 68, 70, 71,
+  81, 82, 84,
+]
+export const movingSites = [17, 20, 40, 48, 49, 54, 57, 59, 78]
+export function landscape(
+  i,
+  { faces, drum: D, beam: L, box: B, ball: S, tri: T },
+  tree,
+  phase = 0,
+  portrait = false,
+) {
+  const swing = Math.sin(phase)
+  // Vertices on adjacent triangles can be shared. Transform each joint only once.
+  function pose(start, transform) {
+    if (!phase) return
+    const points = new Set()
+    for (let j = start; j < faces.length; j++) for (let k = 0; k < 3; k++) points.add(faces[j][k])
+    for (const v of points) transform(v)
+  }
+  function pivot(v, x, y, angle) {
+    const dx = v[0] - x,
+      dy = v[1] - y
+    v[0] = x + dx * Math.cos(angle) - dy * Math.sin(angle)
+    v[1] = y + dx * Math.sin(angle) + dy * Math.cos(angle)
+  }
   const white = 0xfff9e4,
     dark = 0x312632,
     bark = 0x7b4224,
@@ -33,6 +59,7 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
     }
   }
   function surf() {
+    if (portrait) return
     for (let j = 0; j < 10; j++) {
       const x = ((j % 5) - 2) * 0.61,
         z = 1.97 - ((j % 5) - 2) ** 2 * 0.14 - Math.floor(j / 5) * 0.49
@@ -40,11 +67,11 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
     }
   }
   function palm(x, z, h) {
-    const tip = [x - 0.21 * h, 0.18 + h, z]
+    const tip = [x - 0.21 * h + swing * 0.064 * h, 0.18 + h, z]
     L(bark, [x, 0.15, z], tip, 0.134, 0.092)
     for (let j = 0; j < 9; j++) {
       const a = j * 2.4,
-        w = 0.91 + (j % 2) * 0.18
+        w = 0.91 + (j % 2) * 0.18 + 0.045 * swing
       const pt = (r, y, b = 0) => [
         tip[0] + r * Math.cos(a) + b * Math.sin(a),
         tip[1] + y,
@@ -52,7 +79,12 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
       ]
       for (const b of [-0.225, 0.225]) {
         T(tip, pt(0.48, 0.29), pt(0.51, 0.17, b), b < 0 ? 0x488c2d : 0x86bd28)
-        T(pt(0.48, 0.29), pt(0.51, 0.17, b), pt(w, -0.32 + (j % 3) * 0.23), b < 0 ? 0x237137 : 0x58ae2b)
+        T(
+          pt(0.48, 0.29),
+          pt(0.51, 0.17, b),
+          pt(w, -0.32 + swing * 0.12 + (j % 3) * 0.23),
+          b < 0 ? 0x237137 : 0x58ae2b,
+        )
       }
     }
     for (const d of sides) S(0xe88623, tip[0] + d * 0.127, tip[1] - 0.07, z + 0.11, 0.14)
@@ -72,6 +104,7 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
       }
     S(coat, x, leg, z, 0.87, 0.416, 0.348)
     if (!horse && !tall) S(coat, x - 0.02, leg + 0.258, z, 0.45, 0.46, 0.31)
+    const neck = faces.length
     L(coat, [x + 0.48, leg, z], [x + 0.97, head, z], 0.277, 0.15)
     S(coat, x + 1.06, head, z, 0.342, 0.237, 0.224)
     S(sand, x + 1.3, head - 0.054, z, 0.21, 0.15, 0.174)
@@ -105,8 +138,17 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
         }
       }
     }
-    L(dark, [x - 0.73, leg + 0.13, z], [x - 1.01, leg - 0.59, z + 0.12], 0.07, horse ? 0.14 : 0.036)
     if (horse) L(dark, [x + 0.26, leg + 0.1, z], [x + 0.78, head + 0.13, z], 0.14, 0.081)
+    pose(neck, (v) =>
+      pivot(v, x + 0.48, leg, -0.19 * swing * Math.min(1, Math.max(0, (v[1] - leg) * 1.7))),
+    )
+    L(
+      dark,
+      [x - 0.73, leg + 0.13, z],
+      [x - 1.01 + 0.13 * swing, leg - 0.59, z + 0.12 + 0.34 * swing],
+      0.07,
+      horse ? 0.14 : 0.036,
+    )
   }
   switch (i) {
     case 17: {
@@ -123,6 +165,7 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
       }
       D(0xe6fdff, 0, 0.14, 0.77, 1.37, 0.18, 1.23, 7, 0.61)
       S(0x8e9faa, -0.12, 0.65, 0.72, 0.79, 0.37, 0.4)
+      const seal = faces.length
       S(0xc1cdd0, 0.52, 0.94, 0.78, 0.445)
       for (const d of sides) {
         S(dark, 0.62 + d * 0.18, 1.04, 1.146, 0.057)
@@ -130,6 +173,9 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
       }
       S(white, 0.7, 0.88, 1.14, 0.235, 0.135, 0.126)
       S(dark, 0.73, 0.946, 1.25, 0.068)
+      pose(seal, (v) =>
+        v[0] < 0 ? pivot(v, -0.52, 0.51, -swing * 0.37) : pivot(v, 0.32, 0.6, swing * 0.29),
+      )
       break
     }
     case 20:
@@ -168,31 +214,45 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
         [0.76, 1.72, 0.53],
         [-0.46, 1.23, 1.41],
       ]) {
+        const fish = faces.length
         S(0xff9020, x, y, z, 0.64, 0.36, 0.18)
         for (const d of sides) S(white, x + d * 0.23, y, z, 0.086, 0.351, 0.18)
         S(dark, x + 0.39, y + 0.065, z + 0.14, 0.053)
         L(0xff9020, [x - 0.48, y, z], [x - 0.88, y, z], 0.056, 0.288, 5)
+        pose(fish, (v) => {
+          if (v[0] < x - 0.47) v[2] += 0.41 * swing
+          v[0] += 0.31 * Math.sin(phase + y)
+          v[1] += 0.16 * Math.sin(phase + z)
+        })
       }
       break
     case 49:
       surf()
       D(sand, 0, 0.14, -0.6, 1.99, 0.17, 1.88, 15, 0.78)
-      S(0xff692d, -0.83, 1.79, -1.7, 1.02, 1.02, 0.16)
+      if (!portrait) S(0xff692d, -0.83, 1.79, -1.7, 1.02, 1.02, 0.16)
       animal(0.23, -0.22, 'camel')
       B(0xa02f2c, 0.1, 1.24, -0.22, 0.79, 0.31, 0.79)
       break
-    case 54:
+    case 54: {
       surf()
       peak(-0.95, -0.62, 1.41, 2.52, 0x69cce0)
       peak(0.32, -0.93, 1.32, 3.41, 0x57acd4)
       peak(1.43, -0.14, 0.81, 1.72, 0x45bcd9)
+      const flukes = faces.length
       L(0x264869, [0.16, 0.14, 1.47], [0, 1.02, 1.15], 0.393, 0.25)
       for (const d of sides) {
         L(0x243961, [0, 0.97, 1.15], [d * 0.82, 1.31, 1.24], 0.26, 0.319)
         L(0x243961, [d * 0.82, 1.31, 1.24], [d * 1.33, 1.02, 1.18], 0.32, 0.014)
         S(white, d * 1.57, 0.2, 0.77, 0.424, 0.226, 0.42, 6)
       }
+      pose(flukes, (v) => {
+        if (Math.abs(v[0]) < 1.45 && v[1] > 0.13) {
+          pivot(v, 0, 0.14, swing * 0.17)
+          v[1] = 0.14 + (v[1] - 0.14) * (0.82 + 0.18 * Math.cos(phase))
+        }
+      })
       break
+    }
     case 57:
       surf()
       D(0x549345, 0, 0.14, -0.31, 2.21, 0.46, 1.88, 11, 0.89)
@@ -210,7 +270,7 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
         S(
           j % 2 ? 0xff6036 : 0xffac29,
           0.65 * Math.cos(a),
-          3 + 0.29 * (j % 3),
+          3 + 0.29 * (j % 3) + 0.38 * Math.sin(phase + j),
           -0.6 + Math.sin(a) * 0.44,
           0.079,
         )
@@ -224,7 +284,7 @@ export function landscape(i, { drum: D, beam: L, box: B, ball: S, tri: T }, tree
         D(c, 0, 0.14 + j * 0.074, 0.31, 2.3 - j * 0.315, 0.081, 2.21 - j * 0.315, 16, 0.78)
       for (let j = 0; j < 12; j++) {
         const a = j * 2.4,
-          h = 1.76 + (j % 4) * 0.61
+          h = (1.76 + (j % 4) * 0.61) * (0.84 + 0.16 * Math.cos(phase))
         const drop = (t) => [Math.cos(a) * t, 0.48 + h * t * (2 - t), 0.31 + Math.sin(a) * t]
         for (let k = 0; k < 6; k++)
           L(

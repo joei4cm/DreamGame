@@ -1,3 +1,4 @@
+import { ice, coast, movingSites } from './scenery.js'
 import { guide } from './postcards.js'
 import { weather } from './weather.js'
 import { cities, graph, links, ids, place, dye } from './cities.js'
@@ -330,14 +331,14 @@ export function atlas(choose) {
       center()
     } else adjust()
   }
-  function finish() {
+  function finish(skipped = false) {
     if (!travel) return
     cancelAnimationFrame(frame)
     const t = travel
     travel = null
     jet.hidden = true
     stage.classList.remove('travelling')
-    t.done()
+    t.done(skipped)
     const actor = host.querySelector('.current .rider')
     if (actor && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       actor.animate(
@@ -449,7 +450,7 @@ export function atlas(choose) {
 }
 
 // The detail sheet renders the original meshes, allowing full 360° inspection.
-export function spin(canvas, i) {
+export function spin(canvas, i, animated = true) {
   const ctx = canvas.getContext('2d'),
     mesh = landmark(i)
   let yaw = 0.35,
@@ -457,15 +458,61 @@ export function spin(canvas, i) {
     drag,
     frame
   const full = canvas.width
-  function draw() {
+  const motion = animated && movingSites.includes(i)
+  const flakes = animated && ice.includes(i),
+    waves = animated && coast.includes(i)
+  let still
+  function draw(time = performance.now()) {
     // Interactive rotation trades shadow sampling for responsiveness until release.
-    const n = drag ? 180 : full
+    const n = drag ? 180 : motion ? Math.min(316, full) : full
     if (canvas.width !== n) canvas.width = canvas.height = n
-    const rgba = render(mesh, n, yaw, tilt, { shadows: !drag })
-    ctx.putImageData(new ImageData(rgba, n, n), 0, 0)
+    const pose = motion && !drag ? landmark(i, { phase: time * 0.0036 }) : mesh
+    if (!still || drag || motion)
+      still = new ImageData(render(pose, n, yaw, tilt, { shadows: !drag }), n, n)
+    ctx.putImageData(still, 0, 0)
+    if (drag) return
+    if (flakes) {
+      ctx.fillStyle = '#ffffffdb'
+      for (let k = 1; k <= 63; k++) {
+        const y = (k * 79 + time * (0.029 + (k % 5) * 0.016)) % n
+        ctx.beginPath()
+        ctx.arc(
+          n * (0.5 + 0.46 * Math.sin(k * 92)) + 12 * Math.sin(k + time * 0.0018),
+          y,
+          1 + (k % 4) * 0.7,
+          0,
+          2 * Math.PI,
+        )
+        ctx.fill()
+      }
+    }
+    if (waves) {
+      ctx.strokeStyle = '#f1ffffc9'
+      ctx.lineWidth = 2
+      // Only draw ripples on the miniature's visible water surface.
+      for (let k = 0; k < 14; k++) {
+        const x = n * (0.16 + (0.68 * ((k * 37) % 14)) / 14),
+          y = n * (0.61 + (0.28 * ((k * 7) % 13)) / 13) + Math.sin(k + time * 0.003) * 4
+        const px = 4 * (Math.floor(y) * n + Math.floor(x))
+        if (still.data[px + 2] - still.data[px] < 64 || still.data[px + 1] < 110) continue
+        ctx.beginPath()
+        ctx.moveTo(x - 9, y)
+        ctx.quadraticCurveTo(x, y + 4 * Math.sin(time * 0.005 + k), x + 9, y)
+        ctx.stroke()
+      }
+    }
   }
   draw()
+  if (motion || waves || flakes) {
+    const animate = () => {
+      if (!canvas.isConnected || !canvas.closest('dialog[open]')) return
+      if (!document.hidden && !drag) draw()
+      setTimeout(animate, motion ? 110 : 60)
+    }
+    setTimeout(animate, 130)
+  }
   function update() {
+    still = null
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(draw)
   }

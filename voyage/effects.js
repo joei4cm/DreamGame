@@ -33,6 +33,16 @@ export function soundEffect(ctx, kind) {
   }
   const air = (...a) => voice(...a, 'bandpass')
   switch (kind) {
+    case 'focus':
+      voice(1230, 1230, 0.032, 0, 0.11)
+      voice(1540, 1540, 0.025, 0.064, 0.11)
+      break
+    case 'shutter':
+      air(4700, 1350, 0.29, 0, 0.082)
+      voice(471, 144, 0.105, 0, 0.074, 'triangle')
+      air(3300, 800, 0.29, 0.07, 0.142)
+      voice(245, 96, 0.1, 0.082, 0.1)
+      break
     case 'knock':
       air(2100, 670, 0.29, 0, 0.087)
       voice(366, 128, 0.13, 0, 0.125)

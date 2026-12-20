@@ -28,7 +28,7 @@ const snow = 0xfff6dd,
   dark = 0x24374c,
   green = 0x509947
 const sides = [-1, 1]
-export function landmark(i) {
+export function landmark(i, { portrait = false, phase = 0 } = {}) {
   const mesh = sculpt()
   const { faces, tri, box: B, drum: D, beam: L, ball: S, lathe: R, quad: Q } = mesh
   const polar = i > 81
@@ -49,13 +49,14 @@ export function landmark(i) {
   )
   D(0xffdb90, 0, -0.12, 0, 2.68, 0.14, 2.68)
   D(ground[i] ?? grass, 0, 0, 0, 2.67, 0.14, 2.58)
+  if (portrait) faces.length = 0 // The landscape continues beyond the edge of the board piece.
   const tree = (x, z, h, c = green) => {
     D(wood, x, 0.13, z, 0.08, h * 0.5)
     D(c, x, 0.24 + h * 0.18, z, h * 0.31, h * 0.82, 0, 7)
     D(0x7fc043, x, 0.24 + h * 0.55, z, h * 0.205, h * 0.54, 0, 7)
   }
   if (ground[i]) {
-    landscape(i, mesh, tree)
+    landscape(i, mesh, tree, phase, portrait)
     return faces
   }
   if (!ocean && !sand && !polar && ![18, 41, 43].includes(i)) {
@@ -846,7 +847,7 @@ export function landmark(i) {
       throw Error('Unknown landmark ' + i)
   }
   if (ground[i]) {
-    landscape(i, mesh, tree)
+    landscape(i, mesh, tree, phase, portrait)
     return faces
   }
   if (!ocean && !polar && !sand && i !== 43) {

@@ -60,12 +60,42 @@ async function check() {
       await click('routes-' + id)
       assert.ok((await page.locator('.option-row').count()) >= 2)
     }
+    await page.evaluate(() => {
+      window.snaps = 0
+      new MutationObserver((records) => {
+        for (const r of records)
+          if (r.target.matches('.photo-stage.snapped') && !r.oldValue?.includes('snapped'))
+            window.snaps++
+      }).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: ['class'],
+      })
+    })
     await choose(43)
     await click('depart-43-1')
     await page.waitForSelector('#ticket [data-do=end]')
     const after = active(await read())
     assert.equal(after.at, 43)
     assert.equal(total(after.hand), 12)
+    assert.equal(await page.evaluate(() => window.snaps), 2)
+    await click('photos')
+    assert.equal(await page.locator('.contact-sheet canvas').count(), 2)
+    await click('print-0')
+    await page.waitForSelector('[data-do=replay]:enabled')
+    const image = () => page.locator('.print-view canvas').evaluate((c) => c.toDataURL())
+    const original = await image()
+    await click('star')
+    await click('replay')
+    const [download] = await Promise.all([page.waitForEvent('download'), click('download')])
+    assert.match(download.suggestedFilename(), /^北海道-\d+\.png$/)
+    assert.equal((await image()) === original, true)
+    await page.reload()
+    await click('photos')
+    await click('stars')
+    assert.equal(await page.locator('.contact-sheet button').count(), 1)
+    assert.equal(await page.locator('.contact-sheet span').textContent(), '北海道')
     await resume()
     await choose(15)
     await page.locator('[data-do="depart-15-1"]').evaluate((button) => {
@@ -86,7 +116,9 @@ async function check() {
       ),
     )
     assert.deepEqual(errors, [])
-    console.log('Roll, goal, map, transfers, storm fare, early stop and mobile pack passed')
+    console.log(
+      'Roll, goal, map, transfers, storm fare, arrival photos, replay, PNG, favorites, early stop and mobile pack passed',
+    )
   } finally {
     await browser.close()
   }

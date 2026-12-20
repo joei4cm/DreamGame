@@ -1,3 +1,5 @@
+import { prepare } from './viewfinder.js'
+import { arrival, keep, negative, scrapbook } from './photos.js'
 import { diceTray, tableChange, playTable } from './tabletop.js'
 import { soundEffect, impact } from './effects.js'
 import { pickup, pocket, contents, unfold, celebrate } from './collection.js'
@@ -34,7 +36,8 @@ const $ = (s) => document.querySelector(s),
   dialog = $('dialog'),
   map = atlas(select)
 const key = 'voyage.journal.2'
-let finishPickup, finishTable
+const book = scrapbook(show, sound)
+let finishPickup, finishTable, finishPhoto
 let riding = false,
   inspectCity,
   showArrival = false,
@@ -115,6 +118,7 @@ const button = (op, label, cls = '') => `<button class="${cls}" data-do="${op}">
 const seat = (i) => `<b class="badge" style="background:${colors[i]}">${i + 1}</b>`
 const name = (i) => nickname(seats[i].name, i) + (seats[i].ai ? ' · AI' : '')
 function show(id, title, html, sticky = false) {
+  book.stop()
   const wasCard = view === 'landmark'
   view = id
   if (wasCard && id !== 'landmark') syncMusic()
@@ -124,6 +128,7 @@ function show(id, title, html, sticky = false) {
   dialog.scrollTop = 0
 }
 function close() {
+  book.stop()
   view = ''
   dialog.close()
   syncMusic()
@@ -162,7 +167,7 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点当前位置旁的皮质卡包翻看本局收藏。点城市听当地主题，城市卡上能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或公开地点牌预览路线，点路线可选换乘方案，点「自动走」连续旅行，可随时在下一站停。抵达后仍由你决定是否收牌。「邻站」可查当前所有出口。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。每到一站自动拍照，点相机翻看旅行相册，星标收藏或保存图片。相册留在这台设备上，换乘也能拍照。点当前位置旁的皮质卡包翻看本局收藏。点城市听当地主题，城市卡上能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或公开地点牌预览路线，点路线可选换乘方案，点「自动走」连续旅行，可随时在下一站停。抵达后仍由你决定是否收牌。「邻站」可查当前所有出口。</p>
 <h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是四张公开牌之一，就收下这张牌并补牌。先收集目标张数（开局可选 6–12 张，默认 6 张）再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
@@ -663,7 +668,7 @@ function inspect(i, owner) {
   <div class="exhibit-actions">${arrow(-1)}${button('locate-' + i, active(game).at === i ? '回到当前位置' : '在地图上查看', 'main')}${arrow(1)}</div>`,
   )
   syncMusic()
-  spin($('.exhibit canvas'), i)
+  spin($('.exhibit canvas'), i, !fast)
 }
 function album() {
   show(
@@ -845,7 +850,7 @@ function results() {
     seats.length === 1 ? '环球归来' : name(p.id) + ' 获胜',
     `
  <p>第 ${game.round} 轮回到${place(p.home)}，带回 ${p.cards.length} 张地点牌。</p>
- <h3>★ 旅途足迹</h3>${button('pack-' + p.id, '打开城市卡包')}<p>${p.cards.map(place).join('　·　')}</p>
+ <h3>★ 旅途足迹</h3><div class="pair">${button('pack-' + p.id, '打开城市卡包')}${button('photos', '旅行相册')}</div><p>${p.cards.map(place).join('　·　')}</p>
  ${game.players.map((o) => `<li>${seat(o.id)}${name(o.id)}<span>${o.cards.length} 张 · ${place(o.at)}</span></li>`).join('')}
  <div class="pair">${button('scores', '旅行记录')}${online ? button('room', '好友房间', 'main') : button('again', '再玩一局', 'main')}</div>${button('home', '返回首页')}`,
   )
@@ -869,13 +874,16 @@ function travel(previous) {
     g.round !== previous.round
   )
     target = null
-  const flew = g.flight && g.players[g.flight.id].at !== previous.players[g.flight.id].at
+  const record = negative(previous, g, seats, online ? state.id : null)
+  const flew = !!record
+  if (record?.mine) record.saved = keep(record.photo)
   if (flew && !fast && !document.hidden) {
     const a = g.flight,
       version = state?.version
     riding = true
     clearTimeout(aiTimer)
     $('#notice').hidden = true
+    const film = prepare(record.photo).catch(() => null)
     const progress = trip ? trip.index + 1 + ' / ' + trip.legs.length + ' · ' : ''
     const label =
       progress + vehicles[transport(a.from, a.to)] + ' · ' + place(a.from) + ' → ' + place(a.to)
@@ -900,10 +908,21 @@ function travel(previous) {
       : null
     map.fly(
       a,
-      () => {
+      (skipped) => {
         endPayment?.()
-        riding = false
-        if (game === g || (online && state.version === version)) arrived()
+        const current = () => game === g || (online && state.version === version)
+        const complete = () => {
+          finishPhoto = null
+          riding = false
+          if (current()) arrived()
+        }
+        if (!current() || skipped || dialog.open || document.hidden) return complete()
+        const short = !record.mine || !!(trip && trip.index + 1 < trip.legs.length)
+        $('#ticket .hint').textContent =
+          place(a.to) + ' · ' + (record.mine ? '到站留影' : name(a.id) + ' 留影')
+        inspectCity = a.to
+        syncMusic()
+        finishPhoto = arrival(record, film, short, sound, complete)
       },
       trip?.legs.slice(trip.index + 1).map((e) => e.to),
     )
@@ -1263,14 +1282,15 @@ function menu() {
     '旅行菜单',
     `<p>${game.practice ? '灾难演练采用预设牌序。可继续玩到终局，退出不保留演练进度。' : online ? '联机进度暂存在当前标签页。' : '本机旅程会自动保存。'}</p>
  <div class="stack">
- ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('scores', '查看记录') + button('album', '环球地点册')}${button('sound', muted ? '开启声音' : '关闭所有声音')}
+ ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('photos', icon('photo') + '旅行相册')}${button('scores', '查看记录') + button('album', '环球地点册')}${button('sound', muted ? '开启声音' : '关闭所有声音')}
  ${online ? button('room', '好友房间') : button('home', '返回首页')}</div>`,
   )
 }
 function finishAnimation() {
-  if (finishTable) finishTable()
+  if (finishPhoto) finishPhoto()
+  else if (finishTable) finishTable()
   else if (finishPickup) finishPickup()
-  else map.finish()
+  else map.finish(true)
 }
 function handle(op) {
   if (op === 'halt') {
@@ -1286,6 +1306,7 @@ function handle(op) {
     return
   }
   const [id, n, index] = op.split('-')
+  if (id === 'print') return book.detail(+n)
   if (id === 'routes') return routeChoice(+n)
   if (id === 'depart') return depart(alternatives(game, plans[+n])[+index])
   if (id === 'pack' || id === 'returnpack') return openPack(+n, id === 'pack')
@@ -1346,6 +1367,7 @@ function handle(op) {
     return
   }
   const functions = {
+    ...book.actions,
     album,
     music: () => {
       radio.unlock()
