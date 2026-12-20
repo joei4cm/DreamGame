@@ -1,0 +1,398 @@
+/* On a desktop the hand and the targets sit beside the playing surface. */
+#table.desk {
+  --side: clamp(170px, 14vw, 235px);
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) auto;
+  background: #184a46;
+}
+#table.spread {
+  --side: clamp(176px, (100vw - 174dvh + 223px) / 2, min(15vw, 286px));
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+}
+.desk :is(header, footer) {
+  grid-column: 1/-1;
+}
+#table.desk header {
+  padding: 3px 14px;
+  gap: 7px;
+  border-bottom: 1px solid #d9b78260;
+}
+#table.desk header button {
+  min-height: 34px;
+  padding: 3px 8px;
+}
+.desk #seats:has(:nth-child(4)) span {
+  max-width: 4.5em;
+}
+.desk #seats:has(:nth-child(6)) span {
+  max-width: 3em;
+}
+@media (max-width: 1350px) {
+  .desk #seats:has(:nth-child(4)) span {
+    display: none;
+  }
+}
+.desk #zoom {
+  position: static;
+  transform: none;
+  display: flex;
+  gap: 4px;
+}
+.desk #zoom button {
+  color: var(--paper);
+  width: 34px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.desk #ticket {
+  padding: 5px 10px 9px;
+  min-height: 82px;
+  gap: 1.5vw;
+}
+.desk .actions button {
+  min-height: 37px;
+  padding-block: 6px;
+}
+.desk .hint {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.desk :is(#legend, #ocean #neighbours) {
+  display: none;
+}
+.desk #window {
+  background: radial-gradient(#508479, #174744);
+}
+.desk #ocean {
+  margin: 0 2px;
+}
+.desk :is(#dock, #east) {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(9px, 1dvh, 16px) clamp(9px, 0.9vw, 18px);
+  gap: clamp(8px, 1.2dvh, 15px);
+  min-height: 0;
+  background:
+    repeating-linear-gradient(0deg, #fff1cb06 0 1px, transparent 1px 4px),
+    linear-gradient(110deg, #1f5852, #124340);
+  color: #ffedc2;
+}
+.desk #commissions {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(7px, 1.2dvh, 15px);
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  align-items: stretch;
+}
+.desk #commissions > b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 15px var(--serif);
+  padding: 1px 0 3px;
+}
+.desk #commissions > b:after {
+  content: '目的地';
+  font: 600 12px system-ui;
+  letter-spacing: 2px;
+  margin-left: auto;
+}
+.desk #commissions button {
+  flex: auto;
+  max-width: none;
+  justify-content: flex-start;
+  min-height: 0;
+  height: clamp(42px, 7.9dvh, 82px);
+  color: var(--ink);
+  font-size: clamp(13px, 1.04vw, 17px);
+}
+.desk #commissions .house {
+  color: var(--paper);
+}
+.desk #commissions .chosen {
+  outline-color: #ffbc49;
+  outline-offset: 2px;
+}
+.desk #commissions .miniature {
+  width: min(37%, 7.5dvh);
+  height: auto;
+  aspect-ratio: 1;
+}
+.desk #commissions span {
+  line-height: 1.35;
+}
+.desk #commissions small {
+  margin-top: 2px;
+}
+.desk :is(#dock, #east) :is(#sight, #itinerary, #news) {
+  position: static;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.desk #dock #itinerary {
+  margin-top: auto;
+  padding: 6px;
+  font-size: 14px;
+  background: #103b39;
+}
+.desk #dock #news {
+  font-size: 12px;
+  padding: 4px;
+}
+.desk #dock #news .seal {
+  flex-shrink: 0;
+}
+.desk :is(#dock, #east) #sight {
+  background: linear-gradient(135deg, var(--wash), #fff7dc);
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  color: var(--base);
+  font-size: 0;
+  border: 0;
+  padding: 8px;
+  box-shadow:
+    0 3px #d1ad74,
+    0 6px 6px #15242150;
+}
+.desk #sight strong {
+  font-size: 14px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.desk #sight .miniature {
+  width: min(100%, 13dvh);
+  height: auto;
+  aspect-ratio: 1;
+}
+.desk #sight em {
+  display: block;
+  font: 600 12px system-ui;
+  margin-top: 6px;
+}
+.desk #sight small {
+  margin-top: 5px;
+  line-height: 1.45;
+  font-size: 12px;
+}
+.desk #dock:has(#news:not([hidden])) #sight .miniature {
+  width: 8dvh;
+}
+.desk #dock:has(#news:not([hidden])) #sight em {
+  display: none;
+}
+@media (max-height: 800px) {
+  .desk #dock #sight .miniature {
+    width: 8dvh;
+  }
+  .desk #dock #sight em,
+  .desk #dock:has(#news:not([hidden])) #sight small {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .desk #dock #sight {
+    flex-direction: row;
+    gap: 2px;
+    padding: 4px;
+  }
+  .desk #dock #sight small {
+    display: none;
+  }
+  .desk #dock #sight strong {
+    font-size: 12px;
+  }
+  .desk #commissions button {
+    height: 7.1dvh;
+  }
+}
+.spread #east #sight {
+  padding: 10px;
+  gap: 8px;
+}
+.spread #east #sight .miniature {
+  width: min(96%, 16.5dvh);
+}
+.spread #east #sight strong {
+  font: 800 clamp(15px, 1vw, 19px) / 1.3 var(--serif);
+}
+.spread #east #sight small {
+  font-size: clamp(12px, 0.85vw, 15px);
+}
+.spread #east #sight em {
+  border-top: 1px dashed #a48464;
+  padding-top: 6px;
+}
+.spread #neighbours {
+  display: grid;
+  gap: clamp(5px, 0.9dvh, 12px);
+}
+.spread #neighbours:before {
+  content: '直达邻站';
+  font: 700 15px var(--serif);
+  margin: 6px 0;
+}
+.spread #neighbours button {
+  min-height: 0;
+  padding: 2px 4px;
+  justify-content: flex-start;
+  gap: 6px;
+  line-height: 1.25;
+  color: var(--ink);
+  font-size: 14px;
+}
+.spread #neighbours button.selected {
+  background: #ffdf8d;
+}
+.spread #neighbours small {
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.spread #neighbours button span {
+  min-width: 0;
+}
+.spread #neighbours button {
+  font-size: clamp(12px, 0.85vw, 15px);
+}
+@media (max-width: 1480px), (max-height: 700px) {
+  .spread #neighbours button {
+    gap: 3px;
+  }
+  .spread #neighbours small {
+    font-size: 10px;
+  }
+  .spread #east #sight {
+    padding: 6px;
+  }
+}
+.spread #east #neighbours .miniature {
+  width: clamp(30px, 2.65vw, 6dvh);
+  height: auto;
+  aspect-ratio: 1;
+}
+.spread #dock #commissions {
+  gap: clamp(10px, 1.9dvh, 22px);
+}
+.spread #dock #commissions button {
+  height: clamp(46px, min(10.6dvh, 20dvh - 66px), 116px);
+  gap: 8px;
+}
+.spread #dock #commissions .miniature {
+  width: min(44%, 10dvh);
+}
+@media (max-height: 750px) {
+  .spread #east #sight .miniature {
+    width: 12dvh;
+  }
+  .spread #east #sight em {
+    display: none;
+  }
+  .spread #neighbours button {
+    font-size: 12px;
+  }
+}
+/* Smaller symbols at atlas scale. Keep the full hit box and enlarge on focus. */
+.desk #stage.far:not(.tiny) .marker:not(:hover, :focus-visible) .miniature {
+  display: block;
+  width: clamp(17px, 2.3dvh, 27px);
+  height: auto;
+  aspect-ratio: 1;
+  bottom: calc(50% + 2px);
+}
+.desk #stage.far:not(.tiny) .marker:is(.current, .star, .picked, .home) .miniature {
+  width: clamp(23px, 3dvh, 36px);
+}
+.desk #stage.far .marker:not(:hover) .rider {
+  width: clamp(29px, 4.4dvh, 48px);
+  height: auto;
+  aspect-ratio: 1;
+  bottom: 50%;
+}
+.desk #stage.far .marker {
+  width: 24px;
+  height: 24px;
+}
+.desk #stage.far .marker .dot {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+}
+.desk #stage.far .marker:not(.star, .home, .current, .picked) .dot {
+  width: 13px;
+  height: 13px;
+  font-size: 9px;
+  border-width: 1px;
+}
+.desk #stage.far .marker:is(.star, .home) .dot {
+  width: 21px;
+  height: 21px;
+  font-size: 14px;
+}
+.desk #stage.far .marker:is(.current, .picked):before {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 12px;
+}
+.desk #stage.far .marker:not(.caption, :hover, :focus-visible) .town {
+  display: none;
+}
+.desk #stage.far .marker:is(:hover, :focus-visible) {
+  z-index: 10;
+}
+.desk #stage.far .marker:is(:hover, :focus-visible) .town {
+  display: block;
+  font-size: 13px;
+  top: 24px;
+}
+.desk #stage.far .marker:is(:hover, :focus-visible) .miniature {
+  bottom: 14px;
+  width: 40px;
+  height: 40px;
+}
+.desk #stage.far .marker .town {
+  font-size: 11px;
+}
+.desk #stage.far .marker:not(.current, .star, .home, .picked, .next, :hover) .town {
+  font-size: 10px;
+}
+.desk #stage.far .marker.near .dot {
+  outline: 2px solid #a9ff9e;
+  box-shadow: 0 0 0 3px #247747;
+}
+.desk #stage.far:not(.tiny) .marker.caption .town {
+  pointer-events: auto;
+  left: calc(50% + var(--tx));
+  top: calc(50% + var(--ty));
+  transform: translateX(-50%);
+}
+.desk #stage.far:not(.tiny) .marker.caption:hover .town {
+  font-size: 11px;
+}
+.desk #stage.far .marker:not(.caption):hover .town {
+  pointer-events: none;
+}
+.desk #stage.far .marker .miniature {
+  pointer-events: auto;
+}
+.spread #east:has(#neighbours :nth-child(5)) #sight .miniature {
+  width: 13dvh;
+}
+@media (max-height: 750px) {
+  .spread #east:has(#neighbours :nth-child(5)) #sight .miniature {
+    width: 9dvh;
+  }
+}
+.desk #ticket .hand .stub {
+  padding-block: 3px;
+  line-height: 1.25;
+}
+.desk #ticket .stub strong {
+  font-size: 21px;
+}
