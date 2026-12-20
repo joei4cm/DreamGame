@@ -945,8 +945,8 @@ input[type='checkbox'] {
   top: 13px;
   left: 12px;
 }
-.far .marker:not(.home, .star, .next, .current, .occupied, .near, .picked, :hover) .town,
-.far .marker:not(.home, .star, .next, .current, .occupied, .near, .picked, :hover) .dot {
+.far .marker:not(.home, .star, .next, .current, .occupied, .near, .picked, .affected, :hover) .town,
+.far .marker:not(.home, .star, .next, .current, .occupied, .near, .picked, .affected, :hover) .dot {
   display: none;
 }
 .overview .marker:not(.home, .star, .current, .occupied, .picked, :hover) .miniature {
@@ -1040,8 +1040,7 @@ input[type='checkbox'] {
 .current .miniature {
   transform: translateX(-73%);
 }
-.others,
-.danger {
+.others {
   position: absolute;
   display: flex;
   top: -8px;
@@ -1051,15 +1050,6 @@ input[type='checkbox'] {
 .others b {
   position: relative;
   font-size: 11px;
-}
-.danger {
-  font-size: 11px;
-  left: auto;
-  right: 76%;
-  background: #9f311d;
-  color: white;
-  border-radius: 5px;
-  padding: 2px;
 }
 #stage.travelling .current .rider,
 #stage.travelling .current:before {
@@ -1667,4 +1657,277 @@ footer {
     opacity: 0;
     transform: translate(-50%, -134%) scale(0.6);
   }
+}
+
+/* Travel dispatches and persistent warnings share the same symbols at every zoom. */
+.seal {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  vertical-align: middle;
+  filter: drop-shadow(0 2px 1px #31162a4a);
+}
+.event-toggle {
+  border: 1px solid #98533859;
+  background: #f5dfb0;
+  border-radius: 10px;
+  padding: 8px 11px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.event-toggle:has(:checked) {
+  box-shadow: inset 0 0 0 2px #178269;
+  background: #dff0d7;
+}
+.event-toggle span {
+  flex: 1;
+}
+.event-toggle small {
+  display: block;
+  margin: 0;
+  font-weight: 500;
+}
+#news {
+  left: auto;
+  right: 10px;
+  top: 12px;
+  gap: 6px;
+  max-width: 44%;
+  padding: 6px 10px 6px 6px;
+  background: linear-gradient(#214a4d, #0d353a);
+  color: #fff3cb;
+  border-color: #ffe1a2;
+  line-height: 1.3;
+}
+#news span {
+  text-wrap: balance;
+}
+#news .seal {
+  width: 29px;
+  height: 29px;
+}
+#news:has(.fire, .storm, .nuclear, .plague) {
+  background: linear-gradient(#963e35, #692928);
+}
+#ocean:has(#news:not([hidden])) #sight {
+  max-width: 50%;
+  line-height: 1.25;
+}
+.report {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px dashed #bc9468;
+}
+.report p {
+  margin: 4px 0 7px;
+  font-size: 14px;
+}
+.report .seal {
+  height: 42px;
+  width: 42px;
+}
+.pins {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.report button {
+  background: #fff9e9;
+  padding: 5px 10px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.weather {
+  position: absolute;
+  display: flex;
+  bottom: 32px;
+  right: 76%;
+  pointer-events: none;
+  gap: 0;
+  z-index: 2;
+}
+.weather .seal {
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+}
+.marker.affected .dot {
+  outline: 2px solid #9b3421;
+}
+.marker.affected.near .dot {
+  outline: none;
+}
+.weather:before {
+  content: '';
+  position: absolute;
+  right: -40px;
+  bottom: -29px;
+  width: 65px;
+  height: 33px;
+  transform: rotate(-12deg);
+  border-radius: 50%;
+  border: 2px dashed var(--zone);
+  box-shadow: 0 0 12px var(--zone);
+  opacity: 0.75;
+  z-index: -1;
+}
+.marker:has(.weather) .town {
+  border-color: #7d3528;
+}
+.overview .weather {
+  right: 55%;
+  bottom: 16px;
+}
+.overview .weather .seal {
+  width: 18px;
+  height: 18px;
+}
+.overview .weather:before {
+  display: none;
+}
+.dispatch {
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  background: linear-gradient(135deg, #fff6df, #ffe5ae);
+  text-align: center;
+  min-width: 195px;
+  padding: 12px 16px;
+  border: 4px double #bb834b;
+  border-radius: 15px;
+  box-shadow: 0 10px 25px #301d1259;
+  animation: unfold 1.95s both;
+}
+.dispatch .seal {
+  width: 55px;
+  height: 55px;
+}
+.dispatch strong,
+.dispatch small {
+  display: block;
+  white-space: nowrap;
+}
+.dispatch strong {
+  font: 900 18px var(--serif);
+  margin: 4px 0;
+}
+.dispatch small {
+  font-weight: 700;
+  color: #8f4732;
+}
+@keyframes unfold {
+  0% {
+    transform: translate(-50%, -20%) rotate(-6deg) scale(0.66);
+    opacity: 0;
+  }
+  14%,
+  76% {
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    transform: translate(-38%, -94%) scale(0.74);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #table:not(.quiet) :is(#news, .dispatch) .seal :is(.germ, .rotor, .flicker) {
+    transform-origin: center;
+  }
+  #table:not(.quiet) :is(#news, .dispatch) .flicker {
+    animation: flicker 0.63s ease-in-out infinite alternate;
+  }
+  #table:not(.quiet) :is(#news, .dispatch) .rotor {
+    animation: rotor 5s linear infinite;
+  }
+  #table:not(.quiet) :is(#news, .dispatch) .germ {
+    animation: germ 1.5s ease-in-out infinite alternate;
+  }
+  #table:not(.quiet) :is(#news, .dispatch) .bolt {
+    animation: lightning 2.6s infinite;
+  }
+  #table:not(.quiet) :is(#news, .dispatch) .rain {
+    animation: rain 0.74s infinite;
+  }
+}
+@keyframes flicker {
+  to {
+    transform: scale(0.88, 1.09) skewX(-6deg);
+  }
+}
+@keyframes rotor {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes germ {
+  to {
+    transform: rotate(24deg) scale(0.76);
+  }
+}
+@keyframes lightning {
+  0%,
+  40%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+@keyframes rain {
+  to {
+    transform: translate(-2px, 5px);
+    opacity: 0;
+  }
+}
+@media (max-width: 720px), (max-height: 470px) {
+  #news {
+    right: 6px;
+    top: 8px;
+    font-size: 12px;
+    gap: 4px;
+    padding: 4px 6px 4px 4px;
+    min-height: 41px;
+  }
+  #news .seal {
+    width: 24px;
+    height: 24px;
+  }
+  #sight strong {
+    font-size: 12px;
+  }
+  #sight:has(span) {
+    padding-right: 6px;
+  }
+}
+@media (max-height: 470px) {
+  #news {
+    top: 4px;
+    min-height: 34px;
+  }
+  .dispatch {
+    min-width: 0;
+    padding: 6px 10px;
+  }
+  .dispatch .seal {
+    width: 35px;
+    height: 35px;
+  }
+  .dispatch strong {
+    font-size: 14px;
+  }
+}
+
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

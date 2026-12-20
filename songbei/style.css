@@ -232,3 +232,68 @@ dialog div button:first-child {
     font-size: 14px;
   }
 }
+
+/* Keep the central route clear of the status banner and navigation controls. */
+.flat output {
+  top: auto;
+  bottom: 91px;
+  width: max-content;
+  max-width: 88vw;
+  font-size: 12px;
+}
+#act.near {
+  border-color: #ffcd74;
+  background: linear-gradient(#c66032, #a63b26);
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .flat article {
+    max-width: 28vw;
+    text-wrap: balance;
+    line-height: 1.5;
+  }
+  .flat article strong {
+    display: block;
+  }
+  .flat output {
+    left: auto;
+    right: 6px;
+    top: 65px;
+    bottom: auto;
+    transform: none;
+    max-width: 24vw;
+  }
+}
+@media (max-width: 380px) {
+  #pad {
+    width: 78px;
+    height: 78px;
+    bottom: 9px;
+    left: 5px;
+  }
+  footer {
+    bottom: 11px;
+  }
+  footer button {
+    padding: 9px 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #act.near {
+    animation: ready 1.6s ease-in-out infinite alternate;
+  }
+  dialog[open],
+  output:not(:empty) {
+    animation: arrival 0.21s ease-out;
+  }
+  @keyframes ready {
+    to {
+      box-shadow: 0 0 15px #fbb95787;
+    }
+  }
+  @keyframes arrival {
+    from {
+      opacity: 0.15;
+      translate: 0 8px;
+    }
+  }
+}
