@@ -212,7 +212,7 @@ export function cashMotion() {
     minting.end()
     if (flights.length) frame = requestAnimationFrame(render)
   }
-  function refresh(entry, origin) {
+  function refresh(entry, origin, seat) {
     drag = null
     if (!tray()) {
       flights = []
@@ -221,7 +221,7 @@ export function cashMotion() {
     }
     layout()
     if (!entry || reduced.matches) return
-    const wallet = point(tray())
+    const wallet = point(seat || tray())
     const counter =
       origin || point(document.querySelector('aside h2') || document.querySelector('aside'))
     function fly(value, from, to, delay = 0) {

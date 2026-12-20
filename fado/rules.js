@@ -613,6 +613,31 @@ export function act(g, packet) {
   const [k, x, y, ...rest] = packet,
     p = active(g),
     id = p.id
+  // Capture the seat and round before finish() advances them. A displaced
+  // player's decisions belong to the active turn, even on the last seat.
+  const history = (g.history ??= [])
+  if (k === 'undo') {
+    if (history.at(-1)?.round === g.round && history.at(-1).id === g.turn) history.pop()
+  } else {
+    if (!history.length || history.at(-1).round !== g.round || history.at(-1).id !== g.turn)
+      history.push({ round: g.round, id: g.turn, steps: [] })
+    const step =
+      {
+        place: '派遣 → ' + opt.label,
+        source: '从' + opt.label + '调动员工',
+        resolve: opt.detail,
+        seat: opt.label + ' · ' + opt.detail,
+        note: opt.label,
+        compose: '写谱 · ' + opt.label,
+        return: '评论家回到' + opt.label,
+        clap: '提升名气 · ' + opt.label,
+        hire: '雇用 ' + opt.label,
+        critic: '邀请' + opt.label + ' · ' + opt.detail,
+        close: '关店 · ' + opt.detail,
+      }[k] ?? opt.label
+    history.at(-1).steps.push([id, step])
+    if (history.length > 400) history.shift()
+  }
   g.seq++
   g.event = { id, k, text: opt.label }
   if (k === 'undo') {

@@ -1,3 +1,5 @@
+import { note, notation, printed, patrons } from './pieces.js'
+import { banner, order, timeline } from './turns.js'
 import { cashMotion } from './coins.js'
 import { tray, statement, invoice, optionFace, budgetHelp } from './cashier.js'
 import { stage } from './stage.mjs'
@@ -9,7 +11,6 @@ import {
   act,
   active,
   bot,
-  starCount,
   title,
   fame,
   price,
@@ -18,7 +19,7 @@ import {
 import { instruments, venue, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
 import { nights, festivalFor } from './festival.js'
-import { music, cue, setNight, levels, adjust } from './audio.js'
+import { music, cue, setNight, levels, adjust, record, recordName } from './audio.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
   modal = $('dialog'),
@@ -53,14 +54,36 @@ const key = 'fado.table.v1'
 const btn = (doit, label, cls = '') =>
   '<button data-do="' + doit + '" class="' + cls + '">' + label + '</button>'
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
-const group = (a) => a.map((i) => shades[i]).join(' · ') || '空'
-const notation = (a) => a.map((i) => notes[i]).join(' ')
-const name = (id) => venue[id] + (id === me ? ' · 你' : room ? ' · ' + room.seats[id].name : ' · AI')
+const group = patrons
+const localSeat = (id) => !net && id < (g?.humans || 1)
+const name = (id) =>
+  venue[id] +
+  ' · ' +
+  (room
+    ? id === me
+      ? '你'
+      : room.seats[id].ai
+        ? 'AI'
+        : room.seats[id].name
+    : localSeat(id)
+      ? g.humans
+        ? '玩家' + (id + 1)
+        : '你'
+      : 'AI')
 const soundBtn = () => btn('mixer', sound ? '♫ 声音' : '已静音', 'sound')
 function mixer() {
   dialog(
     '阿尔法玛 · 声音',
-    '<p>1955 年的里斯本。左声道用双弦模拟葡萄牙吉他，右声道用古典吉他伴奏。点节庆名可以换曲。</p>' +
+    '<p>左侧是复弦主旋律，右侧是尼龙弦伴奏。三首原创器乐曲使用 <a class="credits" href="MUSIC.md" target="_blank" rel="noopener">CC BY 吉他采样</a>。</p>' +
+      '<div class="playlist">' +
+      nights
+        .map((f, i) =>
+          btn('listen:' + i, f.song, !recordName() && (g ? night() : (preview ?? 1)) === i ? 'sel' : ''),
+        )
+        .join('') +
+      '</div>' +
+      '<label class="disc">播放本机录音<input type="file" accept="audio/*" id="disc"></label><small id="track"></small>' +
+      btn('listen:auto', '恢复节庆配乐', 'wide') +
       btn('music', sound ? '全部静音' : '打开声音', 'wide') +
       [
         ['music', '乐队'],
@@ -93,7 +116,20 @@ function mixer() {
         .join('') +
       '</div>',
   )
+  $('#track').textContent = recordName() || '仅在本机播放，不上传录音。'
 }
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'disc') return
+  const file = e.target.files?.[0]
+  if (!file) return
+  if (!sound) $('[data-do="music"]').click()
+  try {
+    await record(file)
+    mixer()
+  } catch {
+    if ($('#track')) $('#track').textContent = '无法播放该录音，请选择浏览器支持的音频文件。'
+  }
+})
 modal.addEventListener('input', (e) => {
   const k = e.target.dataset.level
   if (k) {
@@ -142,8 +178,9 @@ function home() {
     (n === 2 ? btn('duo', (duo ? '◆' : '◇') + ' 双人助手', duo ? 'lit' : '') : '') +
     '</div>' +
     (saved() ? btn('resume', '继续上次经营', 'wide primary') : '') +
-    btn('local', '单人开店　›', 'wide ' + (saved() ? '' : 'primary')) +
-    '<div class="pair">' +
+    btn('local', '单人对战 · ' + (n - 1) + ' 位电脑　›', 'wide ' + (saved() ? '' : 'primary')) +
+    '<div class="pair modes">' +
+    btn('shared', '同屏轮玩') +
     btn('lesson', '教学局') +
     btn('online', '联机房间') +
     '</div></div></section>'
@@ -153,7 +190,7 @@ function home() {
 function rules() {
   dialog(
     '经营指南',
-    `<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
+    `<h3>轮次和回合</h3>每轮从先手顺时针，每人行动一次。顶部显示轮次和当前座次，点它可以看整轮记录。派员工到一个地点，被挤出者先领奖，接着由原玩家完成地点行动。第三颗星出现后，其他还没行动的玩家打完本轮。<h3>乐谱图例</h3>${notation([0, 1, 2, 3])}　写谱时按图案和数量交付。每首曲子都要用掉 ${note(0)}。<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
  <h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
  <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后先选目的地，再选调走的员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
  <h3>街头与关店</h3>从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。
@@ -202,8 +239,11 @@ function startNet(nick, restore) {
     (msg, failed) => {
       status = msg
       if (failed)
-        dialog('未能连接', '<p>' + msg + '</p>' + btn('retry', '重试') + btn('leave', '退出房间'))
-      else if (!g) dialog('联机房间', '<p>' + msg + '</p>' + btn('leave', '返回'))
+        dialog(
+          '未能连接',
+          '<p>' + printed(msg) + '</p>' + btn('retry', '重试') + btn('leave', '退出房间'),
+        )
+      else if (!g) dialog('联机房间', '<p>' + printed(msg) + '</p>' + btn('leave', '返回'))
       else notify(msg)
     },
   )
@@ -224,6 +264,11 @@ function waiting() {
       btn('leave', '退出房间', 'wide'),
   )
   $('#url').value = net.link
+}
+function startLocal(kind) {
+  const state = create(n, { duo, special, lesson: kind === 'lesson' })
+  if (+kind >= 2 && +kind <= n) state.humans = +kind
+  start(state)
 }
 function start(state) {
   modal.close()
@@ -269,7 +314,7 @@ function market() {
             list
               .map((m) =>
                 row(
-                  m.name + ' · ' + (m.id ? '特邀' : notes[m.notation]),
+                  m.name + ' · ' + (m.id ? '特邀' : note(m.notation)),
                   fame(m) + ' 级 · ' + (fame(m) === 6 ? '已登顶' : price(m) + ' 元'),
                 ),
               )
@@ -319,7 +364,7 @@ function board(p) {
           '</b><small>' +
           instruments[i] +
           ' · ' +
-          tuning.fans[i].map((f) => shades[f]).join('') +
+          patrons(tuning.fans[i]) +
           '</small></div>',
       )
       .join('') +
@@ -350,10 +395,12 @@ function board(p) {
       .join('') +
     '<button data-do="table:3">吧台 <b>' +
     group(p.bar).replaceAll(' · ', '') +
-    '</b></button></div><div class="ledger"><span>曲谱 × ' +
+    '</b></button></div><div class="ledger resources"><span>' +
+    note(4) +
+    ' × ' +
     p.sheets.length +
     '</span>' +
-    notes.map((note, i) => '<b>' + note + ' × ' + p.notes[i] + '</b>').join('') +
+    notes.map((_, i) => '<b>' + note(i) + ' × ' + p.notes[i] + '</b>').join('') +
     '</div></div>'
   )
 }
@@ -475,7 +522,7 @@ function switchScene() {
 function showScene() {
   const ready =
     g && !g.over && g.actor === me && g.phase === 'place' ? choices(g).map((o) => o.action[1]) : []
-  const index = g ? night() : 1
+  const index = g ? night() : (preview ?? 1)
   const p = g?.ps[focusId]
   setNight(
     index,
@@ -525,7 +572,7 @@ function bulletin() {
     '<div class="chronicle"><b>街区动态</b>' +
     g.log
       .slice(0, 3)
-      .map((msg) => '<p>' + msg + '</p>')
+      .map((msg) => '<p>' + printed(msg) + '</p>')
       .join('') +
     '</div></div>'
   )
@@ -582,7 +629,7 @@ function command() {
       '</h2><p>' +
       phase +
       '</p><div class="wait"></div><p>' +
-      g.log.slice(0, 4).join('<br>') +
+      g.log.slice(0, 4).map(printed).join('<br>') +
       '</p>'
     )
   os = choices(g).sort((a, b) => (g.phase === 'place' ? 0 : b.weight - a.weight))
@@ -612,12 +659,22 @@ function command() {
     '<div class="row"><h2>' +
     phase +
     '</h2>' +
-    (undo >= 0 ? btn('play:' + undo, '重新派遣', 'undo') : '<b>你的回合</b>') +
+    (undo >= 0
+      ? btn('play:' + undo, '重新派遣', 'undo')
+      : '<b class="actor">' +
+        (g.actor !== g.turn ? '挤出 · ' + venue[me] : g.humans ? name(me) : '你的回合') +
+        '</b>') +
     '</div>' +
+    (g.actor !== g.turn
+      ? '<div class="interrupt">' + venue[g.turn] + '回合中，' + venue[g.actor] + '先处理挤出。</div>'
+      : '') +
     filters +
     (budgetHelp(g) || (g.lesson ? '<div class="tip">' + hint() + '</div>' : '')) +
     (g.phase === 'applause'
-      ? '<div class="tip">剩余　' + group(g.applause) + (g.wild ? '　任意 × ' + g.wild : '') + '</div>'
+      ? '<div class="tip">剩余掌声　' +
+        group(g.applause) +
+        (g.wild ? '　任意 × ' + g.wild : '') +
+        '</div>'
       : '') +
     '<div class="options">' +
     os
@@ -641,6 +698,7 @@ function draw() {
       if (g.over) localStorage.removeItem(key)
       else localStorage.setItem(key, JSON.stringify(g))
     } catch {}
+  if (!net && g.humans && localSeat(g.actor) && !g.over) me = g.actor
   const fresh = seen !== g.seq
   const receipt = fresh && previousGame && g.event?.receipt
   previousGame = true
@@ -680,24 +738,25 @@ function draw() {
   document.body.dataset.view = mode || 'live'
   document.body.classList.toggle('paying', !!pending)
   showScene()
+  const { ids, position } = order(g)
   main.innerHTML =
     '<nav>' +
     btn('exit', '‹ 菜单') +
-    '<strong>第 ' +
-    g.round +
-    ' 轮　' +
-    ('★'.repeat(starCount(g)) + '☆'.repeat(5 - starCount(g))) +
-    (starCount(g) >= 3 ? ' 末轮' : '') +
-    '</strong>' +
+    banner(g) +
     soundBtn() +
     btn('guide', '玩法') +
     '</nav>' +
     '<div class="players">' +
-    g.ps
-      .map((p) =>
+    ids
+      .map((id) => g.ps[id])
+      .map((p, index) =>
         btn(
           'focus:' + p.id,
-          '<b>' +
+          '<b><i class="seat-mark seat' +
+            p.id +
+            '">' +
+            (index < position ? '✓' : index + 1) +
+            '</i>' +
             name(p.id) +
             '</b><span>' +
             p.points +
@@ -706,7 +765,9 @@ function draw() {
             ' ★ <i class="mini"></i>' +
             p.money +
             '</span>',
-          (focusId === p.id ? 'viewing ' : '') + (g.actor === p.id ? 'current' : ''),
+          (focusId === p.id ? 'viewing ' : '') +
+            (!g.over && g.turn === p.id ? 'turn-owner ' : '') +
+            (!g.over && g.actor === p.id ? 'current' : ''),
         ),
       )
       .join('') +
@@ -717,7 +778,7 @@ function draw() {
       ? '<div class="playbill">' + nights[night()].name + '　《' + nights[night()].song + '》</div>'
       : '') +
     '<div class="caption">' +
-    (status || g.log[0]) +
+    (status || printed(g.log[0])) +
     '</div>' +
     board(g.ps[focusId]) +
     '</section>' +
@@ -730,9 +791,17 @@ function draw() {
     btn('results', '计分') +
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
-  motion.refresh(g.event?.id === me ? receipt : null, origin)
+  const other = receipt && g.event.id !== me
+  motion.refresh(
+    receipt,
+    origin,
+    other ? $('.players [data-do="focus:' + g.event.id + '"] .mini') : null,
+  )
   if (fresh) origin = null
-  if (receipt && (g.event.id === me || !$('#cash-note').classList.contains('mine'))) {
+  if (
+    receipt &&
+    (localSeat(g.event.id) || g.event.id === me || !$('#cash-note').classList.contains('mine'))
+  ) {
     const { title, spent, income, after } = receipt
     const owner = g.event.id
     const toast = document.querySelector('#cash-note')
@@ -751,13 +820,13 @@ function draw() {
     toast.hide = setTimeout(() => (toast.className = ''), owner === me ? 2450 : 1200)
   }
   if (g.over && fresh && !scene) ranking()
-  if (!net && g.actor !== me && !g.over)
+  if (!net && !localSeat(g.actor) && !g.over)
     timer = setTimeout(
       () => {
         act(g, bot(g))
         draw()
       },
-      g.phase === 'place' ? 680 : 345,
+      g.phase === 'place' ? 1320 : 870,
     )
 }
 function openBook(id) {
@@ -829,6 +898,18 @@ document.addEventListener('click', async (e) => {
     document.body.dataset.audio = '1'
   }
   switch (k) {
+    case 'listen':
+      record(null)
+      preview = v === 'auto' ? null : i
+      if (!sound) {
+        sound = true
+        music(true)
+        $('.sound').textContent = '♫ 声音'
+      }
+      if (g) showScene()
+      else setNight(preview ?? 1)
+      mixer()
+      break
     case 'mixer':
       mixer()
       break
@@ -851,14 +932,32 @@ document.addEventListener('click', async (e) => {
     case 'guide':
       rules()
       break
+    case 'shared':
+      dialog(
+        '同屏轮玩 · ' + n + ' 家餐厅',
+        '<p>每人经营一家店，按座次轮流操作。轮到另一位玩家或需要对方领奖时，钱盘和操作区会自动切换到对方。</p>' +
+          Array.from({ length: n - 1 }, (_, j) =>
+            btn(
+              'hot:' + (j + 2),
+              j + 2 + ' 位玩家' + (n > j + 2 ? ' ＋ ' + (n - j - 2) + ' 位电脑' : ''),
+              'wide',
+            ),
+          ).join(''),
+      )
+      break
+    case 'hot':
     case 'lesson':
     case 'local':
       if (saved())
-        dialog('开始新局', '<p>当前单人存档将被替换。</p>' + btn('new:' + k, '开始新局', 'wide primary'))
-      else start(create(n, { duo, special, lesson: k === 'lesson' }))
+        dialog(
+          '开始新局',
+          '<p>当前单人存档将被替换。</p>' +
+            btn('new:' + (k === 'hot' ? v : k), '开始新局', 'wide primary'),
+        )
+      else startLocal(k === 'hot' ? v : k)
       break
     case 'new':
-      start(create(n, { duo, special, lesson: v === 'lesson' }))
+      startLocal(v)
       break
     case 'resume': {
       const prior = saved()
@@ -968,6 +1067,7 @@ document.addEventListener('click', async (e) => {
       program()
       break
     case 'night':
+      if (recordName()) record(null)
       preview = v === 'auto' ? null : i
       mode = overview()
       modal.close()
@@ -1000,7 +1100,7 @@ document.addEventListener('click', async (e) => {
       market()
       break
     case 'log':
-      dialog('经营记录', g.log.map((t) => '<p>' + t + '</p>').join(''))
+      dialog('轮次与经营记录', timeline(g, name))
       break
     case 'results':
       ranking()

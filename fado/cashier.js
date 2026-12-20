@@ -1,9 +1,10 @@
+import { printed, patrons, destination } from './pieces.js'
 import { dinner, quote, price, fame } from './rules.js'
 import { venue } from './balance.js'
 const signed = (n) => (n > 0 ? '+' + n : String(n).replace('-', '−'))
 const line = (s, n) =>
   '<div class="charge"><span>' +
-  s +
+  printed(s) +
   '</span><b class="' +
   (n > 0 ? 'earned' : '') +
   '">' +
@@ -185,8 +186,12 @@ export function budgetHelp(g) {
 }
 export function optionFace(g, action, label, detail) {
   const [k, r] = action
+  label = printed(label)
+  detail = printed(detail)
+  if (k === 'seat') detail = patrons(action.slice(3)) + ' → ' + detail.split(' → ')[1]
+  if (k === 'clap') detail = patrons(action.slice(2))
   if (k === 'place') {
-    const sign = ['弦', '歌', '客', '客', '♫', '榜', '榜', '金'][Math.min(r, 7)]
+    const sign = destination(r)
     const who = g.board[r][0]
     const mark = who ? '<i class="worker owner' + who.owner + '"></i>' : ''
     return (

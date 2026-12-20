@@ -1,4 +1,5 @@
-// Original synthesis. All voices share a compressor and a short, damped room return.
+import { ensemble } from './instruments.js'
+// Sampled strings and original synthesis. All voices share a compressor and a short, damped room return.
 export function studio(ctx) {
   const master = ctx.createDynamicsCompressor()
   master.threshold.value = -14
@@ -69,8 +70,10 @@ export function studio(ctx) {
   }
   // Precompute a plucked, stiff string at a few pitches. Higher modes
   // decay earlier; the bridge and body emphasize a changing subset of modes.
+  const sample = ensemble(ctx, music)
   const cache = new Map()
-  function string(key, t, velocity, steel = false, short = false) {
+  function string(key, t, velocity, steel = false, short = false, slide = false) {
+    if (sample(key, t, velocity, steel, short, slide)) return
     const rate = 24000,
       root = Math.round(key / 3) * 3,
       id = root + ':' + steel

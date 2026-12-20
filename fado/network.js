@@ -107,7 +107,7 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
         () => {
           if (playAI(room)) broadcast()
         },
-        g.phase === 'place' ? 750 : 390,
+        g.phase === 'place' ? 1320 : 870,
       )
   }
   function hostConnection(c) {

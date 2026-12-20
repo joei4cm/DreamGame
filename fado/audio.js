@@ -84,6 +84,7 @@ let ctx,
   timer,
   next,
   step = 0,
+  verse = 0,
   arrangement = 1,
   zone = 'live',
   occupied = 0,
@@ -119,6 +120,7 @@ export function adjust(k, v) {
 export function setNight(n, mode = 'live', guests = 0) {
   if (arrangement !== n) {
     step = 0
+    verse = 0
     arrangement = n
   }
   const change = zone !== mode
@@ -135,22 +137,50 @@ function schedule() {
   const now = ctx.currentTime
   if (next < now) next = now + 0.018
   const [pattern, beat, melody] = songs[arrangement]
-  while (next < now + 0.15) {
+  while (!manual && next < now + 0.15) {
     const bar = step >> 3,
       i = step % 8,
       ch = chords[pattern[bar]]
-    const t = next + (i % 2 ? beat * 0.047 : 0)
-    if (i % 4 === 0) mix.string(ch[i ? 1 : 0], t, 0.238)
-    else if (i % 2 === 0)
-      ch.slice(2).forEach((key, j) => mix.string(key, t + 0.014 * j, 0.087, false, true))
-    else mix.string(ch[i === 7 ? 2 : 3], t, 0.06, false, true)
-    const key = melody[bar][i]
-    if (key) {
-      if (i === 0 && bar % 4 === 2) mix.string(key - 1, t, 0.062, true, true)
-      mix.string(key, t + 0.033, i % 2 ? 0.112 : 0.149, true, !!melody[bar][i + 1])
-      if (i === 4 && bar % 3 === 1) mix.string(key, t + beat * 0.54, 0.059, true, true)
+    // Breathe at the end of a sung phrase. The bass anticipates the next
+    // chord, while the upper strings answer in the spaces between phrases.
+    const cadence = bar % 4 === 3,
+      opening = bar < 2 && verse === 0
+    const space = cadence && i >= 5
+    const t = next + (i % 2 ? beat * 0.065 : 0) + (Math.random() - 0.5) * 0.012
+    const lift = 1 + 0.09 * Math.sin(step * 0.21) - 0.08 * (bar % 4 === 3)
+    const low = ch[0] < 40 ? ch[0] + 12 : ch[0]
+    if (i === 0 || (i === 4 && !opening)) {
+      const bass = i === 0 ? low : ch[1]
+      mix.string(bass, t, 0.223 * lift)
+    } else if (!space && (i === 2 || i === 6)) {
+      const chord = ch.slice(2)
+      if (i === 6) chord.reverse()
+      chord.forEach((n, j) => mix.string(n, t + 0.016 * j, 0.083 * lift, false, i === 6))
+    } else if (!space && i % 2 && (i === 3 || verse % 2) && !opening) {
+      mix.string(ch[i === 3 ? 4 : 2], t, 0.064, false, true)
     }
-    next += beat * (1 + (i === 7 && bar % 4 === 3 ? 0.16 : 0))
+    const key = melody[bar][i]
+    const rest = verse % 3 === 1 && bar % 4 === 0 && i < 4
+    const hold = !melody[bar][i + 1] || space
+    if (key && !rest) {
+      const pitch = key - (verse % 3 === 2 && bar < 8 ? 12 : 0)
+      if ((bar + verse) % 3 === 1 && i === 2) mix.string(pitch - 1, t - 0.048, 0.082, true, true)
+      mix.string(
+        pitch,
+        t + 0.025,
+        (i % 2 ? 0.141 : 0.191) * lift,
+        true,
+        !hold,
+        hold && i !== 7 && (bar + verse) % 2 === 0,
+      )
+      if (i === 4 && (bar + verse) % 4 === 1) mix.string(pitch, t + beat * 0.56, 0.086, true, true)
+    } else if (!key && i === 6 && cadence && bar !== 15) {
+      mix.string(ch[3], t, 0.111, true, true)
+      mix.string(ch[4], t + beat * 0.57, 0.126, true, true)
+    }
+    next +=
+      beat * (1 + 0.028 * Math.sin(step * 0.42) + (space ? 0.098 : 0) + (cadence && i === 7 ? 0.18 : 0))
+    if (step === 127) verse++
     step = (step + 1) % 128
   }
   if (now >= ambientAt) {
@@ -168,19 +198,56 @@ export function music(on) {
     mix = studio(ctx)
     balance()
     document.addEventListener('visibilitychange', () => {
-      if (enabled) document.hidden ? ctx.suspend() : ctx.resume()
+      if (enabled) {
+        if (document.hidden) {
+          ctx.suspend()
+          manual?.player.pause()
+        } else {
+          ctx.resume()
+          manual?.player.play().catch(() => record(null))
+        }
+      }
     })
   }
   clearInterval(timer)
   enabled = on
   if (on) {
     ctx.resume()
+    manual?.player.play().catch(() => record(null))
     next = ctx.currentTime + 0.05
     ambientAt = 0
     schedule()
     timer = setInterval(schedule, 80)
-  } else ctx.suspend()
+  } else {
+    manual?.player.pause()
+    ctx.suspend()
+  }
 }
 export function cue(kind) {
   if (ctx && enabled) mix.cue(kind, ctx.currentTime + 0.015)
+}
+
+// User-selected recordings remain in the browser and never enter room state.
+let manual = null
+export const recordName = () => manual?.name
+export async function record(file) {
+  if (manual) {
+    manual.player.pause()
+    URL.revokeObjectURL(manual.player.src)
+    manual.source.disconnect()
+    manual = null
+  }
+  if (file) {
+    const player = new Audio(URL.createObjectURL(file))
+    player.loop = true
+    const source = ctx.createMediaElementSource(player)
+    source.connect(mix.music)
+    manual = { player, source, name: file.name }
+    try {
+      await player.play()
+    } catch (err) {
+      record(null)
+      throw err
+    }
+  } else next = ctx.currentTime + 0.05
 }
