@@ -1,3 +1,5 @@
+import { balcony, telhado, tile } from './lisboa.js'
+import { tempo } from './audio.js'
 import * as T from 'three'
 import { group, box, bar, oval, brass, wood, ivory, black, pi, batch } from './models.js'
 export const nights = [
@@ -27,12 +29,14 @@ export function terrace(world, land, plaque, figure, targets) {
   const p = group(land, 0, 2.1, -5.12)
   box(p, 0x723c39, 0, -1.3, 0, 11.5, 2.6, 3)
   const lamp = new T.MeshBasicMaterial({ color: 0xffdb85 })
+  const tiles = tile(7, 15)
   for (const s of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
       const x = s * (3.2 + i * 1.57),
         h = 2.3 + i * 0.64
-      box(p, i ? 0x256b72 : 0xbf5535, x, h / 2, 0, 1.52, h, 2.25)
-      box(p, 0x6e302c, x, h, 0, 1.6, 0.23, 2.39)
+      box(p, i ? tiles : s === 1 ? 0xdda552 : 0xd78a76, x, h / 2, 0, 1.52, h, 2.25)
+      telhado(group(p, x, 0, 0), 1.59, h, 1.17, i + 1)
+      balcony(p, x, 1.49, 1.35, 1.33, true)
       for (let row = 0; row < 3; row++)
         for (const d of [-1, 1]) {
           box(p, wood, x + d * 0.34, 0.42 + row * 0.706, 1.16, 0.46, 0.6, 0.08)
@@ -43,14 +47,17 @@ export function terrace(world, land, plaque, figure, targets) {
     for (let i = 0; i < 5; i++)
       box(p, ivory, s * (2.1 + i * 0.036), 0.09 + i * 0.075, 1.2 - i * 0.14, 0.4, 0.15, 0.3)
   }
-  box(p, 0x96283e, 0, 1.54, 0, 4.59, 3.1, 2.39)
+  box(p, 0xd3b696, 0, 1.54, 0, 4.59, 3.1, 2.39)
   for (const x of [-2, -1.45, 1.45, 2]) {
     bar(p, ivory, x, 1.29, 1.19, 0.141, 2.55)
     for (const y of [0.19, 2.49]) bar(p, brass, x, y, 1.19, 0.21, 0.19)
   }
-  box(p, brass, 0, 2.64, 0, 4.82, 0.21, 2.82)
+  box(p, ivory, 0, 2.64, 0, 4.82, 0.21, 2.82)
+  for (let j = -1; j <= 1; j++) box(p, 0x701a32, j * 0.785, 0.876, 1.203, 0.657, 1.746, 0.077)
+  balcony(p, 0, 1.42, 1.34, 2.59)
+  for (const s of [-1, 1]) box(p, ivory, s * 1.13, 3.283, 1.32, 2.58, 0.207, 0.196, -0.437 * s)
   for (let i = 0; i < 8; i++)
-    box(p, i % 2 ? 0xd69c55 : 0x925235, 0, 2.87 + i * 0.12, 0, 4.82 - i * 0.55, 0.14, 2.62)
+    box(p, i % 2 ? 0xc66a3f : 0xca7542, 0, 2.87 + i * 0.12, 0, 4.82 - i * 0.55, 0.14, 2.62)
   for (let i = -7; i <= 7; i++) oval(p, lamp, i * 0.278, 2.65, 1.43, 0.067, 0.066, 0.07)
   const marquee = plaque(world, 0, 4.12, -3.69, 2.56, 0.83)
   const target = new T.Mesh(new T.BoxGeometry(4.63, 2.92, 2.26))
@@ -216,7 +223,7 @@ export function auditorium(scene, portrait, figure) {
       curtains.forEach((p, i) => (p.position.x = (i ? 1 : -1) * 4.22 * (1 - (1 - u) ** 3)))
       seats.forEach((p, i) => (p.rotation.z = 0.084 * Math.sin(t * 2.5 + i)))
       trio.forEach((m, i) => {
-        m.arm.rotation.z = Math.sin(9.81 * t) * (i === 1 ? 0.16 : 0.23)
+        m.arm.rotation.z = Math.sin(tempo() * t) * (i === 1 ? 0.16 : 0.23)
         m.body.rotation.z = 0.049 * Math.sin(t * 2.5 + i)
         m.head.rotation.y = 0.14 * Math.sin(t * 1.5 + i)
         beams[i].rotation.z = 0.18 * Math.sin(t + i)

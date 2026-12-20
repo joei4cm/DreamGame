@@ -3,7 +3,7 @@ import { create, choices, act, active, bot, starCount, title, fame, price, resul
 import { instruments, venue, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
 import { nights, festivalFor } from './festival.js'
-import { music, cue, setNight } from './audio.js'
+import { music, cue, setNight, levels, adjust } from './audio.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
   modal = $('dialog'),
@@ -32,7 +32,51 @@ const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></
 const group = (a) => a.map((i) => shades[i]).join(' · ') || '空'
 const notation = (a) => a.map((i) => notes[i]).join(' ')
 const name = (id) => venue[id] + (id === me ? ' · 你' : room ? ' · ' + room.seats[id].name : ' · AI')
-const soundBtn = () => btn('music', sound ? '♫ 音乐开' : '♫ 音乐关', 'sound')
+const soundBtn = () => btn('mixer', sound ? '♫ 声音' : '已静音', 'sound')
+function mixer() {
+  dialog(
+    '阿尔法玛 · 声音',
+    '<p>1955 年的里斯本。左声道用双弦模拟葡萄牙吉他，右声道用古典吉他伴奏。点节庆名可以换曲。</p>' +
+      btn('music', sound ? '全部静音' : '打开声音', 'wide') +
+      [
+        ['music', '乐队'],
+        ['room', '街道与餐馆'],
+        ['effects', '动作音效'],
+      ]
+        .map(
+          ([k, label]) =>
+            '<label class="level">' +
+            label +
+            '<input type="range" min="0" max="100" data-level="' +
+            k +
+            '" value="' +
+            levels[k] +
+            '"><output>' +
+            levels[k] +
+            '</output></label>',
+        )
+        .join('') +
+      '<h3>试听音效</h3><div class="samples">' +
+      [
+        ['tram', '电车驶过'],
+        ['cash', '硬币落桌'],
+        ['dine', '餐具与进餐'],
+        ['pour', '倒酒'],
+        ['glass', '碰杯'],
+        ['clap', '满堂掌声'],
+      ]
+        .map(([k, label]) => btn('sample:' + k, label))
+        .join('') +
+      '</div>',
+  )
+}
+modal.addEventListener('input', (e) => {
+  const k = e.target.dataset.level
+  if (k) {
+    adjust(k, e.target.value)
+    e.target.nextElementSibling.value = e.target.value
+  }
+})
 function notify(t) {
   $('#notice').textContent = t
   clearTimeout(noticeTimer)
@@ -61,7 +105,7 @@ function home() {
     btn('guide', '玩法') +
     soundBtn() +
     '</div>' +
-    '<section class="welcome"><div><div class="kicker">✦　LISBOA　 ·　 ALFAMA　✦</div><h1>法朵之家</h1><div class="roman">H O U S E　 O F　 F A D O</div>' +
+    '<section class="welcome"><div><div class="kicker">✦　LISBOA　 ·　 1955　✦</div><h1>法朵之家</h1><div class="roman">H O U S E　 O F　 F A D O</div>' +
     '<p>在里斯本的夜里，把掌声谱成歌。</p></div>' +
     '<div class="setup"><div class="counts"><b>餐厅数</b>' +
     [2, 3, 4].map((i) => btn('count:' + i, i + ' 人', i === n ? 'sel' : '')).join('') +
@@ -87,6 +131,8 @@ function rules() {
  <h3>排练与宣传</h3>排练室可拿一个音符或交出完整乐谱需要的音符。看板可宣传至少 2 级且超过在榜者的乐手，得名气分、推进名誉，并留下排名标记。也可付钱签回未满 6 级的在榜乐手。
  <h3>五颗星，第三颗触发终局</h3>每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。第三颗出现后打完本轮。合计局内分、在场名气、星级、看板排名、乐谱和余钱。平局依次比星、曲数和钱。
  <h3>可选扩展</h3>双人助手可留守离开的公共主格，被对手挤出时也有奖励。特邀乐手不给音符，每店限一位。João 可在审查时多推进一格，Vital 可补两个任意掌声，Marina 付清后返两元。每次聘期各限一次。
+ <h3>阿尔法玛的夜晚 · 1955</h3>从特茹河边往坡上走，可以看见红陶瓦、花砖外墙和窗外的铁艺阳台。脚下的黑白石铺地叫 calçada portuguesa，墙面彩釉砖叫 azulejos。游戏把这些元素浓缩在一座虚构街区。
+ <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。游戏用原创器乐表现这组对话。进餐时有杯盘和人声，进剧院后会安静下来。</p>
  <p>本版按所提供图文制作，未展示的曲目、双人看板分值和部分开局配置使用补配数据。</p>`,
   )
 }
@@ -396,13 +442,17 @@ function showScene() {
   const ready =
     g && !g.over && g.actor === me && g.phase === 'place' ? choices(g).map((o) => o.action[1]) : []
   const index = g ? night() : 1
-  setNight(index)
+  const p = g?.ps[focusId]
+  setNight(
+    index,
+    mode || (!scene && g ? 'district' : 'live'),
+    p ? p.tables.reduce((n, a) => n + a.people.length, p.bar.length) : 0,
+  )
   scene?.show(g?.ps[focusId], sound, mode, g, ready, index)
 }
 function pick(r) {
   if (r === 'theatre') {
     mode = 'theatre'
-    cue('compose')
     draw()
     return
   }
@@ -674,7 +724,8 @@ document.addEventListener('click', async (e) => {
   if (k === 'music') {
     document.body.dataset.audio = '1'
     sound = !sound
-    button.textContent = sound ? '♫ 音乐开' : '♫ 音乐关'
+    button.textContent = sound ? '全部静音' : '打开声音'
+    $('.sound').textContent = sound ? '♫ 声音' : '已静音'
     music(sound)
     showScene()
     return
@@ -684,6 +735,13 @@ document.addEventListener('click', async (e) => {
     document.body.dataset.audio = '1'
   }
   switch (k) {
+    case 'mixer':
+      mixer()
+      break
+    case 'sample':
+      if (!sound) $('[data-do="music"]').click()
+      cue(v)
+      break
     case 'count':
       n = i
       home()

@@ -1,3 +1,5 @@
+import { loja, wavePaving, setting, tile } from './lisboa.js'
+import { tempo } from './audio.js'
 import { terrace, auditorium } from './festival.js'
 import * as T from 'three'
 import { group, box, oval, bar, batch, brass, ivory, wood, black, pi } from './models.js'
@@ -59,34 +61,6 @@ function figure(p, x, z, c) {
     },
   }
 }
-function facade(p, c, i) {
-  box(p, c, 0, 0.96, 0, 2.26, 1.92, 1.54)
-  for (const s of [-1, 1]) {
-    box(p, ivory, s * 1.072, 0.95, 0.79, 0.094, 1.91, 0.09)
-    box(p, wood, s * 0.688, 0.59, 0.792, 0.47, 0.81, 0.06)
-    box(p, glow, s * 0.688, 0.59, 0.841, 0.35, 0.7, 0.05)
-    for (let a = -1; a <= 1; a++) box(p, wood, s * 0.688 + 0.165 * a, 0.59, 0.88, 0.03, 0.74, 0.04)
-    box(p, ivory, s * 0.688, 0.23, 0.881, 0.53, 0.056, 0.1)
-    const slope = box(p, i % 3 === 0 ? 0x36577a : 0xa64027, 0, 2.16, s * 0.466, 2.48, 0.135, 1.12)
-    slope.rotation.x = s * 0.48
-    for (let j = -5; j <= 5; j++) {
-      const rib = box(p, i % 3 === 0 ? 0x618394 : 0xc45932, j * 0.21, 2.24, s * 0.466, 0.048, 0.034, 1.1)
-      rib.rotation.x = s * 0.48
-    }
-  }
-  box(p, wood, 0, 0.515, 0.81, 0.577, 1.018, 0.12)
-  for (let j = -1; j <= 1; j++) box(p, glow, j * 0.14, 0.754, 0.88, 0.12, 0.31, 0.03)
-  oval(p, brass, 0.173, 0.39, 0.891, 0.04, 0.04, 0.04)
-  box(p, wood, 0, 2.47, 0, 2.51, 0.1, 0.15)
-  box(p, ivory, 0.68, 2.45, -0.4, 0.26, 0.65, 0.31)
-  box(p, wood, 0.68, 2.77, -0.4, 0.32, 0.09, 0.37)
-  for (let j = -5; j <= 5; j++) {
-    const awning = box(p, j % 2 === 0 ? ivory : c, j * 0.2, 1.13, 0.995, 0.203, 0.08, 0.511)
-    awning.rotation.x = 0.21
-    oval(p, j % 2 === 0 ? ivory : c, j * 0.2, 1.057, 1.23, 0.103, 0.086, 0.048)
-  }
-  for (let j = -4; j <= 4; j++) oval(p, glow, j * 0.224, 1.917, 0.94, 0.047, 0.047, 0.047)
-}
 function pavement(p) {
   box(p, 0x373c56, 0, -0.23, 0, 11.48, 0.41, 7.38)
   box(p, brass, 0, -0.38, 0, 11.57, 0.085, 7.46)
@@ -101,7 +75,8 @@ function buildTown() {
     land = group(world),
     houses = [],
     targets = []
-  pavement(land)
+  box(land, 0x46445c, 0, -0.23, 0, 11.48, 0.38, 7.38)
+  box(land, wavePaving(), 0, -0.024, 0, 11.48, 0.049, 7.38)
   for (let n = 0; n < 8; n++) {
     const i = [0, 1, 4, 7, 2, 3, 5, 6][n],
       x = ((n % 4) - 1.5) * 2.68,
@@ -109,7 +84,7 @@ function buildTown() {
       y = n < 4 ? 1.24 : 0
     const p = group(land, x, y, z)
     if (y) box(p, 0x7b5141, 0, -0.63, 0, 2.67, 1.26, 2.29)
-    facade(p, [0x266478, 0xb25e32, 0xa43e45, 0x08756d, 0x66538a, 0x27708b, 0xae3052, 0xba842e][i], i)
+    loja(p, i, glow)
     if (i >= 5 && i < 7) {
       box(p, brass, 0, 1.575, 0.86, 2.28, 0.76, 0.17)
     }
@@ -125,7 +100,7 @@ function buildTown() {
     target.updateMatrixWorld()
     target.userData.id = i
     targets.push(target)
-    const label = plaque(world, x, y + 1.56, z + 0.96, 2.1, 0.66)
+    const label = plaque(world, x, y + 1.56, z + 1.004, 2.1, 0.66)
     const workers = Array.from({ length: 4 }, (_, j) => {
       const man = figure(world, x - 0.54 + j * 0.36, z + 1.43, colors[0])
       man.f.position.y = y
@@ -143,10 +118,13 @@ function buildTown() {
   const upper = terrace(world, land, plaque, figure, targets)
   batch(land)
   const tram = group(world, 0, 0, 3.12)
-  box(tram, 0xe39522, 0, 0.375, 0, 1.61, 0.52, 0.53)
+  box(tram, 0xffaf0b, 0, 0.375, 0, 1.61, 0.52, 0.53)
   box(tram, ivory, 0, 0.66, 0, 1.68, 0.39, 0.58)
   for (let j = -2; j <= 2; j++) box(tram, 0x203757, j * 0.308, 0.678, 0, 0.24, 0.28, 0.615)
   box(tram, 0x46242a, 0, 0.92, 0, 1.77, 0.117, 0.65)
+  box(tram, ivory, 0, 1.002, 0, 1.368, 0.104, 0.55)
+  box(tram, black, -0.356, 1.136, 0, 0.923, 0.026, 0.029, -0.224)
+  box(tram, brass, 0, 0.399, 0.291, 1.61, 0.061, 0.051)
   for (const side of [-1, 1]) {
     oval(tram, glow, side * 0.82, 0.31, 0, 0.049, 0.087, 0.08)
     for (const z of [-0.24, 0.24]) oval(tram, black, side * 0.53, 0.14, z, 0.126, 0.126, 0.079)
@@ -190,7 +168,7 @@ function dining() {
   const world = new T.Group(),
     land = group(world)
   pavement(land)
-  box(land, 0xb35936, 0, 1, -3.49, 11.44, 2, 0.25)
+  box(land, tile(26, 5), 0, 1, -3.49, 11.44, 2, 0.25)
   for (const x of [-4.5, -1.5, 1.5, 4.5]) {
     box(land, wood, x, 0.86, -3.31, 2.76, 1.54, 0.15)
     for (let j = -3; j <= 3; j++) {
@@ -224,7 +202,7 @@ function dining() {
         sz = i < 3 ? dz * 1.37 : 0.74
       bar(t, wood, sx, 0.22, sz, 0.32, 0.445)
       bar(t, 0x246459, sx, 0.46, sz, 0.32, 0.05)
-      bar(t, ivory, dx * 0.75, i < 3 ? 0.865 : 0.99, dz * 0.75, 0.197, 0.042)
+      setting(t, dx * 0.719, i < 3 ? 0.865 : 0.99, dz * 0.719, j)
       const guest = figure(world, x + sx, z + sz, black)
       guest.f.scale.setScalar(1.65)
       guest.f.position.y = 0.43
@@ -379,7 +357,7 @@ function billboards(portrait) {
     animate(t) {
       signs.forEach(({ artist }, i) => {
         artist.root.rotation.y = Math.sin(t + i) * 0.21
-        artist.arm.rotation.z = Math.sin(t * 9.81) * 0.15
+        artist.arm.rotation.z = Math.sin(t * tempo()) * 0.15
       })
     },
   }

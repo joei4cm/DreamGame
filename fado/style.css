@@ -1187,3 +1187,27 @@ body:not([data-view='live']) .caption {
     font-size: 12px;
   }
 }
+.level {
+  display: grid;
+  grid-template-columns: 115px 1fr 38px;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.level input {
+  margin: 0;
+  accent-color: #f7c776;
+  padding: 0;
+}
+.level output {
+  text-align: right;
+  color: var(--gold);
+}
+.samples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.samples button {
+  margin: 0;
+}

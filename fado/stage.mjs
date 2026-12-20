@@ -1,3 +1,4 @@
+import { tempo } from './audio.js'
 import * as T from 'three'
 import {
   group,
@@ -15,41 +16,7 @@ import {
   pi,
 } from './models.js'
 import { miniatures } from './miniatures.js'
-function tile() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
-  const c = canvas.getContext('2d')
-  c.fillStyle = '#ede4cf'
-  c.fillRect(0, 0, 256, 256)
-  c.save()
-  c.strokeStyle = '#144075'
-  c.lineWidth = 5
-  c.strokeRect(4, 4, 248, 248)
-  c.translate(128, 128)
-  function petal(y, w, h, color) {
-    c.fillStyle = color
-    c.beginPath()
-    c.ellipse(0, y, w, h, 0, 0, pi * 2)
-    c.fill()
-  }
-  for (let i = 0; i < 8; i++) {
-    c.rotate(pi / 4)
-    petal(-59, 17, 46, '#184582')
-    petal(-54, 7, 25, '#b5d6df')
-    if (i % 2 === 0) {
-      petal(-162, 38, 42, '#164580')
-      petal(-151, 19, 27, '#6096b9')
-    }
-  }
-  petal(0, 23, 23, '#ce8933')
-  petal(0, 14, 14, '#0b3879')
-  c.restore()
-  const map = new T.CanvasTexture(canvas)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(29, 13)
-  map.colorSpace = T.SRGBColorSpace
-  return new T.MeshStandardMaterial({ map })
-}
+import { tile } from './lisboa.js'
 function setPiece(p) {
   box(p, tile(), 0, 2.53, -2.3, 11.6, 5.2, 0.08)
   for (let j = 0; j < 19; j++)
@@ -182,11 +149,25 @@ function portrait(parent, id) {
     box(lute, black, 0.578, 0, 0.134, 0.786, 0.115, 0.066)
     for (let i = 0; i < 11; i++) box(lute, brass, 0.244 + i * 0.057, 0, 0.172, 0.008, 0.112, 0.009)
     box(lute, wood, -0.331, 0, 0.172, 0.061, 0.18, 0.041)
-    for (let i = -2; i <= 2; i++) box(lute, ivory, 0.306, i * 0.017, 0.204, 1.264, 0.004, 0.005)
-    oval(lute, wood, 1.03, 0, 0.144, 0.136, 0.092, 0.046)
-    for (let i = 0; i < 3; i++)
-      for (const s of [-1, 1])
-        oval(lute, brass, 0.953 + i * 0.065, s * 0.091, 0.143, 0.028, 0.032, 0.022)
+    for (let i = 0; i < 6; i++) {
+      for (const offset of lady ? [0] : [-0.003, 0.003])
+        box(lute, ivory, 0.306, (i - 2.5) * 0.017 + offset, 0.204, 1.264, 0.0025, 0.0035)
+    }
+    if (lady) {
+      box(lute, wood, 1.033, 0, 0.144, 0.235, 0.139, 0.052)
+      for (let i = 0; i < 3; i++)
+        for (const side of [-1, 1])
+          oval(lute, ivory, 0.953 + i * 0.073, side * 0.091, 0.143, 0.023, 0.034, 0.022)
+    } else {
+      // Lisbon guitarra: twelve steel strings, fan-shaped tuning machine and scroll.
+      oval(lute, brass, 1.069, 0, 0.144, 0.148, 0.122, 0.035)
+      for (let i = -5.5; i <= 5.5; i++) {
+        box(lute, ivory, 1.034, i * 0.014, 0.183, 0.177, 0.005, 0.009, i * 0.115)
+        oval(lute, brass, 1.169 - 0.016 * Math.abs(i), i * 0.024, 0.176, 0.018, 0.016, 0.011)
+      }
+      oval(lute, wood, 1.235, 0.012, 0.157, 0.061, 0.059, 0.032)
+      oval(lute, brass, 1.241, 0.015, 0.184, 0.031, 0.033, 0.014)
+    }
     tube(body, coat, 0.099, [0.319, 0.55, 0.019], [0.551, 0.138, 0.142], [0.495, 0.344, 0.472])
     oval(body, skin, 0.475, 0.391, 0.54, 0.092, 0.109, 0.089)
     tube(arm, coat, 0.111, [0, 0, 0], [-0.246, -0.109, 0.266], [-0.072, -0.35, 0.647])
@@ -283,7 +264,7 @@ export function stage(canvas, onPick) {
       root.rotation.y = (1 - i) * 0.22
       const scale = menu || band[i] ? 1 : 0.89
       root.scale.setScalar(scale)
-      const beat = playing && (menu || band[i]) ? Math.sin(t * 9.81) : 0
+      const beat = playing && (menu || band[i]) ? Math.sin(t * tempo()) : 0
       body.rotation.z = 0.025 * Math.sin(2 * t) + beat * 0.012
       head.rotation.y = Math.sin(t * 1.1) * 0.135
       head.rotation.x = 0.035 * Math.sin(t * 2.6) + 0.05 * beat
