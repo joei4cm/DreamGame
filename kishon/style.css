@@ -1473,3 +1473,65 @@ footer {
     width: 12px;
   }
 }
+
+#quarter {
+  width: min(342px, 97vw);
+  overscroll-behavior: contain;
+}
+#warRoom,
+#craft {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 4px;
+}
+#craft {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #ae8b55;
+  padding-top: 6px;
+}
+#craft button,
+#warRoom button {
+  width: 100%;
+  font-size: 13px;
+  padding: 4px 1px;
+  min-height: 31px;
+  line-height: 1.2;
+}
+#craft button:first-child {
+  background: #3e3024;
+  color: #ffe3ac;
+}
+#craft small {
+  display: block;
+  font-size: 11px;
+}
+#craft svg {
+  height: 16px;
+  fill: var(--gold);
+  vertical-align: middle;
+  margin-right: 3px;
+}
+#warRoom #talent {
+  color: #fff0c4;
+  background: linear-gradient(135deg, #744623, #ad742f);
+}
+#talentTip,
+#workTip,
+#forecast {
+  font-size: 12px;
+  text-align: center;
+  color: #d7ccad;
+  margin: 5px 0;
+}
+#forecast {
+  color: #a0d7f4;
+}
+#units button.equipped {
+  box-shadow: inset 0 0 0 2px #65eaca;
+}
+#queue {
+  flex-wrap: wrap;
+}
+#quarter button {
+  white-space: normal;
+}

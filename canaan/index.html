@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html data-game="canaan" lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -12,7 +12,395 @@
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./game.js"></script>
   </head>
-  <body>
+  <body><script defer src="../stats.js"></script><style>html:is(:lang(en), :lang(pt), :lang(es)) :is(button, h1, h2, h3, .tags, .hint, .label, .tips, .log) {
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html:lang(en) .desk #commissions > b::after {
+  content: 'Destinations';
+}
+html:lang(ja) .desk #commissions > b::after {
+  content: '目的地';
+}
+html:lang(pt) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(es) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(en) .spread #neighbours::before {
+  content: 'Direct routes';
+}
+html:lang(ja) .spread #neighbours::before {
+  content: '直行便';
+}
+html:lang(pt) .spread #neighbours::before {
+  content: 'Rotas diretas';
+}
+html:lang(es) .spread #neighbours::before {
+  content: 'Rutas directas';
+}
+html:is(:lang(en), :lang(es), :lang(pt)) .living h2::after {
+  content: 'Songbei';
+}
+html[data-game='pilgrims']:not(:lang(zh)) #title h1 {
+  white-space: normal;
+  line-height: 1.08;
+  font-size: clamp(19px, min(5.9vw, 3.8vh), 32px);
+  text-wrap: balance;
+}
+@media (max-width: 660px) {
+  html[data-game='number-rummy']:not(:lang(zh)) .home header {
+    padding: 6px 4px;
+    gap: 3px;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header > div {
+    gap: 3px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header :is(a, button) {
+    font-size: 11px;
+    padding: 5px;
+    white-space: normal;
+  }
+}
+html[data-game='kishon'] {
+  --language-y: 76%;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #play {
+  white-space: normal;
+  line-height: 1.1;
+  font-size: 12px;
+  min-width: 66px;
+  padding: 4px;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #tools button {
+  font-size: 11px;
+  line-height: 1.1;
+  min-width: 45px;
+  width: auto;
+  white-space: normal;
+  overflow-wrap: normal;
+  padding: 4px;
+}
+html[data-game='burgundy']:not(:lang(zh)) button[data-id='end'] {
+  padding-inline: 3px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.1;
+}
+html[data-game='fado']:not(:lang(zh)) .playing main > nav > button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+html[data-game='kishon']:not(:lang(zh)) #notice span {
+  margin-inline-start: 0.4em;
+}
+html[data-game='kishon']:not(:lang(zh)) #craft small {
+  letter-spacing: 0;
+  font: 11px system-ui;
+}
+@media (max-width: 640px) {
+  html[data-game='kishon']:not(:lang(zh))
+    :is(#commands button, #units button, aside button, #resource button, header button) {
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.1;
+    padding-inline: 3px;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #clock {
+    font-size: 10px;
+    max-width: 25%;
+    white-space: normal;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #objective {
+    font-size: 10px;
+  }
+  html[data-game='carcassonne']:not(:lang(zh)) #tools {
+    width: max-content;
+    max-width: 98vw;
+  }
+}
+@media (max-width: 640px) {
+  html[data-game='pilgrims']:not(:lang(zh)) header {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) header :is(button, a) {
+    font-size: 11px;
+    white-space: normal;
+    padding: 4px;
+    min-width: 0;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) #fit {
+    white-space: normal;
+    width: auto;
+    font-size: 11px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header {
+    gap: 3px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header :is(button, a, b) {
+    font-size: 10px;
+    white-space: normal;
+    padding-inline: 4px;
+  }
+}
+</style><script>(function startLanguage(book) {
+  const root = document.documentElement
+  const key = 'dreamgame.gameLanguage'
+  const languages = { zh: '中文', en: 'English', ja: '日本語', pt: 'Português', es: 'Español' }
+  const query = new URL(location.href)
+  const supported = (code) => book.languages.includes(code)
+  let locale = query.searchParams.get('lang')
+  if (!supported(locale))
+    try {
+      locale = localStorage.getItem(key) || localStorage.getItem('dreamgame.lobbyLanguage')
+    } catch {}
+  if (!supported(locale)) locale = 'zh'
+  const originals = new WeakMap()
+  const ignored = 'script,style,textarea,code,[translate=no],[contenteditable=true]'
+  const attrs = [
+    'title',
+    'placeholder',
+    'aria-label',
+    'alt',
+    'data-tip',
+    'aria-description',
+    'aria-valuetext',
+  ]
+  function rewrite(node, attr) {
+    const raw = attr ? node.getAttribute(attr) : node.data
+    if (!raw) return
+    let store = originals.get(node)
+    const saved = store?.[attr]
+    const source = saved?.output === raw ? saved.source : raw
+    if (!/[\u3400-\u9fff]/.test(source)) return
+    const output = book.t(source)
+    if (!store) {
+      store = {}
+      originals.set(node, store)
+    }
+    store[attr] = { source, output }
+    if (output === raw) return
+    if (attr) node.setAttribute(attr, output)
+    else node.data = output
+  }
+  function paint(el) {
+    if (el.nodeType === 3) {
+      if (!el.parentElement?.closest(ignored)) rewrite(el, '')
+      return
+    }
+    if (el.nodeType !== 1 || el.matches(ignored)) return
+    if (el.hasAttributes()) for (const a of attrs) if (el.hasAttribute(a)) rewrite(el, a)
+    for (const node of el.childNodes) paint(node)
+  }
+  const observer = new MutationObserver((records) => {
+    if (locale === 'zh') return
+    for (const r of records) {
+      if (!r.target.isConnected) continue
+      if (r.type === 'childList') {
+        for (const node of r.addedNodes) if (node.isConnected) paint(node)
+      } else if (r.type === 'attributes') {
+        if (!r.target.closest(ignored)) rewrite(r.target, r.attributeName)
+      } else paint(r.target)
+    }
+  })
+  function select(code) {
+    locale = code
+    observer.disconnect()
+    root.lang = code === 'zh' ? 'zh-CN' : code
+    book.select(code)
+    paint(root)
+    if (code !== 'zh')
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: attrs,
+      })
+  }
+  window.dreamLanguage = book
+  select(locale)
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      // A native picker in its own shadow tree keeps game-wide button rules and delegated clicks out.
+      const host = document.createElement('dg-language')
+      const shadow = host.attachShadow({ mode: 'open' })
+      shadow.innerHTML = `<style>
+    :host {position:fixed;right:env(safe-area-inset-right,0px);top:var(--language-y,35%);z-index:10000;display:block;pointer-events:auto;line-height:1}
+    label{display:flex;align-items:center;gap:5px;background:#112c32ec;color:#fff0ca;padding:8px 7px;border-radius:10px 0 0 10px;border:1px solid #dec28b99;border-right:0;box-shadow:0 2px 8px #0004;font:600 12px system-ui;cursor:pointer}
+    label:focus-within,label:hover{background:#204e58;outline:2px solid #ffd584}
+    select{inset:0;position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;font:16px system-ui}
+    @media(max-width:650px),(max-height:500px){label{flex-direction:column;padding:6px 5px;font-size:10px;gap:1px}}
+    </style><label><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="4" ry="8.5"/><path d="M2 10H18"/></svg><span></span><select aria-label="Language · 语言"></select></label>`
+      const picker = shadow.querySelector('select')
+      for (const [code, name] of Object.entries(languages)) picker.add(new Option(name, code))
+      function show() {
+        picker.value = locale
+        shadow.querySelector('span').textContent = locale.toUpperCase()
+        host.title = languages[locale]
+        host.lang = root.lang
+      }
+      show()
+      picker.onchange = () => {
+        if (!supported(picker.value)) return
+        select(picker.value)
+        try {
+          localStorage.setItem(key, locale)
+        } catch {}
+        if (query.searchParams.has('lang')) {
+          const url = new URL(location.href)
+          url.searchParams.set('lang', locale)
+          history.replaceState(history.state, '', url)
+        }
+        show()
+        window.dispatchEvent(new Event('dream-language'))
+        window.dispatchEvent(new Event('resize'))
+      }
+      for (const event of [
+        'pointerdown',
+        'pointerup',
+        'click',
+        'keydown',
+        'keyup',
+        'touchstart',
+        'touchend',
+      ])
+        host.addEventListener(event, (e) => e.stopPropagation())
+      document.body.append(host)
+    },
+    { once: true },
+  )
+})((function phrasebook(rows) {
+  const languages = ['zh', 'en', 'ja', 'pt', 'es']
+  const punctuation = {
+    '，': ', ',
+    '。': '. ',
+    '、': ', ',
+    '！': '! ',
+    '？': '? ',
+    '：': ': ',
+    '；': '; ',
+    '（': ' (',
+    '）': ') ',
+    '「': '“',
+    '」': '”',
+    '《': '“',
+    '》': '”',
+    '　': ' ',
+  }
+  const han = /[\u3400-\u9fff]/
+  const patterns = [],
+    words = new Map(),
+    cache = new Map()
+  let names = [],
+    lang = 0
+  function add(row) {
+    const key = row[0]
+    if (key.includes('{0}')) {
+      const regex = key
+        .split(/(\{\d+\})/)
+        .map((s) =>
+          /^\{\d+\}$/.test(s)
+            ? '(\\d+)'
+            : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*'),
+        )
+        .join('')
+      patterns.push({ row, re: new RegExp(regex, 'y') })
+    } else {
+      if (!words.has(key[0])) words.set(key[0], [])
+      words.get(key[0]).push(row)
+    }
+  }
+  rows.forEach(add)
+  for (const entries of words.values()) entries.sort((a, b) => b[0].length - a[0].length)
+  const byLength = (a, b) => b.length - a.length
+  function t(source) {
+    if (!lang || typeof source !== 'string' || !han.test(source)) return source
+    if (cache.has(source)) return cache.get(source)
+    const west = lang !== 2
+    let result = '',
+      prior = false
+    for (let i = 0; i < source.length; ) {
+      const ch = source[i]
+      let replacement,
+        span = 1
+      const protectedName = names.find((n) => source.startsWith(n, i))
+      if (protectedName) {
+        replacement = protectedName
+        span = protectedName.length
+      } else {
+        const row = words.get(ch)?.find((r) => source.startsWith(r[0], i))
+        if (row) {
+          span = row[0].length
+          replacement = row[lang]
+        }
+        for (const p of patterns) {
+          if (p.row[0][0] !== ch && p.row[0][0] !== '{') continue
+          p.re.lastIndex = i
+          const match = p.re.exec(source)
+          if (match && match[0].length > span) {
+            span = match[0].length
+            replacement = p.row[lang].replace(/\{(\d+)\}/g, (_, k) => match[Number(k) + 1])
+          }
+        }
+      }
+      const translated = replacement != null
+      const part = replacement ?? (west ? punctuation[ch] : undefined) ?? ch
+      if (
+        west &&
+        (prior || translated) &&
+        /[\p{L}\p{N}”.!?:)]$/u.test(result) &&
+        /^[\p{L}\p{N}“¿¡«]/u.test(part)
+      )
+        result += ' '
+      result += part
+      prior = translated
+      i += span
+    }
+    if (west)
+      result = result
+        .replace(/ +([,.:!?;)])/g, '$1')
+        .replace(/ {2,}/g, ' ')
+        .replace(/ +$/, '')
+    if (cache.size > 3000) cache.clear()
+    cache.set(source, result)
+    return result
+  }
+  function select(code) {
+    lang = Math.max(0, languages.indexOf(code))
+    cache.clear()
+  }
+  function protect(seats) {
+    if (!Array.isArray(seats)) return
+    const next = seats
+      .filter(
+        (s) =>
+          s &&
+          !s.ai &&
+          typeof s.name === 'string' &&
+          han.test(s.name) &&
+          !/^(玩家|海商|旅人|领主|牌友|旅行家|店主|领队)\s*\d+$/.test(s.name),
+      )
+      .map((s) => s.name)
+      .filter(Boolean)
+      .sort(byLength)
+    if (JSON.stringify(next) !== JSON.stringify(names)) {
+      names = next
+      cache.clear()
+    }
+  }
+  return { select, protect, t, languages }
+})([["取消","Cancel","キャンセル","Cancelar","Cancelar"],["在线联机","Play online","オンライン対戦","Jogar online","Jugar en línea"],["人","players","人","jogadores","jugadores"],["和","and","と","e","y"],["加入房间","Join room","部屋に参加","Entrar na sala","Entrar en la sala"],["房主","Host","ホスト","Anfitrião","Anfitrión"],["在线","Online","接続中","Online","En línea"],["已离线","Offline","切断中","Offline","Sin conexión"],["空位","Open seat","空席","Vaga","Libre"],["你","You","あなた","Você","Tú"],["策略桌游","Strategy","戦略ボードゲーム","Estratégia","Estrategia"],["牧场","Pasture","牧場","Pasto","Pasto"],["分","pts","点","pts","pts"],["从","from","から","de","de"],["无效人数","Invalid player count","人数が不正です","Número de jogadores inválido","Número de jugadores no válido"],["连接中断","Disconnected","接続が切れました","Conexão perdida","Conexión perdida"],["请检查网络和房主页面后重试","Check your network and the host's page, then retry","回線とホストのページを確認して再試行してください","Confira a rede e a página do anfitrião e tente de novo","Revisa la red y la página del anfitrión y vuelve a intentar"],["正在重连","Reconnecting","再接続中","Reconectando","Reconectando"],["房间已满或对局已经开始","Room full or game already started","満室または開始済みです","Sala cheia ou partida já iniciada","Sala llena o partida ya iniciada"],["请联系房主重新邀请","Ask the host for a new invite","ホストに再招待を頼んでください","Peça novo convite ao anfitrião","Pide al anfitrión otra invitación"],["正在创建房间","Creating room","部屋を作成中","Criando sala","Creando sala"],["正在连接房主","Connecting to host","ホストに接続中","Conectando ao anfitrião","Conectando al anfitrión"],["点","pts","点","pontos","puntos"],["号","type","番","tipo","tipo"],["轮","rounds","ラウンド","rodadas","rondas"],["第","No.","第","Nº","N.º"],["电脑","CPU","CPU","CPU","CPU"],["与","and","と","e","y"],["卡坦岛","Catan","カタン","Catan","Catán"],["迦南版","Canaan Edition","カナン版","Edição Canaã","Edición Canaán"],["迦南地形","Canaan terrain","カナンの地形","Terreno de Canaã","Terreno de Canaán"],["游戏大厅","Game lobby","ゲームロビー","Salão de jogos","Sala de juegos"],["玩法","Rules","遊び方","Regras","Reglas"],["音乐开关","Toggle music","音楽切替","Alternar música","Alternar música"],["带领支派在迦南落脚","Settle your tribe in Canaan","部族を率いてカナンに入植","Guie sua tribo até Canaã","Asienta tu tribu en Canaán"],["用铜矿弥补短缺","Cover shortages with copper","銅山で不足を補い","Cubra faltas com cobre","Cubre carencias con cobre"],["沿海岸开辟商路","Open coastal trade routes","海沿いに交易路を開き","Abra rotas comerciais costeiras","Abre rutas comerciales costeras"],["赶在瘟疫留下最后一块黑石前筑起耶路撒冷","Build Jerusalem before the plague lays the last black stone","疫病が最後の黒石を置く前にエルサレムを築こう","Erga Jerusalém antes que a peste coloque a última pedra negra","Levanta Jerusalén antes de que la peste coloque la última piedra negra"],["电脑对战","vs CPU","CPU対戦","Contra CPU","Contra CPU"],["选择总人数","Choose player count","人数を選択","Escolha o total de jogadores","Elige el total de jugadores"],["独自出发与电脑对战","Play solo against the CPU","一人でCPUと対戦","Jogue a sós contra a CPU","Juega a solas contra la CPU"],["或创建房间邀请朋友","or create a room for friends","または部屋を作り友達を招待","ou crie uma sala para amigos","o crea una sala para amigos"],["空位开局由电脑补齐","The CPU fills empty seats at start","開始時に空席はCPUで補充","A CPU ocupa vagas no início","La CPU ocupa los huecos al empezar"],["依提示点路口","Tap the indicated junction","案内に従い交差点をタップ","Toque na junção indicada","Toca el cruce indicado"],["铺道路","Build roads","道を敷く","Construa estradas","Construye caminos"],["选一座村庄领取物资","Choose one village for supplies","村を一つ選び物資を得る","Escolha uma vila para obter recursos","Elige una aldea para recibir recursos"],["初次游玩建议选择引导局","New here? Try the tutorial","初めてならチュートリアルがおすすめ","Comece pelo tutorial","Empieza por el tutorial"],["掷骰后先交易再建造","Roll, trade, then build","出目の確定後、交易してから建設","Role os dados, negocie e construa","Tira los dados, comercia y construye"],["注意铜矿","Watch for copper mines","銅山に注目","Observe as minas de cobre","Fíjate en las minas de cobre"],["港口和耶路撒冷旁的金色路口","ports and golden junctions near Jerusalem","港とエルサレム近くの金の交差点","portos e junções douradas perto de Jerusalém","puertos y cruces dorados cerca de Jerusalén"],["自己回合先得","On your turn reach","自分の手番に先に","Na sua vez alcance","En tu turno alcanza"],["分获胜","points to win","点で勝利","pontos para vencer","puntos para ganar"],["或城墙筑满","or once the wall has","または城壁が","ou quando o muro tiver","o cuando la muralla tenga"],["块后比较分数与圣石","stones, compare scores then sacred stones","石で完成したら得点、次に聖石を比較","pedras, compare pontos e pedras sagradas","piedras, compara puntos y piedras sagradas"],["犹大","Judah","ユダ","Judá","Judá"],["以法莲","Ephraim","エフライム","Efraim","Efraín"],["便雅悯","Benjamin","ベニヤミン","Benjamim","Benjamín"],["拿弗他利","Naphtali","ナフタリ","Naftali","Neftalí"],["祭司","Priest","祭司","Sacerdote","Sacerdote"],["商队","Caravan","隊商","Caravana","Caravana"],["迦勒的祝福","Caleb’s Blessing","カレブの祝福","Bênção de Calebe","Bendición de Caleb"],["可拉的背叛","Korah’s Rebellion","コラの反逆","Revolta de Corá","Rebelión de Coré"],["先知","Prophet","預言者","Profeta","Profeta"],["基便人的伎俩","Gibeonites’ Ruse","ギブオン人の計略","Ardil dos gibeonitas","Ardid de los gabaonitas"],["底波拉之歌","Song of Deborah","デボラの歌","Cântico de Débora","Cántico de Débora"],["富饶之地","Fertile Land","豊かな地","Terra fértil","Tierra fértil"],["不断进步","Steady Progress","たゆまぬ進歩","Progresso contínuo","Progreso continuo"],["新贸易之路","New Trade Routes","新たな交易路","Novas rotas comerciais","Nuevas rutas comerciales"],["丰收","Bountiful Harvest","豊作","Fartura","Cosecha abundante"],["神圣的指引","Divine Guidance","神の導き","Orientação divina","Guía divina"],["逃城","City of Refuge","逃れの町","Cidade de refúgio","Ciudad de refugio"],["十诫","Ten Commandments","十戒","Dez Mandamentos","Diez Mandamientos"],["天梯","Jacob’s Ladder","ヤコブのはしご","Escada de Jacó","Escalera de Jacob"],["迁移瘟疫","Move the plague","疫病を移す","Mova a peste","Mueve la peste"],["随机抽取邻近对手一张资源","Take a random resource from a nearby rival","隣接する相手から無作為に資源を1枚取る","Pegue um recurso aleatório de um rival vizinho","Toma un recurso al azar de un rival cercano"],["以两张相同资源换任意另一张","Trade two identical resources for any other one","同じ資源2枚を別の1枚と交換","Troque dois recursos iguais por um diferente","Cambia dos recursos iguales por uno distinto"],["指定一种资源","Name a resource","資源を一種指定","Indique um recurso","Elige un recurso"],["每位持有者给你一张","Each holder gives you one","持っている人全員から1枚ずつもらう","Quem tiver dá uma unidade a você","Cada jugador que tenga te da uno"],["让一位对手将打出的祭司洗回牌库","Make a rival shuffle their played priests back into the deck","相手一人の使用済み祭司を山札に戻し混ぜる","Um rival devolve os sacerdotes usados ao baralho e embaralha","Un rival devuelve sus sacerdotes usados al mazo y lo baraja"],["掷骰前直接指定本轮点数","Choose the result before rolling","振る前に出目を指定","Escolha o resultado antes de rolar","Elige el resultado antes de tirar"],["查看对手发展卡并拿一张","Inspect a rival’s development cards and take one","相手の発展カードを見て1枚取る","Veja as cartas de desenvolvimento de um rival e pegue uma","Mira las cartas de desarrollo de un rival y toma una"],["包括已亮出的牌","including revealed cards","公開済みの札も含む","inclusive cartas reveladas","incluidas las reveladas"],["所有人任选一张资源","Everyone chooses one resource","全員が好きな資源を1枚得る","Todos escolhem um recurso","Cada uno elige un recurso"],["任选两张资源","Choose two resources","好きな資源を2枚得る","Escolha dois recursos","Elige dos recursos"],["用两铁矿和一石头升级城市","Upgrade to a city for two iron and one stone","鉄2枚と石1枚で都市化","Melhore para cidade com dois ferros e uma pedra","Mejora a ciudad por dos de hierro y una piedra"],["免费修建两条道路","Build two roads free","道を2本無料で敷く","Construa duas estradas grátis","Construye dos caminos gratis"],["每座临麦田的村庄和城市获得两张粮食","Each village or city next to wheat gains two grain","麦畑に隣接する村と都市は各穀物2枚を得る","Cada vila ou cidade junto ao trigo ganha dois grãos","Cada aldea o ciudad junto al trigo recibe dos cereales"],["教学局由你先手","You start the tutorial","練習ではあなたが先手","Você começa o tutorial","Empiezas el tutorial"],["掷骰胜出","won the roll","出目で勝利","venceu nos dados","ganó la tirada"],["率先选址","chooses first","最初に場所を選択","escolhe primeiro","elige primero"],["掷出","rolled","出目","tirou","sacó"],["瘟疫来袭","Plague strikes","疫病発生","Chegou a peste","Llega la peste"],["打出","played","使用","jogou","jugó"],["建立村庄","built a village","村を建設","fundou uma vila","fundó una aldea"],["铺设道路","built a road","道路を建設","fez uma estrada","hizo un camino"],["领取起始资源","took starting resources","初期資源を受領","recebeu recursos iniciais","recibió recursos iniciales"],["扩建城市","upgraded to a city","都市化","criou uma cidade","creó una ciudad"],["付给","paid","支払先","pagou a","pagó a"],["一份","one unit","1枚","uma unidade","una unidad"],["献上圣石","donated a sacred stone","聖石を奉納","doou uma pedra sagrada","donó una piedra sagrada"],["抽取发展卡","drew a development card","発展カードを引く","comprou carta de desenvolvimento","robó carta de desarrollo"],["受到国王祝福","won the king’s blessing","王の祝福を得た","recebeu a bênção do rei","recibió la bendición del rey"],["迁移瘟疫至","moved the plague to","疫病の移動先","moveu a peste para","movió la peste a"],["抽走一张资源","took a resource","資源を1枚取った","pegou um recurso","tomó un recurso"],["用","Use","使用","Use","Usa"],["换取","in exchange for","と交換","em troca de","a cambio de"],["达成交易","agreed to trade","交易成立","fechou negócio","aceptó el trato"],["婉拒交易","declined trade","交易を断った","recusou a troca","rechazó el trato"],["亚设","Asher","アシェル","Aser","Aser"],["米迦","Micah","ミカ","Miqueias","Miqueas"],["约珥","Joel","ヨエル","Joel","Joel"],["以斯拉","Ezra","エズラ","Esdras","Esdras"],["族长","Chief","族長","Chefe","Jefe"],["森林","Forest","森","Floresta","Bosque"],["麦田","Wheat","麦畑","Trigal","Trigal"],["丘陵","Hills","丘陵","Colinas","Colinas"],["山地","Mountains","山地","Montanhas","Montañas"],["铜矿","Copper","銅山","Cobre","Cobre"],["木材","Wood","木材","Madeira","Madera"],["羊毛","Wool","羊毛","Lã","Lana"],["粮食","Grain","穀物","Grão","Cereal"],["石头","Stone","石材","Pedra","Piedra"],["铁矿","Iron","鉄鉱","Ferro","Hierro"],["道路","Road","道路","Estrada","Camino"],["村庄","Village","村","Vila","Aldea"],["城市","City","都市","Cidade","Ciudad"],["发展卡","Development","発展カード","Desenvolvimento","Desarrollo"],["城墙","Wall","城壁","Muro","Muralla"],["升级","Upgrade","改良","Melhorar","Mejorar"],["产区","Region","生産地","Região","Región"],["从新村庄铺一条道路","Build a road from the new village","新しい村から道を1本敷く","Faça uma estrada a partir da nova vila","Traza un camino desde la nueva aldea"],["选择村庄路口","Pick a village junction","村を置く交差点を選択","Escolha uma junção para a vila","Elige un cruce para la aldea"],["从一座村庄领取资源","Take resources from one village","村一つから資源を受領","Obtenha recursos de uma vila","Recibe recursos de una aldea"],["掷骰决定全境收成","Roll for all harvests","全土の収穫を振って決定","Role para todas as colheitas","Tira por todas las cosechas"],["先交易","Trade first","先に交易","Negocie primeiro","Comercia primero"],["再建造","then build","次に建設","depois construa","luego construye"],["建造或结束回合","Build or end turn","建設または手番終了","Construa ou encerre a vez","Construye o termina turno"],["领取任意资源","Take any resource","好きな資源を獲得","Pegue qualquer recurso","Toma cualquier recurso"],["选定国王祝福的出口资源","Choose the king’s favored export","王の祝福で輸出する資源を選択","Escolha a exportação favorecida pelo rei","Elige la exportación favorecida por el rey"],["将瘟疫移至另一产区","Move the plague to another region","疫病を別の生産地へ移す","Mova a peste para outra região","Mueve la peste a otra región"],["向谁随机抽一张资源","Whose resource will you draw at random?","誰から無作為に1枚取る？","De quem pegar um recurso ao acaso?","¿A quién quitar un recurso al azar?"],["弃掉一半资源","Discard half your resources","資源の半分を捨てる","Descarte metade dos recursos","Descarta la mitad de tus recursos"],["收到交易提案","Trade offer received","交易の提案あり","Oferta recebida","Oferta recibida"],["索取一种资源","Request one resource type","資源を一種要求","Peça um tipo de recurso","Pide un tipo de recurso"],["收回对手使用过的祭司","Return a rival’s used priests","相手の使用済み祭司を戻す","Devolva os sacerdotes usados de um rival","Devuelve los sacerdotes usados de un rival"],["拿走对手一张发展卡","Take a rival’s development card","相手の発展カードを1枚取る","Pegue uma carta de desenvolvimento de um rival","Toma una carta de desarrollo de un rival"],["先知指定点数","Prophet chooses the roll","預言者が出目を指定","Profeta escolhe o resultado","Profeta elige la tirada"],["商队二换一","Caravan 2:1","隊商 2対1","Caravana 2:1","Caravana 2:1"],["选择村庄","Choose village","村を選択","Escolha a vila","Elige aldea"],["折价升级","Discount upgrade","割引で改良","Melhoria com desconto","Mejora rebajada"],["免费铺路","Free roads","無料道路","Estradas grátis","Caminos gratis"],["继续连接空地","Keep linking open land","空き地まで延ばす","Ligue mais terrenos livres","Conecta más terrenos libres"],["为下一座村庄留出空间","Leave room for your next village","次の村の場所を確保","Deixe espaço para a próxima vila","Deja sitio para la próxima aldea"],["三块地交会处收成更丰富","Junctions of three tiles yield more","地形3枚が接する地点は収穫が多い","Junções de três terrenos rendem mais","Los cruces de tres terrenos producen más"],["最常掷出","most likely rolls","が出やすい","saem mais","salen más"],["只能选一处","Choose one site only","選べるのは一か所","Escolha apenas um local","Elige un solo lugar"],["临近铜矿还能自选物资","Copper neighbors choose their supplies","銅山に隣接なら資源を選べる","Junto ao cobre você escolhe o recurso","Junto al cobre eliges el recurso"],["任一玩家掷骰","Whenever anyone rolls","誰が振っても","Quando alguém rola os dados","Cuando alguien tira los dados"],["所有临近该点数的村庄都能收获","all villages bordering that number harvest","その出目に隣接する全村が収穫","todas as vilas junto a esse número colhem","todas las aldeas junto a ese número cosechan"],["缺资源可以换","Trade for missing resources","不足は交易で補える","Troque pelo que falta","Cambia por lo que falta"],["建造后本回合不能再交易","Building ends trade for this turn","建設後この手番では交易不可","Construir encerra as trocas desta vez","Construir cierra el comercio este turno"],["城市双倍产出","Cities produce twice as much","都市は生産量が2倍","Cidades produzem em dobro","Las ciudades producen el doble"],["沿路抵达金色路口","Follow a road to a golden junction","道を金の交差点まで延ばせば","Chegue por estrada a uma junção dourada","Sigue un camino hasta un cruce dorado"],["可参与筑墙","to help build the wall","城壁造りに参加できる","para ajudar a erguer o muro","para ayudar a levantar la muralla"],["建村要木材","Villages cost one each of wood","村には木材","Uma vila custa uma unidade de madeira","Una aldea cuesta una unidad de madera"],["粮食和石头各一份","grain and stone","穀物と石材が各1枚必要","grão e pedra","cereal y piedra"],["避开自己的产区","Avoid your regions","自分の生産地は避けよう","Evite suas regiões","Evita tus regiones"],["那里会停止生产","production there will stop","生産が止まる","a produção para ali","allí cesa la producción"],["在迦南立足","Settle in Canaan","カナンに定住","Fixe-se em Canaã","Asiéntate en Canaán"],["支派纪事","Tribal chronicles","部族の記録","Crônicas tribais","Crónicas tribales"],["旅程菜单","Journey menu","旅のメニュー","Menu da jornada","Menú del viaje"],["支派数量","Tribes","部族数","Tribos","Tribus"],["继续旅程","Resume","旅を続ける","Continuar","Continuar"],["单人出发","Play solo","一人で出発","Jogar a sós","Jugar a solas"],["引导局","Tutorial","練習","Tutorial","Tutorial"],["联机房间","Online room","オンライン部屋","Sala online","Sala en línea"],["开始新旅程","New journey","新しい旅","Nova jornada","Nuevo viaje"],["新对局将替换本机的单人进度","A new game replaces your local solo save","新しい対局で端末の一人用データが上書きされます","Uma nova partida substitui o progresso solo local","Una nueva partida reemplaza tu guardado individual local"],["开始新局","New game","新規対局","Nova partida","Nueva partida"],["返回","Back","戻る","Voltar","Volver"],["自己回合达到","On your turn reach","自分の手番で","Na sua vez alcance","En tu turno alcanza"],["即获胜","to win","で勝利","para vencer","para ganar"],["耶路撒冷的","If Jerusalem’s","エルサレムの","Se as","Si las"],["块城墙若先建完","wall stones are placed first","個の城壁石が先にそろったら","pedras do muro de Jerusalém forem colocadas antes","piedras de la muralla de Jerusalén se colocan antes"],["比总分","compare total points","合計点を比較","compare pontos totais","compara puntos totales"],["再比圣石","then sacred stones","次に聖石を比較","depois pedras sagradas","luego piedras sagradas"],["仍相同则继续","Keep playing if still tied","なお同点なら続行","Se persistir o empate, continue","Si persiste el empate, continúa"],["一","1","一","1","1"],["安营扎寨","Settle","入植","Assentamento","Asentamiento"],["两人各建三村","Two players build three villages each","2人なら各3村","Dois jogadores fazem três vilas cada","Con dos jugadores, tres aldeas cada uno"],["三至四人各建两村","Three or four build two each","3〜4人なら各2村","Três ou quatro fazem duas cada","Con tres o cuatro, dos cada uno"],["每建一村","After each village","村を建てるたび","Após cada vila","Tras cada aldea"],["接着铺一条路","lay one road","道を1本敷く","faça uma estrada","traza un camino"],["村庄不能相邻","Villages cannot be adjacent","村の隣に村は建てられない","Vilas não podem ser vizinhas","Las aldeas no pueden ser adyacentes"],["圣殿旁的","At setup the temple’s","神殿のそばの","No início as","Al inicio los"],["个金色路口开局不能建","golden junctions are off limits","か所の金の交差点では初期建設不可","junções douradas do templo são proibidas","cruces dorados del templo están prohibidos"],["最后自选一村获得相邻资源","Finally pick one village to collect adjacent resources","最後に村を一つ選び隣接資源を得る","Por fim escolha uma vila e receba os recursos vizinhos","Por último elige una aldea y recibe los recursos vecinos"],["二","2","二","2","2"],["收成","Harvest","収穫","Colheita","Cosecha"],["掷骰后相应地块旁的每座村庄得一份资源","Each village next to a rolled tile gets one resource","出目に対応する地形に隣接した村は資源を1枚得る","Cada vila junto a um terreno sorteado recebe um recurso","Cada aldea junto a un terreno de la tirada recibe un recurso"],["城市得两份","Cities get two","都市は2枚","Cidades recebem dois","Las ciudades reciben dos"],["点数字查看地形","Tap numbers to inspect terrain","数字で地形を確認","Toque nos números para ver terrenos","Toca los números para ver terrenos"],["圆点越多越常产出","More dots mean more frequent yields","丸印が多いほど出やすい","Mais pontos indicam maior frequência","Más puntos indican mayor frecuencia"],["铜矿任选资源","Copper gives a resource of your choice","銅山は資源を選べる","Com cobre escolha o recurso","Con cobre elige el recurso"],["城墙加黑石","Add a black stone to the wall","城壁に黒石を追加","Acrescente pedra negra ao muro","Añade piedra negra a la muralla"],["超过","Over","手札が","Mais de","Más de"],["张资源的玩家弃一半","resource cards? Discard half","枚を超えたら資源の半分を捨てる","recursos? Descarte metade","recursos, descarta la mitad"],["向下取整","round down","端数切り捨て","arredonde para baixo","redondea hacia abajo"],["从当地对手抽一张资源","Take a resource from a local rival","現地の相手から資源を1枚取る","Pegue um recurso de um rival local","Toma un recurso de un rival local"],["瘟疫所在区域停产","Plagued regions stop producing","疫病の地域は生産停止","A peste suspende a produção local","La peste detiene la producción local"],["三","3","三","3","3"],["交易与建造","Trade and build","交易と建設","Comércio e construção","Comercio y construcción"],["用相同的四张资源换一张","Trade four identical resources for one","同じ資源4枚を1枚と交換","Troque quatro recursos iguais por um","Cambia cuatro recursos iguales por uno"],["也能向对手报价","or make rivals an offer","相手にも提案可","ou faça ofertas aos rivais","o haz ofertas a rivales"],["港口两端建村","Settle at either end of a port","港のどちらかの端に村を建てると","Faça uma vila numa ponta do porto","Funda una aldea en un extremo del puerto"],["享三换一或专属二换一","for 3:1 or a special 2:1 rate","3対1か専用2対1で交易","para trocar a 3:1 ou 2:1 especial","para cambiar a 3:1 o 2:1 especial"],["第一次付费建造后停止交易","The first paid build ends trading","最初の有料建設で交易終了","A primeira construção paga encerra trocas","La primera construcción pagada cierra el comercio"],["道路接己方路网","Connect roads to your network","道は自分の道路網に接続","Ligue estradas à sua rede","Conecta caminos a tu red"],["不能穿过对手建筑","Never cross rival buildings","敵の建物は通過不可","Não atravesse edifícios rivais","No atravieses edificios rivales"],["圣殿旁建村后可献圣石","A village by the temple lets you donate sacred stones","神殿そばの村から聖石を奉納可","Uma vila no templo permite doar pedras sagradas","Una aldea junto al templo permite donar piedras sagradas"],["用任意相连道路借别人的圣殿村庄","Any connecting road lets you use a rival’s temple village","道がつながれば相手の神殿の村も利用可","Qualquer estrada ligada permite usar a vila do templo de um rival","Cualquier camino conectado permite usar la aldea del templo de un rival"],["每块额外给对方一份资源","Pay them one extra resource per stone","石ごとに相手に資源を1枚追加で払う","Pague ao rival um recurso extra por pedra","Paga al rival un recurso extra por piedra"],["四","4","四","4","4"],["发展与荣誉","Development and honors","発展と栄誉","Desenvolvimento e honras","Desarrollo y honores"],["每回合可打出一张旧发展卡","Play one previously owned development card per turn","手番ごとに前からある発展カードを1枚使用可","Use uma carta de desenvolvimento antiga por vez","Usa una carta de desarrollo anterior por turno"],["掷骰前也可用","even before rolling","振る前も使用可","mesmo antes de rolar","incluso antes de tirar"],["分数卡例外","Point cards are exempt","得点札は例外","Cartas de pontos são exceção","Las cartas de puntos son la excepción"],["可立即使用且不限张数","Play any number immediately","何枚でもすぐ使える","Use quantas quiser na hora","Usa cuantas quieras de inmediato"],["每项荣誉值","Each honor is worth","各栄誉は","Cada honra vale","Cada honor vale"],["平手收回","Honor revoked on ties","同点では返却","Devolva em empate","Se devuelve si hay empate"],["最长道路至少五段","Longest road needs at least five segments","最長交易路は5区間以上","Maior estrada exige cinco trechos","Camino más largo exige cinco tramos"],["大祭司至少三张已用祭司","High priest needs three played priests","大祭司は祭司3枚以上使用","Sumo sacerdote exige três sacerdotes usados","Sumo sacerdote exige tres sacerdotes usados"],["国王的祝福归献石最多者","The top donor earns the king’s blessing","最多奉納者は王の祝福を得る","Quem doar mais recebe a bênção do rei","Quien más done recibe la bendición del rey"],["附带自选二换一港口","with a 2:1 port of their choice","好きな2対1の港も付く","com porto 2:1 à escolha","con puerto 2:1 a elección"],["黑石只计入城墙总数","Black stones only count toward the wall","黒石は城壁の総数にのみ算入","Pedras negras só contam no muro","Las piedras negras solo cuentan en la muralla"],["或双指放大后拖动","or pinch to zoom, then drag","またはピンチで拡大後ドラッグ","ou amplie com dois dedos e arraste","o amplía con dos dedos y arrastra"],["点支派查看成绩","Tap a tribe for scores","部族で成績表示","Toque na tribo para ver pontos","Toca una tribu para ver puntos"],["点回合栏查看行动记录","Tap the round bar for the action log","ラウンド欄で履歴表示","Toque na rodada para ver ações","Toca la ronda para ver acciones"],["引导局不会覆盖单人进度","Tutorials never replace solo saves","練習は一人用データを上書きしない","O tutorial preserva o progresso solo","El tutorial conserva el progreso individual"],["知道了","Got it","了解","Entendi","Entendido"],["当前无法这样行动","Action unavailable now","今は実行できません","Ação indisponível agora","Acción no disponible ahora"],["菜单","Menu","メニュー","Menu","Menú"],["支派获胜","tribe wins","族の勝利","tribo vencedora","tribu ganadora"],["耶路撒冷城墙竣工","Jerusalem’s wall is complete","エルサレム城壁完成","Muro de Jerusalém concluído","Muralla de Jerusalén completada"],["支派率先获得十二分","tribe reached twelve points first","族が最初に12点到達","tribo chegou primeiro a doze pontos","tribu llegó primero a doce puntos"],["圣石","Sacred stone","聖石","Pedra sagrada","Piedra sagrada"],["回到主菜单","Back to main menu","メインメニューへ","Voltar ao menu","Volver al menú"],["查看棋盘","View board","盤を見る","Ver tabuleiro","Ver tablero"],["我","Me","自分","Eu","Yo"],["资源","Resources","資源","Recursos","Recursos"],["等待","Waiting","待機中","Aguardando","Esperando"],["引导","Guide","案内","Guia","Guía"],["旅程结束","Journey’s end","旅の終わり","Fim da jornada","Fin del viaje"],["战果","Results","結果","Resultados","Resultados"],["主菜单","Main menu","メインメニュー","Menu principal","Menú principal"],["行动记录","Action log","行動履歴","Ações","Acciones"],["房间","Room","部屋","Sala","Sala"],["选择","Select","選択","Escolher","Elegir"],["位置","Site","位置","Local","Lugar"],["花费","Cost","費用","Custo","Coste"],["停产","Blocked","生産停止","Suspenso","Bloqueado"],["沿亮起的边铺路","Build along a lit edge","光る辺に道路を敷く","Faça estrada na borda iluminada","Traza camino en el borde iluminado"],["可直接参与耶路撒冷筑墙","You can help build Jerusalem’s wall directly","直接エルサレム城壁建設に参加可","Pode construir o muro de Jerusalém diretamente","Puedes construir la muralla de Jerusalén directamente"],["港口","Port","港","Porto","Puerto"],["领取这座村庄的资源","Collect this village’s resources","この村の資源を受領","Receba os recursos desta vila","Recibe los recursos de esta aldea"],["位置已选定","Site chosen","位置決定","Local escolhido","Lugar elegido"],["领取资源","Collect","受取","Receber","Recibir"],["确认","Confirm","決定","Confirmar","Confirmar"],["重选","Reselect","選び直す","Reselecionar","Reelegir"],["点选产区数字","Tap a region number","生産地の数字をタップ","Toque no número da região","Toca el número de la región"],["点选亮起的路段","Tap a lit road","光る道をタップ","Toque numa estrada iluminada","Toca un camino iluminado"],["点选棋盘亮点","Tap a lit spot","光る地点をタップ","Toque num ponto iluminado","Toca un punto iluminado"],["推荐位置","Suggested site","おすすめ地点","Local sugerido","Lugar sugerido"],["有","Available","候補","Há","Hay"],["处可选","sites","か所","locais","lugares"],["放大可看细节","Zoom for details","拡大で詳細表示","Amplie para detalhes","Amplía para ver detalles"],["掷骰","Roll","振る","Rolar","Tirar"],["建造表","Costs","建設表","Custos","Costes"],["交易","Trade","交易","Troca","Comercio"],["建造","Build","建設","Construir","Construir"],["结束","End","終了","Fim","Fin"],["跳过交易","Skip trade","交易を省略","Pular troca","Omitir trato"],["还需","Need","不足","Faltam","Faltan"],["张","cards","枚","cartas","cartas"],["交出","Give","渡す","Dar","Dar"],["换来","Receive","受取","Receber","Recibir"],["接受","Accept","承諾","Aceitar","Aceptar"],["拒绝","Decline","拒否","Recusar","Rechazar"],["目标","Goal","目標","Meta","Meta"],["全部记录","Full log","全履歴","Histórico","Historial"],["视角","View","視点","Vista","Vista"],["复位","Reset","リセット","Redefinir","Restablecer"],["选择位置","Choose site","位置選択","Escolher local","Elegir lugar"],["耶路撒冷","Jerusalem","エルサレム","Jerusalém","Jerusalén"],["疫","Plague","疫","Peste","Peste"],["任选","Any","任意","Livre","Libre"],["建造与捐献","Build and donate","建設と奉納","Construir e doar","Construir y donar"],["亮起的项目当前可建","Lit options can be built now","光る項目は建設可能","Itens iluminados disponíveis","Opciones iluminadas disponibles"],["建造后","After building","建設後","Após construir","Tras construir"],["本回合不能再交易","no more trade this turn","この手番は交易不可","sem trocas nesta vez","sin comercio este turno"],["余","Left","残り","Restam","Quedan"],["借道他人筑墙需另付一份资源","Using a rival’s village costs an extra resource","他人の村を借りると資源が1枚余分に必要","Usar vila alheia custa um recurso extra","Usar aldea ajena cuesta un recurso extra"],["到圣殿旁的金色路口建村","Build a village at a golden temple junction","神殿の金の交差点に村を建てる","Faça uma vila na junção dourada do templo","Funda una aldea en el cruce dorado del templo"],["或沿任意道路连到那里的村庄","or connect to one there by any road","または任意の道でそこの村に接続","ou ligue-se a uma vila ali por qualquer estrada","o conéctate a una aldea allí por cualquier camino"],["方可筑墙","to build the wall","すると城壁建設可能","para erguer o muro","para levantar la muralla"],["每回合限用一张旧牌","One old card per turn","旧札は手番に1枚","Uma carta antiga por vez","Una carta anterior por turno"],["分数卡随时可打出","Point cards playable anytime","得点札はいつでも可","Cartas de pontos a qualquer hora","Cartas de puntos en cualquier momento"],["立即获得","Gain now","即座に獲得","Receba já","Gana ya"],["下一回合生效","Active next turn","次の手番から","Na próxima vez","Próximo turno"],["当前不可用","Unavailable","使用不可","Indisponível","No disponible"],["付一份铁矿","Pay one each of iron","鉄鉱","Pague uma unidade de ferro","Paga una unidad de hierro"],["羊毛和粮食","wool and grain","羊毛と穀物を各1枚払う","lã e grão","lana y cereal"],["可在","Go to","購入場所","Vá a","Ve a"],["中购买发展卡","to buy development cards","で発展カードを購入","para comprar desenvolvimento","para comprar cartas de desarrollo"],["手牌","Hand","手札","Mão","Mano"],["已用","Used","使用済","Usadas","Usadas"],["港口与集市","Ports and market","港と市場","Portos e mercado","Puertos y mercado"],["出口比例已按港口和国王祝福调整","Rates reflect ports and the king’s blessing","交換比率は港と王の祝福を反映済み","Taxas incluem portos e bênção do rei","Tasas incluyen puertos y bendición del rey"],["换","for","対","por","por"],["向支派报价","Offer to tribe","部族に提案","Oferecer à tribo","Ofrecer a tribu"],["负数表示付出","Negative to give","負は渡す","Negativo para dar","Negativo para dar"],["正数表示索取","positive to request","正は要求","positivo para pedir","positivo para pedir"],["可一次交换多种资源","Trade multiple resources at once","複数種類を同時交換可","Troque vários recursos de uma vez","Intercambia varios recursos a la vez"],["发送报价","Send offer","提案送信","Enviar oferta","Enviar oferta"],["得分","Score","得点","Pontos","Puntos"],["手中发展卡","Development cards in hand","手札の発展カード","Desenvolvimento na mão","Desarrollo en mano"],["最长道路","Longest road","最長交易路","Maior estrada","Camino más largo"],["大祭司","High priest","大祭司","Sumo sacerdote","Sumo sacerdote"],["国王的祝福","King’s blessing","王の祝福","Bênção do rei","Bendición del rey"],["段","segments","区間","trechos","tramos"],["已用牌","Played","使用済札","Jogadas","Jugadas"],["无","None","なし","Nenhum","Ninguno"],["出口","Export","輸出","Exportar","Exportar"],["加入朋友的房间","Join a friend’s room","友達の部屋に参加","Entrar na sala de um amigo","Entrar en sala de un amigo"],["创建","Create","作成","Criar","Crear"],["人房间","player room","人部屋","jogadores por sala","jugadores por sala"],["房主需保持在线","Host must stay online","ホストは接続を維持","Anfitrião deve ficar online","Anfitrión debe seguir conectado"],["开局时空位由电脑补齐","CPU fills empty seats at start","開始時はCPUが空席を補う","CPU ocupa vagas no início","CPU ocupa huecos al inicio"],["输入你的称呼","Enter your name","名前を入力","Digite seu nome","Escribe tu nombre"],["创建并邀请","Create and invite","作成して招待","Criar e convidar","Crear e invitar"],["正在连接","Connecting","接続中","Conectando","Conectando"],["重试","Retry","再試行","Repetir","Reintentar"],["离开","Leave","退出","Sair","Salir"],["将链接发给朋友","Send this link to friends","友達にリンクを送信","Envie o link aos amigos","Envía el enlace a amigos"],["请保持房主页面开启","Keep the host page open","ホストのページを閉じないでください","Mantenha aberta a página do anfitrião","Mantén abierta la página del anfitrión"],["复制邀请链接","Copy invite link","招待リンクをコピー","Copiar convite","Copiar invitación"],["交给电脑","Assign CPU","CPUに任せる","Dar à CPU","Dar a CPU"],["待加入","Waiting","参加待ち","Aguardando","Esperando"],["开始","Start","開始","Iniciar","Empezar"],["空位由电脑接管","CPU takes empty seats","空席はCPUが担当","CPU assume vagas","CPU ocupa huecos"],["等待房主开始","Awaiting host","ホストの開始待ち","Aguardando anfitrião","Esperando al anfitrión"],["音乐已开启","Music on","音楽オン","Música ligada","Música activada"],["音乐已关闭","Music off","音楽オフ","Música desligada","Música desactivada"],["链接已复制","Link copied","リンクをコピーしました","Link copiado","Enlace copiado"],["引导局由你先手","You go first in the tutorial","練習ではあなたが先手","Você inicia o tutorial","Empiezas el tutorial"],["黑石","Black stone","黒石","Pedra negra","Piedra negra"],["借道筑墙","Build via rival","他人の村で築城","Construir via rival","Construir vía rival"],["铁矿之外","Besides iron","鉄鉱に加え","Além de ferro","Además de hierro"],["另付一份资源","pay an extra resource","資源を1枚追加で払う","pague um recurso extra","paga un recurso extra"],["给","to","支払先","a","a"],["瘟疫停产","Plague blocks production","疫病で生産停止","Peste impede produção","Peste impide producción"],["任选资源","Any resource","任意の資源","Qualquer recurso","Cualquier recurso"],["港","Port","港","Porto","Puerto"],["在码头任一端建村","Settle at either end of the dock","桟橋の片端に村を建てる","Faça uma vila numa ponta do cais","Funda una aldea en un extremo del muelle"],["离开房间将断开联机","Leaving disconnects you","退出すると切断されます","Sair encerra a conexão","Salir cierra la conexión"],["引导局退出后不保存","Tutorial progress is not saved","練習は保存されません","Tutorial não é salvo","El tutorial no se guarda"],["单人进度已自动保存","Solo progress autosaved","一人用進行を自動保存しました","Progresso solo salvo","Progreso individual guardado"],["继续","Continue","続ける","Continuar","Continuar"],["返回主菜单","Main menu","メインメニューへ","Menu principal","Menú principal"],["犹","J","ユ","J","J"],["以","E","エ","E","E"],["便","B","ベ","B","B"],["拿","N","ナ","N","N"],["第 {0} 轮","Round {0}","第{0}ラウンド","Rodada {0}","Ronda {0}"],["创建 {0} 人房间","Create a room for {0}","{0}人部屋を作成","Criar sala para {0}","Crear sala para {0}"],["超过 7 张资源的玩家弃一半，向下取整。","With more than 7 resources, discard half, rounded down.","資源が7枚を超えたら半分を捨てます。端数は切り捨て。","Com mais de 7 recursos, descarte metade arredondando para baixo.","Con más de 7 recursos, descarta la mitad redondeando hacia abajo."],["建村要木材、羊毛、粮食和石头各一份。","A village costs one wood, one wool, one grain and one stone.","村には木材、羊毛、穀物、石材が各1枚必要です。","Uma vila custa uma unidade de madeira, lã, grão e pedra.","Una aldea cuesta una unidad de madera, lana, cereal y piedra."],["有 {0} 处可选","Available sites: {0}","候補は{0}か所","Locais disponíveis: {0}","Lugares disponibles: {0}"]]))</script>
     <canvas aria-label="迦南地形"></canvas>
     <div id="map"></div>
     <div id="shade"></div>

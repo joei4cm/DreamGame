@@ -1,4 +1,5 @@
 const icons = {
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   heart:
     '<path d="M20.8 5.6a5.6 5.6 0 0 0-8 0L12 6.5l-.9-.9a5.6 5.6 0 0 0-8 8L12 22l8.8-8.4a5.6 5.6 0 0 0 0-8Z"/>',
@@ -18,7 +19,14 @@ const icon = (key) =>
   icons[key] +
   '</svg>'
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
-const catalog = JSON.parse($('#catalog').textContent)
+const query = new URL(location.href).searchParams.get('lang')
+let english = query === 'en'
+if (!['en', 'zh'].includes(query))
+  try {
+    english = localStorage.getItem('dreamgame.lobbyLanguage') === 'en'
+  } catch {}
+const t = (zh, en) => (english ? en : zh)
+const games = JSON.parse($('#catalog').textContent)
 const list = $('#games'),
   dialog = $('dialog'),
   search = $('input')
@@ -32,7 +40,8 @@ function persist(key, value) {
 function theme(light) {
   document.documentElement.classList.toggle('light', light)
   $('#theme').innerHTML = icon(light ? 'moon' : 'sun')
-  $('#theme').title = light ? '切换深色模式' : '切换浅色模式'
+  $('#theme').title = light ? t('切换深色模式', 'Dark mode') : t('切换浅色模式', 'Light mode')
+  $('#theme').setAttribute('aria-label', $('#theme').title)
 }
 theme(false)
 try {
@@ -45,7 +54,7 @@ $('#theme').onclick = () => {
   persist('theme', light ? 'light' : 'dark')
 }
 function details(game) {
-  $('#game-name').textContent = game.title + ' · 玩法介绍'
+  $('#game-name').textContent = game.title + t(' · 玩法介绍', ' · How to play')
   $('dialog ol').replaceChildren(
     ...game.instructions.map((text) => {
       const item = document.createElement('li')
@@ -65,8 +74,8 @@ function card(game, index) {
   const el = document.createElement('article')
   el.innerHTML = `<img alt=""><div class="content">
   <small></small><h2></h2><div class="tags"></div><p></p>
-  <div class="actions"><a class="play">${icon('play')}开始游戏</a>
-  <button class="info">${icon('book')}玩法介绍</button></div></div>
+  <div class="actions"><a class="play">${icon('play')}${t('开始游戏', 'Play')}</a>
+  <button class="info">${icon('book')}${t('玩法介绍', 'How to play')}</button></div></div>
   <button class="circle">${icon('heart')}</button>`
   const img = el.querySelector('img')
   if (index > 0) img.loading = 'lazy'
@@ -81,13 +90,14 @@ function card(game, index) {
   }
   const play = el.querySelector('a')
   play.href = './' + game.id + '/'
-  play.setAttribute('aria-label', '开始游戏 · ' + game.title)
+  play.setAttribute('aria-label', t('开始游戏 · ', 'Play · ') + game.title)
   el.querySelector('.info').onclick = () => details(game)
   const heart = el.querySelector('.circle')
   function toggle() {
     const on = saved.has(game.id)
     heart.setAttribute('aria-pressed', on)
-    heart.title = (on ? '取消收藏' : '收藏') + ' · ' + game.title
+    heart.title =
+      (on ? t('取消收藏', 'Remove favorite') : t('收藏', 'Add favorite')) + ' · ' + game.title
     heart.setAttribute('aria-label', heart.title)
   }
   toggle()
@@ -100,29 +110,86 @@ function card(game, index) {
   }
   return el
 }
-list.append(...catalog.map(card))
+
 function filter() {
   const term = search.value.trim().toLowerCase()
   let count = 0
-  catalog.forEach((game, i) => {
+  games.forEach((game, i) => {
     const visible =
       (!favoritesOnly || saved.has(game.id)) &&
-      [game.title, game.subtitle, ...game.tags].join(' ').toLowerCase().includes(term)
+      [
+        game.title,
+        game.subtitle,
+        ...game.tags,
+        game.en?.title,
+        game.en?.subtitle,
+        ...(game.en?.tags || []),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(term)
     list.children[i].hidden = !visible
     if (visible) count++
   })
   $('#empty').hidden = count > 0
-  $('#empty h2').textContent = term ? '没有找到匹配的游戏' : '还没有收藏游戏'
+  $('#empty h2').textContent = term
+    ? t('没有找到匹配的游戏', 'No games found')
+    : t('还没有收藏游戏', 'No favorites yet')
 }
 function page(only) {
   favoritesOnly = only
   search.value = ''
   $('#favorites').setAttribute('aria-pressed', only)
   $('#all').setAttribute('aria-pressed', !only)
-  $('h1 span').textContent = only ? '我的收藏' : '游戏大厅'
+  $('h1 span').textContent = only ? $('#favorites').textContent : $('#all').textContent
   filter()
 }
 $('#empty button').onclick = $('#all').onclick = () => page(false)
 $('#favorites').onclick = () => page(true)
 search.oninput = filter
-filter()
+
+const meta = $('meta[name=description]')
+const description = meta.content
+function render() {
+  document.documentElement.lang = t('zh-CN', 'en')
+  document.title = t('游戏大厅', 'Game lobby') + ' · DreamGame'
+  meta.content = t(description, 'Discover DreamGame titles, learn the rules and play in your browser.')
+  $('.logo').setAttribute('aria-label', t('DreamGame 首页', 'DreamGame home'))
+  $('.tools a').setAttribute('aria-label', t('GitHub 仓库', 'GitHub repository'))
+  $('#language').textContent = t('EN', '中文')
+  $('#language').lang = t('en', 'zh-CN')
+  $('#language').title = t('English', '切换为中文')
+  $('#all').lastChild.data = t('游戏大厅', 'Games')
+  $('#favorites').lastChild.data = t('我的收藏', 'Favorites')
+  $('h1 span').textContent = favoritesOnly ? $('#favorites').textContent : t('游戏大厅', 'Games')
+  $('#viewLabel').textContent = t('大厅访问', 'Lobby views')
+  $('#onlineLabel').textContent = t('全站在线估算', 'Online now (est.)')
+  $('#stats').title = t(
+    '访问量自启用起累计。每 15 秒估算前台浏览器数，首次需等待一次采样。数据由 CounterAPI 提供，不可用时显示横线。',
+    'Views since launch of the counter. Foreground browsers are estimated every 15 seconds after an initial sample. A dash means CounterAPI is unavailable.',
+  )
+  search.placeholder = t('搜索游戏', 'Search')
+  search.setAttribute('aria-label', search.placeholder)
+  list.setAttribute('aria-label', t('游戏列表', 'All games'))
+  $('#empty button').textContent = t('查看全部游戏', 'Show all games')
+  $('footer span:last-child').lastChild.data = t(
+    '游戏进度保存在当前浏览器',
+    'Progress is saved in this browser',
+  )
+  $('dialog button').setAttribute('aria-label', t('关闭', 'Close'))
+  $('dialog a').lastChild.data = t('开始游戏', 'Play')
+  theme(document.documentElement.classList.contains('light'))
+  list.replaceChildren(...games.map((g, i) => card(english ? { ...g, ...g.en } : g, i)))
+  filter()
+}
+$('#language').onclick = () => {
+  english = !english
+  persist('lobbyLanguage', t('zh', 'en'))
+  if (query) {
+    const url = new URL(location.href)
+    url.searchParams.set('lang', t('zh', 'en'))
+    history.replaceState(null, '', url)
+  }
+  render()
+}
+render()

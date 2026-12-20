@@ -1,12 +1,400 @@
 <!doctype html>
-<html lang="zh-CN">
+<html data-game="carcassonne" lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>卡卡颂 · 晨雾城垣</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body><script defer src="../stats.js"></script><style>html:is(:lang(en), :lang(pt), :lang(es)) :is(button, h1, h2, h3, .tags, .hint, .label, .tips, .log) {
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html:lang(en) .desk #commissions > b::after {
+  content: 'Destinations';
+}
+html:lang(ja) .desk #commissions > b::after {
+  content: '目的地';
+}
+html:lang(pt) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(es) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(en) .spread #neighbours::before {
+  content: 'Direct routes';
+}
+html:lang(ja) .spread #neighbours::before {
+  content: '直行便';
+}
+html:lang(pt) .spread #neighbours::before {
+  content: 'Rotas diretas';
+}
+html:lang(es) .spread #neighbours::before {
+  content: 'Rutas directas';
+}
+html:is(:lang(en), :lang(es), :lang(pt)) .living h2::after {
+  content: 'Songbei';
+}
+html[data-game='pilgrims']:not(:lang(zh)) #title h1 {
+  white-space: normal;
+  line-height: 1.08;
+  font-size: clamp(19px, min(5.9vw, 3.8vh), 32px);
+  text-wrap: balance;
+}
+@media (max-width: 660px) {
+  html[data-game='number-rummy']:not(:lang(zh)) .home header {
+    padding: 6px 4px;
+    gap: 3px;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header > div {
+    gap: 3px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header :is(a, button) {
+    font-size: 11px;
+    padding: 5px;
+    white-space: normal;
+  }
+}
+html[data-game='kishon'] {
+  --language-y: 76%;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #play {
+  white-space: normal;
+  line-height: 1.1;
+  font-size: 12px;
+  min-width: 66px;
+  padding: 4px;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #tools button {
+  font-size: 11px;
+  line-height: 1.1;
+  min-width: 45px;
+  width: auto;
+  white-space: normal;
+  overflow-wrap: normal;
+  padding: 4px;
+}
+html[data-game='burgundy']:not(:lang(zh)) button[data-id='end'] {
+  padding-inline: 3px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.1;
+}
+html[data-game='fado']:not(:lang(zh)) .playing main > nav > button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+html[data-game='kishon']:not(:lang(zh)) #notice span {
+  margin-inline-start: 0.4em;
+}
+html[data-game='kishon']:not(:lang(zh)) #craft small {
+  letter-spacing: 0;
+  font: 11px system-ui;
+}
+@media (max-width: 640px) {
+  html[data-game='kishon']:not(:lang(zh))
+    :is(#commands button, #units button, aside button, #resource button, header button) {
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.1;
+    padding-inline: 3px;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #clock {
+    font-size: 10px;
+    max-width: 25%;
+    white-space: normal;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #objective {
+    font-size: 10px;
+  }
+  html[data-game='carcassonne']:not(:lang(zh)) #tools {
+    width: max-content;
+    max-width: 98vw;
+  }
+}
+@media (max-width: 640px) {
+  html[data-game='pilgrims']:not(:lang(zh)) header {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) header :is(button, a) {
+    font-size: 11px;
+    white-space: normal;
+    padding: 4px;
+    min-width: 0;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) #fit {
+    white-space: normal;
+    width: auto;
+    font-size: 11px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header {
+    gap: 3px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header :is(button, a, b) {
+    font-size: 10px;
+    white-space: normal;
+    padding-inline: 4px;
+  }
+}
+</style><script>(function startLanguage(book) {
+  const root = document.documentElement
+  const key = 'dreamgame.gameLanguage'
+  const languages = { zh: '中文', en: 'English', ja: '日本語', pt: 'Português', es: 'Español' }
+  const query = new URL(location.href)
+  const supported = (code) => book.languages.includes(code)
+  let locale = query.searchParams.get('lang')
+  if (!supported(locale))
+    try {
+      locale = localStorage.getItem(key) || localStorage.getItem('dreamgame.lobbyLanguage')
+    } catch {}
+  if (!supported(locale)) locale = 'zh'
+  const originals = new WeakMap()
+  const ignored = 'script,style,textarea,code,[translate=no],[contenteditable=true]'
+  const attrs = [
+    'title',
+    'placeholder',
+    'aria-label',
+    'alt',
+    'data-tip',
+    'aria-description',
+    'aria-valuetext',
+  ]
+  function rewrite(node, attr) {
+    const raw = attr ? node.getAttribute(attr) : node.data
+    if (!raw) return
+    let store = originals.get(node)
+    const saved = store?.[attr]
+    const source = saved?.output === raw ? saved.source : raw
+    if (!/[\u3400-\u9fff]/.test(source)) return
+    const output = book.t(source)
+    if (!store) {
+      store = {}
+      originals.set(node, store)
+    }
+    store[attr] = { source, output }
+    if (output === raw) return
+    if (attr) node.setAttribute(attr, output)
+    else node.data = output
+  }
+  function paint(el) {
+    if (el.nodeType === 3) {
+      if (!el.parentElement?.closest(ignored)) rewrite(el, '')
+      return
+    }
+    if (el.nodeType !== 1 || el.matches(ignored)) return
+    if (el.hasAttributes()) for (const a of attrs) if (el.hasAttribute(a)) rewrite(el, a)
+    for (const node of el.childNodes) paint(node)
+  }
+  const observer = new MutationObserver((records) => {
+    if (locale === 'zh') return
+    for (const r of records) {
+      if (!r.target.isConnected) continue
+      if (r.type === 'childList') {
+        for (const node of r.addedNodes) if (node.isConnected) paint(node)
+      } else if (r.type === 'attributes') {
+        if (!r.target.closest(ignored)) rewrite(r.target, r.attributeName)
+      } else paint(r.target)
+    }
+  })
+  function select(code) {
+    locale = code
+    observer.disconnect()
+    root.lang = code === 'zh' ? 'zh-CN' : code
+    book.select(code)
+    paint(root)
+    if (code !== 'zh')
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: attrs,
+      })
+  }
+  window.dreamLanguage = book
+  select(locale)
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      // A native picker in its own shadow tree keeps game-wide button rules and delegated clicks out.
+      const host = document.createElement('dg-language')
+      const shadow = host.attachShadow({ mode: 'open' })
+      shadow.innerHTML = `<style>
+    :host {position:fixed;right:env(safe-area-inset-right,0px);top:var(--language-y,35%);z-index:10000;display:block;pointer-events:auto;line-height:1}
+    label{display:flex;align-items:center;gap:5px;background:#112c32ec;color:#fff0ca;padding:8px 7px;border-radius:10px 0 0 10px;border:1px solid #dec28b99;border-right:0;box-shadow:0 2px 8px #0004;font:600 12px system-ui;cursor:pointer}
+    label:focus-within,label:hover{background:#204e58;outline:2px solid #ffd584}
+    select{inset:0;position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;font:16px system-ui}
+    @media(max-width:650px),(max-height:500px){label{flex-direction:column;padding:6px 5px;font-size:10px;gap:1px}}
+    </style><label><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="4" ry="8.5"/><path d="M2 10H18"/></svg><span></span><select aria-label="Language · 语言"></select></label>`
+      const picker = shadow.querySelector('select')
+      for (const [code, name] of Object.entries(languages)) picker.add(new Option(name, code))
+      function show() {
+        picker.value = locale
+        shadow.querySelector('span').textContent = locale.toUpperCase()
+        host.title = languages[locale]
+        host.lang = root.lang
+      }
+      show()
+      picker.onchange = () => {
+        if (!supported(picker.value)) return
+        select(picker.value)
+        try {
+          localStorage.setItem(key, locale)
+        } catch {}
+        if (query.searchParams.has('lang')) {
+          const url = new URL(location.href)
+          url.searchParams.set('lang', locale)
+          history.replaceState(history.state, '', url)
+        }
+        show()
+        window.dispatchEvent(new Event('dream-language'))
+        window.dispatchEvent(new Event('resize'))
+      }
+      for (const event of [
+        'pointerdown',
+        'pointerup',
+        'click',
+        'keydown',
+        'keyup',
+        'touchstart',
+        'touchend',
+      ])
+        host.addEventListener(event, (e) => e.stopPropagation())
+      document.body.append(host)
+    },
+    { once: true },
+  )
+})((function phrasebook(rows) {
+  const languages = ['zh', 'en', 'ja', 'pt', 'es']
+  const punctuation = {
+    '，': ', ',
+    '。': '. ',
+    '、': ', ',
+    '！': '! ',
+    '？': '? ',
+    '：': ': ',
+    '；': '; ',
+    '（': ' (',
+    '）': ') ',
+    '「': '“',
+    '」': '”',
+    '《': '“',
+    '》': '”',
+    '　': ' ',
+  }
+  const han = /[\u3400-\u9fff]/
+  const patterns = [],
+    words = new Map(),
+    cache = new Map()
+  let names = [],
+    lang = 0
+  function add(row) {
+    const key = row[0]
+    if (key.includes('{0}')) {
+      const regex = key
+        .split(/(\{\d+\})/)
+        .map((s) =>
+          /^\{\d+\}$/.test(s)
+            ? '(\\d+)'
+            : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*'),
+        )
+        .join('')
+      patterns.push({ row, re: new RegExp(regex, 'y') })
+    } else {
+      if (!words.has(key[0])) words.set(key[0], [])
+      words.get(key[0]).push(row)
+    }
+  }
+  rows.forEach(add)
+  for (const entries of words.values()) entries.sort((a, b) => b[0].length - a[0].length)
+  const byLength = (a, b) => b.length - a.length
+  function t(source) {
+    if (!lang || typeof source !== 'string' || !han.test(source)) return source
+    if (cache.has(source)) return cache.get(source)
+    const west = lang !== 2
+    let result = '',
+      prior = false
+    for (let i = 0; i < source.length; ) {
+      const ch = source[i]
+      let replacement,
+        span = 1
+      const protectedName = names.find((n) => source.startsWith(n, i))
+      if (protectedName) {
+        replacement = protectedName
+        span = protectedName.length
+      } else {
+        const row = words.get(ch)?.find((r) => source.startsWith(r[0], i))
+        if (row) {
+          span = row[0].length
+          replacement = row[lang]
+        }
+        for (const p of patterns) {
+          if (p.row[0][0] !== ch && p.row[0][0] !== '{') continue
+          p.re.lastIndex = i
+          const match = p.re.exec(source)
+          if (match && match[0].length > span) {
+            span = match[0].length
+            replacement = p.row[lang].replace(/\{(\d+)\}/g, (_, k) => match[Number(k) + 1])
+          }
+        }
+      }
+      const translated = replacement != null
+      const part = replacement ?? (west ? punctuation[ch] : undefined) ?? ch
+      if (
+        west &&
+        (prior || translated) &&
+        /[\p{L}\p{N}”.!?:)]$/u.test(result) &&
+        /^[\p{L}\p{N}“¿¡«]/u.test(part)
+      )
+        result += ' '
+      result += part
+      prior = translated
+      i += span
+    }
+    if (west)
+      result = result
+        .replace(/ +([,.:!?;)])/g, '$1')
+        .replace(/ {2,}/g, ' ')
+        .replace(/ +$/, '')
+    if (cache.size > 3000) cache.clear()
+    cache.set(source, result)
+    return result
+  }
+  function select(code) {
+    lang = Math.max(0, languages.indexOf(code))
+    cache.clear()
+  }
+  function protect(seats) {
+    if (!Array.isArray(seats)) return
+    const next = seats
+      .filter(
+        (s) =>
+          s &&
+          !s.ai &&
+          typeof s.name === 'string' &&
+          han.test(s.name) &&
+          !/^(玩家|海商|旅人|领主|牌友|旅行家|店主|领队)\s*\d+$/.test(s.name),
+      )
+      .map((s) => s.name)
+      .filter(Boolean)
+      .sort(byLength)
+    if (JSON.stringify(next) !== JSON.stringify(names)) {
+      names = next
+      cache.clear()
+    }
+  }
+  return { select, protect, t, languages }
+})([["每座完整城市分别比较所有相邻农田的农夫总数","For each completed city count each player’s farmers in all adjacent fields","完成した都市ごとに隣接する全草原の農夫の総数を比較します","Em cada cidade completa conte os camponeses de cada jogador em todos os campos vizinhos","En cada ciudad completa cuenta los granjeros de cada jugador en todos los campos vecinos"],["道路或围满修道院会立即计分并收回随从","road or monastery to score now and recover followers","街道や修道院を完成させると即得点しコマを回収","estrada ou mosteiro para pontuar e recuperar seguidores","camino o monasterio para puntuar y recuperar seguidores"],["亮起的金框包括可以旋转后放置的位置","Gold spaces include moves that require rotation","金枠には回転すれば置ける位置も含みます","Molduras douradas incluem posições que exigem rotação","Los marcos dorados incluyen posiciones que requieren girar"],["开始新游戏会覆盖尚未结束的这一局","A new game will replace the unfinished game","新しい対局を始めると途中の対局は上書きされます","Uma nova partida substituirá a atual","Una partida nueva reemplazará la actual"],["每座完整城市计一次相邻农夫多数","Count the majority of adjacent farmers once per completed city","完成した都市ごとに隣接する農夫の多数を比較","Conte a maioria dos camponeses vizinhos por cidade completa","Cuenta la mayoría de granjeros vecinos por ciudad completa"],["连通区域里只要已有任何人的随从","If any player has a follower on a connected feature","つながった地形に誰かのコマがあれば","Se houver seguidor de qualquer jogador na região ligada","Si algún jugador tiene un seguidor en esa zona conectada"],["分数旁的绿色加分只预估即时得分","green numbers only predict immediate points","緑の数字は即時得点の予測値のみです","os números verdes estimam só os pontos imediatos","los números verdes solo estiman los puntos inmediatos"],["请检查网络和房主页面后重试","Check your connection and make sure the host still has the page open, then try again","通信環境とホストの画面を確認し、もう一度お試しください","Confira a conexão e se o anfitrião manteve a página aberta. Tente de novo","Comprueba la conexión y que el anfitrión tenga la página abierta. Vuelve a intentarlo"],["离开会结束所有人的联机对局","Leaving ends the game for everyone","退出すると全員の対局が終了します","Sair encerra a partida para todos","Si sales, se acaba la partida para todos"],["请长按或选中上面的链接复制","Hold or select the link above to copy it","上のリンクを長押し、または選択してコピー","Pressione e segure ou selecione o link acima para copiá-lo","Mantén pulsado o selecciona el enlace de arriba para copiarlo"],["在相连的农田里争夺最后一票","and compete for the final majority in connected fields","つながる草原で最後の多数を争おう","e dispute a maioria nos campos ligados","y disputa la mayoría en los campos conectados"],["修道院按自身加周围地块数计","monasteries score one plus their adjacent tiles","修道院は自身と周囲のタイルの合計","mosteiros valem um mais as peças ao redor","cada monasterio vale uno más las losetas alrededor"],["每次确认落子后自动保存进度","Progress saves after each confirmed move","配置を確定するたびに自動保存","A partida é salva após cada jogada confirmada","Se guarda tras cada jugada confirmada"],["开局后请保持房主页面在线","Keep the host page open during play","開始後もホストの画面を開いたままにしてください","Mantenha a página do anfitrião aberta durante o jogo","Mantén abierta la página del anfitrión durante la partida"],["或点好友联机分享房间链接","or tap Online to share a room link","オンラインで部屋のリンクを共有","ou toque em Online para compartilhar a sala","o pulsa En línea para compartir la sala"],["点地块上的标记或底部按钮","Tap a tile marker or a button below","タイル上の印か下のボタンで","Toque num marcador ou botão abaixo","Toca un marcador o botón inferior"],["完整城市每块与每枚盾徽各","Completed city, per tile and per shield","完成した都市はタイルと紋章一つにつき","Cidade completa, por peça e por escudo","Ciudad completa, por loseta y por escudo"],["合并区域中人数最多者得分","The majority on a merged feature scores","合流した地形はコマ最多の人が得点","Pontua quem tem maioria na área unida","Puntúa quien tenga mayoría en la zona unida"],["该位置只有一个方向能拼合","Only one rotation fits here","この場所に合う向きは一つだけ","Só uma orientação cabe aqui","Solo encaja una orientación"],["房间已满或对局已经开始","The room is full or the game has started","満席か、すでに対局中です","A sala está cheia ou o jogo já começou","La sala está llena o la partida ya ha empezado"],["从一片草场筑起南法城邦","Build a southern French city from a single meadow","一枚の草原から南仏の都市を築こう","Erga uma cidade do sul da França a partir de um prado","Construye una ciudad del sur de Francia desde una pradera"],["点地块上的地貌派遣随从","Tap a feature to assign a follower","地形をタップしてコマを置けます","Toque no terreno para enviar um seguidor","Toca el terreno para colocar un seguidor"],["打开战报可回顾每手得分","Check the log for points per turn","履歴で各手の得点を確認","Veja os pontos de cada turno no registro","Consulta los puntos por turno en el historial"],["无合法位置的牌自动弃掉","Unplayable tiles are discarded automatically","置けないタイルは自動で捨てます","Peças sem lugar são descartadas automaticamente","Las losetas sin sitio se descartan automáticamente"],["选择新地块上的一处地貌","to choose a feature on the new tile","新タイルの地形を一つ選択","para escolher um terreno na nova peça","para elegir un terreno de la nueva loseta"],["只有两段的小城改为各","for cities of just two segments, each is worth","二つの区画だけの都市はそれぞれ","em cidades de só duas partes, cada um vale","en ciudades de solo dos partes, cada uno vale"],["修道院周围八格集齐得","A monastery surrounded by eight tiles scores","修道院の周囲八マスを埋めると","Um mosteiro cercado por oito peças vale","Un monasterio rodeado de ocho losetas vale"],["依次铺十段河道与湖泊","Place ten river tiles and then the lake","川十枚と湖を順に置いて","Coloque dez trechos de rio e depois o lago","Coloca diez tramos de río y después el lago"],["联机时房主需保持在线","The host must stay online","オンラインではホストは接続を維持してください","O anfitrião deve ficar online","El anfitrión debe seguir en línea"],["断线请用原标签页重连","reconnect from the original tab","元のタブから再接続できます","reconecte pela aba original","vuelve a conectarte desde la pestaña original"],["里让电脑接管离线座位","to replace offline players with the CPU","で切断中の席をCPUに任せられます","para substituir jogadores offline pela CPU","para sustituir a jugadores desconectados por la CPU"],["请联系房主重新邀请","Ask the host for a new invite","ホストに再招待を依頼してください","Peça outro convite ao anfitrião","Pídele otra invitación al anfitrión"],["这块地无法放在这里","This tile doesn’t fit here","この場所には置けません","A peça não cabe aqui","La loseta no encaja aquí"],["房主可以让电脑接手","The host can let the CPU take over","ホストはCPUに交代できます","O anfitrião pode passar seu lugar à CPU","El anfitrión puede ceder tu asiento a la CPU"],["本局不能再切回真人","The player can’t take this seat back this game","この対局中はプレイヤーに戻せません","O jogador não poderá voltar nesta partida","El jugador no podrá volver en esta partida"],["块和河流开局间选择","tiles and the River start","枚と川の開始方法を選択","peças e o início com rio","losetas y el inicio con río"],["点全景回到整张地图","Tap Overview for the whole map","全景で地図全体を表示","Toque em Panorama para ver o mapa","Pulsa Vista general para ver el mapa"],["也可先转左下角的牌","You can also rotate the tile at bottom left","左下のタイルを先に回して","Você também pode girar a peça no canto inferior esquerdo","También puedes girar la loseta de abajo a la izquierda"],["未完成的路和城每块","Incomplete road or city, per tile","未完成の街道や都市は一枚につき","Estrada ou cidade incompleta, por peça","Camino o ciudad incompleta, por loseta"],["以泉眼替代起始地块","Start with the spring instead of the usual starting tile","通常の開始タイルの代わりに泉から開始","Comece com a nascente em vez da peça inicial","Empieza con el manantial en vez de la loseta inicial"],["正在规划下一处领地","Planning the next move","次の一手を検討中","Planejando a jogada","Planeando la jugada"],["请确认房主仍在线","Make sure the host is still online","ホストの接続を確認してください","Confira se o anfitrião continua online","Comprueba si el anfitrión sigue en línea"],["点击金色空格选址","Tap a gold space to place a tile","金色の空きマスをタップして配置","Toque num espaço dourado para colocar a peça","Toca una casilla dorada para colocar la loseta"],["这里不能派遣随从","You can’t place a follower here","ここにコマは置けません","Não é possível colocar um seguidor aqui","Aquí no puedes colocar un seguidor"],["发给朋友即可入座","Send it to friends so they can join","友達に送って参加してもらいましょう","Envie aos amigos para que entrem","Envíalo a tus amigos para que se unan"],["分享链接邀请朋友","Share the link to invite friends","リンクを共有して友達を招待","Compartilhe o link com amigos","Comparte el enlace con tus amigos"],["区域内随从都回手","all followers there return","その地形のコマをすべて回収","todos os seguidores de lá voltam","todos los seguidores de allí vuelven"],["不可连续同向转弯","Never turn the same way twice in a row","同じ向きに連続で曲がるのは禁止","Não vire duas vezes seguidas na mesma direção","No gires dos veces seguidas en la misma dirección"],["不能在河水上派人","no followers on the water","川にコマは置けません","sem seguidores na água","sin seguidores en el agua"],["本地对局自动保存","Local games save automatically","ローカル対局は自動保存","Partidas locais são salvas automaticamente","Las partidas locales se guardan automáticamente"],["房主已关闭房间","The host closed the room","ホストが部屋を閉じました","O anfitrião fechou a sala","El anfitrión cerró la sala"],["晨 雾 城 垣","Walls in the Mist","朝霧の城壁","Muralhas na névoa","Murallas entre la niebla"],["铺下第一块领土","Lay the first tile","最初のタイルを置く","Colocar a primeira peça","Colocar la primera loseta"],["你的座位会离线","Your seat will go offline","あなたの席はオフラインになります","Seu lugar ficará offline","Tu asiento quedará sin conexión"],["已复制邀请链接","Invite link copied","招待リンクをコピーしました","Link copiado","Enlace copiado"],["刷新可重新连接","Refresh to reconnect","更新すると再接続できます","Atualize para reconectar","Actualiza para reconectar"],["房主需保持在线","The host must stay online","ホストは接続を維持してください","O anfitrião deve ficar online","El anfitrión debe seguir en línea"],["空位由电脑补齐","CPU players fill open seats","空席はCPUが担当","A CPU ocupa as vagas","La CPU ocupa las plazas libres"],["点金框预览拼接","Tap a gold space to preview a tile","金枠で仮置き","Toque na moldura dourada para testar","Toca el marco dorado para probar"],["滚轮或双指缩放","Zoom with the wheel or pinch","ホイールかピンチで拡大縮小","Use a roda ou dois dedos para ampliar","Amplía con la rueda o dos dedos"],["再点同一格或按","tap again or press","もう一度タップするか","toque de novo ou pressione","vuelve a tocar o pulsa"],["每人有七名随从","Each player has seven followers","一人七個のコマがあります","Cada jogador tem sete seguidores","Cada jugador tiene siete seguidores"],["无处拼放的弃牌","Unplayable tiles discarded","置けずに捨てたタイル","Descartes sem espaço","Descartes sin espacio"],["第 {0} 名","#{0}","第{0}位","{0}º","{0}.º"],["第 {0} 手","Turn {0}","{0}手目","Turno {0}","Turno {0}"],["选择相邻的地块","Choose an adjacent tile","隣のタイルを選択","Escolha uma peça vizinha","Elige una loseta vecina"],["全部地貌已结算","All features scored","全地形の集計完了","Terrenos pontuados","Terrenos puntuados"],["再点同一格旋转","tap again to rotate","再タップで回転","toque de novo para girar","toca otra vez para girar"],["复制邀请链接","Copy invite link","招待リンクをコピー","Copiar convite","Copiar invitación"],["没有找到房间","Room not found","部屋が見つかりません","Sala não encontrada","No se encuentra la sala"],["正在创建房间","Creating room","部屋を作成中","Criando sala","Creando sala"],["正在连接房主","Connecting to host","ホストに接続中","Conectando ao anfitrião","Conectando con el anfitrión"],["输入你的昵称","Enter a nickname","ニックネームを入力","Seu apelido","Tu apodo"],["房间邀请链接","Room invite link","部屋への招待リンク","Link de convite da sala","Enlace de invitación a la sala"],["边界连接错误","Tile edges do not match","タイルの辺が合いません","Bordas incompatíveis","Los bordes no encajan"],["加入好友房间","Join a friend","友達の部屋へ","Entrar na sala","Unirse a la sala"],["加入好友牌桌","Join a friend’s table","友達の卓に参加","Entrar na mesa de amigos","Unirse a una mesa de amigos"],["电脑补足空位","Fill seats with CPU","空席はCPUが担当","CPU nas vagas","La CPU ocupa las plazas libres"],["所有人已到齐","Everyone’s here","全員そろいました","Todos chegaram","Ya están todos"],["等待房主开局","Waiting for the host to start","ホストの開始待ち","Aguardando o anfitrião iniciar","Esperando a que el anfitrión empiece"],["保留此标签页","Keep this tab open","このタブを閉じずに","Mantenha esta aba aberta","Mantén abierta esta pestaña"],["本地玩家对战","or local players","同じ端末で遊ぶか","ou jogadores locais","o jugadores locales"],["再点原位或按","tap again or press","同じ場所をタップするか","toque de novo ou pressione","vuelve a tocar o pulsa"],["切换合法朝向","to cycle through valid rotations","で置ける向きに回転","para girar entre posições válidas","para girar entre posiciones válidas"],["也能只铺地块","or just place the tile","タイルだけでも可","ou coloque só a peça","o coloca solo la loseta"],["农夫留到最后","Farmers stay until the end","農夫は最後まで残ります","Camponeses ficam até o fim","Los granjeros se quedan hasta el final"],["切换合法方向","to cycle through valid rotations","で置ける向きに回転","para alternar posições válidas","para alternar posiciones válidas"],["四边必须吻合","All adjacent edges must match","接する辺はすべて一致させます","As bordas vizinhas devem combinar","Los bordes contiguos deben coincidir"],["农夫留到终局","farmers stay until the end","農夫は終局まで残ります","camponeses ficam até o fim","los granjeros se quedan hasta el final"],["封闭道路每块","Completed road, per tile","完成した街道は一枚につき","Estrada completa, por peça","Camino completo, por loseta"],["平手各得全分","tied players each score in full","同数なら全員に満点","em empate cada um recebe o total","en empate cada uno recibe el total"],["总分最高者胜","Highest total wins","総得点の最高者が勝利","Vence o maior total","Gana el mayor total"],["拖动桌面平移","Drag to pan","ドラッグで移動","Arraste para mover","Arrastra para mover"],["还没有人落子","No moves yet","まだ手番がありません","Nenhuma jogada","Sin jugadas"],["回看拼放顺序","Replay placements","配置を再生","Rever jogadas","Revisar jugadas"],["回看城邦生长","Replay city growth","街の成長を再生","Rever a cidade","Repetir evolución"],["河上不能派人","No followers on water","川に配置不可","Sem seguidores no rio","Sin seguidores en el río"],["地貌已被占领","Feature occupied","配置済みの地形","Terreno ocupado","Terreno ocupado"],["返回主画面","Main menu","タイトルへ","Menu inicial","Menú principal"],["邀请已复制","Invite copied","招待リンクをコピーしました","Convite copiado","Invitación copiada"],["让电脑接替","CPU takes over for","CPUに交代","CPU no lugar de","La CPU sustituye a"],["点一下选址","Tap to choose a space","タップして選択","Toque para escolher","Toca para elegir"],["就不能再派","you cannot add one","追加できません","não pode colocar outro","no puedes añadir otro"],["多数者各得","each player with the most gets","最多の人にそれぞれ","cada jogador com maioria ganha","cada jugador con mayoría gana"],["再抽常规牌","then draw regular tiles","から通常のタイルを引きます","depois compre peças normais","luego roba losetas normales"],["看全部领土","to see the whole map","で地図全体を表示","para ver todo o mapa","para ver todo el mapa"],["竖琴与长笛","Harp & flute","ハープとフルート","Harpa e flauta","Arpa y flauta"],["本局已结算","Game over","集計済み","Partida encerrada","Partida terminada"],["保存并返回","Save & exit","保存して戻る","Salvar e sair","Guardar y salir"],["沿河口拼放","Extend the river","川を延ばす","Estenda o rio","Prolonga el río"],["点金框选址","Tap a gold space","金枠をタップ","Toque na moldura dourada","Toca el marco dorado"],["可直接落子","place tile now","そのまま配置可","coloque a peça","coloca la loseta"],["随从已用完","No followers left","残りコマなし","Sem seguidores","Sin seguidores"],["游戏大厅","Game lobby","ゲームロビー","Salão de jogos","Sala de juegos"],["创建房间","Create room","部屋を作る","Criar sala","Crear sala"],["邀请链接","Invite link","招待リンク","Link de convite","Enlace de invitación"],["等待入座","Open seat","空席","Lugar livre","Asiento libre"],["离开房间","Leave room","部屋を出る","Sair da sala","Salir de la sala"],["重新连接","Reconnect","再接続","Reconectar","Reconectar"],["连接中断","Connection lost","接続が切れました","Conexão perdida","Se perdió la conexión"],["正在重连","Reconnecting","再接続中","Reconectando","Reconectando"],["晨雾城垣","Walls in the Mist","朝霧の城壁","Muralhas na névoa","Murallas entre la niebla"],["城堡棋盘","Carcassonne board","城塞のゲーム盤","Tabuleiro de Carcassonne","Tablero de Carcassonne"],["拖动平移","Drag to pan","ドラッグで移動","Arraste para mover","Arrastra para mover"],["本地对局","Local","ローカル","Local","Local"],["好友联机","Play online","オンライン","Com amigos","Con amigos"],["领主名号","Lord’s name","領主名","Nome do senhor","Nombre del señor"],["入席人数","Players","人数","Jogadores","Jugadores"],["同机玩家","On this device","同じ端末で遊ぶ人数","Neste aparelho","En este dispositivo"],["开局方式","Opening","開始方法","Início","Inicio"],["复制链接","Copy link","リンクをコピー","Copiar link","Copiar enlace"],["退出房间","Leave room","退室","Sair da sala","Salir de la sala"],["旋转地块","Rotate tile","タイルを回転","Girar peça","Girar loseta"],["保留随从","Keep follower","コマを温存","Guardar seguidor","Guardar seguidor"],["重连房间","Rejoin room","部屋に戻る","Voltar à sala","Volver a la sala"],["继续上局","Resume","前回の続き","Continuar","Continuar"],["你是房主","You’re the host","あなたはホストです","Você é o anfitrião","Eres el anfitrión"],["确认离开","Leave game","退出する","Sair mesmo assim","Salir de la partida"],["房间连接","Room connection","部屋への接続","Conexão da sala","Conexión a la sala"],["准备联机","Online lobby","対局の準備","Sala online","Sala en línea"],["河流牌桌","River table","川の卓","Mesa do rio","Mesa del río"],["经典牌桌","Classic table","基本の卓","Mesa clássica","Mesa clásica"],["确认托管","Hand over to CPU","CPUに任せますか","Passar à CPU","¿Ceder a la CPU"],["确认接替","Hand over","交代する","Confirmar","Confirmar"],["好友房间","Private room","友達の部屋","Sala privada","Sala privada"],["查看战报","View log","履歴を見る","Ver registro","Ver historial"],["查看房间","View room","部屋を見る","Ver sala","Ver sala"],["封城收兵","complete cities to recover followers","都市を完成させてコマを回収し","complete cidades para recuperar seguidores","completa ciudades para recuperar seguidores"],["可与电脑","Play against the CPU","CPUと対戦するか","Jogue contra a CPU","Juega contra la CPU"],["闭合城墙","Complete a city","都市","Complete uma cidade","Completa una ciudad"],["再选位置","before choosing a space","から位置を選べます","antes de escolher o espaço","antes de elegir el espacio"],["接角不算","corners don’t count","角だけの接続は不可","cantos não contam","las esquinas no cuentan"],["可以跳过","You may skip this step","配置は任意です","Esta etapa é opcional","Este paso es opcional"],["建筑完工","On completion","完成時","Ao concluir","Al completar"],["河流开局","River start","川で開始","Início com rio","Inicio con río"],["房主可在","The host can use","ホストは","O anfitrião pode usar","El anfitrión puede usar"],["城邦之声","City sounds","街の音","Sons da cidade","Sonidos de la ciudad"],["全部静音","Mute all","すべて消音","Silenciar tudo","Silenciar todo"],["开启声音","Sound on","音をオン","Ativar som","Activar sonido"],["另开一局","New game","新しい対局","Nova partida","Nueva partida"],["领地战报","Game log","対局履歴","Registro da partida","Historial de partida"],["城邦生长","City growth","街の成長","Evolução urbana","Crecimiento urbano"],["起始地块","Starting tile","開始タイル","Peça inicial","Loseta inicial"],["并列获胜","Shared win","同点勝利","Vitória conjunta","Victoria compartida"],["逐手计分","Turn scores","各手の得点","Pontos por turno","Puntos por turno"],["原桌再战","Rematch","同じ卓で再戦","Revanche","Revancha"],["再来一局","Play again","もう一局","Jogar de novo","Jugar de nuevo"],["预计得分","Estimate","予想点","Previsão","Previsión"],["北东南西","NESW","北東南西","NLSO","NESO"],["确认派遣","Deploy","配置確定","Enviar","Colocar"],["只铺地块","Tile only","タイルのみ","Só peça","Solo loseta"],["正在试放","Previewing","仮置き中","Testando","Probando"],["选择地貌","Choose feature","地形を選択","Escolha o terreno","Elige terreno"],["已静音","Muted","消音中","Sem som","Sin sonido"],["卡卡颂","Carcassonne","カルカソンヌ","Carcassonne","Carcassonne"],["规则书","Rules","ルール","Regras","Reglas"],["名玩家","players","人","jogadores","jugadores"],["奥利维","Olivier","オリヴィエ","Olivier","Olivier"],["阿黛尔","Adèle","アデル","Adèle","Adèle"],["埃莉诺","Éléonore","エレオノール","Éléonore","Éléonore"],["修道院","Monastery","修道院","Mosteiro","Monasterio"],["已入座","Seated","着席済み","Na mesa","En la mesa"],["在经典","Choose between Classic","クラシック","Escolha entre o clássico de","Elige entre el clásico de"],["试放时","During preview","仮置き中","Na prévia","En la vista previa"],["开新局","Start over","やり直す","Recomeçar","Reiniciar"],["回终局","Results","結果へ","Resultado","Resultado"],["点带有","Tap a space marked","タップする印","Toque na marca","Toca la marca"],["的金框","in gold","の金枠","em dourado","en dorado"],["计分榜","Scores","順位","Placar","Marcador"],["等待中","Waiting","待機中","Aguardando","Esperando"],["思考中","Thinking","思考中","Pensando","Pensando"],["玩家","Player","プレイヤー","Jogador","Jugador"],["房主","Host","ホスト","Anfitrião","Anfitrión"],["电脑","CPU","コンピューター","CPU","CPU"],["人机","vs CPU","CPU対戦","Contra a CPU","Contra la CPU"],["同机","Pass & play","交代プレイ","No mesmo aparelho","Juego por turnos"],["开局","Start","開始","Começar","Empezar"],["在线","Online","接続中","Online","En línea"],["离线","Offline","切断中","Offline","Sin conexión"],["离开","Leave","退出","Sair","Salir"],["音效","Effects","効果音","Efeitos","Efectos"],["结算","Scoring","得点計算","Pontuação","Puntuación"],["返回","Back","戻る","Voltar","Volver"],["本局","Game","対局","Partida","Partida"],["音乐","Music","音楽","Música","Música"],["分享","Share","共有","Compartilhar","Compartir"],["放大","Zoom in","拡大","Ampliar","Acercar"],["全景","Fit","全体","Visão geral","Vista general"],["缩小","Zoom out","縮小","Reduzir","Alejar"],["视角","View","視点","Ângulo","Ángulo"],["战报","Log","履歴","Registro","Historial"],["旋转","Rotate","回転","Girar","Girar"],["需要","Requires","必要人数","É preciso ter","Se necesitan"],["雨果","Hugo","ユーゴ","Hugo","Hugo"],["西蒙","Simon","シモン","Simon","Simon"],["领主","Lord","領主","Senhor","Señor"],["骑士","Knight","騎士","Cavaleiro","Caballero"],["盗贼","Thief","盗賊","Ladrão","Ladrón"],["修士","Monk","修道士","Monge","Monje"],["农夫","Farmer","農夫","Camponês","Granjero"],["城堡","City","都市","Cidade","Ciudad"],["道路","Road","街道","Estrada","Camino"],["农田","Field","草原","Campo","Campo"],["已铺","Placed","配置済み","Em jogo","Colocadas"],["河流","River","川","Rio","Río"],["经典","Classic","基本","Clássico","Clásico"],["牌桌","Table","卓","Mesa","Mesa"],["房间","Room","部屋","Sala","Sala"],["拼图","Tiles","タイル配置","Peças","Losetas"],["拼放","Placement","配置","Colocação","Colocación"],["派遣","Followers","コマの配置","Seguidores","Seguidores"],["终局","Endgame","終局","Fim","Final"],["盾徽","per shield","紋章一つにつき","por escudo","por escudo"],["河湾","River bend","川のほとり","Curva do rio","Recodo del río"],["配乐","Music","音楽","Música","Música"],["环境","Ambience","環境音","Ambiente","Ambiente"],["暂停","Pause","一時停止","Pausar","Pausa"],["重播","Replay","再生","Rever","Repetir"],["继续","Resume","再開","Continuar","Continuar"],["获胜","Winner","勝利","Vitória","Victoria"],["共铺","Placed","配置済み","Colocadas","Colocadas"],["弃牌","Discarded","捨て札","Descartes","Descartes"],["随从","Follower","コマ","Seguidor","Seguidor"],["草地","Grass","草地","Prado","Prado"],["城墙","Wall","城壁","Muralha","Muralla"],["余牌","Left","残り","Restam","Quedan"],["预览","Preview","プレビュー","Prévia","Vista previa"],["北左","N left","北左","N esq.","N izq."],["北右","N right","北右","N dir.","N der."],["东上","E top","東上","L sup.","E sup."],["东下","E bottom","東下","L inf.","E inf."],["南右","S right","南右","S dir.","S der."],["南左","S left","南左","S esq.","S izq."],["西下","W bottom","西下","O inf.","O inf."],["西上","W top","西上","O sup.","O sup."],["撤回","Undo","戻す","Desfazer","Deshacer"],["你","You","あなた","Você","Tú"],["人","players","人","jogadores","jugadores"],["至","to","〜","a","a"],["分","pts","点","pts","pts"],["城","C","城","C","C"],["院","M","院","M","M"],["路","R","道","E","V"],["田","F","畑","P","P"],["席","seats","席","lugares","plazas"],["块","tiles","枚","peças","losetas"],["点","Tap","タップ","Toque em","Pulsa"],["张","tiles","枚","peças","losetas"],["第","#","第","Nº","N.º"],["名","place","位","lugar","lugar"],["北","N","北","N","N"],["东","E","東","L","E"],["南","S","南","S","S"],["西","W","西","O","O"],["手","turn","手","turno","turno"]]))</script>
     <canvas id="world"></canvas
     ><canvas id="fx" aria-label="城堡棋盘，点击金色空格选址，拖动平移"></canvas>
     <header>
