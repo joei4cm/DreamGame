@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   begin,
+  changeSeat,
+  parkAtCurb,
   pins,
   update,
   action,
@@ -69,4 +71,26 @@ test('委托与主线并行，善恶选择、追捕及罚款', () => {
   assert.equal(g.heat, 0)
   assert.equal(g.x, 26)
   assert(g.cash < cash)
+})
+
+test('驾车访问十四个地点，留出车身宽度并能在车旁上下车', () => {
+  const g = begin(1)
+  for (const [i, pin] of pins.entries()) {
+    go(g, i)
+    assert.ok(dist(g, pin) < 3.7, pin.name)
+    assert.ok(walkable(g.x, g.z, true))
+    const pos = { ...g.car }
+    assert.ok(changeSeat(g))
+    assert.ok(!g.drive && walkable(g.x, g.z) && dist(g, g.car) > 1.5)
+    assert.ok(changeSeat(g))
+    assert.deepEqual([g.x, g.z, g.angle], [pos.x, pos.z, pos.angle])
+  }
+})
+test('旧停车位移回路边，步行顶墙不原地踏步', () => {
+  const curb = parkAtCurb({ x: 11, z: 19 })
+  assert.deepEqual(curb, { x: 8, z: 19 })
+  const g = { ...begin(0), x: 11.4, z: 20 }
+  update(g, 1, 0, 0.05)
+  assert.equal(g.walk, 0)
+  assert.equal(changeSeat(g), false)
 })

@@ -1,58 +1,114 @@
 import * as T from 'three'
-// Batch repeated shapes into a small number of draws, with a separate moving layer.
-export function batch(scene, capacity) {
-  const meshes = {},
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+export function randomSequence(seed) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+// All models face +Z. Attach parts in model coordinates, including the wheels and decals.
+export function local(put, x, z, yaw = 0) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw)
+  return (type, u, y, v, w, h, d, color, a = 0, roll = 0, pitch = 0) =>
+    put(type, x + c * u + s * v, y, z + c * v - s * u, w, h, d, color, yaw + a, roll, pitch)
+}
+
+function cab() {
+  const geo = new T.BoxGeometry(),
+    pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++)
+    if (pos.getY(i) > 0) {
+      pos.setX(i, pos.getX(i) * 0.84)
+      pos.setZ(i, pos.getZ(i) * 0.62 - 0.04)
+    }
+  geo.computeVertexNormals()
+  return geo
+}
+const star = new T.Shape()
+for (let i = 0; i < 10; i++) {
+  const r = i % 2 ? 0.21 : 0.5,
+    a = (Math.PI * i) / 5
+  star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r)
+}
+star.closePath()
+const box = new T.BoxGeometry()
+const shapes = {
+  box,
+  glow: box,
+  star: new T.ExtrudeGeometry(star, { depth: 1, bevelEnabled: false }),
+  cab: cab(),
+  round: new RoundedBoxGeometry(1, 1, 1, 1, 0.19),
+  ball: new T.SphereGeometry(0.5, 12, 9),
+  rock: new T.DodecahedronGeometry(0.5),
+  pole: new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  tyre: new T.CylinderGeometry(0.5, 0.5, 1, 24),
+  tip: new T.ConeGeometry(0.5, 1, 9),
+  wheel: new T.TorusGeometry(0.45, 0.05, 6, 22),
+  pane: new T.PlaneGeometry(),
+}
+const matte = new T.MeshLambertMaterial()
+const light = new T.MeshBasicMaterial()
+
+// Allocate exact static instance counts for each block so out-of-view blocks can be culled.
+// The smaller moving layer reuses its buffers across frames.
+export function batch(scene, materials, dynamic = false) {
+  const groups = new Map(),
     matrix = new T.Matrix4(),
     quat = new T.Quaternion(),
     rot = new T.Euler(),
     position = new T.Vector3(),
     scale = new T.Vector3(),
     color = new T.Color()
-  const shapes = {
-    box: new T.BoxGeometry(),
-    rock: new T.DodecahedronGeometry(0.5),
-    pole: new T.CylinderGeometry(0.5, 0.5, 1, 8),
-    tip: new T.ConeGeometry(0.5, 1, 7),
-    wheel: new T.TorusGeometry(0.42, 0.08, 5, 14),
-  }
   function put(type, x, y, z, w, h, d, c, ry = 0, rz = 0, rx = 0) {
-    let m = meshes[type]
-    if (!m) {
-      m = meshes[type] = new T.InstancedMesh(
-        shapes[type],
-        new T.MeshLambertMaterial({ flatShading: true }),
-        capacity,
-      )
-      scene.add(m)
-      m.frustumCulled = false
-      m.count = 0
-      m.castShadow = m.receiveShadow = true
+    let group = groups.get(type)
+    if (!group) {
+      group = { matrices: [], colors: [], count: 0 }
+      groups.set(type, group)
     }
-    if (m.count === capacity) throw Error('模型数量超出上限 ' + type)
     matrix.compose(
       position.set(x, y, z),
       quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')),
       scale.set(w, h, d),
     )
-    m.setMatrixAt(m.count, matrix)
-    m.setColorAt(m.count++, color.set(c))
+    matrix.toArray(group.matrices, group.count * 16)
+    color.set(c).toArray(group.colors, group.count * 3)
+    group.count++
+  }
+  function flush() {
+    for (const [type, g] of groups) {
+      let mesh = g.mesh
+      if (!mesh || mesh.instanceMatrix.count < g.count) {
+        if (mesh) {
+          scene.remove(mesh)
+          mesh.dispose()
+        }
+        const [shape, material] = materials[type] || [
+          type,
+          type === 'glow' || type === 'star' ? light : matte,
+        ]
+        const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
+        mesh = g.mesh = new T.InstancedMesh(shapes[shape], material, cap)
+        mesh.setColorAt(0, color)
+        mesh.frustumCulled = !dynamic
+        scene.add(mesh)
+      }
+      mesh.count = g.count
+      if (!g.count) continue
+      mesh.instanceMatrix.array.set(g.matrices)
+      mesh.instanceColor.array.set(g.colors)
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      if (!dynamic) mesh.computeBoundingSphere()
+      g.count = g.matrices.length = g.colors.length = 0
+    }
   }
   return {
     put,
-    reset() {
-      for (const m of Object.values(meshes)) m.count = 0
+    flush,
+    show(visible) {
+      for (const { mesh } of groups.values()) mesh.visible = visible
     },
-    flush() {
-      for (const m of Object.values(meshes)) {
-        m.instanceMatrix.needsUpdate = true
-        m.instanceColor.needsUpdate = true
-      }
-    },
-  }
-}
-export function randomSequence(seed) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    return seed / 4294967296
   }
 }

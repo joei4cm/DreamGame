@@ -1,19 +1,19 @@
 export const roles = ['民警', '出租车司机', '机修工']
 export const pins = [
-  { x: 10, z: -10, name: '工人文化宫', sign: '工 人 文 化 宫' },
-  { x: -12, z: -10, name: '红星录像厅', sign: '红 星 录 像 厅' },
-  { x: -30, z: 9, name: '小卖部', sign: '友 谊 食 杂 店' },
-  { x: 10, z: 29, name: '修车铺', sign: '顺 发 修 理 部' },
-  { x: 29, z: -10, name: '派出所', sign: '松 北 派 出 所' },
-  { x: 50, z: -10, name: '火车站', sign: '松 北 站' },
-  { x: -10, z: 29, name: '职工医院', sign: '市 二 院 门 诊' },
-  { x: -10, z: -50, name: '铸造车间', sign: '第 一 铸 造 厂' },
-  { x: 10, z: 9, name: '饺子馆', sign: '老 王 家 饺 子' },
-  { x: -10, z: 9, name: '电话亭', sign: '公 用 电 话' },
-  { x: 29, z: 9, name: '报刊亭', sign: '晚 报 零 售' },
-  { x: 9, z: -30, name: '家属院', sign: '一 厂 家 属 院' },
-  { x: -50, z: -10, name: '公交总站', sign: '一 路 电 车' },
-  { x: 50, z: 30, name: '老澡堂', sign: '人 民 浴 池' },
+  { x: 14, z: -9, frontX: 16, name: '工人文化宫', sign: '工 人 文 化 宫' },
+  { x: -15, z: -9, frontX: -16, name: '红星录像厅', sign: '红 星 录 像 厅' },
+  { x: -26, z: 9, frontX: -24, name: '小卖部', sign: '友 谊 食 杂 店' },
+  { x: 14, z: 31, frontX: 16, name: '修车铺', sign: '顺 发 修 理 部' },
+  { x: 26, z: -9, frontX: 24, name: '派出所', sign: '松 北 派 出 所' },
+  { x: 54, z: -9, frontX: 60, name: '火车站', sign: '松 北 站' },
+  { x: -14, z: 31, frontX: -16, name: '职工医院', sign: '市 二 院 门 诊' },
+  { x: -14, z: -49, frontX: -20, name: '铸造车间', sign: '第 一 铸 造 厂' },
+  { x: 14, z: 9, frontX: 16, name: '饺子馆', sign: '老 王 家 饺 子' },
+  { x: -14, z: 9, frontX: -16, name: '电话亭', sign: '公 用 电 话' },
+  { x: 26, z: 9, frontX: 24, name: '报刊亭', sign: '晚 报 零 售' },
+  { x: 13, z: -31, frontX: 16, name: '家属院', sign: '一 厂 家 属 院' },
+  { x: -54, z: -9, frontX: -56, name: '公交总站', sign: '一 路 电 车' },
+  { x: 54, z: 31, frontX: 56, name: '老澡堂', sign: '人 民 浴 池' },
 ]
 // Each clue is earned in the world. A wrong deduction leaves the case open.
 export const stories = [
@@ -83,7 +83,7 @@ export function begin(role) {
     time: 0,
     walk: 0,
     drive: role === 1,
-    car: { x: 4, z: 2 },
+    car: role === 1 ? { x: 0, z: 0, angle: 0 } : { x: 3.46, z: -1.23, angle: -0.94 },
     used: [],
     jobs: [],
     job: null,
@@ -100,21 +100,49 @@ export function nearest(g) {
   const id = pins.findIndex((p) => dist(g, p) < 5.4)
   return id
 }
-export function walkable(x, z) {
+export function walkable(x, z, driving = false) {
   const axis = (v) => Math.abs(v - Math.round(v / 40) * 40)
-  return Math.abs(x) < 56 && Math.abs(z) < 56 && (axis(x) < 11.5 || axis(z) < 11.5)
+  const limit = driving ? 8.48 : 11.5
+  return Math.abs(x) < 56 && Math.abs(z) < 56 && (axis(x) < limit || axis(z) < limit)
+}
+// Older saves can place the centre of a car on the doorstep. Project it back to the curb.
+export function parkAtCurb(point) {
+  const dx = point.x - Math.round(point.x / 40) * 40,
+    dz = point.z - Math.round(point.z / 40) * 40
+  const { x, z } = point
+  if (Math.abs(dx) < Math.abs(dz)) return { x: x - dx + clamp(dx, -8, 8), z }
+  return { x, z: z - dz + clamp(dz, -8, 8) }
+}
+// Preserve the direction of the parked car, and step out onto the open side.
+export function changeSeat(g) {
+  if (!g.drive) {
+    if (dist(g, g.car) > 4) return false
+    Object.assign(g, { x: g.car.x, z: g.car.z, angle: g.car.angle ?? 0, drive: true })
+    return true
+  }
+  for (const side of [-1, 1]) {
+    const x = g.x + Math.cos(g.angle) * side * 1.76,
+      z = g.z - Math.sin(g.angle) * side * 1.76
+    if (walkable(x, z)) {
+      Object.assign(g, { x, z, drive: false })
+      return true
+    }
+  }
+  return false
 }
 export function update(g, dx, dz, dt) {
   g.time += dt
   const n = Math.hypot(dx, dz)
   if (n > 0.01) {
+    const startX = g.x,
+      startZ = g.z
     const len = dt * (g.drive ? 16 : 7.6)
     const x = g.x + (dx / n) * len,
       z = g.z + (dz / n) * len
     g.angle = Math.atan2(dx, dz)
-    if (walkable(x, g.z)) g.x = x
-    if (walkable(g.x, z)) g.z = z
-    g.walk += len
+    if (walkable(x, g.z, g.drive)) g.x = x
+    if (walkable(g.x, z, g.drive)) g.z = z
+    g.walk += Math.hypot(g.x - startX, g.z - startZ)
   }
   if (g.drive) Object.assign(g.car, { x: g.x, z: g.z, angle: g.angle })
   if (g.patrol) {
@@ -213,6 +241,7 @@ export function route(from, to) {
   const encode = (x, z) => (x + 56) * 113 + z + 56
   const decode = (id) => ({ x: Math.floor(id / 113) - 56, z: (id % 113) - 56 })
   const start = encode(clamp(Math.round(from.x), -55, 55), clamp(Math.round(from.z), -55, 55))
+  if (from.drive) to = parkAtCurb(to)
   const end = encode(to.x, to.z)
   const prev = new Map([[start, null]]),
     queue = [start]
@@ -222,7 +251,7 @@ export function route(from, to) {
     for (const d of [1, -1, 113, -113]) {
       const b = a + d,
         p = decode(b)
-      if (!prev.has(b) && walkable(p.x, p.z)) {
+      if (!prev.has(b) && walkable(p.x, p.z, from.drive)) {
         prev.set(b, a)
         queue.push(b)
       }
