@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>环球旅行家 · 飞行手札</title>
+    <title>环球旅行家 · Globetrotter</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -15,9 +15,9 @@
         <button class="glass sound" data-do="sound" aria-label="音效"></button>
       </header>
       <main>
-        <div id="wordmark"><i data-icon="plane"></i> VOYAGE <span> / </span> 飞行手札</div>
+        <div id="wordmark"><i data-icon="plane"></i> GLOBETROTTER</div>
         <h1>环球旅行家</h1>
-        <p>十二天，六大洲，写下你的环球故事。</p>
+        <p>掷出色彩，集齐六张地点牌，抢先回家。</p>
         <div id="start">
           <button id="resume" class="main" data-do="resume" hidden>继续旅行</button>
           <button id="solo" class="main" data-do="solo">
@@ -29,12 +29,12 @@
           </div>
         </div>
       </main>
-      <div id="imprint">01 — 06　 /　 TRAVELLERS 　 ✦ 　 24　 /　 DESTINATIONS</div>
+      <div id="imprint">01 — 06　 /　 TRAVELLERS 　 ✦ 　 81　 /　 DESTINATIONS</div>
     </section>
     <section id="table" hidden>
       <header>
         <button data-do="menu" aria-label="对局菜单"><i data-icon="menu"></i></button>
-        <b class="mini"><i data-icon="plane"></i> 飞行手札</b>
+        <b class="mini"><i data-icon="plane"></i> 环球旅行家</b>
         <div id="seats"></div>
         <button data-do="room" id="room" hidden><i data-icon="users"></i>房间</button>
         <button data-do="scores" aria-label="旅行记录"><i data-icon="book"></i></button>
@@ -43,12 +43,13 @@
       <div id="commissions"></div>
       <div id="ocean">
         <div id="window"><div id="stage"></div></div>
+        <button id="news" data-do="news" hidden></button>
         <div id="zoom">
           <button data-do="plus" aria-label="放大">＋</button
           ><button data-do="center" aria-label="回到当前位置"><i data-icon="target"></i></button
           ><button data-do="minus" aria-label="缩小">−</button>
         </div>
-        <div id="legend"><b>＋</b> 免费航线　<em>★</em> 星标城市　✓ 到访过</div>
+        <div id="legend"><b>◉</b> 可达　<em>★</em> 地点牌　⌂ 家</div>
         <output id="notice" aria-live="polite"></output>
       </div>
       <footer id="ticket"></footer>
