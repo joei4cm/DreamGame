@@ -1537,3 +1537,180 @@ body[data-view='board'] aside .options {
   background: #234f46;
   color: #ffe3a9;
 }
+.record-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.26fr 1fr;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.record-nav button {
+  font-size: 14px;
+  padding: 8px 2px;
+}
+.record-nav .sel {
+  background: #234f46;
+  color: #ffe3a9;
+}
+/* Enlarge the actual canvas. Screen coordinates are recalculated by the same camera. */
+body.playing.enlarged[data-view='board'] #stage {
+  inset: 41px 0 0;
+  width: 100%;
+  height: calc(100dvh - 41px);
+}
+body.enlarged main > :not(.stage),
+body.enlarged .stage > :not(.views) {
+  display: none;
+}
+body.enlarged .stage {
+  position: fixed;
+  inset: 0;
+  border: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+body.enlarged .stage .views {
+  position: fixed;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  height: 35px;
+}
+body.enlarged .enlarge {
+  background: #ffe2a1;
+  color: #18383b;
+  order: -1;
+}
+@media (max-width: 699px) {
+  body[data-view='board'] .enlarge {
+    order: -1;
+  }
+}
+.phonograph {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background:
+    repeating-linear-gradient(3deg, #ebae650b 1px, transparent 3px 7px),
+    linear-gradient(110deg, #301820, #603120 66%, #381722);
+  padding: 9px 12px;
+  border-radius: 12px;
+  color: #ffe6b6;
+  border: 2px solid #6a3c25;
+  box-shadow:
+    inset 0 0 0 1px #e1a665,
+    inset 0 0 14px #130c08,
+    0 3px 4px #5428003a;
+}
+.cabinet {
+  width: 106px;
+  height: 86px;
+  position: relative;
+  flex: none;
+}
+.shellac {
+  position: absolute;
+  width: 86px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px double #bda376;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-radial-gradient(circle at 50%, #0000 0 1px, #0007 2px 3px),
+    conic-gradient(#120e18, #595361 14%, #12111a 27%, #15111a 54%, #574e55 62%, #161119 80%, #160f18);
+  box-shadow: 0 2px 5px #030301;
+}
+.shellac b {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: bold 9px Georgia;
+  background: radial-gradient(circle, #ffc97c 8%, #9f3525 11%, #65211f);
+  border: 1px solid #e6b374;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.shellac b small {
+  font-size: 5px;
+  margin-top: 7px;
+}
+.needle {
+  position: absolute;
+  right: 5px;
+  top: 10px;
+  width: 5px;
+  height: 63px;
+  background: linear-gradient(90deg, #be7e33, #ffe8a7, #b27541);
+  transform-origin: 50% 0;
+  box-shadow: 2px 1px 3px #130318;
+}
+.needle:before,
+.needle:after {
+  content: '';
+  position: absolute;
+  background: linear-gradient(135deg, #a46830, #ffda85, #714527);
+  border: 1px solid #391e15;
+  box-shadow: 0 2px 4px #06010a;
+}
+.needle:before {
+  width: 16px;
+  height: 16px;
+  left: -6px;
+  top: -7px;
+  border-radius: 50%;
+}
+.needle:after {
+  width: 10px;
+  height: 17px;
+  left: -6px;
+  bottom: -5px;
+  border-radius: 4px;
+  transform: rotate(18deg);
+}
+.now-spinning {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.now-spinning small {
+  font: 10px Georgia;
+  letter-spacing: 0.11em;
+  color: #f1be76;
+}
+.now-spinning b {
+  font: bold 17px Georgia;
+}
+.groove {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.groove em {
+  font: 13px Georgia;
+  font-variant-numeric: tabular-nums;
+}
+.now-spinning input {
+  width: 100%;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #f2bf66;
+}
+@media (max-width: 450px) {
+  .now-spinning small {
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+  .phonograph {
+    gap: 4px;
+    padding: 7px;
+  }
+  .now-spinning b {
+    font-size: 14px;
+  }
+}

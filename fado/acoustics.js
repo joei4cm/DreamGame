@@ -32,6 +32,19 @@ export function studio(ctx) {
     street = channel(),
     cafe = channel(),
     house = channel()
+  // Reduce shellac hiss above the intelligibility band. A small broad
+  // lift at the singer's formants helps on phone speakers. The cues are
+  // clocked from the source before this EQ, never from a processed mix.
+  const vinyl = ctx.createBiquadFilter()
+  vinyl.type = 'highshelf'
+  vinyl.frequency.value = 3750
+  vinyl.gain.value = -3.2
+  const presence = ctx.createBiquadFilter()
+  presence.type = 'peaking'
+  presence.frequency.value = 1460
+  presence.Q.value = 0.78
+  presence.gain.value = 1.1
+  vinyl.connect(presence).connect(music)
   const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   const wave = noise.getChannelData(0)
   for (let j = 0; j < wave.length; j++) wave[j] = Math.random() * 2 - 1
@@ -70,10 +83,38 @@ export function studio(ctx) {
   }
   // Precompute a plucked, stiff string at a few pitches. Higher modes
   // decay earlier; the bridge and body emphasize a changing subset of modes.
-  const sample = ensemble(ctx, music)
+  const sample = ensemble(ctx)
+  const attacks = []
+  let stage
+  function release() {
+    attacks.length = 0
+    if (!stage) return
+    // Fade the outgoing performance, including notes queued just ahead of
+    // the playhead. No new source can feed the retired submix.
+    gain(stage, 0, 0.016)
+    stage = null
+  }
+  function hands(now) {
+    let bass = 0,
+      pick = 0
+    for (const hit of attacks) {
+      const age = now - hit.t
+      if (age < 0 || age > 0.6) continue
+      const level = hit.velocity * Math.exp(-age * 11)
+      if (hit.steel) pick = Math.max(pick, level)
+      else bass = Math.max(bass, level)
+    }
+    return { bass, pick }
+  }
   const cache = new Map()
   function string(key, t, velocity, steel = false, short = false, slide = false) {
-    if (sample(key, t, velocity, steel, short, slide)) return
+    attacks.push({ t, steel, velocity: Math.min(1, velocity * (steel ? 6 : 7)) })
+    if (attacks.length > 32) attacks.shift()
+    if (!stage) {
+      stage = ctx.createGain()
+      stage.connect(music)
+    }
+    if (sample(key, t, velocity, steel, short, slide, stage)) return
     const rate = 24000,
       root = Math.round(key / 3) * 3,
       id = root + ':' + steel
@@ -109,10 +150,10 @@ export function studio(ctx) {
       node.buffer = cache.get(id)
       node.playbackRate.value = 2 ** ((key - root + cents / 100) / 12)
       const when = t + (cents > 0 ? 0.009 : 0)
-      route(node, music, when, velocity * (steel ? 0.66 : 1), short ? 0.75 : 3.8, pan)
+      route(node, stage, when, velocity * (steel ? 0.66 : 1), short ? 0.75 : 3.8, pan)
       node.start(when)
     }
-    hiss(music, t, steel ? 3200 : 1390, 1, velocity * 0.12, 0.064, pan)
+    hiss(stage, t, steel ? 3200 : 1390, 1, velocity * 0.12, 0.064, pan)
   }
   function ring(bus, t, f, v, d, x, modes) {
     hiss(bus, t, 3340, 1, v * 0.77, 0.067, x)
@@ -222,5 +263,5 @@ export function studio(ctx) {
       ;[440, 554, 659].forEach((hz, i) => tone(fx, t + 0.12 * i, hz, 0.047, 0.77, 0.1))
     }
   }
-  return { music, fx, street, cafe, house, gain, string, cue, ambient }
+  return { music, vinyl, fx, street, cafe, house, gain, string, cue, ambient, release, hands }
 }

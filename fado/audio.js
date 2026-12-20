@@ -1,4 +1,5 @@
-import { records, recordingFrame } from './recordings.js'
+import { folios, playFolio } from './folios.js'
+import { records, recordingFrame, sequenceIndex } from './recordings.js'
 import { studio } from './acoustics.js'
 // Original 16-bar pieces. Nylon alternating bass and a paired steel course
 // play independent voices, passing a phrase back and forth every two bars.
@@ -149,7 +150,12 @@ const songs = [
     ],
   ],
 ]
-export const encores = ['小调 · 窗前的信', '快板 · 石阶回声', '晚风 · 特茹河']
+export const encores = [
+  '小调 · 窗前的信',
+  '快板 · 石阶回声',
+  '晚风 · 特茹河',
+  ...folios.map((f) => f.title),
+]
 let selectedTune = null,
   festivalTune = 1
 export const tuneIndex = () => selectedTune
@@ -200,6 +206,8 @@ function changeTune(n) {
     step = 0
     verse = 0
     beats.length = 0
+    mix?.release()
+    if (ctx) next = ctx.currentTime + 0.06
     arrangement = n
   }
 }
@@ -228,61 +236,28 @@ export function phrase(t) {
       }
     }
   }
-  const count = b ? b.step + Math.min(1, (now - b.start) / b.duration) : t / songs[arrangement][1]
-  return { count, melody: b?.melody ?? true, accent: Math.exp(-5 * (count % 1)) }
+  const count = b
+    ? b.step + Math.min(1, (now - b.start) / b.duration) * b.advance
+    : t / (songs[arrangement]?.[1] ?? 0.32)
+  const { bass, pick } = enabled && mix ? mix.hands(now) : { bass: 0, pick: 0 }
+  const accent = mix ? Math.max(bass, pick) : Math.exp(-5 * (count % 1))
+  return { count, bass, pick, voice: 0, melody: false, accent }
 }
 function schedule() {
   const now = ctx.currentTime
-  if (next < now) next = now + 0.018
-  const [pattern, beat, melody] = songs[arrangement]
-  while (!manual && next < now + 0.15) {
-    const bar = step >> 3,
-      i = step % 8,
-      ch = chords[pattern[bar]]
-    // Breathe at the end of a sung phrase. The bass anticipates the next
-    // chord, while the upper strings answer in the spaces between phrases.
-    const cadence = bar % 4 === 3,
-      opening = bar < 2 && verse === 0
-    const space = cadence && i >= 5
-    const t = next + (i % 2 ? beat * 0.065 : 0) + (Math.random() - 0.5) * 0.012
-    const lift = 1 + 0.09 * Math.sin(step * 0.21) - 0.08 * (bar % 4 === 3)
-    const low = ch[0] < 40 ? ch[0] + 12 : ch[0]
-    if (i === 0 || (i === 4 && !opening)) {
-      const bass = i === 0 ? low : ch[1]
-      mix.string(bass, t, 0.223 * lift)
-    } else if (!space && (i === 2 || i === 6)) {
-      const chord = ch.slice(2)
-      if (i === 6) chord.reverse()
-      chord.forEach((n, j) => mix.string(n, t + 0.016 * j, 0.083 * lift, false, i === 6))
-    } else if (!space && i % 2 && (i === 3 || verse % 2) && !opening) {
-      mix.string(ch[i === 3 ? 4 : 2], t, 0.064, false, true)
-    }
-    const key = melody[bar][i]
-    const rest = verse % 3 === 1 && bar % 4 === 0 && i < 4
-    const hold = !melody[bar][i + 1] || space
-    if (key && !rest) {
-      const pitch = key - (verse % 3 === 2 && bar < 8 ? 12 : 0)
-      if ((bar + verse) % 3 === 1 && i === 2) mix.string(pitch - 1, t - 0.048, 0.082, true, true)
-      mix.string(
-        pitch,
-        t + 0.025,
-        (i % 2 ? 0.141 : 0.191) * lift,
-        true,
-        !hold,
-        hold && i !== 7 && (bar + verse) % 2 === 0,
-      )
-      if (i === 4 && (bar + verse) % 4 === 1) mix.string(pitch, t + beat * 0.56, 0.086, true, true)
-    } else if (!key && i === 6 && cadence && bar !== 15) {
-      mix.string(ch[3], t, 0.111, true, true)
-      mix.string(ch[4], t + beat * 0.57, 0.126, true, true)
-    }
-    const duration =
-      beat * (1 + 0.028 * Math.sin(step * 0.42) + (space ? 0.098 : 0) + (cadence && i === 7 ? 0.18 : 0))
-    beats.push({ step: verse * 128 + step, start: next, duration, melody: !!key && !rest })
+  if (next < now) next = now + 0.054
+  const old = folios[arrangement - songs.length]
+  const length = old ? old.line.length * 8 : 128
+  const advance = old ? 0.5 : 1
+  while (!manual && next < now + 0.27) {
+    const duration = old ? playFolio(old, step, verse, next, mix.string) : playOriginal()
+    beats.push({ step: (verse * length + step) * advance, advance, start: next, duration })
     if (beats.length > 12) beats.shift()
     next += duration
-    if (step === 127) verse++
-    step = (step + 1) % 128
+    if (++step === length) {
+      verse++
+      step = 0
+    }
   }
   if (now >= ambientAt) {
     const x = Math.random() * 1.4 - 0.7
@@ -292,8 +267,54 @@ function schedule() {
     ambientAt = now + 3.2 + Math.random() * 3.1
   }
 }
+function playOriginal() {
+  const [pattern, beat, melody] = songs[arrangement]
+  const bar = step >> 3,
+    i = step % 8,
+    ch = chords[pattern[bar]]
+  // Breathe at the end of a sung phrase. The bass anticipates the next
+  // chord, while the upper strings answer in the spaces between phrases.
+  const cadence = bar % 4 === 3,
+    opening = bar < 2 && verse === 0
+  const space = cadence && i >= 5
+  const t = next + (i % 2 ? beat * 0.065 : 0) + (Math.random() - 0.5) * 0.012
+  const lift = 1 + 0.09 * Math.sin(step * 0.21) - 0.08 * (bar % 4 === 3)
+  const low = ch[0] < 40 ? ch[0] + 12 : ch[0]
+  if (i === 0 || (i === 4 && !opening)) {
+    const bass = i === 0 ? low : ch[1]
+    mix.string(bass, t, 0.223 * lift)
+  } else if (!space && (i === 2 || i === 6)) {
+    const chord = ch.slice(2)
+    if (i === 6) chord.reverse()
+    chord.forEach((n, j) => mix.string(n, t + 0.016 * j, 0.083 * lift, false, i === 6))
+  } else if (!space && i % 2 && (i === 3 || verse % 2) && !opening) {
+    mix.string(ch[i === 3 ? 4 : 2], t, 0.064, false, true)
+  }
+  const key = melody[bar][i]
+  const rest = verse % 3 === 1 && bar % 4 === 0 && i < 4
+  const hold = !melody[bar][i + 1] || space
+  if (key && !rest) {
+    const pitch = key - (verse % 3 === 2 && bar < 8 ? 12 : 0)
+    if ((bar + verse) % 3 === 1 && i === 2) mix.string(pitch - 1, t - 0.048, 0.082, true, true)
+    mix.string(
+      pitch,
+      t + 0.025,
+      (i % 2 ? 0.141 : 0.191) * lift,
+      true,
+      !hold,
+      hold && i !== 7 && (bar + verse) % 2 === 0,
+    )
+    if (i === 4 && (bar + verse) % 4 === 1) mix.string(pitch, t + beat * 0.56, 0.086, true, true)
+  } else if (!key && i === 6 && cadence && bar !== 15) {
+    mix.string(ch[3], t, 0.111, true, true)
+    mix.string(ch[4], t + beat * 0.57, 0.126, true, true)
+  }
+  return (
+    beat * (1 + 0.028 * Math.sin(step * 0.42) + (space ? 0.098 : 0) + (cadence && i === 7 ? 0.18 : 0))
+  )
+}
 export function music(on) {
-  if (!window.AudioContext) return
+  if (!window.AudioContext || enabled === on) return
   if (!ctx) {
     ctx = new AudioContext()
     mix = studio(ctx)
@@ -315,10 +336,9 @@ export function music(on) {
   if (on) {
     ctx.resume()
     resumePlayer()
-    next = ctx.currentTime + 0.05
+    if (!next || next < ctx.currentTime) next = ctx.currentTime + 0.065
     ambientAt = 0
-    schedule()
-    timer = setInterval(schedule, 80)
+    timer = setInterval(schedule, 60)
   } else {
     manual?.player.pause()
     ctx.suspend()
@@ -331,36 +351,65 @@ export function cue(kind) {
 // A local file never enters the room state. Ignore late errors from a
 // previous player when the listener switches records during loading.
 let manual = null
+let voices = false
+try {
+  voices = localStorage.getItem('fado.vocals') === '1'
+} catch {}
+export const isVocalsOnly = () => voices
+export async function vocalsOnly(on) {
+  voices = !!on
+  try {
+    localStorage.setItem('fado.vocals', voices ? '1' : '0')
+  } catch {}
+  if (voices && !manual?.track?.entry) return skipRecord()
+  window.dispatchEvent(new Event('fado-track'))
+}
+export async function skipRecord(delta = 1) {
+  const index = sequenceIndex(manual?.track, delta, voices)
+  try {
+    await record(index)
+  } finally {
+    window.dispatchEvent(new Event('fado-track'))
+  }
+}
 function resumePlayer() {
   const current = manual
   current?.player.play().catch(() => {
-    if (current === manual) record(null)
+    if (current === manual && enabled && !document.hidden) {
+      record(null)
+      window.dispatchEvent(new Event('fado-track'))
+    }
   })
 }
 export const recordName = () => manual?.name
 export const currentRecord = () => manual?.track
 export async function record(file) {
   if (manual) {
+    manual.player.onended = null
     manual.player.pause()
     if (!manual.track) URL.revokeObjectURL(manual.player.src)
+    manual.player.removeAttribute('src')
+    manual.player.load()
     manual.source.disconnect()
     manual.meter.disconnect()
     manual = null
   }
   beats.length = 0
   if (!ctx) return
+  mix.release()
   if (file == null) {
     next = ctx.currentTime + 0.05
     return
   }
   const track = typeof file === 'number' ? records[file] : null
+  if (typeof file === 'number' && !track) throw new RangeError('唱片不存在')
   const player = new Audio(track ? track.stem + '.mp3' : URL.createObjectURL(file))
   player.loop = !track
   const source = ctx.createMediaElementSource(player),
     meter = ctx.createAnalyser()
   meter.fftSize = 1024
   meter.smoothingTimeConstant = 0.48
-  source.connect(meter).connect(mix.music)
+  source.connect(meter).connect(track ? mix.vinyl : mix.music)
   const current = {
     player,
     source,
@@ -371,14 +420,8 @@ export async function record(file) {
   }
   manual = current
   if (track)
-    player.onended = async () => {
-      if (manual !== current) return
-      try {
-        await record((file + 1) % records.length)
-      } catch {
-        record(null)
-      }
-      window.dispatchEvent(new Event('fado-track'))
+    player.onended = () => {
+      if (manual === current) skipRecord().catch(() => {}) // record() already fell back to guitars
     }
   if (track)
     fetch(track.stem + '.bin')
@@ -387,6 +430,7 @@ export async function record(file) {
         if (bytes) current.data = new Uint8Array(bytes)
       })
       .catch(() => {})
+  if (!enabled || document.hidden) return
   try {
     await player.play()
   } catch (err) {
@@ -398,4 +442,19 @@ export async function record(file) {
 
 export function skipIntro() {
   if (manual?.track?.entry) manual.player.currentTime = manual.track.entry - 1
+}
+
+// Use the media clock for the needle. Seeking also moves the vocal and guitar cue cursors.
+export function discTime() {
+  const p = manual?.player
+  return {
+    elapsed: p?.currentTime || 0,
+    length: Number.isFinite(p?.duration) ? p.duration : 0,
+    spinning: !!p && !p.paused,
+  }
+}
+export function seekDisc(fraction) {
+  const p = manual?.player
+  if (Number.isFinite(p?.duration) && Number.isFinite(fraction))
+    p.currentTime = Math.max(0, Math.min(1, fraction)) * p.duration
 }

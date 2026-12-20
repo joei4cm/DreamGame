@@ -33,7 +33,7 @@ export function atelier(portrait) {
       prototypes.set(key, root)
     }
     const piece = prototypes.get(key).clone()
-    piece.userData.round = !['town', 'market', 'guests'].includes(key)
+    piece.userData.round = !['town', 'market', 'guests', 'rack'].includes(key)
     if (piece.userData.round) shadow(piece, key.startsWith('table') ? 3.1 : 1.65)
     parent.add(piece)
     return piece
@@ -122,6 +122,20 @@ export function atelier(portrait) {
   }
   function room(parent, kind) {
     return copy(parent, kind, (p) => {
+      if (kind === 'rack') {
+        box(p, wood, 1.43, -0.27, -1.72, 15.3, 0.4, 11.93)
+        box(p, brass, 1.43, -0.073, -1.72, 15.16, 0.1, 11.87)
+        box(p, 0x10423f, 1.43, -0.037, -1.72, 15, 0.09, 11.73)
+        for (const x of [6.25, 8.96]) box(p, brass, x, 0.03, -1.72, 0.05, 0.035, 11.71)
+        for (const z of [-7.19, 3.75]) box(p, tile(5, 1), 7.59, 0.033, z, 2.64, 0.04, 0.61)
+        for (let i = 0; i < 3; i++) {
+          const z = (-3.26 + 2.43 * i) / 0.64
+          bar(p, brass, 7.59, 0.045, z, 0.94, 0.036)
+          bar(p, 0x182935, 7.59, 0.065, z, 0.89, 0.041)
+          bar(p, 0x235651, 7.59, 0.091, z, 0.79, 0.032)
+        }
+        return
+      }
       box(p, 0x311a15, 0, -0.276, 0, 12.5, 0.4, 15.15)
       box(p, brass, 0, -0.089, 0, 12.27, 0.08, 14.98)
       box(p, kind === 'market' ? 0x55212a : 0x11433f, 0, -0.044, 0, 12.12, 0.084, 14.81)

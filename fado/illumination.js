@@ -6,16 +6,8 @@ export const woodcuts = ['#b9b8b4', '#211c25', '#a35324', '#ffa08c']
 const black = '#211623',
   cream = '#fff2cc',
   brass = '#ecab38'
-export const stations = [
-  [356, 187],
-  [844, 187],
-  [341, 388],
-  [859, 388],
-  [312, 640],
-  [509, 680],
-  [691, 680],
-  [1040, 645],
-]
+import { districts, artistSlot, sheet } from './district-vector.js'
+export { stations } from './district-vector.js'
 function tools(c) {
   const fill = (p, color, stroke, w = 2) => {
     if (color) {
@@ -223,37 +215,13 @@ function tools(c) {
 }
 
 function streets(c, g) {
-  const { rect, dot, label, shade, glow, place, path, star, lamp, meeple, portrait, notation } = tools(c)
-  let seed = 12
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  rect(0, 0, 1200, 840, shade(0, 350, '#101a44', '#608199'))
-  for (let j = 0; j < 140; j++) dot(random() * 1200, random() * 197, 1.3, 1.3, '#fffa')
-  for (let i = -12; i < 1200; i += 34) {
-    const y = random() * 75 + 90
-    rect(i, y, 38, 246, '#132039')
-    path('M' + i + ' ' + y + 'l19 -17l19 17Z', '#111c35')
-    for (let j = 0; j < 3; j++)
-      for (let k = 0; k < 5; k++)
-        rect(i + 3 + j * 10, y + 6 + 14 * k, 5, 8, random() < 0.29 ? '#ffda8199' : '#0c1229')
-  }
-  path('M327 149V93Q353 41 379 93V149Z', '#142445')
-  rect(350, 57, 6, 32, '#142445')
-  rect(0, 324, 1200, 516, shade(324, 480, '#3f3e4d', '#171726'))
-  for (let j = 0; j < 27; j++)
-    for (let i = 0; i < 41; i++)
-      rect(i * 31 - (j % 2) * 14, 324 + 18 * j, 29, 16, random() < 0.5 ? '#8c969416' : '#12131a32', 5)
-  for (const x of [345, 855, 980, 1130]) {
-    rect(x - 3, 209, 6, 116, '#151d25')
-    lamp(x, 205, 1.45)
-    glow(x, 314, 67, '#ffc5516e')
-  }
+  const { rect, dot, label, shade, star, lamp, notation } = tools(c)
   // Cards in three markets. Only artists still available appear here.
-  for (const [type, x] of [147, 600, 1053].entries()) {
+  for (const [type, x] of districts.entries()) {
     const available = g.market[type]
     for (let i = 0; i < 6; i++) {
       const m = available[i],
-        a = x + 85 * ((i % 3) - 1),
-        y = 125 + 126 * Math.floor(i / 3)
+        [a, y] = artistSlot(x, i)
       rect(a - 41, y - 59, 82, 122, '#110e1dc9', 6, '#ffedbe45')
       if (!m) continue
       rect(a - 40, y - 61, 80, 120, shade(y - 61, 118, '#9d521e', '#42202a'), 6, '#f8ce87')
@@ -270,8 +238,6 @@ function streets(c, g) {
     }
   }
   // Four scores, notation supply and three illuminated billboards.
-  rect(0, 463, 1200, 201, shade(460, 185, '#424450', '#7d624f'))
-  for (let j = 0; j < 120; j++) rect(j * 10, 450, 9, 16, j % 2 ? '#602733' : '#773835', 3)
   g.songs.forEach((s, i) => {
     const x = 17 + 120 * (i % 2),
       y = 485 + 85 * Math.floor(i / 2)
@@ -290,56 +256,19 @@ function streets(c, g) {
   }
   for (let i = 0; i < 3; i++) {
     const x = 420 + i * 180
-    rect(x - 86, 448, 172, 186, ['#0e7674', '#bb782b', '#85344f'][i], 5)
-    for (let j = 0; j < 10; j++) rect(x - 86, 451 + j * 18, 172, 5, '#11152e38')
-    rect(x - 62, 460, 124, 160, '#170f23a6', 12)
-    for (let j = 0; j < 14; j++)
-      for (const d of [-1, 1]) {
-        dot(x + 66 * d, 460 + j * 12, 3, 3, cream)
-        if (j < 11) dot(x - 60 + j * 12, 455, 3, 3, cream)
-      }
     const chips = g.ads[i].flatMap((n, id) => Array(n).fill(dyes[g.ps[id].color ?? id]))
     for (let j = 0; j < tuning.billboardSlots; j++) {
       const u = x + (j < 5 ? -49 : 49),
         v = 480 + 18 * (j % 5)
       rect(u - 8, v - 7, 15, 15, chips[j] || '#130f2866', 2, chips[j] ? cream : '#fff3', 1.3)
     }
-    glow(x, 520, 107)
-    rect(x - 35, 473, 70, 98, '#15222f', 24, cream, 4)
-    if (!g.bill[i]) {
-      rect(x - 28, 479, 56, 82, shade(475, 80, '#feca73', '#562832'), 20)
-      rect(x - 2, 474, 4, 85, black)
-      rect(x - 31, 514, 62, 4, black)
-      label(['Guitarra', 'Fado', 'Viola'][i], x, 558, 21, cream)
-    }
     rect(x - 59, 575, 118, 42, cream, 6)
     g.awards[i].forEach((score, j, a) => lamp(x + 36 * (j - (a.length - 1) / 2), 597, 1.02, score))
-  }
-  // Alfama tram, tram wires and the five public milestones.
-  path('M850 449Q1003 505 1200 448M1075 473L1065 560', null, black, 4)
-  rect(920, 565, 311, 183, '#e8a124', 18, '#271728', 7)
-  rect(912, 547, 305, 28, '#2c2432', 12)
-  rect(921, 576, 280, 105, '#ffda88', 9)
-  for (let i = 0; i < 5; i++) rect(935 + i * 55, 580, 48, 94, shade(580, 98, '#0f182f', '#477177'), 13)
-  for (const x of [950, 1165]) {
-    glow(x, 710, 83)
-    dot(x, 710, 11, 11, cream, 0, black)
   }
   g.milestones.forEach((owner, i) => {
     const x = 941 + i * 54
     star(x, 507, 24, owner == null ? '#ffbf23' : dyes[g.ps[owner].color ?? owner])
   })
-  // Each main space has a clover silhouette on the shared board.
-  for (const [x, y] of stations) {
-    glow(x, y, 106, '#ffdb7873')
-    dot(x, y, 64, 64, '#100f22b5', 0, '#fff3b15c', 3)
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2
-      dot(x + Math.sin(a) * 22, y + Math.cos(a) * 22, 24, 24, '#16303c', 0, '#ffe6aa', 2)
-    }
-    dot(x, y, 31, 31, '#16303c')
-    dot(x, y, 11, 11, '#e6bb6840', 0, '#ecc467ab', 2)
-  }
   for (let i = 0; i < 50; i++) {
     const x = 48 + 46 * (i % 25),
       y = i < 25 ? 31 : 811
@@ -349,11 +278,11 @@ function streets(c, g) {
       dot(x + (n - (occupants.length - 1) / 2) * 13, y - 1, 11, 11, dyes[p.color ?? p.id], 0, cream, 2),
     )
   }
-  rect(4, 4, 1192, 832, null, 22, '#ca9055', 5)
 }
-export function printBoard(canvas, g) {
+export function printBoard(canvas, g, plate) {
   const c = canvas.getContext('2d')
-  c.setTransform(canvas.width / 1200, 0, 0, canvas.height / 840, 0, 0)
+  c.setTransform(canvas.width / sheet.width, 0, 0, canvas.height / sheet.height, 0, 0)
+  c.drawImage(plate, 0, 0, sheet.width, sheet.height)
   streets(c, g)
 }
 
@@ -522,24 +451,39 @@ export function restaurant(canvas, p, clock, active, resident) {
   draw(performance.now())
 }
 
-// Only the board's architecture expands with the table. These ink layers
-// occupy exactly the same shop locations but keep a square screen unit.
-export function liveStreet(canvas, g, spread, t, frame, night) {
+// The moving ink, print and picking share the same logical sheet.
+export function liveStreet(canvas, g, t, frame, night) {
   const c = canvas.getContext('2d')
-  c.setTransform(canvas.width / 1200, 0, 0, canvas.height / 840, 0, 0)
+  c.setTransform(canvas.width / sheet.width, 0, 0, canvas.height / sheet.height, 0, 0)
   c.clearRect(0, 0, 1200, 840)
   const { rect, dot, place, glow, path, notation, portrait } = tools(c)
-  const aspect = (12.16 * spread) / 7.36 / (1200 / 840)
   function puppet(x, y, draw) {
     c.save()
     c.translate(x, y)
-    c.scale(1 / aspect, 1)
     draw()
     c.restore()
   }
   const beat = frame.count
+  // Guitar glints across the Tagus. Long vocal notes slowly light the central windows.
+  const accent = frame.accent || 0
+  for (const x of [349, 839]) {
+    for (let i = 0; i < 6; i++) {
+      const u = t * 1.18 + i * 1.75 + x
+      c.globalAlpha = 0.18 + 0.2 * accent + 0.14 * Math.sin(u)
+      rect(x - 25 + 20 * Math.sin(u), 144 + i * 3, 22 + 15 * Math.cos(u), 1.9, '#ffe892', 1)
+    }
+  }
+  c.globalAlpha = 1
+  for (const [x, y] of [
+    [302, 273],
+    [767, 273],
+    [816, 566],
+    [271, 530],
+  ])
+    glow(x, y, 36 + 9 * Math.sin(t * 2 + x) + 16 * accent, '#ffcd8366')
+
   const tint = ['#ff985d', '#86e5ff', '#ffdc79'][night] ?? cream
-  for (const x of [345, 855, 980, 1130]) glow(x, 205, 48 + 9 * Math.sin(t * 2 + x), '#ffcd8366')
+
   // The audience is made up of the actual seats left in each street group.
   function audience(color, k) {
     const coat = woodcuts[color],
@@ -581,21 +525,20 @@ export function liveStreet(canvas, g, spread, t, frame, night) {
       0.06 * step,
     )
   }
-  for (const [type, x] of [147, 600, 1053].entries()) {
+  for (const [type, x] of districts.entries()) {
     const street = g.street[type]
     const people = [...street.people, ...(street.critic ? [3] : [])]
     people.forEach((color, i) => {
       const px = x + (i - (people.length - 1) / 2) * 49
       puppet(px + Math.sin(t * 0.86 + i * 4) * 4, 376, () =>
-        place(0, 0, 1.34, () => audience(color, type * 5 + i)),
+        place(0, 0, 1.12, () => audience(color, type * 5 + i)),
       )
     })
     g.market[type].slice(0, 6).forEach((m, i) => {
-      const a = x + 85 * ((i % 3) - 1),
-        y = 125 + 126 * Math.floor(i / 3)
+      const [a, y] = artistSlot(x, i)
       const pulse = Math.sin((beat * Math.PI) / (type + 1) + i * 0.52)
-      puppet(a, y - 10, () => portrait(type, likeness(type, m.name), 0, 0, 0.92, pulse, frame.voice))
-      if (i === Math.floor(t * 0.45 + type) % g.market[type].length) {
+      puppet(a, y - 10, () => portrait(type, likeness(type, m.name), 0, 0, 0.83, pulse, frame.voice))
+      if ((type !== 1 || frame.melody) && i === Math.floor(t * 0.45 + type) % g.market[type].length) {
         const u = (t * 0.64 + type * 0.26) % 1
         c.globalAlpha = Math.sin(Math.PI * u)
         puppet(a + 25 + 3 * Math.sin(6 * u), y - 5 - 39 * u, () =>
@@ -606,6 +549,12 @@ export function liveStreet(canvas, g, spread, t, frame, night) {
     })
     const bx = 420 + type * 180
     const artist = g.bill[type]
+    const energy = (type === 0 ? frame.pick : type === 1 ? frame.voice : frame.bass) || 0
+    if (energy > 0 && !artist) {
+      c.globalAlpha = 0.6 * energy
+      glow(bx, 510, 61, '#ffdc78cc')
+      c.globalAlpha = 1
+    }
     if (artist)
       puppet(bx, 518, () =>
         portrait(type, likeness(type, artist.name), 0, 0, 0.96, Math.sin(beat * 2), frame.voice),
@@ -615,8 +564,8 @@ export function liveStreet(canvas, g, spread, t, frame, night) {
         if ((j + Math.floor(beat * 0.75)) % 5 > 1) continue
         const u = bx + 66 * d,
           v = 460 + j * 12
-        glow(u, v, 15, '#ffdc59bf')
-        dot(u, v, 3.5 / aspect, 3.5, tint)
+        glow(u, v, 12 + energy * 8, '#ffdc59bf')
+        dot(u, v, 3.5, 3.5, tint)
       }
   }
   // Passing silhouettes inside the yellow funicular, warm pools of lamplight.

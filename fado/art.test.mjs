@@ -45,3 +45,41 @@ test('无声卡时演奏时钟仍可推进，重拍后音符亮度衰减', () =>
   assert.equal(start.count, 0)
   assert.ok(next.count > start.count && next.accent < start.accent)
 })
+
+import {
+  townProjection,
+  boardPoint,
+  printPoint,
+  sheet,
+  districts,
+  artistSlot,
+  alfamaSVG,
+} from './district-vector.js'
+test('主板、印刷和触点同一比例，托盘换边也不拉伸', () => {
+  for (const [w, h] of [
+    [1440, 520],
+    [820, 310],
+    [370, 302],
+    [540, 800],
+    [284, 155],
+    [255, 1500],
+  ]) {
+    const { unit, horizontal, side, cx, cy } = townProjection(w, h)
+    assert.ok(Math.abs((horizontal * sheet.span) / (unit * sheet.rise) - 10 / 7) < 1e-10)
+    assert.equal(side, w / h > 1.38)
+    for (const [x, y] of [
+      [0, 0],
+      [1200, 840],
+      ...stations,
+      ...districts.flatMap((mid) => Array.from({ length: 6 }, (_, i) => artistSlot(mid, i))),
+    ]) {
+      const pt = boardPoint(x, y)
+      assert.ok(Math.abs((pt.x - cx) * horizontal) <= w / 2 && Math.abs((pt.d - cy) * unit) <= h / 2)
+      const [a, b] = printPoint(pt)
+      assert.ok(Math.hypot(x - a, y - b) < 1e-9)
+    }
+  }
+  const svg = alfamaSVG()
+  assert.equal(svg.match(/href="#space"/g).length, 8)
+  assert.match(svg, /viewBox="0 0 1200 840"/)
+})

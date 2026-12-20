@@ -1,3 +1,12 @@
+import {
+  alfamaSVG,
+  districts,
+  artistSlot,
+  sheet,
+  boardPoint,
+  townProjection,
+  printPoint,
+} from './district-vector.js'
 import * as T from 'three'
 import { atelier, coats, visitors } from './board-art.js'
 import { layout, drop, party, motionPath } from './gestures.js'
@@ -50,7 +59,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     lastInk = ms
     const t = reduced.matches ? 0 : ms / 1000
     const frame = music && !reduced.matches ? phrase(t) : { count: 0, voice: 0 }
-    liveStreet(ink, plan.g, horizontal / unit, t, frame, night)
+    liveStreet(ink, plan.g, t, frame, night)
   }
   function inkClock(ms) {
     if (!ink.isConnected) return
@@ -58,17 +67,26 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     if (!reduced.matches) inkRequest = requestAnimationFrame(inkClock)
   }
   const paper = document.createElement('canvas')
-  paper.width = 1800
-  paper.height = 1260
+  paper.width = sheet.width * 2
+  paper.height = sheet.height * 2
   const map = new T.CanvasTexture(paper)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const board = new T.Mesh(
-    new T.PlaneGeometry(12.16, 7.36 / sine),
+    new T.PlaneGeometry(sheet.span, sheet.rise / sine),
     new T.MeshBasicMaterial({ map, toneMapped: false }),
   )
   board.rotation.x = -Math.PI / 2
   board.position.set(0, 0.118, (-1.1 + 0.118 * cosine) / sine)
+  const plate = new Image()
+  function printTown() {
+    if (!plate.naturalWidth || plan?.kind !== 'town') return
+    printBoard(paper, plan.g, plate)
+    map.needsUpdate = true
+    wake()
+  }
+  plate.onload = printTown
+  plate.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(alfamaSVG())
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let landing,
     plan,
@@ -81,21 +99,38 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     revision = -1
   function resize() {
     const { left, top, width: w, height: h } = canvas.getBoundingClientRect()
-    unit = Math.min(w / 12.52, h / 9.78)
-    if (!unit) return
-    // Let the shops and gaps expand on wide tables without stretching figurines.
-    horizontal = Math.min(w / 12.52, unit * 1.6)
+    if (!w || !h) return
+    const town = plan?.kind === 'town'
+    const view = town ? townProjection(w, h) : null
+    unit = view?.unit ?? Math.min(w / 12.52, h / 9.78)
+    horizontal = view?.horizontal ?? Math.min(w / 12.52, unit * 1.6)
+    const cx = view?.cx ?? 0,
+      cy = view?.cy ?? 0
+    if (town && plan.side !== view.side && plan.pieces[0]?.model) {
+      plan.side = view.side
+      plan.base.visible = !view.side
+      plan.rack.visible = view.side
+      for (const p of plan.pieces) {
+        p.x = view.side ? 7.59 : slot(p.id, 3)
+        p.d = view.side ? -3.53 + p.id * 2.43 : 3.48
+        p.width = view.side ? 2.5 : 11.54 / 3
+        p.badge.style.left = 'calc(' + p.x + 'em * var(--spread))'
+        p.badge.style.top = p.d + p.caption + 'em'
+      }
+      paint()
+    }
     Object.assign(camera, {
-      left: -w / (2 * horizontal),
-      right: w / (2 * horizontal),
-      top: h / (2 * unit),
-      bottom: -h / (2 * unit),
+      left: cx - w / (2 * horizontal),
+      right: cx + w / (2 * horizontal),
+      top: -cy + h / (2 * unit),
+      bottom: -cy - h / (2 * unit),
     })
     camera.updateProjectionMatrix()
     hud.style.setProperty('--spread', horizontal / unit)
     if (ink.isConnected) {
-      const w = Math.min(2280, Math.round(horizontal * 12.16 * Math.min(2, devicePixelRatio * 1.22)))
-      const h = Math.min(1500, Math.round(unit * 7.36 * Math.min(2, devicePixelRatio * 1.22)))
+      const dpi = Math.min(2, devicePixelRatio * 1.22, (sheet.height * 2) / (unit * sheet.rise))
+      const w = Math.round(horizontal * sheet.span * dpi)
+      const h = Math.round(unit * sheet.rise * dpi)
       if (ink.width !== w || ink.height !== h) {
         ink.width = w
         ink.height = h
@@ -104,8 +139,8 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
       }
     }
     Object.assign(hud.style, {
-      left: left + w / 2 + 'px',
-      top: top + h / 2 + 'px',
+      left: left + w / 2 - cx * horizontal + 'px',
+      top: top + h / 2 - cy * unit + 'px',
       fontSize: unit + 'px',
     })
   }
@@ -163,17 +198,17 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     hud.replaceChildren()
     if (!plan) return
     const { kind, pieces, targets, g, p } = plan
-    art.room(surface, kind)
+    plan.base = art.room(surface, kind)
     const town = kind === 'town',
       market = kind === 'market'
     if (town) {
+      plan.rack = art.room(surface, 'rack')
       hud.append(ink)
       ink.style.opacity = ''
       resize()
       lastInk = -Infinity
       inkClock(performance.now())
-      printBoard(paper, g)
-      map.needsUpdate = true
+      printTown()
       surface.add(board)
     }
     for (const [index, t] of targets.entries()) {
@@ -182,8 +217,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
       t.width = 3.75
       if (town) {
         const [x, y] = stations[Math.min(t.id, 7)]
-        t.x = ((x - 600) * 12.16) / 1200
-        t.d = -4.78 + (y * 7.36) / 840
+        Object.assign(t, boardPoint(x, y))
         t.width = t.id >= 4 ? 1.85 : 2.44
         t.height = t.id >= 4 ? 0.835 : 0.9
         t.caption = 0.54
@@ -333,7 +367,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     resize()
   }
   function point(e) {
-    const b = canvas.getBoundingClientRect()
+    const b = hud.getBoundingClientRect()
     return {
       x: (e.clientX - b.left - b.width / 2) / horizontal,
       d: (e.clientY - b.top - b.height / 2) / unit,
@@ -349,10 +383,9 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
   // Browse the actual supply directly on the mat without committing a move.
   function inspectAt(q) {
     if (plan.kind !== 'town') return
-    const x = 600 + (q.x * 1200) / 12.16,
-      y = ((q.d + 4.78) * 840) / 7.36
+    const [x, y] = printPoint(q)
     const g = plan.g
-    for (const [type, mid] of [147, 600, 1053].entries()) {
+    for (const [type, mid] of districts.entries()) {
       const left = ['西', '中', '东'][type]
       const street = g.street[type]
       const guests = [...street.people, ...(street.critic ? [3] : [])]
@@ -370,8 +403,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
           )
       }
       for (const [i, m] of g.market[type].slice(0, 6).entries()) {
-        const a = mid + 85 * ((i % 3) - 1),
-          b = 125 + 126 * Math.floor(i / 3)
+        const [a, b] = artistSlot(mid, i)
         if (Math.abs(x - a) < 41 && Math.abs(y - b) < 61)
           return (
             m.name +

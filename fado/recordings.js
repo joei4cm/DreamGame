@@ -39,3 +39,15 @@ export function recordingFrame({ player, track, data, meter, spectrum }) {
   if (player.paused || player.seeking || player.readyState < 2) cues.voice = cues.pick = cues.bass = 0
   return { ...cues, count, melody: cues.voice > 0.1, accent: Math.max(cues.bass, cues.pick) }
 }
+
+// A direct request can always play the 1922 instrumental. The filter only
+// affects navigation and automatic continuation after the chosen record.
+export function sequenceIndex(track, delta, vocalsOnly) {
+  const direction = delta < 0 ? -1 : 1
+  let index = records.indexOf(track)
+  if (index < 0 && direction < 0) index = 0
+  do {
+    index = (index + direction + records.length) % records.length
+  } while (vocalsOnly && records[index].instrumental)
+  return index
+}
