@@ -5,6 +5,13 @@ await build({
   bundle: true,
   minify: true,
   outfile: 'dist/game.js',
-  banner: { js: '/* ' + readFileSync('node_modules/three/LICENSE', 'utf8') + ' */' },
+  banner: {
+    js:
+      '/* ' +
+      ['three', 'peerjs']
+        .map((id) => readFileSync('node_modules/' + id + '/LICENSE', 'utf8'))
+        .join('\n') +
+      ' */',
+  },
 })
-for (const f of ['index.html', 'style.css']) copyFileSync(f, 'dist/' + f)
+for (const f of ['index.html', 'style.css', 'ensemble.mp3']) copyFileSync(f, 'dist/' + f)

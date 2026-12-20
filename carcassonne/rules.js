@@ -290,23 +290,13 @@ function majority(people) {
 
 const value = (f) => (f.tiles.size + f.shields) * (f.type === 'C' && !f.open && f.segments !== 2 ? 2 : 1)
 
-function settle(g, graph) {
-  const events = []
-  function award(type, people, points, tiles) {
-    if (!people.length) return
-    const players = majority(people)
-    for (const p of players) g.scores[p] += points
-    events.push({ type, points, players, tiles: [...tiles].map(({ x, z }) => ({ x, z })) })
-    if (type === 'F') return
-    for (const tile of people) {
-      g.left[tile.pawn.player]++
-      delete tile.pawn
-    }
-  }
+// The scoring walk is read-only. Confirming a move supplies the optional
+// callback that credits players and returns scored followers to their supply.
+function scoreGroups(graph, final, award) {
   for (const f of graph.groups) {
     if (f.type !== 'F' && !f.open) award(f.type, f.people, value(f), f.tiles)
   }
-  if (!g.over) return events
+  if (!final) return
   for (const f of graph.groups) {
     if (f.type !== 'F' && f.open) award(f.type, f.people, value(f), f.tiles)
   }
@@ -317,21 +307,46 @@ function settle(g, graph) {
     const farmers = [...f.farms].flatMap((farm) => farm.people)
     award('F', farmers, 4, f.tiles)
   }
+}
+function settle(graph, g = null) {
+  const events = []
+  function award(type, people, points, tiles) {
+    if (!people.length) return
+    const players = majority(people)
+    events.push({ type, points, players, tiles: [...tiles].map(({ x, z }) => ({ x, z })) })
+    if (!g) return
+    for (const p of players) g.scores[p] += points
+    if (type === 'F') return
+    for (const tile of people) {
+      g.left[tile.pawn.player]++
+      delete tile.pawn
+    }
+  }
+  scoreGroups(graph, g?.over, award)
   return events
+}
+
+function connect(g, move, index) {
+  const tile = placed(g, move)
+  const graph = network([...g.board, tile])
+  if (index !== -1) {
+    const feature = Number.isInteger(index) && graph.owners.get(tile)[index]
+    if (!feature || !g.left[g.turn] || feature.people.length) throw new RangeError('这里不能派遣随从')
+    tile.pawn = { player: g.turn, index }
+    feature.people.push(tile)
+  }
+  return { tile, graph }
+}
+
+// Preview an already validated position, also on a remote player's public
+// snapshot. This neither reveals the draw pile nor includes endgame awards.
+export function forecast(g, move, index = -1) {
+  return settle(connect(g, move, index).graph)
 }
 
 export function play(g, move, index = -1) {
   if (!legal(g, move)) throw new RangeError('这块地无法放在这里')
-  const tile = placed(g, move)
-  const graph = network([...g.board, tile])
-  if (index !== -1) {
-    const feature = graph.owners.get(tile)[index]
-    if (!Number.isInteger(index) || !feature || !g.left[g.turn] || feature.people.length) {
-      throw new RangeError('这里不能派遣随从')
-    }
-    tile.pawn = { player: g.turn, index }
-    feature.people.push(tile)
-  }
+  const { tile, graph } = connect(g, move, index)
   if (g.current.length > 1) {
     const source = g.board.at(-1)
     const dir = stepX.findIndex((dx, i) => source.x + dx === tile.x && source.z + stepZ[i] === tile.z)
@@ -342,7 +357,32 @@ export function play(g, move, index = -1) {
   g.board.push(tile)
   g.turn = (g.turn + 1) % g.left.length
   draw(g)
-  return settle(g, graph)
+  return settle(graph, g)
+}
+
+// On the final placement score every legal claim against the strongest
+// rival. Only the newly constructed graph is touched, never the live board.
+function finish(g, graph, tile) {
+  const options = [-1]
+  if (g.left[g.turn])
+    graph.owners.get(tile).forEach((f, i) => {
+      if (f && !f.people.length) options.push(i)
+    })
+  let best = null
+  for (const index of options) {
+    const f = graph.owners.get(tile)[index]
+    if (f) f.people.push({ pawn: { player: g.turn, index } })
+    const scores = g.scores.slice()
+    scoreGroups(graph, true, (_, people, points) => {
+      if (people.length) for (const p of majority(people)) scores[p] += points
+    })
+    if (f) f.people.pop()
+    const points = scores[g.turn]
+    const margin = points - Math.max(...scores.filter((_, p) => p !== g.turn))
+    if (!best || margin > best.margin || (margin === best.margin && points > best.points))
+      best = { margin, points, index }
+  }
+  return best
 }
 
 // Value closed features, remaining openings, threatened majorities, nearby
@@ -354,6 +394,7 @@ export function ai(g) {
   const cost = g.deck.length < g.left.length ? 0 : reserve <= 1 ? 5 : reserve <= 3 ? 2.7 : 1.4
   let best = null,
     high = -Infinity
+  let final = null
   const shapes = new Set()
   for (const move of placements(g)) {
     const t = placed(g, move)
@@ -361,6 +402,18 @@ export function ai(g) {
     if (shapes.has(signature)) continue
     shapes.add(signature)
     const graph = network([...g.board, t])
+    if (!g.deck.length) {
+      const end = finish(g, graph, t)
+      if (
+        !final ||
+        end.margin > final.margin ||
+        (end.margin === final.margin && end.points > final.points)
+      ) {
+        best = { ...move, index: end.index }
+        final = end
+      }
+      continue
+    }
     let score = 0,
       extra = 0,
       index = -1

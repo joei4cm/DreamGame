@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ai, followers, newGame, placements, play, shape, supply, tileIds, riverTiles } from './rules.js'
+import {
+  ai,
+  forecast,
+  followers,
+  newGame,
+  placements,
+  play,
+  shape,
+  supply,
+  tileIds,
+  riverTiles,
+} from './rules.js'
 
 function tile(id, x, z, r = 0, player, index = 0) {
   const t = { id, x, z, r }
@@ -130,19 +141,86 @@ test('50 局河流继续延伸，无连续同向折返，不能占水，最后�
   }
 })
 
-test('五人电脑走完一局，AI 不改原局，存读档后仍可继续，计分与随从守恒', () => {
-  let g = newGame(5, true, 99)
-  const scores = g.scores.slice()
-  while (!g.over) {
-    const before = JSON.stringify(g)
-    const m = ai(g)
-    assert.equal(JSON.stringify(g), before)
-    if (g.board.length === 24) g = JSON.parse(before)
-    for (const e of play(g, m, m.index)) for (const p of e.players) scores[p] += e.points
-    assert.deepEqual(g.scores, scores)
-    g.left.forEach((n, p) => assert.equal(n + g.board.filter((t) => t.pawn?.player === p).length, 7))
+test('经典与河流完整局，预览和 AI 不改原局，存读档后仍可继续，计分与随从守恒', () => {
+  for (const [count, river, seed] of [
+    [2, false, 31],
+    [4, true, 40],
+    [5, true, 99],
+  ]) {
+    let g = newGame(count, river, seed)
+    const scores = g.scores.slice()
+    while (!g.over) {
+      const before = JSON.stringify(g)
+      const m = ai(g)
+      const estimate = forecast(g, m, m.index)
+      assert.equal(JSON.stringify(g), before)
+      if (g.board.length === 24) g = JSON.parse(before)
+      const events = play(g, m, m.index)
+      if (!g.over) assert.deepEqual(estimate, events)
+      for (const e of events) for (const p of e.players) scores[p] += e.points
+      assert.deepEqual(g.scores, scores)
+      g.left.forEach((n, p) => assert.equal(n + g.board.filter((t) => t.pawn?.player === p).length, 7))
+    }
+    assert.equal(g.board.length + g.discarded.length, river ? 83 : 72)
+    assert.equal(ai(g), null)
+    assert.deepEqual(placements(g), [])
   }
-  assert.equal(g.board.length + g.discarded.length, 83)
-  assert.equal(ai(g), null)
-  assert.deepEqual(placements(g), [])
+})
+test('最后一手按全桌终局实分争夺领先，考虑占领、合并与未完工的分数', () => {
+  const g = setup(
+    [
+      tile('D', 0, 0),
+      tile('J', 1, 0, 1, 0),
+      tile('L', -1, 0, 0, 1, 4),
+      tile('B', 0, 1, 0, 0),
+      tile('E', 1, -1, 0, 1),
+      tile('N', 0, -1, 2, 0),
+      tile('V', 1, 1, 2, 1),
+    ],
+    'H',
+  )
+  g.scores = [0, 4]
+  const before = structuredClone(g)
+  const move = ai(g)
+  assert.deepEqual(g, before)
+  const difference = (m, i) => {
+    const h = structuredClone(g)
+    play(h, m, i)
+    return h.scores[0] - h.scores[1]
+  }
+  const best = Math.max(
+    ...placements(g).flatMap((m) => [-1, ...followers(g, m)].map((i) => difference(m, i))),
+  )
+  assert.equal(best, 1)
+  assert.equal(difference(move, move.index), best)
+})
+
+test('公开牌面只预估当回合得分，不抽牌、不收随从或提前结算农田', () => {
+  const g = setup([tile('D', 0, 0, 0, 1, 2), tile('B', 0, 1, 0, 0)], 'E')
+  const move = { x: 0, z: -1, r: 2 }
+  const { deck, seed, ...visible } = structuredClone(g)
+  const before = structuredClone(visible)
+  const preview = forecast(visible, move, 0)
+  assert.deepEqual(visible, before)
+  assert.deepEqual(forecast(visible, move), [])
+  assert.deepEqual(
+    preview.map(({ type, points, players }) => [type, points, players]),
+    [['C', 2, [0]]],
+  )
+  const events = play(g, move, 0)
+  assert.deepEqual(events.slice(0, 1), preview)
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ['C', 'M', 'F'],
+  )
+})
+test('合城预览会返回两位并列赢家，棋子在确认后才归还', () => {
+  const g = setup([tile('E', 0, -1, 2, 0), tile('E', 0, 1, 0, 1)], 'F', ['E'])
+  const move = { x: 0, z: 0, r: 0 }
+  const before = structuredClone(g)
+  const events = forecast(g, move)
+  assert.deepEqual(g, before)
+  assert.deepEqual(events[0].players, [0, 1])
+  assert.deepEqual(play(g, move), events)
+  assert.deepEqual(g.left, [7, 7])
 })
