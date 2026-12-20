@@ -10,6 +10,8 @@ await build({
 for (const name of [
   'index.html',
   'style.css',
+  'desk.css',
+  'collection.css',
   'cover.png',
   'atlas.svg',
   'instruments.mp3',

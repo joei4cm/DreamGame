@@ -52,7 +52,14 @@ export function atlas(choose) {
     previousW,
     previousH
   const fingers = new Map()
-  const minZoom = () => Math.min((win.clientWidth - 12) / W, (win.clientHeight - 12) / H)
+  const table = win.closest('#table')
+  // The northernmost / southernmost sites sit at 130 and 1170. On wide
+  // screens trim just the empty ocean, preserving the map's aspect ratio.
+  const minZoom = () =>
+    Math.min(
+      (win.clientWidth - 12) / W,
+      (win.clientHeight - 12) / (table.classList.contains('desk') ? H - 104 : H),
+    )
   const defaultZoom = () => (win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85))
   let lastZoom = 0,
     overview = false
@@ -61,6 +68,7 @@ export function atlas(choose) {
   // first, then fit ordinary names in the space between adjacent stations.
   function placeLabels() {
     if (z < 0.32 || z >= 1.22 || !host.firstChild) return
+    const compact = table.classList.contains('desk') && z < 1.22
     const inv = clamp(1 / z, 0.31, 2.15),
       unit = z * inv
     const spots = ids.map((i) => {
@@ -68,7 +76,8 @@ export function atlas(choose) {
         x = cities[i].x * z,
         y = cities[i].y * z
       const key = el.matches('.star,.current,.occupied,.picked,.home')
-      return { i, el, x, y, key }
+      const priority = el.matches('.current,.picked') ? 3 : key ? 2 : el.matches('.near,.next') ? 1 : 0
+      return { i, el, x, y, key, priority }
     })
     const used = spots.map(({ x, y, key }) => [
       x - (key ? 17 : 9),
@@ -77,7 +86,7 @@ export function atlas(choose) {
       y + 8,
     ])
     for (const { i, el, x, y, key } of spots.sort(
-      (a, b) => Number(b.key) - Number(a.key) || place(a.i).length - place(b.i).length,
+      (a, b) => b.priority - a.priority || place(a.i).length - place(b.i).length,
     )) {
       const w = (place(i).length * (key ? 12 : 10) + 10) * unit
       const h = (key ? 19 : 14) * unit
@@ -85,6 +94,13 @@ export function atlas(choose) {
         [0, 10],
         [-w / 2 - 10, -h / 2],
         [w / 2 + 10, -h / 2],
+        ...(compact
+          ? [
+              [0, -(key ? 39 : 25) - h],
+              [-w / 2 - 9, 6],
+              [w / 2 + 9, 6],
+            ]
+          : []),
       ]
       let found = false
       for (const [dx, dy] of options) {
@@ -95,8 +111,8 @@ export function atlas(choose) {
         if (
           l < 0 ||
           r > W * z ||
-          t < 0 ||
-          b > H * z ||
+          t < (compact ? 68 : 0) * z ||
+          b > (H - (compact ? 36 : 0)) * z ||
           used.some(([u, v, a, d]) => l < a && r > u && t < d && b > v)
         )
           continue
@@ -116,7 +132,7 @@ export function atlas(choose) {
       h = win.clientHeight
     const full = W * z <= w + 1
     x = full ? (w - W * z) / 2 : w / 2 - (W / 2 + wrap((w / 2 - x) / z - W / 2)) * z
-    y = H * z <= h ? (h - H * z) / 2 : clamp(y, h - H * z - 48, 48)
+    y = H * z <= h ? (h - H * z) / 2 : overview ? (h - H * z) * 0.63 : clamp(y, h - H * z - 48, 48)
     stage.style.transform = `translate3d(${x}px,${y}px,0) scale(${z})`
     stage.classList.toggle('full', full)
     win.classList.toggle('board', full && win.clientWidth >= 720)
@@ -224,7 +240,12 @@ export function atlas(choose) {
     if (!stop && Math.hypot(next.x - start.x, next.y - start.y) < 6) return
     if (!win.hasPointerCapture(e.pointerId)) win.setPointerCapture(e.pointerId)
     // The fitted map has no room to pan. Drag into a local view around the finger.
-    if (!stop && e.pointerType === 'touch' && W * z <= win.clientWidth && H * z <= win.clientHeight) {
+    if (
+      !stop &&
+      e.pointerType === 'touch' &&
+      W * z <= win.clientWidth &&
+      (overview || H * z <= win.clientHeight)
+    ) {
       const box = win.getBoundingClientRect()
       zoom(
         Math.max(1, (win.clientHeight / H) * 1.5, (win.clientWidth / W) * 1.5) / z,

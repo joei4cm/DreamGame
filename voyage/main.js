@@ -1,3 +1,5 @@
+import { pickup, pocket, contents, unfold, celebrate } from './collection.js'
+import { arrangeTable } from './desk.js'
 import { guide } from './postcards.js'
 import { coupon, postcard, tint } from './paper.js'
 import { soundtrack } from './music.js'
@@ -12,10 +14,12 @@ import { icon } from './art.js'
 import { connect, invited, resume } from './network.js'
 import { guides, nickname } from './room.js'
 
+arrangeTable()
 const $ = (s) => document.querySelector(s),
   dialog = $('dialog'),
   map = atlas(select)
 const key = 'voyage.journal.2'
+let finishPickup
 let riding = false,
   inspectCity,
   showArrival = false,
@@ -137,8 +141,8 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点城市听当地主题，地图上方能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
-<h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是上方四张牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点当前位置旁的皮质卡包翻看本局收藏。点城市听当地主题，城市卡上能读简介。点开卡片可旋转地标，从「地点册」按曲名查找名曲和老唱片。扬声器可开关音乐。点地图或公开地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
+<h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是四张公开牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
       .map(([title, t]) => `<p><b>${title}</b>　${t}</p>`)
@@ -278,7 +282,7 @@ function paint(reset = false) {
         'city-' + e.to,
         model(e.to) +
           `<span>${place(e.to)}<small style="--c:${dye[e.color]}">${vehicles[transport(p.at, e.to)]} · ${e.blocked ? '封路' : tickets[e.color] + '票 × ' + e.cost}</small></span>`,
-        e.legal ? 'available' : '',
+        (e.legal ? 'available' : '') + (target === e.to ? ' selected' : ''),
       ),
     )
     .join('')
@@ -459,7 +463,7 @@ function paint(reset = false) {
   const diceChange = $('#ticket').dataset.dice !== g.dice.join(',')
   $('#ticket').dataset.dice = g.dice.join(',')
   $('#ticket').innerHTML =
-    `<div class="origin">${seat(p.id)} <b>${place(p.at)}</b>　${p.cards.length}/6</div><div class="dice ${diceChange && g.dice.length ? 'rolling' : ''}">${dice}</div><div class="hand">${handHTML(p.hand)}</div>
+    `<div class="origin"><span>${seat(p.id)} <b>${place(p.at)}</b></span>${pocket(p)}</div><div class="dice ${diceChange && g.dice.length ? 'rolling' : ''}">${dice}</div><div class="hand">${handHTML(p.hand)}</div>
  ${quick}<div class="controls"><div class="hint" aria-live="polite">${hint}</div><div class="actions">${buttons}</div></div>`
   queueBot()
 }
@@ -474,15 +478,30 @@ function select(i) {
   if (locationTask() && !choices(game).includes(i)) tell('这里不能选，请查看可选地点')
   else if (phase(game) === 'move' && active(game).at !== i && !nextStep) tell('暂无可通行的路线')
 }
-function inspect(i) {
+function openPack(owner, animate = true) {
+  const source =
+    $('dialog[open] [data-do="pack-' + owner + '"]') ?? $('#ticket [data-do="pack-' + owner + '"]')
+  const origin = source?.getBoundingClientRect()
+  show('pack', name(owner) + '的城市卡包', contents(game.players[owner], game.over))
+  if (animate && !fast) unfold(dialog, origin)
+  else dialog.querySelector('.folio-case').classList.add('still')
+}
+function inspect(i, owner) {
+  const saved = game.players[owner]?.cards
+  const nav = (delta) => {
+    if (!saved) return 'view-' + (((i - 1 + delta + 84) % 84) + 1)
+    return 'kept-' + owner + '-' + ((saved.indexOf(i) + delta + saved.length) % saved.length)
+  }
+  const arrow = (delta) =>
+    saved?.length === 1 ? '<span></span>' : button(nav(delta), delta < 0 ? '←' : '→')
   listening = i
   show(
     'landmark',
     place(i),
     postcard(i) +
-      `<div class="player">${button('music', '播放')}${button('album', '地点册 ↗')}</div>
+      `<div class="player">${button('music', '播放')}${saved ? button('returnpack-' + owner, '返回卡包') : button('album', '地点册 ↗')}</div>
   <div class="track-info"><b>${guide[i].edition}</b>${guide[i].context}</div>
-  <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, active(game).at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
+  <div class="exhibit-actions">${arrow(-1)}${button('locate-' + i, active(game).at === i ? '回到当前位置' : '在地图上查看', 'main')}${arrow(1)}</div>`,
   )
   syncMusic()
   spin($('.exhibit canvas'), i)
@@ -643,7 +662,7 @@ function passport(i) {
     'passport',
     seat(i) + name(i),
     `<p>家在${place(p.home)}，当前在${place(p.at)}。</p><div class="hand">${handHTML(p.hand)}</div>
- <h3>地点牌 · ${p.cards.length} / 6</h3><p>${p.cards.map((i) => button('view-' + i, model(i) + place(i))).join('') || '还没有收集到地点牌'}</p><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
+ <div class="passport-pack">${pocket(p)}<b>城市收藏 · ${p.cards.length} 张</b></div><div class="pair">${button('city-' + p.home, '查看起点')}${button('city-' + p.at, '定位旅客')}</div>`,
   )
 }
 function bulletin() {
@@ -664,7 +683,7 @@ function results() {
     seats.length === 1 ? '环球归来' : name(p.id) + ' 获胜',
     `
  <p>第 ${game.round} 轮回到${place(p.home)}，带回 ${p.cards.length} 张地点牌。</p>
- <h3>★ 旅途足迹</h3><p>${p.cards.map(place).join('　·　')}</p>
+ <h3>★ 旅途足迹</h3>${button('pack-' + p.id, '打开城市卡包')}<p>${p.cards.map(place).join('　·　')}</p>
  ${game.players.map((o) => `<li>${seat(o.id)}${name(o.id)}<span>${o.cards.length} 张 · ${place(o.at)}</span></li>`).join('')}
  <div class="pair">${button('scores', '旅行记录')}${online ? button('room', '好友房间', 'main') : button('again', '再玩一局', 'main')}</div>${button('home', '返回首页')}`,
   )
@@ -678,6 +697,7 @@ function travel(previous) {
   const g = game,
     a = g.log[0]
   const actor = active(g).id
+  const prize = pickup(previous, g)
   if (
     previous.turn !== g.turn ||
     active(previous).id !== actor ||
@@ -700,6 +720,32 @@ function travel(previous) {
     map.fly(a, () => {
       riding = false
       if (game === g || (online && state.version === version)) arrived()
+    })
+  } else if (prize && !fast && !document.hidden && !dialog.open) {
+    riding = true
+    clearTimeout(aiTimer)
+    $('#notice').hidden = true
+    $('#ticket .controls').innerHTML =
+      '<div class="hint">' +
+      name(prize.owner) +
+      ' · 收获' +
+      place(prize.city) +
+      '</div>' +
+      button('finish', '跳过动画')
+    const version = state?.version
+    chime(true)
+    finishPickup = celebrate(prize.city, () => {
+      finishPickup = null
+      riding = false
+      if (game !== g && (!online || state.version !== version)) return
+      arrived()
+      const pocket =
+        $('#ticket [data-do="pack-' + prize.owner + '"]') ??
+        $('#seats [data-do="pass-' + prize.owner + '"]')
+      pocket?.animate(
+        [{ transform: 'scale(.88)' }, { transform: 'scale(1.15) rotate(4deg)' }, { transform: 'none' }],
+        { duration: 350 },
+      )
     })
   } else arrived()
   function arrived() {
@@ -754,21 +800,23 @@ function travel(previous) {
         $('#ocean').append(card)
         setTimeout(() => card.remove(), 2000)
       }
-    } else if (msg?.text.includes('收集') && !fast) {
-      const stamp = document.createElement('div')
-      stamp.className = 'stamp'
-      stamp.innerHTML = model(previous.players[msg.id].at) + '<b>' + msg.text + '</b>'
-      $('#ocean').append(stamp)
-      setTimeout(() => stamp.remove(), 1650)
     }
-    if (!highlight && msg && (fast || !msg.text.includes('收集')))
-      tell(name(msg.id) + ' · ' + msg.text, 1350)
+    if (prize && fast)
+      tell(
+        place(prize.city) +
+          '已收入' +
+          name(prize.owner) +
+          '的卡包' +
+          (highlight ? ' · ' + highlight.title : ''),
+        2200,
+      )
+    else if (!highlight && !prize && msg) tell(name(msg.id) + ' · ' + msg.text, 1350)
     if (g.over) {
       chime(true)
       results()
       return
     }
-    if (highlight || flew || msg?.text.includes('收集')) chime(true)
+    if (highlight || flew || (prize && fast)) chime(true)
     if (!online && actor !== active(previous).id && !seats.some((s) => s.ai))
       show(
         'handoff',
@@ -948,7 +996,7 @@ function launch(config) {
         enter()
         return
       }
-      if (riding && last.version !== state.version) map.finish()
+      if (riding && last.version !== state.version) finishAnimation()
       if (view === 'connection' || view === 'lost') close()
       if (view === 'lobby') lobby()
       if (last.version !== state.version) travel(last.game)
@@ -980,12 +1028,18 @@ function menu() {
  ${online ? button('room', '好友房间') : button('home', '返回首页')}</div>`,
   )
 }
+function finishAnimation() {
+  if (finishPickup) finishPickup()
+  else map.finish()
+}
 function handle(op) {
   if (riding) {
-    if (op === 'finish') map.finish()
+    if (op === 'finish') finishAnimation()
     return
   }
-  const [id, n] = op.split('-')
+  const [id, n, index] = op.split('-')
+  if (id === 'pack' || id === 'returnpack') return openPack(+n, id === 'pack')
+  if (id === 'kept') return inspect(game.players[+n].cards[+index], +n)
   if (id === 'quick') {
     target = +n
     paint()
@@ -1143,7 +1197,7 @@ function handle(op) {
   functions[op]?.()
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) map.finish()
+  if (document.hidden) finishAnimation()
   syncMusic()
 })
 document.addEventListener(

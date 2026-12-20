@@ -94,7 +94,8 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
       if (msg && typeof msg === 'object') callback(msg)
     })
   }
-  let lastFlight
+  let lastFlight,
+    collected = 0
   function broadcast() {
     if (stopped) return
     save()
@@ -104,6 +105,10 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
     clearTimeout(aiTimer)
     const g = room.game
     // Each move creates a fresh flight. Give remote viewers time for the longest ride.
+    // A pickup also needs to land before the next AI snapshot replaces the board.
+    const totalCards = g?.players.reduce((sum, p) => sum + p.cards.length, 0) ?? 0
+    const collecting = totalCards > collected
+    collected = totalCards
     const moving = g?.flight && g.flight !== lastFlight
     lastFlight = g?.flight
     if (g && !g.over && room.seats[active(g).id].ai)
@@ -111,7 +116,7 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
         () => {
           if (playAI(room)) broadcast()
         },
-        moving ? 1880 : 625,
+        moving || collecting ? 1880 : 625,
       )
   }
   function hostConnection(c) {
