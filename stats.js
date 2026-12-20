@@ -2,8 +2,8 @@
 // even if a player switches between games. No IDs, names, room codes or URLs are sent.
 ;(function () {
   const host = 'joei4cm.github.io'
-  const endpoint = 'https://api.counterapi.dev/v1/joei4cm-dreamgame/'
-  const key = 'dreamgame.pulse.v1'
+  const endpoint = 'https://countapi.mileshilliard.com/api/v1/'
+  const key = 'dreamgame.pulse.v2'
   const period = 15000
   const views = document.querySelector('[data-dg-views]')
   const online = document.querySelector('[data-dg-online]')
@@ -26,14 +26,14 @@
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 7000)
     try {
-      const res = await fetch(endpoint + counter + (add ? '/up' : ''), {
+      const res = await fetch(endpoint + (add ? 'hit/' : 'get/') + 'joei4cm-dreamgame-' + counter, {
         cache: 'no-store',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         signal: controller.signal,
       })
       if (!res.ok) throw Error('Counter unavailable')
-      const { count } = await res.json()
+      const { value: count } = await res.json()
       if (!Number.isSafeInteger(count) || count < 0) throw Error('Invalid count')
       return count
     } finally {
