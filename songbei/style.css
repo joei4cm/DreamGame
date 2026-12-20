@@ -568,3 +568,127 @@ dialog.directory #close {
     bottom: auto;
   }
 }
+
+/* Police dispatch and field notebook. */
+#duty,
+#tail {
+  position: fixed;
+  left: 22px;
+  bottom: 151px;
+  border: 1px solid #efc47a;
+  color: #ffe5aa;
+  background: linear-gradient(115deg, #173f56, #162231);
+  box-shadow: 0 4px 16px #03132070;
+  font-weight: bold;
+  border-radius: 6px;
+}
+#duty::before {
+  content: '★';
+  color: #ffcc70;
+  margin-right: 0.55em;
+}
+#duty.urgent {
+  background: linear-gradient(105deg, #972e26, #1b3448);
+}
+#tail {
+  left: auto;
+  right: 22px;
+  bottom: 100px;
+  background: #225676;
+  color: #fff;
+}
+dialog.dossier {
+  background: linear-gradient(115deg, #fffaea, #eddfbf);
+  color: #233948;
+  border: 4px double #80694c;
+  width: min(94vw, 31em);
+  padding: 1.25em;
+  box-shadow: 0 17px 90px #0c162ca8;
+}
+dialog.dossier h2 {
+  font:
+    900 1.48em/1.55 'Noto Serif CJK SC',
+    serif;
+  border-bottom: 2px solid #9d432c;
+  padding-bottom: 6px;
+}
+dialog.dossier p {
+  margin: 0.7em 0;
+  line-height: 1.7;
+}
+dialog.dossier p svg {
+  float: right;
+  margin: 0 0 10px 10px;
+  width: 6.4em;
+  fill: none;
+  stroke: #2a4652;
+  stroke-width: 2.2;
+  border: 1px dashed #9f8462;
+  transform: rotate(3deg);
+  padding: 4px;
+}
+dialog.dossier div {
+  clear: both;
+}
+dialog.dossier button {
+  color: #183445;
+  border: 1px solid #baa886;
+  background: #fffdf464;
+  text-align: left;
+  padding: 0.62em 0.92em;
+}
+dialog.dossier button:hover {
+  background: #e1c9a5;
+}
+dialog.dossier div button:first-child {
+  background: #193d4b;
+  color: #ffedc3;
+  border-color: #193d4b;
+}
+dialog.dossier #close {
+  text-align: center;
+  color: #81331d;
+  font-weight: bold;
+  border-color: transparent;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #duty {
+    left: 6px;
+    bottom: 117px;
+    font-size: 11px;
+    padding: 9px 7px;
+  }
+  #tail {
+    right: 9px;
+    bottom: 80px;
+  }
+  body:not(.flat) output,
+  .flat output {
+    bottom: 166px;
+  }
+  dialog.dossier {
+    padding: 12px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .flat:not(.indoors) output {
+    bottom: auto;
+  }
+  #duty {
+    bottom: 114px;
+  }
+}
+@media (max-height: 345px) {
+  #duty {
+    bottom: 78px;
+    left: 114px;
+  }
+}
+@media (max-width: 370px) {
+  #duty {
+    bottom: 104px;
+  }
+  footer {
+    gap: 2px;
+  }
+}
