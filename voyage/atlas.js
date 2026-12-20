@@ -1,29 +1,20 @@
-import { cities, links, ids, place, dye } from './cities.js'
+import { cities, graph, links, ids, place, dye } from './cities.js'
 import { active, roads, choices, phase } from './rules.js'
-import { icon } from './art.js'
-export const colors = ['#c24129', '#16668b', '#6f437d', '#177558', '#88512d', '#ae3160']
+import { names, landmark } from './landmarks.js'
+import { render } from './miniature.js'
+import { colors, transport, vehicles } from './transport.js'
+export { colors }
+
 const W = 2040,
-  H = 1260,
-  xy = cities.map((c) => c && [c.x, c.y])
-function arc(a, b) {
-  const [x, y] = xy[a],
-    [u, v] = xy[b]
-  const offset = Math.abs(x - u) > W / 2 ? (u > x ? -W : W) : 0
-  return (
-    'M' +
-    x +
-    ' ' +
-    y +
-    'L' +
-    (u + offset) +
-    ' ' +
-    v +
-    (offset ? ' M' + (x - offset) + ' ' + y + 'L' + u + ' ' + v : '')
-  )
-}
-function monster() {
-  return '<svg width="38" height="43" viewBox="0 0 38 43"><path stroke="#fff6de" stroke-width="2" fill="currentColor" d="M4 19Q-1 -2 10 6L14 10Q19 8 24 10Q39 -6 34 19L36 33Q37 42 25 39H13Q1 42 2 33Z"/><g fill="white"><circle cx="13" cy="21" r="6"/><circle cx="25" cy="21" r="6"/></g><g fill="#193c3d"><circle cx="14" cy="21" r="3"/><circle cx="24" cy="21" r="3"/><path d="M13 30Q19 34 25 30Q19 40 13 30"/></g></svg>'
-}
+  H = 1260
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
+const wrap = (dx) => dx - W * Math.round(dx / W)
+const offset = (i, cols, rows) =>
+  ((i % cols) * 100) / (cols - 1) + '% ' + (Math.floor(i / cols) * 100) / (rows - 1) + '%'
+export const model = (i) =>
+  `<i class="miniature" style="background-position:${offset(i - 1, 12, 7)}"></i>`
+export const mascot = (id, ride = 0) =>
+  `<i class="rider" style="background-position:${offset(id * 7 + ride, 7, 6)}"></i>`
 export const hazards = (g) =>
   [
     ['plague', '疫'],
@@ -31,118 +22,182 @@ export const hazards = (g) =>
     ['fire', '火'],
     ['nuclear', '核'],
   ].flatMap(([k, s]) => g[k].map((i) => [i, s]))
+function arc(a, b) {
+  const { x, y } = cities[a],
+    u = cities[b]
+  return 'M' + x + ' ' + y + 'l' + wrap(u.x - x) + ' ' + (u.y - y)
+}
 export function atlas(choose) {
   const win = document.querySelector('#window'),
     stage = document.querySelector('#stage')
+  const routes = links.map(([a, b, c]) => `<path stroke="${dye[c]}" d="${arc(a, b)}"/>`).join('')
+  const all = links.map(([a, b]) => arc(a, b)).join(' ')
+  stage.innerHTML = `<svg viewBox="0 0 2040 1260" id="roads">
+ <g id="world"><path d="${all}" stroke="#8f672e" stroke-width="7.4" opacity=".44" transform="translate(0 1)"/>
+ <path d="${all}" stroke="#fff5ce" stroke-width="7"/>
+ <g class="routes">${routes}</g>
+ <path class="stitch" d="${all}"/>
+ <path id="guide"/><g id="pathColors"/><path id="line"/></g>
+ <use href="#world" x="-2040"/><use href="#world" x="2040"/>
+ </svg><div id="markers"></div>`
+  const host = stage.querySelector('#markers')
+  const jet = document.createElement('div')
+  jet.id = 'jet'
+  jet.hidden = true
+  win.append(jet)
   let x = 0,
     y = 0,
     z = 1,
     focus,
-    manual = false,
-    drag,
-    stopTap = false
-  stage.innerHTML = `<svg viewBox="0 0 2040 1260" id="roads">
- <g class="routes">${links.map(([a, b, c]) => `<path stroke="${dye[c]}" d="${arc(a, b)}"/>`).join('')}</g>
- <path class="stitch" d="${links.map(([a, b]) => arc(a, b)).join(' ')}"/>
- <path id="line"/><path id="trail" stroke="none"/></svg>
- <div id="markers"></div><div id="jet">${icon('plane', 34)}</div>`
-  const jet = stage.querySelector('#jet')
+    frame,
+    travel,
+    stop = false,
+    previousW,
+    previousH
+  const fingers = new Map()
+  const minZoom = () => Math.min(win.clientWidth / W, win.clientHeight / H, 0.8)
+  const defaultZoom = () => (win.clientWidth < 740 ? 1.93 : clamp(win.clientWidth / 900, 1.32, 1.85))
+  let lastZoom = 0
+  const copies = []
   function adjust() {
     const w = win.clientWidth,
       h = win.clientHeight
-    const bound = (v, size, room) =>
-      size < room ? (room - size) / 2 : Math.max(room - size, Math.min(0, v))
-    x = bound(x, W * z, w)
-    y = bound(y, H * z, h)
-    stage.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')'
-    stage.style.setProperty('--inv', Math.min(2.08, Math.max(0.62, 1 / z)))
-    stage.classList.toggle('far', z < 0.88)
+    const full = W * z <= w + 1
+    x = full ? (w - W * z) / 2 : w / 2 - (W / 2 + wrap((w / 2 - x) / z - W / 2)) * z
+    y = H * z <= h ? (h - H * z) / 2 : clamp(y, h - H * z - 48, 48)
+    stage.style.transform = `translate3d(${x}px,${y}px,0) scale(${z})`
+    stage.classList.toggle('full', full)
+    if (z !== lastZoom) {
+      lastZoom = z
+      stage.classList.toggle('far', z < 1.22)
+      stage.classList.toggle('overview', z < 0.75)
+      stage.style.setProperty('--inv', clamp(1 / z, 0.31, 2.15))
+      stage.style.setProperty('--size', clamp(z * 42, 28, 92) + 'px')
+    }
+    // Only the nearest copy of a city is interactive across the seam.
+    const mid = (w / 2 - x) / z
+    for (const i of ids) {
+      const n = Math.round((mid - cities[i].x) / W)
+      if (copies[i] !== n && host.children[i - 1]) {
+        host.children[i - 1].style.left = cities[i].x + n * W + 'px'
+        copies[i] = n
+      }
+    }
   }
   function center(id = focus) {
-    if (id === undefined || !xy[id]) return
-    x = win.clientWidth / 2 - xy[id][0] * z
-    y = win.clientHeight / 2 - xy[id][1] * z
+    if (!cities[id]) return
+    x = win.clientWidth / 2 - cities[id].x * z
+    y = win.clientHeight * 0.54 - cities[id].y * z
     adjust()
   }
   function fit() {
+    z = defaultZoom()
+    center()
+  }
+  function world() {
+    z = minZoom()
+    center()
+  }
+  const observer = new ResizeObserver(() => {
     const w = win.clientWidth,
       h = win.clientHeight
     if (!w || !h) return
-    manual = false
-    z = w < 760 ? 1.16 : Math.max(0.6, Math.min(w / W, h / H))
-    center()
-  }
-  new ResizeObserver(fit).observe(win)
+    if (!previousW || Math.abs(w - previousW) > 100) fit()
+    else {
+      x += (w - previousW) / 2
+      y += (h - previousH) / 2
+      adjust()
+    }
+    previousW = w
+    previousH = h
+  })
+  observer.observe(win)
   function zoom(r, a = win.clientWidth / 2, b = win.clientHeight / 2) {
     const old = z
-    z = Math.min(2.3, Math.max(0.29, z * r))
+    z = clamp(z * r, minZoom(), 3.5)
     x = a + ((x - a) * z) / old
     y = b + ((y - b) * z) / old
-    manual = true
     adjust()
   }
   win.onwheel = (e) => {
     e.preventDefault()
-    zoom(
-      e.deltaY > 0 ? 0.86 : 1.16,
-      e.clientX - win.getBoundingClientRect().left,
-      e.clientY - win.getBoundingClientRect().top,
-    )
+    if (travel) return
+    const box = win.getBoundingClientRect()
+    zoom(e.deltaY > 0 ? 0.87 : 1.15, e.clientX - box.left, e.clientY - box.top)
   }
+  const vector = () => {
+    const [a, b] = fingers.values()
+    return b
+      ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, len: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+      : { ...a, len: 1 }
+  }
+  let start
   win.onpointerdown = (e) => {
-    stopTap = false
-    drag = { x: e.clientX, y: e.clientY, sx: x, sy: y }
+    if (travel || fingers.size >= 2) return
+    if (!fingers.size) stop = false
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    start = vector()
+    if (fingers.size === 2) stop = true
   }
   win.onpointermove = (e) => {
-    if (!drag) return
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y
-    if (Math.hypot(dx, dy) < 7 && !stopTap) return
+    if (!fingers.has(e.pointerId) || travel) return
+    const old = vector()
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const next = vector()
+    if (!stop && Math.hypot(next.x - start.x, next.y - start.y) < 6) return
     win.setPointerCapture(e.pointerId)
-    stopTap = manual = true
-    x = dx + drag.sx
-    y = dy + drag.sy
-    adjust()
+    stop = true
+    x += next.x - old.x
+    y += next.y - old.y
+    if (fingers.size === 2) {
+      const box = win.getBoundingClientRect()
+      zoom(next.len / old.len, next.x - box.left, next.y - box.top)
+    } else adjust()
   }
-  win.onpointerup = win.onpointercancel = () => {
-    drag = null
-  }
+  win.onlostpointercapture =
+    win.onpointercancel =
+    win.onpointerup =
+      (e) => {
+        fingers.delete(e.pointerId)
+      }
   stage.onclick = (e) => {
     const b = e.target.closest('[data-city]')
-    if (b && (!stopTap || !e.detail)) choose(+b.dataset.city)
+    if (b && !travel && (!stop || !e.detail)) choose(+b.dataset.city)
+  }
+  function highlight(route) {
+    const segments = route.slice(1).map((to, j) => {
+      const from = route[j]
+      const e = graph[from].find((e) => e.to === to)
+      return { d: arc(from, to), color: e ? dye[e.color] : '#a76a91' }
+    })
+    const d = segments.map((s) => s.d).join(' ')
+    for (const id of ['#guide', '#line']) stage.querySelector(id).setAttribute('d', d)
+    stage.querySelector('#pathColors').innerHTML = segments
+      .map((s) => `<path stroke="${s.color}" d="${s.d}"/>`)
+      .join('')
   }
   function paint(g, target, plan, reset = false) {
+    if (travel) return
     const p = active(g),
       changed = focus !== p.at
     focus = p.at
-    if (reset) fit()
-    else if (changed) {
-      manual = false
-      center()
-    }
     const route = [focus, ...(plan?.path.map((e) => e.to) ?? [])]
-    stage.querySelector('#line').setAttribute(
-      'd',
-      route
-        .slice(1)
-        .map((i, j) => arc(route[j], i))
-        .join(' '),
-    )
+    highlight(route)
     const near = ['go', 'ice', 'spread', 'clear'].includes(phase(g))
       ? choices(g)
       : roads(g, p)
           .filter((e) => e.legal)
           .map((e) => e.to)
-    const hazardsList = hazards(g)
-    stage.querySelector('#markers').innerHTML = ids
+    const tags = hazards(g)
+    host.innerHTML = ids
       .map((i) => {
         const here = focus === i,
           home = p.home === i,
           goal = g.board.includes(i)
         const others = g.players.filter((o) => o.at === i && o.id !== p.id)
-        const tags = hazardsList
+        const hazard = tags
           .filter(([n]) => i === n)
-          .map(([, t]) => t)
+          .map(([, s]) => s)
           .join('')
         const cls = [
           here ? 'current' : '',
@@ -151,49 +206,143 @@ export function atlas(choose) {
           target === i ? 'picked' : '',
           near.includes(i) ? 'near' : '',
           others.length ? 'occupied' : '',
+          route[1] === i ? 'next' : '',
         ].join(' ')
-        return `<button class="marker ${cls}" style="left:${cities[i].x}px;top:${cities[i].y}px;--me:${colors[p.id]}" data-city="${i}" aria-label="${place(i)} ${tags}" title="${place(i)} ${tags}"><span class="dot">${here ? monster() : home ? '⌂' : goal ? '★' : i}</span><span class="town">${place(i)}</span>
- <span class="others">${others.map((o) => `<b style="background:${colors[o.id]}">${o.id + 1}</b>`).join('')}</span>${tags ? `<i>${tags}</i>` : ''}</button>`
+        const title = place(i) + ' · ' + names[i] + ' ' + hazard
+        return `<button class="marker ${cls}" style="top:${cities[i].y}px" data-city="${i}" aria-label="${title}" title="${title}">
+ ${model(i)}<span class="dot">${goal ? '★' : home ? '⌂' : i}</span>
+ <span class="town">${place(i)}</span>
+ ${here ? mascot(p.id) : ''}
+ <span class="others">${others.map((o) => `<b style="background:${colors[o.id]}">${o.id + 1}</b>`).join('')}</span>${hazard ? `<i class="danger">${hazard}</i>` : ''}</button>`
       })
       .join('')
+    copies.length = 0
+    if (reset) fit()
+    else if (changed) {
+      center()
+    } else adjust()
   }
-  let animation
-  function fly(a) {
-    cancelAnimationFrame(animation)
+  function finish() {
+    if (!travel) return
+    cancelAnimationFrame(frame)
+    const t = travel
+    travel = null
+    jet.hidden = true
+    stage.classList.remove('travelling')
+    t.done()
+    const actor = host.querySelector('.current .rider')
+    if (actor && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      actor.animate(
+        [
+          { transform: 'translateY(-19px) scale(1.07)' },
+          { transform: 'scale(1.13,.87)', offset: 0.5 },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 360 },
+      )
+  }
+  function fly(a, done) {
+    const from = cities[a.from],
+      to = cities[a.to]
+    const dx = wrap(to.x - from.x),
+      dy = to.y - from.y
+    const type = transport(a.from, a.to)
+    fingers.clear()
+    stop = false
+    travel = { done }
+    if (z < 1.05) z = defaultZoom()
+    const duration = clamp(1000 + Math.hypot(dx, dy) * 1.45, 1100, 1750)
+    const airborne = [4, 5].includes(type)
     jet.hidden = false
-    jet.style.color = colors[a.id]
-    const path = stage.querySelector('#trail')
-    const d = arc(a.from, a.to)
-    path.setAttribute('d', d)
-    const length = path.getTotalLength()
+    jet.className = 'vehicle v' + type
+    jet.style.setProperty('--dir', dx < 0 ? -1 : 1)
+    jet.innerHTML = `<div class="shadow"></div><div class="body">${mascot(a.id, type)}<i></i><i></i><i></i></div>`
+    jet.setAttribute('aria-label', vehicles[type] + ' · ' + place(a.from) + ' → ' + place(a.to))
+    stage.classList.add('travelling')
+    highlight([a.from, a.to])
     const start = performance.now()
-    function step(t) {
-      const k = Math.min(1, (t - start) / 425),
+    function step(now) {
+      const k = clamp((now - start) / duration, 0, 1),
         s = k * k * (3 - 2 * k)
-      const b = path.getPointAtLength(length * s),
-        v = path.getPointAtLength(Math.min(length, length * s + 1))
-      if (!manual && W * z > win.clientWidth + 60) {
-        x = win.clientWidth / 2 - b.x * z
-        y = win.clientHeight / 2 - b.y * z
-        adjust()
-      }
-      jet.style.transform = `translate(${b.x}px,${b.y}px) translate(-50%,-50%) rotate(${Math.atan2(v.y - b.y, v.x - b.x) + Math.PI / 2}rad)`
-      if (k < 1) animation = requestAnimationFrame(step)
-      else jet.hidden = true
+      const u = from.x + dx * s,
+        v = from.y + dy * s
+      const w = win.clientWidth,
+        h = win.clientHeight
+      // Follow long paths while keeping both endpoints in view on short hops.
+      const followX = Math.max(0, 1 - (w * 0.49) / (Math.abs(dx) * z || 1)),
+        followY = Math.max(0, 1 - (h * 0.48) / (Math.abs(dy) * z || 1))
+      const drift = Math.sin(Math.PI * s)
+      x = w * 0.5 - (from.x + dx * (s + (0.5 - s) * (1 - followX) * drift)) * z
+      y = h * 0.54 - (from.y + dy * (s + (0.5 - s) * (1 - followY) * drift)) * z
+      adjust()
+      const px = w * 0.5 + wrap(u - (w * 0.5 - x) / z) * z
+      const py = y + v * z
+      // Reserve headroom for the balloon on short landscape screens.
+      const lift = Math.sin(Math.PI * s) * (airborne ? clamp(py - 106, 0, 70) : 6)
+      jet.style.setProperty('--scale', clamp(h / 220, 0.64, 1))
+      const bob = Math.sin(k * Math.PI * (type === 3 ? 5 : 14)) * 2.2
+      jet.style.transform = `translate3d(${px}px,${py}px,0)`
+      jet.style.setProperty('--rise', -lift + bob + 'px')
+      jet.style.setProperty('--tilt', (airborne ? (s - 0.5) * 19 : Math.sin(k * 17) * 3) + 'deg')
+      if (k >= 1) finish()
+      else frame = requestAnimationFrame(step)
     }
-    animation = requestAnimationFrame(step)
+    step(start)
   }
-  jet.hidden = true
   return {
     locate(i) {
-      manual = true
-      z = Math.max(z, 1)
+      z = Math.max(z, defaultZoom())
       center(i)
     },
     paint,
     fly,
-    center,
+    finish,
     fit,
     zoom,
+    world,
+  }
+}
+
+// The detail sheet renders the original meshes, allowing full 360° inspection.
+export function spin(canvas, i) {
+  const ctx = canvas.getContext('2d'),
+    mesh = landmark(i)
+  let yaw = 0.35,
+    tilt = 0.36,
+    drag,
+    frame
+  const full = canvas.width
+  function draw() {
+    // Interactive rotation trades shadow sampling for responsiveness until release.
+    const n = drag ? 180 : full
+    if (canvas.width !== n) canvas.width = canvas.height = n
+    const rgba = render(mesh, n, yaw, tilt, { shadows: !drag })
+    ctx.putImageData(new ImageData(rgba, n, n), 0, 0)
+  }
+  draw()
+  function update() {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(draw)
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    drag = { x: e.clientX, y: e.clientY, yaw, tilt }
+  }
+  canvas.onpointermove = (e) => {
+    if (!drag) return
+    yaw = drag.yaw - (e.clientX - drag.x) * 0.018
+    tilt = clamp(drag.tilt + (e.clientY - drag.y) * 0.009, 0.05, 1.09)
+    update()
+  }
+  canvas.onpointerup = canvas.onpointercancel = () => {
+    drag = null
+    update()
+  }
+  canvas.onkeydown = (e) => {
+    if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      yaw += e.key === 'ArrowLeft' ? -0.28 : 0.28
+      update()
+    }
   }
 }

@@ -1,6 +1,8 @@
 import { cities, place, regions, tickets, regionColor, dye } from './cities.js'
 import { create, active, act, bot, choices, phase, roads, routes, goal, total, events } from './rules.js'
-import { atlas, colors, hazards } from './atlas.js'
+import { atlas, colors, hazards, model, mascot, spin } from './atlas.js'
+import { names as sights } from './landmarks.js'
+import { vehicles, transport } from './transport.js'
 import { icon } from './art.js'
 import { connect, invited, resume } from './network.js'
 import { guides, nickname } from './room.js'
@@ -9,6 +11,9 @@ const $ = (s) => document.querySelector(s),
   dialog = $('dialog'),
   map = atlas(select)
 const key = 'voyage.journal.2'
+let riding = false,
+  inspectCity,
+  fast = matchMedia('(prefers-reduced-motion: reduce)').matches
 let game,
   seats,
   online,
@@ -99,7 +104,7 @@ function help() {
     `
 <p>每人随机获得一个家，起点牌单独放置。让年龄最小的玩家先掷骰，随后按座位轮流行动。独自挑战时，试着用尽量少的回合回家。</p>
 <h3>① 掷两颗色骰</h3><p>按颜色各领一张车票。掷出彩色面可任选一张。手里的票会一直保留，可以攒够了再走。</p>
-<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
+<h3>② 沿同色线路走</h3><p>每段花一张对应色的票。载具随路段变化，不影响票价。单指拖动、双指缩放，地球键看全图，定位键回到身边。点左上地标可旋转查看。点地图或顶部地点牌预览路线，点下方移动按钮走一步。可连续走，也能直接结束。「邻站」可查当前所有出口。</p>
 <h3>③ 停在星标处，收牌再回家</h3><p>经过不算。结束回合时，若所在地点是上方四张牌之一，就收下这张牌并补牌。先收集六张再回到自己起点的人立即获胜。点头像查看各自的手牌和家。</p>
 <h3>可选进阶规则</h3><p>自由市场允许掷骰后、移动前用三张同色票换另一色票，或向一名旅客提议交易，双方都必须付票。交通拥堵禁止进入或经过别人所在的地点。特殊事件混入牌堆，补牌翻出后立即结算。</p>
 <details><summary>展开十类事件说明</summary>${Object.values(events)
@@ -173,6 +178,7 @@ function enter() {
 }
 function canMove() {
   return (
+    !riding &&
     !pending &&
     !offline &&
     !game.over &&
@@ -218,22 +224,57 @@ function paint(reset = false) {
     p = active(g),
     type = phase(g),
     plans = routes(g)
+  if (riding) return
   const selected = target ?? goal(g, p)?.to
   const plan = plans[selected]
   const adjacent = roads(g, p).find((e) => e.to === selected && (e.legal || plan?.missing))
   nextStep = adjacent ?? plan?.path[0]
   map.paint(g, selected, adjacent ? { path: [adjacent] } : plan, reset)
+  inspectCity = target ?? p.at
+  $('#sight').innerHTML =
+    model(inspectCity) +
+    '<span><small>' +
+    place(inspectCity) +
+    ' · 3D</small><strong>' +
+    sights[inspectCity] +
+    '</strong></span>  ›'
   $('#seats').innerHTML = g.players
     .map((o) =>
       button(
         'pass-' + o.id,
-        seat(o.id) + '<span>' + name(o.id) + '</span><strong>' + o.cards.length + '</strong>',
+        mascot(o.id) +
+          seat(o.id) +
+          '<span>' +
+          name(o.id) +
+          '</span><strong>' +
+          o.cards.length +
+          '</strong>',
         p === o ? 'active' : '',
       ),
     )
     .join('')
   $('#commissions').innerHTML =
-    `<b>第 ${g.round} 轮</b>${g.board.map((i) => button('city-' + i, `<i style="--c:${dye[regionColor[cities[i].region]]}">${i}</i><span>${place(i)}</span>${plans[i] ? '<small>' + plans[i].path.length + ' 段</small>' : ''}`, (i === selected ? 'chosen ' : '') + (i === p.at ? 'arrived' : ''))).join('')}${button('city-' + p.home, '⌂ ' + place(p.home), 'house ' + (selected === p.home ? 'chosen' : ''))}`
+    '<b>第 ' +
+    g.round +
+    ' 轮</b>' +
+    [...g.board, p.home]
+      .map((i) => {
+        const home = i === p.home
+        const badge = home ? '⌂' : '★'
+        return button(
+          'city-' + i,
+          model(i) +
+            '<span>' +
+            place(i) +
+            '<small>' +
+            badge +
+            ' ' +
+            (home ? '起点' : plans[i] ? plans[i].path.length + ' 段' : '封锁') +
+            '</small></span>',
+          (i === selected ? 'chosen ' : '') + (i === p.at ? 'arrived ' : '') + (home ? 'house' : ''),
+        )
+      })
+      .join('')
   let hint = actionTitle[type],
     buttons = ''
   if (g.over) {
@@ -264,11 +305,19 @@ function paint(reset = false) {
               (plan?.missing && !adjacent ? ' · 全程差 ' + plan.missing + ' 张' : '')
     buttons =
       (g.market && !g.moved ? button('market', '交易') : '') +
-      button('flights', '邻站') +
+      button(
+        'flights',
+        '邻站',
+        !canCollect && !nextStep?.legal && roads(g, p).some((e) => e.legal) ? 'main' : '',
+      ) +
       (nextStep?.legal ? button('step', '去' + place(nextStep.to), canCollect ? '' : 'main') : '') +
-      button('end', canCollect ? '收牌结束' : '结束回合', canCollect || !nextStep?.legal ? 'main' : '')
+      button(
+        'end',
+        canCollect ? '收牌结束' : '结束回合',
+        canCollect || !roads(g, p).some((e) => e.legal) ? 'main' : '',
+      )
     if (nextStep && !nextStep.blocked && !nextStep.legal)
-      hint = '缺' + tickets[nextStep.color] + '票 · 可攒票或选邻站'
+      hint = '去' + place(nextStep.to) + '缺' + tickets[nextStep.color] + '票 · 可攒票或选邻站'
   } else {
     if (type === 'lose') hint = g.task.reason + ' · 还需弃 ' + g.task.count + ' 张'
     if (type === 'go') hint += ' · ' + tickets[g.task.color] + '色路线'
@@ -291,18 +340,56 @@ function paint(reset = false) {
         `<b class="die" style="--c:${dye[c] ?? (c === 5 ? 'conic-gradient(#e56854,#faaf39,#8cb360,#4d9ca1,#be72b2,#e56854)' : '#937656')}">${tickets[c] ?? (c === 5 ? '★' : '?')}</b>`,
     )
     .join('')
+  const stops = canMove() && type === 'move' ? roads(g, p).filter((e) => e.legal) : []
+  const quick = stops.length
+    ? '<div class="quick">' +
+      stops
+        .map((e) =>
+          button(
+            'quick-' + e.to,
+            '<i style="background:' +
+              dye[e.color] +
+              '">' +
+              tickets[e.color] +
+              (e.cost > 1 ? '×2' : '') +
+              '</i>' +
+              place(e.to),
+            nextStep?.to === e.to ? 'selected' : '',
+          ),
+        )
+        .join('') +
+      '</div>'
+    : ''
   const diceChange = $('#ticket').dataset.dice !== g.dice.join(',')
   $('#ticket').dataset.dice = g.dice.join(',')
   $('#ticket').innerHTML =
     `<div class="origin">${seat(p.id)} <b>${place(p.at)}</b>　${p.cards.length}/6</div><div class="dice ${diceChange && g.dice.length ? 'rolling' : ''}">${dice}</div><div class="hand">${handHTML(p.hand)}</div>
- <div class="controls"><div class="hint" aria-live="polite">${hint}</div><div class="actions">${buttons}</div></div>`
+ ${quick}<div class="controls"><div class="hint" aria-live="polite">${hint}</div><div class="actions">${buttons}</div></div>`
   queueBot()
 }
 function select(i) {
+  if (riding) return
+  if (target === i && !locationTask()) {
+    inspect(i)
+    return
+  }
   target = i
   paint()
   if (locationTask() && !choices(game).includes(i)) tell('这里不能选，请查看可选地点')
   else if (phase(game) === 'move' && active(game).at !== i && !nextStep) tell('暂无可通行的路线')
+}
+function inspect(i) {
+  const current = active(game)
+  show(
+    'landmark',
+    sights[i],
+    `<div class="exhibit">
+ <canvas aria-label="拖动旋转地标" tabindex="0" width="360" height="360"></canvas>
+ <div>${place(i)}　·　${regions[cities[i].region]}　/　${String(i).padStart(2, '0')}</div></div>
+ <p>左右拖动旋转，上下拖动调整视角。</p>
+ <div class="exhibit-actions">${button('view-' + (i === 1 ? 84 : i - 1), '←')}${button('locate-' + i, current.at === i ? '回到当前位置' : '在地图上查看', 'main')}${button('view-' + (i === 84 ? 1 : i + 1), '→')}</div>`,
+  )
+  spin($('.exhibit canvas'), i)
 }
 function flights() {
   show(
@@ -312,7 +399,7 @@ function flights() {
       roads(game)
         .map(
           (e) =>
-            `<button data-do="hop-${e.to}" ${e.legal ? '' : 'disabled'}>${label(e.to)}${game.board.includes(e.to) ? ' ★' : ''}　${tickets[e.color]} × ${e.cost}　${e.blocked ? '封锁' : e.legal ? '前往' : '缺票'}</button>`,
+            `<button data-do="hop-${e.to}" ${e.legal ? '' : 'disabled'}>${vehicles[transport(active(game).at, e.to)]} · ${label(e.to)}${game.board.includes(e.to) ? ' ★' : ''}　${tickets[e.color]} × ${e.cost}　${e.blocked ? '封锁' : e.legal ? '前往' : '缺票'}</button>`,
         )
         .join('') +
       '</div><p>每次移动一段，途中可继续选择下一站。</p>',
@@ -357,7 +444,7 @@ function results() {
 }
 function queueBot() {
   clearTimeout(aiTimer)
-  if (!game || online || game.over || dialog.open || !seats[active(game).id].ai) return
+  if (riding || !game || online || game.over || dialog.open || !seats[active(game).id].ai) return
   aiTimer = setTimeout(() => move(bot(game), true), 580)
 }
 function travel(previous) {
@@ -373,25 +460,48 @@ function travel(previous) {
   )
     target = null
   const flew = g.flight && g.players[g.flight.id].at !== previous.players[g.flight.id].at
-  paint()
-  if (flew) map.fly(g.flight)
-  const diff = g.log.findIndex((x) => JSON.stringify(x) === JSON.stringify(previous.log[0]))
-  const recent = g.log.slice(0, diff < 0 ? 1 : diff)
-  const msg = recent.find((x) => x.text.includes('收集')) ?? a
-  if (msg) tell(name(msg.id) + ' · ' + msg.text, 1350)
-  if (g.over) {
-    chime(true)
-    results()
-    return
+  if (flew && !fast && !document.hidden) {
+    const a = g.flight,
+      version = state?.version
+    riding = true
+    clearTimeout(aiTimer)
+    $('#notice').hidden = true
+    const label = vehicles[transport(a.from, a.to)] + ' · ' + place(a.from) + ' → ' + place(a.to)
+    $('#ticket .controls').innerHTML =
+      '<div class="hint">' + label + '</div>' + button('finish', '跳过动画')
+    $('#ticket .quick')?.remove()
+    map.fly(a, () => {
+      riding = false
+      if (game === g || (online && state.version === version)) arrived()
+    })
+  } else arrived()
+  function arrived() {
+    paint()
+    const diff = g.log.findIndex((x) => JSON.stringify(x) === JSON.stringify(previous.log[0]))
+    const recent = g.log.slice(0, diff < 0 ? 1 : diff)
+    const msg = recent.find((x) => x.text.includes('收集')) ?? a
+    if (msg?.text.includes('收集') && !fast) {
+      const stamp = document.createElement('div')
+      stamp.className = 'stamp'
+      stamp.innerHTML = model(previous.players[msg.id].at) + '<b>' + msg.text + '</b>'
+      $('#ocean').append(stamp)
+      setTimeout(() => stamp.remove(), 1650)
+    }
+    if (msg && (fast || !msg.text.includes('收集'))) tell(name(msg.id) + ' · ' + msg.text, 1350)
+    if (g.over) {
+      chime(true)
+      results()
+      return
+    }
+    if (flew || msg?.text.includes('收集')) chime(true)
+    if (!online && actor !== active(previous).id && !seats.some((s) => s.ai))
+      show(
+        'handoff',
+        '请交给 ' + name(actor),
+        `<p>${actionTitle[phase(g)]}</p>${button('close', '接过设备', 'main')}`,
+        true,
+      )
   }
-  if (flew || msg?.text.includes('收集')) chime(true)
-  if (!online && actor !== active(previous).id && !seats.some((s) => s.ai))
-    show(
-      'handoff',
-      '请交给 ' + name(actor),
-      `<p>${actionTitle[phase(g)]}</p>${button('close', '接过设备', 'main')}`,
-      true,
-    )
 }
 function move(a, ai = false) {
   if (!ai && !canMove()) return
@@ -550,6 +660,7 @@ function launch(config) {
         enter()
         return
       }
+      if (riding && last.version !== state.version) map.finish()
       if (view === 'connection' || view === 'lost') close()
       if (view === 'lobby') lobby()
       if (last.version !== state.version) travel(last.game)
@@ -577,14 +688,33 @@ function menu() {
     '旅行菜单',
     `<p>${online ? '联机进度暂存在当前标签页。' : '本机旅程会自动保存。'}</p>
  <div class="stack">
- ${button('close', '返回旅程', 'main')}${button('scores', '查看记录')}${button('sound', muted ? '开启音效' : '关闭音效')}
+ ${button('close', '返回旅程', 'main')}${button('fast', fast ? '开启动画' : '关闭旅行动画')}${button('scores', '查看记录')}${button('sound', muted ? '开启音效' : '关闭音效')}
  ${online ? button('room', '好友房间') : button('home', '返回首页')}</div>`,
   )
 }
 function handle(op) {
+  if (riding) {
+    if (op === 'finish') map.finish()
+    return
+  }
   const [id, n] = op.split('-')
+  if (id === 'quick') {
+    target = +n
+    paint()
+    map.fit()
+    return
+  }
+  if (id === 'view') return inspect(+n)
+  if (id === 'locate') {
+    close()
+    target = +n
+    paint()
+    map.locate(+n)
+    return
+  }
   if (id === 'city') {
     close()
+    if (target === +n && !locationTask()) return inspect(+n)
     select(+n)
     map.locate(+n)
     return
@@ -680,12 +810,21 @@ function handle(op) {
       if (view === 'menu') menu()
       chime()
     },
+    world: map.world,
+    inspect: () => inspect(inspectCity),
+    fast: () => {
+      fast = !fast
+      menu()
+    },
     plus: () => map.zoom(1.23),
     minus: () => map.zoom(0.81),
     center: () => map.fit(),
   }
   functions[op]?.()
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) map.finish()
+})
 document.onclick = (e) => {
   const b = e.target.closest('[data-do]')
   if (b && !b.disabled) handle(b.dataset.do)

@@ -44,12 +44,14 @@
       <div id="ocean">
         <div id="window"><div id="stage"></div></div>
         <button id="news" data-do="news" hidden></button>
+        <button id="sight" data-do="inspect" aria-label="查看三维地标"></button>
         <div id="zoom">
+          <button data-do="world" aria-label="查看全图"><i data-icon="world"></i></button>
           <button data-do="plus" aria-label="放大">＋</button
           ><button data-do="center" aria-label="回到当前位置"><i data-icon="target"></i></button
           ><button data-do="minus" aria-label="缩小">−</button>
         </div>
-        <div id="legend"><b>◉</b> 可达　<em>★</em> 地点牌　⌂ 家</div>
+        <div id="legend"><b>◉</b> 可达　 ★ 地点牌　 ⌂ 家</div>
         <output id="notice" aria-live="polite"></output>
       </div>
       <footer id="ticket"></footer>

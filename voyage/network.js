@@ -94,6 +94,7 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
       if (msg && typeof msg === 'object') callback(msg)
     })
   }
+  let lastFlight
   function broadcast() {
     if (stopped) return
     save()
@@ -102,10 +103,16 @@ export function connect({ name, limit, restore, rules }, onState, onStatus) {
     onState(structuredClone(snapshot(room, 0)))
     clearTimeout(aiTimer)
     const g = room.game
+    // Each move creates a fresh flight. Give remote viewers time for the longest ride.
+    const moving = g?.flight && g.flight !== lastFlight
+    lastFlight = g?.flight
     if (g && !g.over && room.seats[active(g).id].ai)
-      aiTimer = setTimeout(() => {
-        if (playAI(room)) broadcast()
-      }, 625)
+      aiTimer = setTimeout(
+        () => {
+          if (playAI(room)) broadcast()
+        },
+        moving ? 1880 : 625,
+      )
   }
   function hostConnection(c) {
     let seat = -1

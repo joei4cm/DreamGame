@@ -9,3 +9,4 @@ await build({
 })
 for (const name of ['index.html', 'style.css', 'cover.png', 'atlas.svg'])
   copyFileSync(name, 'dist/' + name)
+await import('./bake.js')

@@ -2,11 +2,31 @@
 <title>环球旅行家 · 航线示意图</title>
 <defs>
 <pattern id="sea" width="83" height="83" patternUnits="userSpaceOnUse">
- <path d="M83 0H0V83" fill="none" stroke="#3f8684" opacity=".36"/>
+ <path d="M83 0H0V83" fill="none" stroke="#3f8684" opacity=".24"/>
  <path d="M23 49q7 5 14 0q7 5 14 0" fill="none" stroke="#e6f9e5" opacity=".42" stroke-width="3"/>
 </pattern>
-<linearGradient id="a" x2="0" y2="1"><stop stop-color="#b2dacf"/><stop offset=".52" stop-color="#86c6c1"/><stop offset="1" stop-color="#d9e6cf"/></linearGradient>
-<pattern id="grain" width="170" height="173" patternUnits="userSpaceOnUse"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".44" numOctaves="3"/></filter><rect width="100%" height="100%" filter="url(#n)"/></pattern>
+<linearGradient id="a" x2="0" y2="1"><stop stop-color="#a2deda"/><stop offset=".52" stop-color="#57b6bd"/><stop offset="1" stop-color="#d9e6cf"/></linearGradient>
+<g id="pines">
+ <ellipse cx="12" cy="3" rx="22" ry="5" fill="#284737" opacity=".2"/>
+ <path fill="#206454" d="M-4 2L4 -30 12 2Z M9 5l7 -24 9 24Z"/>
+ <path fill="#5d9f52" d="M-4 2L4 -30V2Z M9 5l7 -24V5Z"/>
+ <path stroke="#735137" stroke-width="2" d="M4 1v4m12 -1v3"/>
+</g>
+<g id="whale">
+ <path fill="#236686" d="M0 5C8 -12 34 -14 53 3Q66 3 67 -8Q59 -9 56 -17Q70 -19 73 -9Q79 -20 90 -17Q85 -7 77 -7C74 20 1 33 0 5"/>
+ <path d="M0 5Q12 13 28 8Q7 23 0 5" fill="#ffefcf"/>
+ <circle cx="13" cy="2" r="2.3" fill="#153342"/>
+ <path d="M30 -11Q29 -34 38 -30M28 -12Q23 -30 14 -25M-6 12Q5 9 12 15Q21 20 29 14T48 13T65 9" fill="none" stroke="#e6ffff" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g id="birds" fill="none" stroke="#37667a" stroke-width="1.6" stroke-linecap="round">
+ <path d="M0 0q5 -2 10 5q4 -8 10 -7M19 12q5 -2 9 3q3 -6 9 -6M34 -7q5 -2 8 3q4 -6 8 -4"/>
+</g>
+<g id="ice">
+ <ellipse rx="29" ry="8" cy="3" fill="#f9f9de" opacity=".75"/>
+ <path d="M-19 2L-12 -17L2 -22L19 -3L13 7L-10 8Z" fill="#e7fcff"/>
+ <path d="M2 -22L19 -3L13 7L4 -1Z" fill="#82c0cc"/>
+ <path d="M-19 2L4 -1L13 7L-10 8Z" fill="#b4e0e6"/>
+</g>
 <g id="land" stroke-linejoin="round">
 <path fill="#e3cfcc" d="M44 198l35 -7 27 22 -40 22 -27 -16Z M115 313l17 -34 12 28 19 6 -6 38 -61 4Z M63 495L60 424 123 416 166 360 176 320 224 310 238 233 193 267 146 246 220 149 305 129 301 102 368 129 398 183 471 107 517 158 502 317 446 335 426 394 365 413 332 392 309 411 313 489 286 479 269 429 219 402 258 461 230 471 191 432 166 438 154 487Z"/>
 <path fill="#d5dfa4" d="M503 303L512 176 577 114 643 143 690 94 711 111 831 41 893 105 962 82 993 126 1052 119 1105 170 1205 148 1272 199 1183 245 1104 349 1091 296 1033 319 980 296 956 375 908 416 939 487 874 453 912 506 849 581 799 607 815 639 771 654 731 607 766 721 730 705 696 571 660 560 604 666 557 614 535 543 489 531 510 587 444 635 402 617 366 529 335 494 356 429 407 439 434 405 468 398 429 373Z M1003 393L1031 410 1000 439 1019 480 974 526 952 502 989 458Z M907 566l28 -8 -10 46 -23 -8Z M887 634l37 16 -6 49 -48 -17Z M702 735l34 6 50 46 109 13 -9 31 -101 -19Z M799 745l29 -44 37 36 -34 35Z"/>
@@ -21,7 +41,12 @@
 <g id="boat"><path fill="#6b4538" d="M0 80H87L75 96H16Z"/><path fill="#fff4d1" d="M6 73L43 4V73Z"/><path fill="#dc6244" d="M50 17Q85 50 77 73H50Z"/><path stroke="#27575c" stroke-width="4" d="M47 0V81M7 103H78"/></g>
 </defs>
 <rect width="100%" height="100%" fill="url(#a)"/><rect width="100%" height="100%" fill="url(#sea)"/>
-<use href="#land" stroke="#629d94" stroke-width="17" opacity=".56"/><use href="#land" stroke="#e3edcf" stroke-width="10"/><use href="#land" stroke="#967f60" stroke-width="2"/>
+<use href="#land" stroke="#baf2dc" stroke-width="30" opacity=".39"/>
+<use href="#land" stroke="#fffbdf" stroke-width="14" opacity=".79" y="4"/>
+<use href="#land" stroke="#497e77" stroke-width="6" y="6"/>
+<use href="#land" stroke="#c7955a" stroke-width="5" y="3"/>
+<use href="#land" stroke="#fff0bf" stroke-width="4"/>
+<use href="#land" stroke="#baa26d" stroke-width="1.1"/>
 <g opacity=".71">
 <use href="#peaks" x="675" y="211"/><use href="#peaks" x="759" y="209"/><use href="#peaks" x="1390" y="140"/><use href="#peaks" x="1480" y="164"/>
 <use href="#pine" x="554" y="195"/><use href="#pine" x="594" y="235"/><use href="#pine" x="924" y="180"/><use href="#pine" x="976" y="208"/><use href="#pine" x="1026" y="188"/><use href="#pine" x="1730" y="192"/>
@@ -30,5 +55,13 @@
 <path fill="#ffe9a8" d="M273 587L290 655H315Z M328 612L342 651H357Z"/>
 <g transform="translate(127 111)" stroke="#316363" fill="#fff2c2" stroke-width="3"><circle r="54" fill="none"/><circle r="44" fill="none"/><path d="M0-67L11-11 65 0 11 11 0 66 -11 11 -65 0 -11-11Z"/><path fill="#27605e" d="M0-67V0L11-11 65 0H0L11 11 0 66V0L-11 11 -65 0H0L-11-11Z"/></g>
 <g font-family="Georgia,serif" font-style="italic" letter-spacing="9" font-size="29" text-anchor="middle" fill="#246568"><text x="1267" y="368">N. PACIFIC</text><text x="1420" y="1033">SOUTH PACIFIC</text><text x="641" y="978">INDIAN OCEAN</text><text x="765" y="78">ASIA</text><text x="1683" y="271">NORTH AMERICA</text><text x="1033" y="1240">ANTARCTICA</text></g>
-</g><rect width="100%" height="100%" fill="url(#grain)" opacity=".23"/>
+</g>
+<g opacity=".76">
+<use href="#pines" x="304" y="215"/><use href="#pines" x="406" y="241"/><use href="#pines" x="477" y="208"/>
+<use href="#pines" x="750" y="393"/><use href="#pines" x="927" y="304"/><use href="#pines" x="863" y="262"/><use href="#pines" x="558" y="323"/>
+<use href="#pines" x="1649" y="322"/><use href="#pines" x="1571" y="301"/><use href="#pines" x="1728" y="320"/><use href="#pines" x="1852" y="762"/>
+<use href="#whale" x="1123" y="551"/><use href="#whale" x="1353" y="844"/><use href="#whale" x="578" y="1042"/>
+<use href="#birds" x="1148" y="472"/><use href="#birds" x="1471" y="648"/><use href="#birds" x="203" y="823"/><use href="#birds" x="1140" y="864"/><use href="#birds" x="64" y="369"/>
+<use href="#ice" x="1389" y="1121"/><use href="#ice" x="1657" y="1046"/><use href="#ice" x="704" y="1128"/><use href="#ice" x="246" y="1082"/><use href="#ice" x="99" y="123"/><use href="#ice" x="1855" y="79"/>
+</g>
 </svg>
