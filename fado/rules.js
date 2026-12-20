@@ -606,8 +606,17 @@ function settle(g, p) {
 }
 export function act(g, packet) {
   if (!Array.isArray(packet) || g.over) return false
+  // A direct drag may combine the destination and source. Validate both
+  // against the pre-move board before committing a single network revision.
+  const direct = packet[0] === 'place' && packet.length === 3
+  const deployed = packet[0] === 'place' ? indicesOfWorkers(g, g.actor).map((w) => w.man.id) : []
+  if (direct) {
+    const movingWorker = active(g).turns >= 3
+    if (![0, 1, 2].includes(packet[2]) || deployed.includes(packet[2]) !== movingWorker) return false
+  }
+  const request = direct ? packet.slice(0, 2) : packet
   const opt = choices(g).find(
-    ({ action: a }) => a.length === packet.length && a.every((n, i) => n === packet[i]),
+    ({ action: a }) => a.length === request.length && a.every((n, i) => n === request[i]),
   )
   if (!opt) return false
   const [k, x, y, ...rest] = packet,
@@ -623,7 +632,7 @@ export function act(g, packet) {
       history.push({ round: g.round, id: g.turn, steps: [] })
     const step =
       {
-        place: '派遣 → ' + opt.label,
+        place: (direct && p.turns >= 3 ? '调动员工 ' + (y + 1) : '派遣') + ' → ' + opt.label,
         source: '从' + opt.label + '调动员工',
         resolve: opt.detail,
         seat: opt.label + ' · ' + opt.detail,
@@ -639,7 +648,7 @@ export function act(g, packet) {
     if (history.length > 400) history.shift()
   }
   g.seq++
-  g.event = { id, k, text: opt.label }
+  g.event = { id, k, text: opt.label, action: [...packet] }
   if (k === 'undo') {
     g.board = g.before.board
     g.log = g.before.log
@@ -652,7 +661,9 @@ export function act(g, packet) {
     // or an opponent's decision has been exposed.
     g.before = { board: g.board, log: [...g.log] }
     g.destination = x
-    if (p.turns < 3) beginMove(g, { owner: id, id: p.turns, role: 'worker' })
+    if (direct) beginMove(g, { owner: id, id: y, role: 'worker' })
+    else if (p.turns < 3)
+      beginMove(g, { owner: id, id: [0, 1, 2].find((i) => !deployed.includes(i)), role: 'worker' })
     else g.phase = 'source'
     return true
   }

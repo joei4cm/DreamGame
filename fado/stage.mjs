@@ -1,3 +1,4 @@
+import { tabletop } from './tabletop.js'
 import { tempo } from './audio.js'
 import * as T from 'three'
 import {
@@ -175,7 +176,7 @@ function portrait(parent, id) {
   }
   return { root, body, arm, head, singer }
 }
-export function stage(canvas, onPick) {
+export function stage(canvas, onPick, onCommit, notify) {
   const gl = canvas.getContext('webgl2', { antialias: true })
   if (!gl) return null
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true })
@@ -222,6 +223,24 @@ export function stage(canvas, onPick) {
     last = -1000,
     playing = false,
     dirty = true
+  const table = tabletop(canvas, portrait, onCommit, notify, () => (dirty = true), slow)
+  for (const [type, handler] of Object.entries({
+    pointerdown: table.down,
+    pointermove: table.move,
+    pointerup: table.release,
+    pointercancel: (e) => table.release(e, true),
+    lostpointercapture: (e) => table.release(e, true),
+  }))
+    canvas.addEventListener(
+      type,
+      (e) => {
+        if (table.active()) {
+          handler(e)
+          e.stopImmediatePropagation()
+        }
+      },
+      true,
+    )
   function resize() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
@@ -246,11 +265,12 @@ export function stage(canvas, onPick) {
   resize()
   function tick(ms) {
     requestAnimationFrame(tick)
-    if (!dirty && (reduced || ms - last < 32)) return
+    if (!dirty && (table.active() || reduced || ms - last < 32)) return
     last = ms
     dirty = false
     const t = reduced ? 0 : ms / 1000,
       a = drag + 0.064 * Math.sin(t * 0.42)
+    if (table.render(renderer, ms)) return
     if (models.render(renderer, cam.aspect, t, drag, ms, reduced)) return
     const offset = menu && cam.aspect > 1.3
     const dist = Math.max(5.85, (offset ? 14.1 : 9.1) / cam.aspect)
@@ -274,7 +294,13 @@ export function stage(canvas, onPick) {
   }
   tick(0)
   return {
-    show(p, active, mode, g, ready, night) {
+    show(p, active, mode, g, ready, night, canPlay) {
+      table.show(mode === 'board' ? g : null, canPlay)
+      if (mode === 'board') {
+        dirty = true
+        return
+      }
+      canvas.style.cursor = ''
       models.show(mode, g, p, ready, night)
       menu = !p
       band = p?.band || []

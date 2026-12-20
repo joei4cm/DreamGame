@@ -25,6 +25,7 @@ const $ = (s) => document.querySelector(s),
   modal = $('dialog'),
   canvas = $('canvas')
 let mode = null,
+  listOpen = false,
   filter = 'all',
   scene,
   g,
@@ -156,7 +157,7 @@ function saved() {
 }
 function home() {
   pending = origin = null
-  previousGame = false
+  previousGame = listOpen = false
   $('#cash-note').className = ''
   mode = null
   preview = null
@@ -190,9 +191,9 @@ function home() {
 function rules() {
   dialog(
     '经营指南',
-    `<h3>轮次和回合</h3>每轮从先手顺时针，每人行动一次。顶部显示轮次和当前座次，点它可以看整轮记录。派员工到一个地点，被挤出者先领奖，接着由原玩家完成地点行动。第三颗星出现后，其他还没行动的玩家打完本轮。<h3>乐谱图例</h3>${notation([0, 1, 2, 3])}　写谱时按图案和数量交付。每首曲子都要用掉 ${note(0)}。<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
+    `<h3>在棋盘上玩</h3>拖动员工进店，市集里的乐手拖到舞台，街头的客人拖到餐桌。可以先点同一排的多位客人，再拖动其中一位。金色牌子指示可放的位置。也可以先点棋子再点落点，落下即按标价付款。想逐笔核对可展开行动列表。<h3>轮次和回合</h3>每轮从先手顺时针，每人行动一次。顶部显示轮次和当前座次，点它可以看整轮记录。派员工到一个地点，被挤出者先领奖，接着由原玩家完成地点行动。第三颗星出现后，其他还没行动的玩家打完本轮。<h3>乐谱图例</h3>${notation([0, 1, 2, 3])}　写谱时按图案和数量交付。每首曲子都要用掉 ${note(0)}。<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
  <h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
- <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后先选目的地，再选调走的员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
+ <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后从原店铺拖到新地点，也可先选目的地再选员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
  <h3>街头与关店</h3>从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。
  <h3>排练与宣传</h3>排练室可拿一个音符或交出完整乐谱需要的音符。看板可宣传至少 2 级且超过在榜者的乐手，得名气分、推进名誉，并留下排名标记。也可付钱签回未满 6 级的在榜乐手。
  <h3>五颗星，第三颗触发终局</h3>每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。第三颗出现后打完本轮。合计局内分、在场名气、星级、看板排名、乐谱和余钱。平局依次比星、曲数和钱。
@@ -464,6 +465,7 @@ function table(i) {
     !g.over &&
     choices(g).some((o) => o.action[0] === 'seat' && o.action[2] === i)
   if (canPick) {
+    listOpen = true
     filter = String(i)
     if (mode === 'rank') mode = overview()
     draw()
@@ -500,11 +502,72 @@ large.addEventListener('change', () => {
     draw()
   }
 })
+function boardPlay(packet, seq, point) {
+  if (!g || g.over || seq !== g.seq || g.actor !== me || pending || mode !== 'board' || modal.open)
+    return
+  origin = point
+  submit(packet)
+}
+function boardGuide() {
+  if (mode !== 'board' || g.actor !== me || pending) return ''
+  const market = g.phase === 'action' && g.destination < 2
+  const street = g.phase === 'action' && g.destination >= 2 && g.destination < 4
+  let hint
+  if (g.phase === 'place')
+    hint = active(g).turns < 3 ? '把待命工人拖到亮起的店铺' : '从店门或下方拖动在岗工人，调往新地点'
+  if (g.phase === 'source') hint = '点选要调动的工人，或拖到' + title(g.destination)
+  if (market) hint = '拖乐手到对应舞台位，落下即付费' + (g.hired ? '。点已入团的乐手结束雇用' : '')
+  if (street) hint = '点选同一排的客人，拖到空桌。评论家独占一桌，落座即付费'
+  if (!hint) return ''
+  return '<div class="board-guide">' + hint + '<small>也可先点棋子，再点落点</small></div>'
+}
+function scorecard(actor) {
+  const hints =
+    g.phase === 'place'
+      ? [
+          ['乐手市集', '西市有葡萄牙吉他手，东市有古典吉他手。两边都能请歌手。'],
+          ['街头', '在西街或东街选同一组客人，安排到一张空桌。'],
+          ['排练与宣传', '排练室取音符或写谱。名气达到 2 就可以上看板。'],
+          ['关店', '本次可收 ' + dinner(g, actor).due + ' 元，再用掌声提升乐手名气。'],
+        ]
+      : g.destination < 2
+        ? [
+            [
+              '市集 · 从上到下',
+              instruments.slice(g.destination, g.destination + 2).join('、') + '。每行至多请一人。',
+            ],
+            ['乐手铭牌', '图案代表入团赠送的音符，金币是本次雇用费。星标为特邀乐手。'],
+          ]
+        : g.destination < 4
+          ? [
+              ['一桌一批', '点选同排客人，再点金色桌牌。再次点选可取消。'],
+              ['掌声', '灰客支持全部乐手，棕客支持吉他手，黑客支持歌手。评论家只提升名誉。'],
+            ]
+          : []
+  return (
+    '<div class="scorecard"><h3>今夜的三重奏</h3><div class="lineup">' +
+    instruments
+      .map((label, t) => {
+        const m = actor.band[t]
+        return '<span>' + label + '<b>' + (m ? m.name + ' · ' + fame(m) : '虚位以待') + '</b></span>'
+      })
+      .join('') +
+    '</div>' +
+    hints.map(([label, info]) => '<p><b>' + label + '</b>　' + info + '</p>').join('') +
+    '<h3>街区动态</h3>' +
+    g.log
+      .slice(0, 3)
+      .map((msg) => '<p>' + printed(msg) + '</p>')
+      .join('') +
+    '</div>'
+  )
+}
 function switchScene() {
   if (!scene) return ''
   return (
     '<div class="views">' +
     [
+      ['board', '棋盘'],
       ...(large.matches ? [['district', '全景']] : []),
       ['live', '舞台'],
       ['dining', '餐厅'],
@@ -529,7 +592,15 @@ function showScene() {
     mode || (!scene && g ? 'district' : 'live'),
     p ? p.tables.reduce((n, a) => n + a.people.length, p.bar.length) : 0,
   )
-  scene?.show(g?.ps[focusId], sound, mode, g, ready, index)
+  scene?.show(
+    g?.ps[focusId],
+    sound,
+    mode,
+    g,
+    ready,
+    index,
+    !pending && g?.actor === me && focusId === me && !g?.over,
+  )
 }
 function pick(r) {
   if (pending) return
@@ -653,6 +724,9 @@ function command() {
         a[0] === 'undo' ||
         (filter === 'critic' ? a[0] === 'critic' : a[0] === 'seat' && a[2] === Number(filter)),
     )
+  const guide = boardGuide()
+  const compact = guide && !g.lesson && os.some((o) => !['undo', 'end'].includes(o.action[0]))
+  const folded = compact && !listOpen
   const undo = os.findIndex((o) => o.action[0] === 'undo')
   const best = os.reduce((a, b) => (a.weight >= b.weight ? a : b))
   return (
@@ -668,27 +742,31 @@ function command() {
     (g.actor !== g.turn
       ? '<div class="interrupt">' + venue[g.turn] + '回合中，' + venue[g.actor] + '先处理挤出。</div>'
       : '') +
-    filters +
-    (budgetHelp(g) || (g.lesson ? '<div class="tip">' + hint() + '</div>' : '')) +
-    (g.phase === 'applause'
-      ? '<div class="tip">剩余掌声　' +
-        group(g.applause) +
-        (g.wild ? '　任意 × ' + g.wild : '') +
-        '</div>'
-      : '') +
-    '<div class="options">' +
-    os
-      .map(({ label, detail, action }, i) =>
-        action[0] === 'undo'
-          ? ''
-          : btn(
-              'play:' + i,
-              optionFace(g, action, label, detail),
-              (g.lesson && os[i] === best ? 'best ' : '') + 'opt ' + action[0],
-            ),
-      )
-      .join('') +
-    '</div>'
+    guide +
+    (compact ? btn('actions', folded ? '展开行动列表　⌄' : '收起行动列表　⌃', 'toggle-actions') : '') +
+    (folded
+      ? scorecard(actor)
+      : filters +
+        (budgetHelp(g) || (g.lesson ? '<div class="tip">' + hint() + '</div>' : '')) +
+        (g.phase === 'applause'
+          ? '<div class="tip">剩余掌声　' +
+            group(g.applause) +
+            (g.wild ? '　任意 × ' + g.wild : '') +
+            '</div>'
+          : '') +
+        '<div class="options">' +
+        os
+          .map(({ label, detail, action }, i) =>
+            action[0] === 'undo'
+              ? ''
+              : btn(
+                  'play:' + i,
+                  optionFace(g, action, label, detail),
+                  (g.lesson && os[i] === best ? 'best ' : '') + 'opt ' + action[0],
+                ),
+          )
+          .join('') +
+        '</div>')
   )
 }
 function draw() {
@@ -699,13 +777,14 @@ function draw() {
       else localStorage.setItem(key, JSON.stringify(g))
     } catch {}
   if (!net && g.humans && localSeat(g.actor) && !g.over) me = g.actor
+  const firstFrame = !previousGame
   const fresh = seen !== g.seq
   const receipt = fresh && previousGame && g.event?.receipt
   previousGame = true
   if (fresh) pending = null
   if (fresh) {
     filter = 'all'
-    if (scene && g.event && !['rank', 'district', 'theatre'].includes(mode)) {
+    if (scene && g.event && !['board', 'rank', 'district', 'theatre'].includes(mode)) {
       if (g.event.k === 'seat' || g.event.k === 'critic') mode = 'dining'
       if (['hire', 'sign', 'clap', 'close'].includes(g.event.k)) mode = null
       if (g.event.k === 'post') mode = 'bill'
@@ -726,15 +805,10 @@ function draw() {
     focusId = g.actor === me || g.over ? me : g.actor
   }
   document.body.className = 'playing'
+  if (scene && !g.over && firstFrame) mode = 'board'
+  if (scene && fresh && g.phase === 'place' && g.actor === me && !['rank', 'theatre'].includes(mode))
+    mode = 'board'
   if (g.over && fresh && scene) mode = 'rank'
-  if (
-    scene &&
-    g.phase === 'place' &&
-    g.actor === me &&
-    !['rank', 'theatre'].includes(mode) &&
-    (fresh || (!g.seq && !document.body.dataset.view))
-  )
-    mode = overview()
   document.body.dataset.view = mode || 'live'
   document.body.classList.toggle('paying', !!pending)
   showScene()
@@ -791,6 +865,30 @@ function draw() {
     btn('results', '计分') +
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
+  if (
+    !firstFrame &&
+    fresh &&
+    g.event &&
+    !receipt &&
+    mode === 'board' &&
+    (g.event.id !== me || g.humans)
+  ) {
+    const bubble = document.createElement('div')
+    bubble.className = 'board-move'
+    const verb =
+      {
+        place: '派往',
+        hire: '雇用 ',
+        critic: '邀请',
+        clap: '掌声 · ',
+        post: '宣传 ',
+        compose: '写谱 ',
+        source: '调离',
+      }[g.event.k] || ''
+    bubble.innerHTML = venue[g.event.id] + ' · ' + verb + printed(g.event.text)
+    $('aside').append(bubble)
+    setTimeout(() => bubble.remove(), 1650)
+  }
   const other = receipt && g.event.id !== me
   motion.refresh(
     receipt,
@@ -1027,6 +1125,10 @@ document.addEventListener('click', async (e) => {
       submit(action)
       break
     }
+    case 'actions':
+      listOpen = !listOpen
+      draw()
+      break
     case 'filter':
       filter = v
       draw()
@@ -1086,6 +1188,7 @@ document.addEventListener('click', async (e) => {
       draw()
       break
     case 'view':
+      if (v === 'board') focusId = g.actor
       pending = null
       mode = v === 'live' ? null : v
       draw()
@@ -1093,6 +1196,7 @@ document.addEventListener('click', async (e) => {
     case 'focus':
       pending = null
       focusId = i
+      if (mode === 'board' && i !== g.actor) mode = overview()
       if (mode === 'rank') mode = null
       draw()
       break
@@ -1132,7 +1236,7 @@ modal.oncancel = (e) => {
 }
 home()
 try {
-  scene = stage(canvas, pick)
+  scene = stage(canvas, pick, boardPlay, notify)
 } catch (err) {
   console.warn('3D unavailable', err)
 }
