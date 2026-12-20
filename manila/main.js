@@ -1,0 +1,844 @@
+import { GOODS, createGame } from './rules.js'
+import { connect, local, resume, invited } from './network.js'
+import { harbor } from './scene.js'
+import { Sound } from './audio.js'
+const $ = (id) => document.getElementById(id)
+const audio = Sound(),
+  chart = harbor($('harbor'), (action) => choose(action.id))
+const color = ['#bc3d35', '#2379bc', '#f6bc32', '#33835c', '#a75995']
+const icons = {
+  ship: 'M2 15L6 20H18L22 15Z M12 2V15 M11 4L4 13H11 M14 5Q20 6 20 13H14',
+  back: 'M15 5L8 12L15 19',
+  invite:
+    'M10 13A5 5 0 0 1 11 6L14 3A5 5 0 0 1 21 10L18 13 M14 11A5 5 0 0 1 13 18L10 21A5 5 0 0 1 3 14L6 11',
+  sound: 'M3 9H7L12 5V19L7 15H3Z M16 8Q20 12 16 16 M19 5Q26 12 19 19',
+  mute: 'M3 9H7L12 5V19L7 15H3Z M16 9L22 15 M16 15L22 9',
+  rules: 'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
+  journal: 'M6 3H20V21H6Q3 21 3 18V6Q3 3 6 3 M7 3V21 M10 8H17M10 12H16',
+  solo: 'M10 7A2 2 0 1 1 14 7A2 2 0 1 1 10 7M12 9V21 M3 13Q3 20 12 21Q21 20 21 13M1 16L3 13L6 16 M18 16L21 13L23 16 M7 11H17',
+  multi:
+    'M4 8A4 4 0 1 1 12 8A4 4 0 1 1 4 8 M15 4A4 4 0 0 1 15 12 M1 20Q1 14 8 14Q15 14 15 20 M16 14Q23 14 23 20',
+  online: 'M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12M12 2Q3 12 12 22Q21 12 12 2 M2 12H22',
+  pawn: 'M9 11L8 17L5 20V21H19V20L16 17L15 11H17V10H14A4 4 0 1 0 10 10H7V11Z',
+  bank: 'M1 8L12 2L23 8ZM3 20H21 M5 11V17 M10 11V17 M14 11V17 M19 11V17',
+  good0: 'M13 7C18 -2 27 11 18 18Q13 22 10 18 M5 10Q15 6 13 16C10 26 -4 17 5 10 M5 19L11 11 M15 14L19 7',
+  good1: 'M3 7L13 2Q19 1 20 7L20 14L9 21L9 11Q7 5 3 7C0 10 7 15 7 11Q6 8 5 10M10 11L20 5 M11 17L17 13',
+  good2:
+    'M13 2L12 6L6 3 M12 6L18 3 M12 6Q5 6 8 13L4 19 M11 12L9 22 M12 6Q17 7 15 11L18 16L21 14 M13 11L14 16L12 20',
+  good3: 'M2 9L7 4H17L22 9L12 21Z M2 9H22 M12 21L8 9L12 4L16 9L12 21',
+}
+const icon = (k) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="' +
+  icons[k] +
+  '"/></svg>'
+const esc = (value) => String(value ?? '').replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt() + ';')
+const cargo = (i) =>
+  '<span class="cargo" style="--g:' +
+  GOODS[i].color +
+  '">' +
+  icon('good' + i) +
+  GOODS[i].name +
+  '</span>'
+const coin = (value) => '<span class="money"><i class="medal"></i>' + value + '</span>'
+const pin = (i) => '<i class="pawn" style="--p:' + color[i] + '">' + (i + 1) + '</i>'
+const button = (key, label, cls = '', disabled = false) =>
+  '<button data-key="' +
+  esc(key) +
+  '" class="' +
+  cls +
+  '" ' +
+  (disabled ? 'disabled' : '') +
+  '>' +
+  label +
+  '</button>'
+const action = (id, label, cls = '', disabled = false) => button('go/' + id, label, cls, disabled)
+const flow = {
+  auction: '竞选船长',
+  buy: '认购股票',
+  load: '装载货物',
+  start: '安排起航',
+  place: '派遣工人',
+  roll: '掷骰航行',
+  pilot: '领航',
+  board: '海盗登船',
+  plunder: '瓜分战利品',
+  pay: '结算分红',
+  redeem: '赎回股票',
+  end: '航季结束',
+}
+let session,
+  snap,
+  mode = invited() ? 'join' : 'solo',
+  limit = 3,
+  first = 0,
+  humans = 3,
+  variant = false,
+  name = '',
+  muted = false
+let bid = 1,
+  moves = [],
+  noticeTimer,
+  handed = -1,
+  dialogKind = '',
+  pending = false
+const book = $('book')
+const seats = () => snap.seats.map((p, i) => esc(p.name) || '玩家' + (i + 1))
+const options = (n, start, f) => Array.from({ length: n }, (_, i) => f(i + start)).join('')
+const format = (n) => (n > 0 ? '+' + n : String(n))
+function notice(text) {
+  clearTimeout(noticeTimer)
+  $('notice').textContent = text
+  noticeTimer = setTimeout(() => ($('notice').textContent = ''), 3400)
+}
+function popup(kind, title, html) {
+  $('book').querySelector('h2').textContent = title
+  $('book').querySelector('article').innerHTML = html
+  $('book').querySelector('article').scrollTop = 0
+  dialogKind = kind
+  if (!book.open) book.showModal()
+}
+function hud() {
+  const game = snap?.game,
+    home = !session && !game
+  document.body.dataset.state = game ? 'game' : 'home'
+  $('game').hidden = !game
+  $('lounge').hidden = $('hero').hidden = !!game
+  $('ticker').hidden = $('log').hidden = !game
+  $('exit').title = $('exit').ariaLabel = home ? '返回游戏大厅' : '退出对局'
+  $('exit').innerHTML = icon('back')
+  $('room').hidden = !game || !session?.link
+  $('room').innerHTML = icon('invite') + '<span>房间</span>'
+  $('log').innerHTML = icon('journal') + '<span>日志</span>'
+  $('sound').innerHTML =
+    icon(muted ? 'mute' : 'sound') + '<span>' + (muted ? '静音' : '声音') + '</span>'
+  $('sound').ariaPressed = String(!muted)
+  $('help').innerHTML = icon('rules') + '<span>规则</span>'
+  if (!game) $('steps').innerHTML = ''
+}
+function preview() {
+  const g = createGame({ count: 3, seed: 1821 })
+  g.boats = [0, 1, 3].map((good, i) => ({
+    good,
+    pos: [2, 6, 10][i],
+    crew: [i, (i + 1) % 3],
+    dock: null,
+    repair: null,
+    looted: false,
+  }))
+  g.pirates = [1, null]
+  g.pilots = [null, 2]
+  g.dock = [2, null, 0]
+  g.repair = [0, 1, null]
+  chart.draw(g, [], { preview: true, seat: 0, names: ['', '', ''] })
+}
+const option = (i, value, text) =>
+  '<option value="' + i + '" ' + (value === i ? 'selected' : '') + '>' + text + '</option>'
+function menu() {
+  hud()
+  const join = mode === 'join',
+    multi = mode === 'multi'
+  const subtitles = {
+    solo: '一人掌舵，电脑海商与你竞逐。',
+    multi: '轮流交接设备，私人持股只向本人展示。',
+    online: '分享专属链接，空位由电脑海商补齐。',
+  }
+  const field = (title, inside) => '<div class="field"><span>' + title + '</span>' + inside + '</div>'
+  $('lounge').innerHTML =
+    '<div class="crest">' +
+    icon('ship') +
+    '</div><div class="intro"><h2>' +
+    (join ? '同航邀请' : '筹备航季') +
+    '</h2><small>三艘商船　四种货物　3 – 5 人</small></div>' +
+    (join
+      ? ''
+      : '<div class="segments" id="tabs">' +
+        ['solo', 'multi', 'online']
+          .map((k, i) =>
+            button('mode/' + k, icon(k) + ['人机', '同机', '联机'][i], k === mode ? 'on' : ''),
+          )
+          .join('') +
+        '</div>') +
+    field(
+      '海商名号',
+      '<input id="nickname" aria-label="海商名号" placeholder="海商1" maxlength="8" autocomplete="off" value="' +
+        esc(name) +
+        '">',
+    ) +
+    (join
+      ? ''
+      : field(
+          '总席位',
+          '<div class="segments">' +
+            options(3, 3, (i) => button('size/' + i, i + ' 人', limit === i ? 'on' : '')).toString() +
+            '</div>',
+        ) +
+        (multi
+          ? field(
+              '真人席位',
+              '<select id="human" aria-label="真人席位">' +
+                options(limit - 1, 2, (i) =>
+                  option(i, humans, i + ' 人 · 电脑 ' + (limit - i) + ' 人'),
+                ) +
+                '</select>',
+            )
+          : '') +
+        field(
+          '率先竞价',
+          '<select id="first" aria-label="率先竞价">' +
+            options(limit, 0, (i) => option(i, first, '第 ' + (i + 1) + ' 席' + (!i ? ' · 你' : ''))) +
+            '</select>',
+        ) +
+        '<label class="variant"><input type="checkbox" id="variant" ' +
+        (variant ? 'checked' : '') +
+        '>海盗变体　满船也可挤下船员</label>') +
+    (join && resume() ? button('resume', '恢复上次连接', 'primary big') : '') +
+    button(
+      'start',
+      join ? '加入房间' : mode === 'online' ? '创建房间' : '开始航季',
+      join && resume() ? '' : 'primary big',
+    ) +
+    (join ? button('cancel', '返回主菜单') : '<p class="intro-note">' + subtitles[mode] + '</p>')
+  $('nickname').oninput = (e) => (name = e.target.value)
+  if (join) return
+  $('first').onchange = (e) => (first = +e.target.value)
+  $('variant').onchange = (e) => (variant = e.target.checked)
+  if (multi) $('human').onchange = (e) => (humans = +e.target.value)
+}
+function status(text, failed) {
+  pending = false
+  if (snap?.game && !failed) {
+    notice(text)
+    return
+  }
+  const message = '<p role="status">' + esc(text) + '</p>' + button('leave', '返回主菜单')
+  if (snap?.game) popup('connection', '航线中断', message)
+  else $('lounge').innerHTML = message
+  $('exit').title = '返回主菜单'
+}
+function start(reconnect) {
+  audio.enable(!muted)
+  handed = -1
+  const opts = { name, limit, first, humans: mode === 'multi' ? humans : 1, variant }
+  if (mode === 'online' || mode === 'join') {
+    const restore = reconnect ? resume() : null
+    session = connect(mode === 'join' ? { name: restore?.name ?? name, restore } : opts, receive, status)
+  } else session = local(opts, receive)
+  hud()
+}
+function leave() {
+  session?.close()
+  session = snap = null
+  mode = 'solo'
+  pending = false
+  handed = -1
+  history.replaceState(null, '', location.pathname + location.search)
+  $('curtain').hidden = true
+  $('layout').inert = document.querySelector('header').inert = false
+  $('effects').innerHTML = ''
+  book.close()
+  preview()
+  menu()
+}
+function rooms() {
+  const rows = options(snap.limit, 0, (i) => {
+    const p = snap.seats[i],
+      mayFill = snap.game && !p?.online && !p?.ai && i && session.host && snap.game.phase !== 'end'
+    return (
+      '<div>' +
+      pin(i) +
+      esc(p?.name || '空位') +
+      '<small>' +
+      (!p ? '等待加入' : p.ai ? '电脑' : p.online ? (i ? '在线' : '房主') : '离线') +
+      '</small>' +
+      (mayFill ? button('fill/' + i, '电脑接手') : '') +
+      '</div>'
+    )
+  })
+  return (
+    '<div class="waitlist">' +
+    rows +
+    '</div>' +
+    (!snap.game ? '<p>开局后空位由电脑补齐。房主请保持本页打开。</p>' : '') +
+    '<div class="segments">' +
+    button('copy', '复制邀请链接') +
+    (navigator.share ? button('share', '分享') : '') +
+    '</div><input id="link" aria-label="邀请链接" value="' +
+    esc(session.link) +
+    '" readonly style="width:100%;font-size:12px">' +
+    (!snap.game && session.host ? button('begin', '船长就位，开航', 'primary big') : '')
+  )
+}
+function receive(next) {
+  const old = snap
+  pending = false
+  snap = next
+  const { game: g, seat } = snap
+  hud()
+  if (!g) {
+    $('lounge').innerHTML =
+      '<div class="intro"><h2>海商会馆</h2><small>等待船队集结</small></div>' +
+      rooms() +
+      button('leave', '退出房间')
+    return
+  }
+  const changed = old?.revision !== snap.revision,
+    active = g.turn === seat && g.phase !== 'end' && g.actions.length
+  if (changed) {
+    bid = g.bid + 1
+    moves = g.phase === 'start' ? [3, 3, 3] : [0, 0, 0]
+    if (g.event) {
+      audio.play(g.event)
+      if (g.event.type === 'roll') dice(g)
+    }
+  }
+  const handoff = mode === 'multi' && active && handed !== seat
+  $('curtain').hidden = !handoff
+  $('layout').inert = !!handoff
+  document.querySelector('header').inert = !!handoff
+  if (handoff) {
+    if (book.open) book.close()
+    $('curtain').innerHTML =
+      '<div>' +
+      pin(seat) +
+      '<h2>请交给 ' +
+      seats()[seat] +
+      '</h2><p>第 ' +
+      g.round +
+      ' 航次 · ' +
+      flow[g.phase] +
+      '</p>' +
+      button('reveal', '我是本人，查看手牌', 'primary') +
+      '</div>'
+  }
+  // Never keep another player's assets in a dialog or the covered UI.
+  if (
+    book.open &&
+    (((handoff || changed) && ['bank', 'jobs', 'confirm'].includes(dialogKind)) ||
+      dialogKind === 'connection')
+  )
+    book.close()
+  if (book.open && dialogKind === 'room') popup('room', '联机房间', rooms())
+  chart.draw(g, handoff ? [] : g.actions, {
+    seat,
+    names: snap.seats.map((p) => p.name),
+    revision: snap.revision,
+    previous: old?.game,
+  })
+  const phase = ['auction', 'buy', 'load', 'start'].includes(g.phase)
+    ? 0
+    : ['place', 'roll', 'board', 'pilot', 'plunder'].includes(g.phase)
+      ? 1
+      : 2
+  $('steps').innerHTML =
+    '<b>第 ' +
+    g.round +
+    ' 航次</b>' +
+    ['竞标备航', '第 ' + g.leg + ' 段', '分红结算']
+      .map((x, i) => '<span class="' + (phase === i ? 'active' : '') + '">' + x + '</span>')
+      .join('')
+  $('seats').innerHTML = g.players
+    .map((p, i) => {
+      const peer = snap.seats[i],
+        mine = seat === i && mode !== 'multi'
+      return (
+        '<div class="seat ' +
+        (g.phase !== 'end' && i === g.turn ? 'active' : '') +
+        '">' +
+        pin(i) +
+        '<strong>' +
+        seats()[i] +
+        '</strong><small>' +
+        (!peer.ai && !peer.online ? '离线' : mine ? '你' : peer.ai ? '电脑' : '') +
+        (g.phase !== 'auction' && i === g.master
+          ? ' ⚓'
+          : g.phase === 'auction' && g.passed.includes(i)
+            ? ' 已退'
+            : '') +
+        '</small>' +
+        coin(p.cash) +
+        '<span class="worker">' +
+        icon('pawn') +
+        p.workers +
+        '</span></div>'
+      )
+    })
+    .join('')
+  $('market').innerHTML =
+    GOODS.map((v, i) => button('bank', cargo(i) + '<b>' + g.prices[i] + '</b>')).join('') +
+    button('bank', icon('bank') + '账房', 'bank')
+  $('ticker').textContent = g.event
+    ? seats()[g.event.seat] + ' · ' + g.event.text
+    : '第 ' + g.round + ' 航次　' + seats()[g.turn] + ' 率先出价'
+  orders()
+  if (g.phase === 'end' && changed) results()
+  if (session.link && session.host && snap.seats.some((p) => !p.online && !p.ai) && !book.open)
+    popup('room', '海商暂时离线', rooms())
+}
+function dice(g) {
+  $('effects').innerHTML = g.dice
+    .map((n, i) => {
+      if (!n) return ''
+      const [a, b] = [1, 2, 3].filter((k) => k !== Math.min(n, 7 - n))
+      return (
+        '<div class="cube" style="--g:' +
+        GOODS[g.boats[i].good].color +
+        '">' +
+        [n, a, 7 - n, 7 - a, b, 7 - b]
+          .map((m) => '<i>' + String.fromCharCode(9855 + m) + '</i>')
+          .join('') +
+        '</div>'
+      )
+    })
+    .join('')
+}
+const mainActs = (g) => g.actions.filter((a) => !/^mortgage:|^redeem:/.test(a.id))
+function jobs(g) {
+  return (
+    '<div class="choices">' +
+    mainActs(g)
+      .map((a) => {
+        if (a.id === 'skip') return action(a.id, '不派工', 'skip')
+        const insurance = a.id === 'insurance',
+          label = a.label.split('　')[0].split(' · ')[0]
+        const hint = insurance
+          ? '代付修理费'
+          : a.stowaway
+            ? '盲人旅客'
+            : a.label.split('　')[0].split(' · ')[1] || ''
+        return action(
+          a.id,
+          esc(label) +
+            ' <span class="cost ' +
+            (insurance ? 'earn' : '') +
+            '">' +
+            format(-a.fee) +
+            '</span>' +
+            (hint ? '<small>' + esc(hint) + '</small>' : ''),
+          insurance ? 'wide' : '',
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+function configure(g) {
+  const all = mainActs(g)
+  if (g.phase === 'auction') {
+    const max = all.at(-2)?.amount
+    return (
+      (max
+        ? '<div class="bid">' +
+          button('adjust/-1', '−', '', bid <= g.bid + 1) +
+          '<output>' +
+          bid +
+          ' 元</output>' +
+          button('adjust/1', '＋', '', bid >= max) +
+          '</div><input type="range" aria-label="竞价金额" id="bid" class="price-slider" min="' +
+          (g.bid + 1) +
+          '" value="' +
+          bid +
+          '" max="' +
+          max +
+          '">'
+        : '') +
+      '<div class="segments">' +
+      action('pass', '退出竞价') +
+      (max ? action('bid:' + bid, '出价 ' + bid, 'primary') : '') +
+      '</div>'
+    )
+  }
+  if (g.phase === 'start' || g.phase === 'pilot') {
+    const start = g.phase === 'start',
+      sum = moves.reduce((n, x) => n + (start ? x : Math.abs(x)), 0),
+      budget = start ? 9 : g.pilotIndex + 1
+    const choice = (start ? 'start:' : 'pilotMove:') + moves.join(':')
+    const rows = g.boats
+      .map((b, i) => {
+        if (!start && (b.dock !== null || b.repair !== null)) return ''
+        return (
+          '<div class="offset">' +
+          cargo(b.good) +
+          button('offset/' + i + '/-1', '−', '', moves[i] <= (start ? 0 : -Math.min(b.pos, budget))) +
+          '<b>' +
+          (start ? moves[i] : format(moves[i])) +
+          '</b>' +
+          button('offset/' + i + '/1', '＋', '', moves[i] >= (start ? 5 : budget)) +
+          '</div>'
+        )
+      })
+      .join('')
+    return (
+      rows +
+      '<div class="segments">' +
+      (start ? button('even', '平分') : action('skip', '放弃')) +
+      action(
+        choice,
+        (start ? '起航' : '领航') + ' ' + sum + '/' + budget,
+        'primary',
+        !all.some((a) => a.id === choice),
+      ) +
+      '</div>'
+    )
+  }
+  if (g.phase === 'place')
+    return (
+      '<div class="segments fieldpick">' +
+      button('jobs', '查看空位', 'primary') +
+      action('skip', '不派工') +
+      '</div><div class="alljobs">' +
+      jobs(g) +
+      '</div>'
+    )
+  const choices = g.phase === 'redeem' ? g.actions : all
+  return (
+    '<div class="buttons">' +
+    choices
+      .map((a) => {
+        const goods = /^(buy|load|redeem):/.test(a.id) ? cargo(+a.id.split(':')[1]) : ''
+        return action(
+          a.id,
+          goods
+            ? goods + '<br>' + esc(a.label.replace(/买|股|赎回|豆蔻|丝绸|人参|玉石/g, ''))
+            : esc(a.label),
+          choices.length === 1 ? 'primary' : '',
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+function orders() {
+  const { game: g, seat } = snap
+  if (g.phase === 'end') {
+    $('orders').innerHTML =
+      button('results', '查看最终排名', 'primary big') + button('leave', '返回主菜单')
+    return
+  }
+  const me = seat === g.turn && g.actions.length && $('curtain').hidden
+  const money = g.players[seat]
+  const status =
+    g.phase === 'auction' && g.bid ? seats()[g.bidder] + '　' + g.bid + ' 元' : seats()[g.turn] + ' 行动'
+  const body = me
+    ? configure(g)
+    : '<div class="working"><strong>' + seats()[g.turn] + ' 正在行动</strong><b>◆ ◆ ◆</b></div>'
+  $('orders').innerHTML =
+    '<div class="prompt"><h2>' +
+    flow[g.phase] +
+    '</h2><small>' +
+    status +
+    '</small><p>' +
+    esc(g.hint) +
+    '</p></div><div class="actions">' +
+    body +
+    '</div>'
+  // The share certificates stay hidden during a handover or another player's turn on one screen.
+  if (g.phase !== 'place' && money.shares && $('curtain').hidden && (mode !== 'multi' || me)) {
+    const paper = GOODS.flatMap((good, i) => {
+      const amount = money.shares[i] + money.loans[i]
+      if (!amount) return []
+      return (
+        '<button data-key="bank" class="share" style="--g:' +
+        good.color +
+        '">' +
+        icon('good' + i) +
+        '<b>' +
+        good.name +
+        ' × ' +
+        amount +
+        '</b><small>' +
+        (money.loans[i] ? '已抵押 ' + money.loans[i] : '市值 ' + g.prices[i] * amount) +
+        '</small></button>'
+      )
+    })
+    $('orders').insertAdjacentHTML(
+      'beforeend',
+      '<div class="holding"><strong>私人持股</strong><div>' +
+        paper.join('') +
+        '</div><p>抵押每股可借 12 元　·　赎回 15 元</p></div>',
+    )
+  }
+  const slider = $('bid')
+  if (slider) {
+    slider.oninput = () => {
+      bid = +slider.value
+      document.querySelector('.bid output').textContent = bid + ' 元'
+      const confirm = document.querySelector('[data-key^="go/bid:"]')
+      confirm.textContent = '出价 ' + bid
+      confirm.dataset.key = 'go/bid:' + bid
+      document.querySelector('[data-key="adjust/-1"]').disabled = bid <= g.bid + 1
+      document.querySelector('[data-key="adjust/1"]').disabled = bid >= +slider.max
+    }
+  }
+}
+function choose(id, confirmed = false) {
+  const { game: g, seat, revision } = snap
+  const a = g.actions.find((a) => a.id === id)
+  if (!a || !$('curtain').hidden || pending || seat !== g.turn) return
+  const p = g.players[seat]
+  const price = a.fee ?? a.amount ?? (id.startsWith('buy:') ? Math.max(5, g.prices[+id.slice(4)]) : 0)
+  if (!confirmed && (price > p.cash || id === 'insurance')) {
+    popup(
+      'confirm',
+      id === 'insurance' ? '承保航次' : '需要抵押',
+      '<p>' +
+        (id === 'insurance'
+          ? '立即领取 10 元，结算时要为所有送修船只支付修理费。'
+          : '现金不足，系统将优先抵押低价股，每股借 12 元。也可以先到账房自选抵押。') +
+        '</p><div class="segments">' +
+        button('close', '返回') +
+        button('confirm/' + id, '确认', 'primary') +
+        '</div>',
+    )
+    return
+  }
+  if (book.open) book.close()
+  pending = true
+  session.move({ revision, action: id })
+}
+function bank() {
+  const { game: g, seat } = snap,
+    p = g.players[seat]
+  popup(
+    'bank',
+    '黑市与账房',
+    '<p>市价到 30 时结束。持股按市价计分，抵押每股可借 12 元，赎回要付 15 元。</p>' +
+      GOODS.map((v, i) => {
+        const acts = g.actions.filter((a) => a.id === 'mortgage:' + i || a.id === 'redeem:' + i)
+        return (
+          '<div class="certificate" style="--g:' +
+          v.color +
+          '"><div>' +
+          cargo(i) +
+          '　' +
+          coin(g.prices[i]) +
+          '<small>余股 ' +
+          g.stock[i] +
+          (p.shares ? '　持有 ' + p.shares[i] + '　抵押 ' + p.loans[i] : '') +
+          '</small></div>' +
+          acts.map((a) => action(a.id, esc(a.label))).join('') +
+          '</div>'
+        )
+      }).join('') +
+      '<p>现金 ' +
+      coin(p.cash) +
+      '　可借 ' +
+      p.shareCount * 12 +
+      ' 元</p>',
+  )
+}
+function log() {
+  const g = snap.game
+  popup(
+    'log',
+    '航海日志',
+    '<p>本航次的骰点　' +
+      (g.dice.some(Boolean)
+        ? g.boats.map((b, i) => cargo(b.good) + ' ' + (g.dice[i] || '—')).join('　')
+        : '未掷骰') +
+      '</p>' +
+      (g.ledger.length
+        ? '<p>最近分红　' + g.ledger.map((n, i) => pin(i) + ' ' + format(n)).join('　') + '</p>'
+        : '') +
+      '<ol>' +
+      g.log
+        .slice()
+        .reverse()
+        .map((l) => '<li>' + esc(l) + '</li>')
+        .join('') +
+      '</ol>',
+  )
+}
+function results() {
+  const g = snap.game
+  const winners = g.winners.map((i) => seats()[i]).join('、')
+  const rows = g.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.score - a.p.score)
+  popup(
+    'results',
+    '航季落幕',
+    '<div class="stamp">' +
+      winners +
+      ' 胜出</div><table><tr><th>海商</th><th>现金</th><th>持股</th><th>欠款</th><th>资产</th></tr>' +
+      rows
+        .map(
+          ({ p, i }) =>
+            '<tr><td>' +
+            pin(i) +
+            ' ' +
+            seats()[i] +
+            '</td><td>' +
+            p.cash +
+            '</td><td>' +
+            p.shares.reduce((n, x, j) => n + g.prices[j] * x, 0) +
+            '</td><td>' +
+            p.loanCount * 15 +
+            '</td><td><b>' +
+            p.score +
+            '</b></td></tr>',
+        )
+        .join('') +
+      '</table><div class="segments">' +
+      button('close', '查看港口') +
+      button('leave', '返回主菜单', 'primary') +
+      '</div>',
+  )
+}
+function help() {
+  popup(
+    'help',
+    '航海手册',
+    [
+      [
+        '海商的目标',
+        '每人起手 30 元和两股秘密股票。任意货物股价达到 30 元后，现金加未抵押股票市值，再扣掉每股 15 元的未赎回贷款，资产最高者胜。',
+      ],
+      [
+        '一　竞选船长',
+        '轮流加价或退出，最后一人支付出价，当选船长。船长可以购买一股股票，最低 5 元。选一种货物留岸，给其余三船分配 9 步，每船 0 到 5 步。',
+      ],
+      [
+        '二　派工与掷骰',
+        '点棋盘上亮起的空位花钱派工，也可从派工菜单选择。三人局每人四个工人，第一掷前派两轮。四至五人局每人三个工人。每次派工后由船长掷骰，各船按同色骰点前进。每航次共掷三次。',
+      ],
+      [
+        '三　到港或送修',
+        '超过 13 的船依次进港。第三掷后未抵港的船依次送修。押对泊位的工人获得相应收入。只有入港货物的船员能平分该船报酬，保险公司先收 10 元，再负担全体修理费用。',
+      ],
+      [
+        '领航员与海盗',
+        '第三掷前，领航员可让船前进或后退，正好到 13 也能进港。第二掷停在 13，海盗可上船。第三掷停在 13，海盗可分走薪水并决定船只去向。无人劫掠时正常入港。',
+      ],
+      [
+        '四　分红与黑市',
+        '入港货物的股票依次从 0 涨到 5、10、20、30。点账房查看持股和抵押。现金不足时优先自动抵押低价股。资金和抵押额度连最便宜的工位都付不起，可按盲人旅客规则派工。',
+      ],
+      [
+        '一起玩',
+        '同机模式按提示交接设备。联机模式由房主发送邀请链接，空位可用电脑补齐。房主请保留页面及网络连接。',
+      ],
+    ]
+      .map(([h, p]) => '<h3>' + h + '</h3><p>' + p + '</p>')
+      .join(''),
+  )
+}
+$('help').onclick = help
+$('log').onclick = $('ticker').onclick = log
+$('room').onclick = () => popup('room', '联机房间', rooms())
+$('sound').onclick = () => {
+  muted = !muted
+  audio.enable(!muted)
+  hud()
+}
+$('exit').onclick = () => {
+  if (!session) {
+    location.href = '../'
+    return
+  }
+  if (!snap?.game || snap.game.phase === 'end') {
+    leave()
+    return
+  }
+  popup(
+    'exit',
+    '退出这一局？',
+    '<p>' +
+      (session.link
+        ? session.host
+          ? '退出将结束整个房间的游戏。'
+          : '离开后，同伴可能会改由电脑接手你的席位。'
+        : '退出会放弃当前航季。') +
+      '</p><div class="segments">' +
+      button('close', '继续游戏') +
+      button('leave', '退出', 'primary') +
+      '</div>',
+  )
+}
+$('close').onclick = () => book.close()
+async function share(copy) {
+  if (!copy && navigator.share) {
+    try {
+      await navigator.share({ title: '马尼拉 · 季风航线', url: session.link })
+      return
+    } catch (e) {
+      if (e.name === 'AbortError') return
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(session.link)
+    if (book.open) $('link').select()
+    else notice('已复制，发给朋友即可加入')
+  } catch {
+    $('link')?.select()
+    notice('请复制选中的链接')
+  }
+}
+document.addEventListener('click', (e) => {
+  const key = e.target.closest('[data-key]')?.dataset.key
+  if (!key) return
+  const [op, value, num] = key.split('/')
+  switch (op) {
+    case 'mode':
+      mode = value
+      menu()
+      break
+    case 'size':
+      if (humans === limit || humans > +value) humans = +value
+      limit = +value
+      first = Math.min(first, limit - 1)
+      menu()
+      break
+    case 'resume':
+      start(true)
+      break
+    case 'start':
+      start(false)
+      break
+    case 'copy':
+    case 'share':
+      share(op === 'copy')
+      break
+    case 'begin':
+      session.start()
+      break
+    case 'fill':
+      session.replace(+value)
+      break
+    case 'cancel':
+    case 'leave':
+      leave()
+      break
+    case 'bank':
+      bank()
+      break
+    case 'close':
+      book.close()
+      break
+    case 'reveal':
+      handed = snap.seat
+      receive(snap)
+      break
+    case 'jobs':
+      popup('jobs', '选择空位', jobs(snap.game))
+      break
+    case 'adjust':
+      bid += +value
+      orders()
+      break
+    case 'offset':
+      moves[+value] += +num
+      orders()
+      break
+    case 'even':
+      moves = [3, 3, 3]
+      orders()
+      break
+    case 'go':
+    case 'confirm':
+      choose(value, op === 'confirm')
+      break
+    case 'results':
+      results()
+      break
+  }
+})
+preview()
+menu()

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#113438" />
+    <meta
+      name="description"
+      content="三艘商船，四种货物。竞选船长，投资黑市，和朋友一起在季风里押注下一次抵港。"
+    />
+    <link rel="icon" href="data:," />
+    <title>马尼拉 · 季风航线</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-state="home">
+    <header>
+      <button id="exit" class="quiet" aria-label="返回游戏大厅"></button>
+      <strong id="brand">马尼拉 <small>MANILA</small></strong>
+      <div id="steps"></div>
+      <nav>
+        <button id="room" title="房间" hidden></button>
+        <button id="log" title="航海日志" hidden></button>
+        <button id="sound" title="声音"></button>
+        <button id="help" title="规则"></button>
+      </nav>
+    </header>
+    <div id="layout">
+      <section id="sea" aria-label="马尼拉港 3D 棋盘">
+        <div id="water"><canvas id="harbor"></canvas></div>
+        <div id="hero">
+          <div class="kicker">马尼拉湾　✦　海上商路</div>
+          <h1>马尼拉</h1>
+          <div class="ribbon">季 风 航 线</div>
+        </div>
+        <button id="ticker" hidden aria-live="polite"></button>
+        <div id="effects" aria-hidden="true"></div>
+      </section>
+      <aside id="desk" class="paper">
+        <div id="lounge"></div>
+        <div id="game" hidden>
+          <div id="seats"></div>
+          <div id="market"></div>
+          <section id="orders"></section>
+        </div>
+      </aside>
+    </div>
+    <section id="curtain" hidden></section>
+    <dialog id="book">
+      <div class="paper">
+        <div class="title">
+          <h2></h2>
+          <button id="close" aria-label="关闭">×</button>
+        </div>
+        <article></article>
+      </div>
+    </dialog>
+    <div id="notice" role="status"></div>
+    <script src="game.js"></script>
+  </body>
+</html>

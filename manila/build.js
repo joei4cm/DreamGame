@@ -1,0 +1,10 @@
+import { build } from 'esbuild'
+import { copyFileSync, readFileSync } from 'node:fs'
+await build({
+  entryPoints: ['main.js'],
+  bundle: true,
+  minify: true,
+  outfile: 'dist/game.js',
+  banner: { js: '/* ' + readFileSync('node_modules/three/LICENSE', 'utf8') + ' */' },
+})
+for (const f of ['index.html', 'style.css']) copyFileSync(f, 'dist/' + f)
