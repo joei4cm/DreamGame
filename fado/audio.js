@@ -38,6 +38,10 @@ function pluck(key, t, v, d) {
     o.stop(t + d + 0.05)
   }
 }
+let arrangement = 1
+export function setNight(n) {
+  arrangement = n
+}
 function schedule() {
   if (next < ctx.currentTime) next = ctx.currentTime
   while (next < ctx.currentTime + 0.24) {
@@ -45,7 +49,9 @@ function schedule() {
       i = step % 8
     pluck(chords[bar][[0, 2, 3, 4, 1, 4, 3, 2][i]], next, i % 4 ? 0.046 : 0.085, 1.3)
     if (lead[bar][i]) pluck(lead[bar][i], next + 0.022, 0.065, 1)
-    next += 0.32
+    if (arrangement === 0 && i % 2) pluck(chords[bar][3] + 12, next + 0.073, 0.026, 0.17)
+    if (arrangement === 2 && i % 4 === 0) pluck(chords[bar][4] + 12, next + 0.012, 0.034, 1.58)
+    next += [0.255, 0.32, 0.285][arrangement]
     step = (step + 1) % 64
   }
 }

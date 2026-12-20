@@ -1,3 +1,4 @@
+import { terrace, auditorium } from './festival.js'
 import * as T from 'three'
 import { group, box, oval, bar, batch, brass, ivory, wood, black, pi } from './models.js'
 import { venue, areas, tuning, shades, instruments } from './balance.js'
@@ -139,6 +140,7 @@ function buildTown() {
     oval(land, glow, x, 1.86, 2.68, 0.19, 0.226, 0.19)
     bar(land, black, x, 2.09, 2.68, 0.213, 0.09)
   }
+  const upper = terrace(world, land, plaque, figure, targets)
   batch(land)
   const tram = group(world, 0, 0, 3.12)
   box(tram, 0xe39522, 0, 0.375, 0, 1.61, 0.52, 0.53)
@@ -152,6 +154,7 @@ function buildTown() {
   return {
     world,
     animate(t, elapsed, ms, reduced) {
+      upper.animate(t)
       tram.position.x = Math.sin(t * 0.25) * 4.16
       for (const h of houses)
         for (const { f } of h.workers)
@@ -161,7 +164,8 @@ function buildTown() {
             f.position.z = (f.position.y > 1 ? -2.41 : 0.96) + 1.43 + (1 - u) * 0.77
           }
     },
-    update(g, p, ready) {
+    update(g, p, ready, night) {
+      upper.set(night)
       houses.forEach(({ label, workers }, i) => {
         const r = i === 7 ? 7 + p.id : i
         label(i === 7 ? venue[p.id] + '餐厅' : areas[i], ready.includes(r))
@@ -234,6 +238,16 @@ function dining() {
   batch(land)
   return {
     world,
+    hit(ray) {
+      const pt = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.92), new T.Vector3())
+      if (pt && Math.abs(pt.x) < 5.2 && Math.abs(pt.z) < 3.75)
+        return 'table:' + ((pt.z > 0.2 ? 2 : 0) + (pt.x > 0 ? 1 : 0))
+    },
+    animate(t) {
+      for (const { patrons } of tables)
+        for (const { f } of patrons)
+          if (f.visible) f.rotation.z = 0.07 * Math.sin(2.81 * t + f.position.x)
+    },
     update(g, p) {
       tables.forEach(({ patrons, sign }, i) => {
         const a =
@@ -370,63 +384,111 @@ function billboards(portrait) {
     },
   }
 }
+// Use scissored viewports with one WebGL context so a single touch
+// coordinate system and the same model state serve all screen sizes.
 export function miniatures(canvas, onPick, portrait) {
   const cache = {},
-    views = { street: buildTown, dining, rank: podium, bill: () => billboards(portrait) }
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 100)
+    views = {
+      street: buildTown,
+      dining,
+      rank: podium,
+      bill: () => billboards(portrait),
+      theatre: () => auditorium(new T.Group(), portrait, figure),
+    }
+  const scene = new T.Scene()
   const sun = new T.DirectionalLight(0xffe3ae, 2.25)
   sun.position.set(-5, 12, 6)
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 })
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.bias = -0.0005
   scene.background = new T.Color(0x0b1728)
   scene.add(new T.HemisphereLight(0xffdfbf, 0x9287cd, 1.65), sun)
-  let view, mode, started, player, start
+  let panes = [],
+    mode,
+    started,
+    player,
+    start
   canvas.addEventListener('pointerdown', (e) => (start = [e.clientX, e.clientY]))
   canvas.addEventListener('pointerup', (e) => {
-    if (!view?.hit || !start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 9) return
+    if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 9) return
     const rect = canvas.getBoundingClientRect(),
-      ray = new T.Raycaster()
+      x = e.clientX - rect.left,
+      y = rect.bottom - e.clientY
+    const pane = panes.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+    if (!pane) return
+    if (pane.id === 'rank' && mode === 'district') {
+      onPick('rank')
+      return
+    }
+    if (!pane.model.hit) return
+    const ray = new T.Raycaster()
     ray.setFromCamera(
-      new T.Vector2(
-        ((e.clientX - rect.left) * 2) / rect.width - 1,
-        1 - ((e.clientY - rect.top) * 2) / rect.height,
-      ),
-      camera,
+      new T.Vector2(((x - pane.x) * 2) / pane.w - 1, ((y - pane.y) * 2) / pane.h - 1),
+      pane.camera,
     )
-    onPick(view.hit(ray, player))
+    onPick(pane.model.hit(ray, player))
   })
   return {
-    show(id, g, p, ready) {
+    show(id, g, p, ready, night) {
       if (mode !== id) {
-        if (view) scene.remove(view.world)
         mode = id
-        view = id ? (cache[id] ??= views[id]()) : null
-        if (view) scene.add(view.world)
+        panes = (mode === 'district' ? ['street', 'dining', 'rank'] : id ? [id] : []).map((k) => ({
+          id: k,
+          model: (cache[k] ??= views[k]()),
+          camera: new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 100),
+        }))
         started = performance.now()
       }
       player = p
-      view?.update(g, p, ready)
+      for (const pane of panes) pane.model.update(g, p, ready, night)
     },
     render(renderer, aspect, t, drag, ms, reduced) {
-      if (!view) return false
-      const angle = mode === 'dining' ? 1.02 : mode === 'rank' ? 0.34 : mode === 'bill' ? 0.24 : 0.57
-      const h = Math.max(mode === 'street' ? 8.36 : 7.35, 11.9 / aspect) / 2
-      camera.left = -h * aspect
-      camera.right = h * aspect
-      camera.top = h
-      camera.bottom = -h
-      const target = mode === 'rank' ? 2.19 : mode === 'street' ? 1.48 : mode === 'bill' ? 2.93 : 0.6
-      const a = drag * 0.52 + 0.066 * Math.sin(t * 0.41),
-        r = 17 * Math.cos(angle)
-      camera.position.set(Math.sin(a) * r, target + 17 * Math.sin(angle), Math.cos(a) * r)
-      camera.lookAt(0, target, 0)
-      camera.updateProjectionMatrix()
-      view.animate?.(t, reduced ? 1 : Math.max(0, (ms - started) / 1000), ms, reduced)
-      renderer.render(scene, camera)
+      if (!panes.length) return false
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight,
+        cut = Math.round(w * 0.626),
+        split = Math.round(h * 0.475)
+      renderer.setScissorTest(true)
+      for (const [i, pane] of panes.entries()) {
+        const { id, model, camera } = pane
+        const [x, y, width, height] =
+          mode !== 'district'
+            ? [0, 0, w, h]
+            : [
+                [0, 0, cut, h],
+                [cut, split, w - cut, h - split],
+                [cut, 0, w - cut, split],
+              ][i]
+        Object.assign(pane, { x, y, w: width, h: height })
+        renderer.setScissor(x, y, width, height)
+        renderer.setViewport(x, y, width, height)
+        const [angle, target, extent, span] = {
+          street: [0.54, 3.29, 11.56, 12.34],
+          dining: [1.02, 0.6, 7.87, 11.94],
+          rank: [0.34, 2.19, 7.32, 11.82],
+          bill: [0.24, 2.93, 7.35, 11.9],
+          theatre: [0.255, 2.14, 6.3, 11.7],
+        }[id]
+        const ratio = width / height
+        const a = drag * 0.52 + 0.061 * Math.sin(t * 0.41)
+        const half = (Math.max(extent, span / ratio) / 2) * (1 + Math.abs(a) * 0.28)
+        camera.left = -half * ratio
+        camera.right = half * ratio
+        camera.top = half
+        camera.bottom = -half
+        const r = 18 * Math.cos(angle)
+        camera.position.set(Math.sin(a) * r, target + 18 * Math.sin(angle), Math.cos(a) * r)
+        camera.lookAt(0, target, 0)
+        camera.updateProjectionMatrix()
+        model.animate?.(t, reduced ? 1 : Math.max(0, (ms - started) / 1000), ms, reduced)
+        scene.add(model.world)
+        renderer.render(scene, camera)
+        scene.remove(model.world)
+      }
+      renderer.setScissorTest(false)
+      renderer.setViewport(0, 0, w, h)
       return true
     },
   }

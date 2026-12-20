@@ -869,3 +869,321 @@ body:not([data-view='live']) .caption {
     padding: 1px 4px;
   }
 }
+.tables button {
+  background: none;
+  border: 1px solid transparent;
+  padding: 1px 4px;
+  font-size: inherit;
+  flex: 1;
+  line-height: 1.4;
+}
+.tables button:hover,
+.tables button:focus-visible {
+  border-color: var(--gold);
+  background: #203754;
+}
+.views .festival {
+  background: #74304b;
+  color: #ffdc9f;
+}
+.views {
+  align-items: center;
+  pointer-events: auto;
+  max-width: calc(100% - 9px);
+  scrollbar-width: none;
+}
+.views button {
+  white-space: nowrap;
+}
+.playbill {
+  position: absolute;
+  bottom: calc(var(--base) - var(--pad) + 6px);
+  font-size: 14px;
+  background: #571c30e6;
+  color: #ffe5a4;
+  padding: 6px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+}
+.playing .caption {
+  display: none;
+}
+@media (min-width: 700px) and (min-height: 600px) {
+  :root {
+    --top: 115px;
+    --pad: 14px;
+    --cmd: clamp(328px, 31vw, 490px);
+    --base: 143px;
+  }
+  nav {
+    height: 50px;
+  }
+  .players {
+    height: 54px;
+  }
+  .views {
+    left: 10px;
+    top: 6px;
+    gap: 4px;
+  }
+  .views button {
+    font-size: 14px;
+    padding: 5px 10px;
+  }
+  .playing[data-view='district'] canvas {
+    border-radius: 0;
+  }
+  .cafe {
+    padding: 6px 15px;
+  }
+  .ledger {
+    font-size: 15px;
+  }
+  .opt {
+    min-height: 63px;
+  }
+  .tables button {
+    padding: 2px 6px;
+  }
+  .tables button b {
+    display: inline-block;
+    margin-left: 5px;
+  }
+  .tip {
+    font-size: 14px;
+  }
+  .playing[data-view='live'] .caption {
+    display: block;
+    position: absolute;
+    bottom: calc(var(--base) - var(--pad) + 62px);
+    right: 0;
+    max-width: 46%;
+  }
+}
+@media (min-width: 700px) and (min-height: 600px) and (max-width: 1150px) {
+  :root {
+    --pad: 9px;
+    --cmd: 32vw;
+    --top: 109px;
+    --base: 131px;
+  }
+  .views button {
+    font-size: 13px;
+    padding: 5px 7px;
+  }
+  .opt b {
+    font-size: 14px;
+  }
+  .opt small {
+    font-size: 12px;
+  }
+  aside {
+    padding: 11px;
+    gap: 9px;
+  }
+  .options {
+    gap: 6px;
+  }
+  .views {
+    left: 6px;
+  }
+  .cafe {
+    padding: 4px 10px;
+  }
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: portrait),
+  (min-width: 700px) and (max-width: 899px) and (min-height: 600px) {
+  :root {
+    --pad: 11px;
+    --top: 112px;
+    --base: 104px;
+    --scene: clamp(233px, 43dvh, 62vw);
+  }
+  .players {
+    height: 54px;
+  }
+  nav {
+    height: 48px;
+  }
+  .players button {
+    display: flex;
+    font-size: 14px;
+    gap: 7px;
+    flex-wrap: wrap;
+    line-height: 1.1;
+  }
+  .playing canvas {
+    top: var(--top);
+    height: var(--scene);
+    width: calc(100% - 2 * var(--pad));
+  }
+  .playing[data-view]:not([data-view='live']) canvas {
+    top: calc(var(--top) + 44px);
+    height: calc(var(--scene) - 44px);
+  }
+  .stage {
+    right: var(--pad);
+    height: calc(var(--scene) + var(--base));
+    bottom: auto;
+  }
+  .cafe {
+    height: var(--base);
+    font-size: 14px;
+    padding: 4px 12px;
+  }
+  .views button {
+    padding: 5px 12px;
+    font-size: 15px;
+  }
+  .ledger {
+    font-size: 14px;
+  }
+  .tables button b {
+    display: inline-block;
+    margin-left: 5px;
+  }
+  aside {
+    top: calc(var(--top) + var(--scene) + var(--base) + 9px);
+    left: var(--pad);
+    width: auto;
+    padding: 12px;
+  }
+  .options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .opt {
+    padding: 6px 3px;
+    min-height: 52px;
+  }
+  .opt b {
+    font-size: 15px;
+  }
+  .opt small {
+    font-size: 13px;
+  }
+  .band b,
+  .band small {
+    font-size: 14px;
+  }
+  .views {
+    top: 5px;
+  }
+}
+@media (max-width: 699px), (max-height: 599px) {
+  .views {
+    gap: 2px;
+    left: 3px;
+    top: 2px;
+  }
+  .views button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .views .festival {
+    padding: 4px;
+  }
+  .playbill {
+    bottom: calc(var(--base) + 2px);
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+}
+@media (max-width: 370px), (max-height: 460px) {
+  .views button {
+    padding: 4px 4px;
+    font-size: 11px;
+  }
+  .views {
+    overflow-x: auto;
+  }
+}
+.bulletin {
+  display: none;
+}
+@media (min-width: 900px) and (min-height: 670px) and (orientation: landscape) {
+  .bulletin {
+    display: block;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    margin-top: auto;
+  }
+  .bulletin + footer {
+    margin-top: 0;
+  }
+  .ticket {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: linear-gradient(115deg, #4e172b, #913749);
+    color: #fff0ce;
+    border: 3px double #d2a658;
+    padding: 11px 16px;
+  }
+  .ticket:hover,
+  .ticket:focus-visible {
+    color: #fff;
+    background: #74304b;
+  }
+  .ticket small {
+    margin-bottom: 3px;
+    letter-spacing: 0.12em;
+    color: #ffcf88;
+  }
+  .chronicle {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .chronicle p {
+    line-height: 1.6;
+    color: #674d40;
+  }
+  .options {
+    flex-shrink: 0;
+    max-height: calc(100% - 142px);
+  }
+  .options:has(+ footer) {
+    flex-shrink: 1;
+    max-height: none;
+  }
+}
+@media (min-width: 900px) and (max-height: 799px) {
+  .chronicle {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (min-height: 741px) and (orientation: portrait) {
+  body[data-view='street'] {
+    --scene: 34dvh;
+  }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 600px) and (orientation: landscape) {
+  :root {
+    --scene: 33dvh;
+    --base: 78px;
+    --top: 88px;
+  }
+  nav {
+    height: 40px;
+  }
+  .players {
+    height: 43px;
+  }
+  aside {
+    padding: 6px;
+    gap: 4px;
+  }
+  .options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .opt {
+    min-height: 45px;
+    padding: 4px;
+  }
+  .tip {
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+}

@@ -2,7 +2,8 @@ import { stage } from './stage.mjs'
 import { create, choices, act, active, bot, starCount, title, fame, price, results } from './rules.js'
 import { instruments, venue, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
-import { music, cue } from './audio.js'
+import { nights, festivalFor } from './festival.js'
+import { music, cue, setNight } from './audio.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
   modal = $('dialog'),
@@ -51,6 +52,8 @@ function saved() {
 }
 function home() {
   mode = null
+  preview = null
+  setNight(1)
   delete document.body.dataset.view
   document.body.className = 'menu'
   main.innerHTML =
@@ -78,7 +81,7 @@ function home() {
 function rules() {
   dialog(
     '经营指南',
-    `<h3>第一晚，先请一名乐手</h3>在街区点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
+    `<h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
  <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后先选目的地，再选调走的员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
  <h3>街头与关店</h3>从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。
  <h3>排练与宣传</h3>排练室可拿一个音符或交出完整乐谱需要的音符。看板可宣传至少 2 级且超过在榜者的乐手，得名气分、推进名誉，并留下排名标记。也可付钱签回未满 6 级的在榜乐手。
@@ -256,7 +259,9 @@ function board(p) {
     tuning.tables
       .map(
         (num, i) =>
-          '<div>' +
+          '<button data-do="table:' +
+          i +
+          '">' +
           num +
           '人桌 <b>' +
           (p.criticAt === i
@@ -264,12 +269,12 @@ function board(p) {
             : i === 2 && p.track < 5
               ? '未开放'
               : group(p.tables.find((t) => t.table === i)?.people || []).replaceAll(' · ', '')) +
-          '</b></div>',
+          '</b></button>',
       )
       .join('') +
-    '<div>吧台 <b>' +
+    '<button data-do="table:3">吧台 <b>' +
     group(p.bar).replaceAll(' · ', '') +
-    '</b></div></div><div class="ledger"><span>曲谱 × ' +
+    '</b></button></div><div class="ledger"><span>曲谱 × ' +
     p.sheets.length +
     '</span>' +
     notes.map((note, i) => '<b>' + note + ' × ' + p.notes[i] + '</b>').join('') +
@@ -296,33 +301,149 @@ function hint() {
     }[g.phase] || '金边标出一种可行选择。点公共图板可查曲谱、看板奖励和员工去向。'
   )
 }
+const large = matchMedia('(min-width: 700px) and (min-height: 600px)')
+const overview = () => (large.matches ? 'district' : 'street')
+let preview = null
+const night = () => preview ?? festivalFor(g.round)
+function program() {
+  const current = night(),
+    fest = nights[current],
+    songs = g.ps[focusId].sheets
+  dialog(
+    '里斯本 · 演出日历',
+    '<h3>' +
+      fest.name +
+      '　《' +
+      fest.song +
+      '》</h3><p>' +
+      fest.desc +
+      '</p><p>每三轮更换街景和配乐。可在本机预览其他节庆，不改变对局规则。</p>' +
+      nights
+        .map((f, i) => btn('night:' + i, (current === i ? '◆ ' : '') + f.name + ' · ' + f.song, 'wide'))
+        .join('') +
+      btn('night:auto', preview === null ? '✓ 跟随轮次' : '恢复跟随轮次', 'wide') +
+      (songs.length
+        ? '<h3>本店已创作</h3>' + songs.map((s) => row(s.name, notation(s.need))).join('')
+        : '') +
+      (scene ? btn('theatre', '进入大剧院', 'wide primary') : ''),
+  )
+}
+function table(i) {
+  const p = g.ps[focusId],
+    bar = i === 3,
+    people = bar ? p.bar : p.tables.find((t) => t.table === i)?.people || []
+  const locked = i === 2 && p.track < 5,
+    critic = p.criticAt === i
+  const canPick =
+    focusId === me &&
+    g.actor === me &&
+    !g.over &&
+    choices(g).some((o) => o.action[0] === 'seat' && o.action[2] === i)
+  if (canPick) {
+    filter = String(i)
+    if (mode === 'rank') mode = overview()
+    draw()
+    return
+  }
+  const guests = people
+    .map((c, j) =>
+      row(
+        '座位 ' + (j + 1) + ' · ' + shades[c] + '客',
+        c === 0 ? '全体乐手' : c === 1 ? '歌手' : '两种吉他手',
+      ),
+    )
+    .join('')
+  dialog(
+    venue[p.id] + ' · ' + (bar ? '吧台' : tuning.tables[i] + '人桌'),
+    locked
+      ? '<p>名誉达到 5 时开放，还需 ' + (5 - p.track) + ' 格。</p>'
+      : critic
+        ? '<p>评论家独占整桌。本次关店不付餐费、不鼓掌，审查使名誉前进两格。</p>'
+        : row('入座人数', people.length + ' / ' + (bar ? 2 : tuning.tables[i])) +
+          row('本次关店餐费', (bar ? 0 : people.length * tuning.dinner[p.track]) + ' 元') +
+          '<h3>可鼓掌的对象</h3>' +
+          (guests ||
+            '<p>' + (bar ? '通过挤出奖励邀请吧台客人。' : '前往街头，在同一客群中选客入座。') + '</p>') +
+          (scene ? btn('inspect', '查看餐厅全景', 'wide primary') : ''),
+  )
+}
+large.addEventListener('change', () => {
+  if (g && scene && ['street', 'district'].includes(mode)) {
+    mode = overview()
+    draw()
+  }
+})
 function switchScene() {
   if (!scene) return ''
   return (
     '<div class="views">' +
     [
+      ...(large.matches ? [['district', '全景']] : []),
       ['live', '舞台'],
       ['dining', '餐厅'],
       ['street', '街区'],
       ['bill', '看板'],
+      ['theatre', '剧院'],
       ['rank', '排名'],
     ]
       .map(([id, label]) => btn('view:' + id, label, (mode || 'live') === id ? 'sel' : ''))
       .join('') +
+    btn('festival', '✦ ' + nights[night()].name, 'festival') +
     '</div>'
   )
 }
 function showScene() {
   const ready =
     g && !g.over && g.actor === me && g.phase === 'place' ? choices(g).map((o) => o.action[1]) : []
-  scene?.show(g?.ps[focusId], sound, mode, g, ready)
+  const index = g ? night() : 1
+  setNight(index)
+  scene?.show(g?.ps[focusId], sound, mode, g, ready, index)
 }
 function pick(r) {
-  if (mode !== 'street' || r == null) return
+  if (r === 'theatre') {
+    mode = 'theatre'
+    cue('compose')
+    draw()
+    return
+  }
+  if (r === 'rank') {
+    ranking()
+    return
+  }
+  if (typeof r === 'string' && r.startsWith('table:')) {
+    table(Number(r.slice(-1)))
+    return
+  }
+  if (!['street', 'district'].includes(mode) || r == null) return
+  if (focusId !== me && r >= 7) {
+    focusId = me
+    draw()
+    return
+  }
   const i = os.findIndex((o) => o.action[0] === 'place' && o.action[1] === r)
   if (i >= 0 && g.phase === 'place' && g.actor === me && !g.over)
     $('[data-do="play:' + i + '"]')?.click()
   else notify(title(r) + ' · ' + (g.phase === 'place' ? '当前不可派遣' : '请先完成当前行动'))
+}
+function bulletin() {
+  if (mode === 'rank' || g.over || g.phase !== 'place' || g.actor !== me) return ''
+  const f = nights[night()]
+  return (
+    '<div class="bulletin">' +
+    (scene
+      ? btn(
+          'theatre',
+          '<small>TEATRO　·　' + f.name + '</small><b>今夜上演　《' + f.song + '》</b>',
+          'ticket',
+        )
+      : '') +
+    '<div class="chronicle"><b>街区动态</b>' +
+    g.log
+      .slice(0, 3)
+      .map((msg) => '<p>' + msg + '</p>')
+      .join('') +
+    '</div></div>'
+  )
 }
 function command() {
   if (mode === 'rank')
@@ -339,7 +460,7 @@ function command() {
       '</h2><div class="scores">' +
       scoreList() +
       '</div>' +
-      btn(g.over ? 'leave' : 'view:live', g.over ? '返回菜单' : '继续经营', 'wide primary')
+      btn(g.over ? 'leave' : 'view:' + overview(), g.over ? '返回菜单' : '继续经营', 'wide primary')
     )
 
   const turn = g.actor === me,
@@ -437,7 +558,7 @@ function draw() {
   const fresh = seen !== g.seq
   if (fresh) {
     filter = 'all'
-    if (scene && g.event && mode !== 'rank') {
+    if (scene && g.event && !['rank', 'district', 'theatre'].includes(mode)) {
       if (g.event.k === 'seat' || g.event.k === 'critic') mode = 'dining'
       if (['hire', 'sign', 'clap', 'close'].includes(g.event.k)) mode = null
       if (g.event.k === 'post') mode = 'bill'
@@ -452,10 +573,10 @@ function draw() {
     scene &&
     g.phase === 'place' &&
     g.actor === me &&
-    mode !== 'rank' &&
+    !['rank', 'theatre'].includes(mode) &&
     (fresh || (!g.seq && !document.body.dataset.view))
   )
-    mode = 'street'
+    mode = overview()
   document.body.dataset.view = mode || 'live'
   showScene()
   main.innerHTML =
@@ -483,6 +604,9 @@ function draw() {
     '</div>' +
     '<section class="stage">' +
     switchScene() +
+    (mode === 'theatre'
+      ? '<div class="playbill">' + nights[night()].name + '　《' + nights[night()].song + '》</div>'
+      : '') +
     '<div class="caption">' +
     (status || g.log[0]) +
     '</div>' +
@@ -490,6 +614,7 @@ function draw() {
     '</section>' +
     '<aside>' +
     command() +
+    bulletin() +
     '<footer>' +
     btn('market', '公共图板') +
     btn('log', '经营记录') +
@@ -642,9 +767,40 @@ document.addEventListener('click', async (e) => {
           else if (dest === 5 || dest === 6) mode = 'bill'
           else if (dest < 2) mode = null
         }
+        if (
+          scene &&
+          action[0] === 'place' &&
+          mode === 'district' &&
+          (action[1] === 5 || action[1] === 6)
+        )
+          mode = 'bill'
         if (net) net.move({ version: room.version, action })
         else if (act(g, action)) draw()
       }
+      break
+    case 'table':
+      table(i)
+      break
+    case 'festival':
+      program()
+      break
+    case 'night':
+      preview = v === 'auto' ? null : i
+      mode = overview()
+      modal.close()
+      draw()
+      cue('star')
+      break
+    case 'theatre':
+      modal.close()
+      cue('compose')
+      mode = 'theatre'
+      draw()
+      break
+    case 'inspect':
+      modal.close()
+      mode = 'dining'
+      draw()
       break
     case 'view':
       mode = v === 'live' ? null : v

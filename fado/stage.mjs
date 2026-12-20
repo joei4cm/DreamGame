@@ -293,8 +293,8 @@ export function stage(canvas, onPick) {
   }
   tick(0)
   return {
-    show(p, active, mode, g, ready) {
-      models.show(mode, g, p, ready)
+    show(p, active, mode, g, ready, night) {
+      models.show(mode, g, p, ready, night)
       menu = !p
       band = p?.band || []
       playing = active
