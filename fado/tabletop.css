@@ -1013,3 +1013,375 @@ nav .round-tab:hover {
     font-size: 12px;
   }
 }
+
+#table-labels {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.engraved {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.2;
+  color: #ffefcd;
+}
+.engraved strong {
+  display: block;
+  padding: 0.17em 0.5em;
+  font-size: clamp(11px, 0.34em, 21px);
+  border: 1px solid #e7b65f;
+  border-radius: 5px;
+  background: linear-gradient(#293b46, #102134);
+  box-shadow:
+    0 2px #5a371b,
+    0 4px 5px #0d06098c;
+}
+.engraved small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.91em;
+  color: inherit;
+}
+.engraved .tile-note {
+  margin: 0 0.32em 0 0;
+  width: 1.18em;
+  height: 1.22em;
+}
+.engraved.artist strong {
+  padding: 0.15em 0.25em;
+  font-size: clamp(10px, 0.299em, 18px);
+}
+.engraved.artist {
+  transform: translate(-50%, -54%);
+}
+.engraved .mini {
+  margin-right: 1px;
+}
+.engraved.ready strong,
+.engraved.chosen strong,
+.engraved.aim strong {
+  background: linear-gradient(#ffedb1, #eeb363);
+  border-color: #fff2ba;
+  color: #401e13;
+}
+.engraved.locked strong {
+  color: #d3c4ae;
+  background: #302b2a;
+  border-color: #96754c;
+}
+.engraved.chosen strong,
+.engraved.aim strong {
+  box-shadow:
+    0 0 0 2px ivory,
+    0 0 16px 4px #ffab33;
+  transform: scale(1.085);
+}
+.board-guide {
+  font-weight: bold;
+  color: #174540;
+  border-left: 3px solid #926336;
+  padding: 6px 10px;
+  background: #cba46530;
+  font-size: 15px;
+}
+.board-guide small {
+  color: #714e37;
+  font-size: 13px;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.board-move {
+  position: absolute;
+  top: 47px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #133345ea;
+  color: #ffda89;
+  padding: 6px 16px;
+  white-space: nowrap;
+  border-radius: 24px;
+  border: 1px solid #fed890;
+  animation: travel 1.6s both;
+  font-size: 14px;
+  z-index: 2;
+}
+@keyframes travel {
+  0% {
+    opacity: 0.3;
+    transform: translate(-50%, -4px);
+  }
+  12%,
+  73% {
+    opacity: 1;
+    transform: translate(-50%, 4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+body[data-view='board'] .views {
+  overflow-x: auto;
+}
+body[data-view='board'] .band {
+  display: none;
+}
+body[data-view='board'] .cafe {
+  margin-top: auto;
+}
+body[data-view='board'] .stage {
+  background: #10222e30;
+}
+body[data-view='board'] .bulletin {
+  display: none;
+}
+body[data-view='board'] .options {
+  flex-shrink: 1;
+  max-height: none;
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  body.playing[data-view='board']:not(.paying) {
+    --scene: clamp(172px, 44dvh, 87vw);
+  }
+  .board-guide {
+    font-size: 13px;
+    padding: 3px 7px;
+  }
+  .board-guide small {
+    display: none;
+  }
+  .board-move {
+    top: 35px;
+    font-size: 12px;
+  }
+  body[data-view='board'] .views {
+    gap: 1px;
+  }
+  body[data-view='board'] .views button {
+    padding-inline: 4px;
+  }
+  body[data-view='board'] .tip {
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+}
+@media (max-height: 710px) {
+  body.playing[data-view='board']:not(.paying) {
+    --scene: 34dvh;
+  }
+  .board-guide small {
+    display: none;
+  }
+  .board-guide {
+    font-size: 12px;
+    padding: 2px 5px;
+  }
+}
+.playing .toggle-actions {
+  background: transparent;
+  border: 0;
+  border-block: 1px solid #b38a5488;
+  padding: 6px;
+  font-size: 13px;
+  color: #774325;
+  box-shadow: none;
+}
+.scorecard {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: 1;
+}
+.scorecard h3 {
+  color: #7d3036;
+  font-size: 16px;
+  margin: 6px 0 10px;
+}
+.scorecard p {
+  line-height: 1.5;
+  font-size: 14px;
+  padding: 7px 0;
+  border-bottom: 1px dashed #9e653f60;
+}
+.scorecard p b {
+  color: #17514b;
+}
+.lineup {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+  background: var(--felt);
+  color: #f5db96;
+  padding: 10px 2px;
+  border-radius: 8px;
+  border: 2px solid #ad7247;
+  font-size: 13px;
+}
+.lineup span {
+  flex: 1;
+}
+.lineup span + span {
+  border-left: 1px solid #9e8351;
+}
+.lineup b {
+  display: block;
+  margin-top: 5px;
+  font-size: 13px;
+  color: #fff8e2;
+}
+.board-move {
+  pointer-events: none;
+  top: auto;
+  bottom: 60px;
+  max-width: 98%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-height: 710px), (max-width: 699px) {
+  .scorecard h3 {
+    font-size: 13px;
+    margin: 0 0 4px;
+  }
+  .scorecard p {
+    font-size: 12px;
+    padding-block: 3px;
+  }
+  .lineup {
+    font-size: 11px;
+    padding: 5px 0;
+  }
+  .lineup b {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .playing .toggle-actions {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .board-move {
+    bottom: 43px;
+  }
+}
+.engraved .shop-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #21423a;
+  border-radius: 50%;
+  color: #ffdb86;
+  vertical-align: middle;
+  width: 1.32em;
+  height: 1.32em;
+  margin-right: 0.26em;
+}
+.engraved.locked .shop-sign {
+  filter: grayscale(0.95);
+}
+.engraved.receiver strong {
+  padding-inline: 0.42em;
+}
+@media (max-width: 375px), (max-height: 690px) {
+  .engraved strong {
+    font-size: clamp(9px, 0.37em, 14px);
+  }
+  .engraved.artist strong {
+    font-size: clamp(8px, 0.31em, 14px);
+    padding-inline: 0.1em;
+  }
+  .engraved.artist .mini {
+    width: 1em;
+    height: 1em;
+  }
+}
+body[data-view='board'] #cash-note {
+  top: var(--top);
+  padding-block: 5px;
+}
+body.paying #table-labels {
+  visibility: hidden;
+}
+body[data-view='board'] aside {
+  overflow-y: auto;
+}
+body[data-view='board'] aside .options {
+  min-height: 68px;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  body[data-view='board'] aside {
+    gap: 5px;
+    padding: 7px;
+  }
+  .board-guide small {
+    display: none;
+  }
+  .scorecard h3:first-child {
+    display: none;
+  }
+}
+@media (max-height: 710px) and (orientation: portrait) {
+  body.playing[data-view='board']:not(.paying) {
+    --base: 83px;
+    --scene: min(40dvh, 82vw);
+  }
+  body.playing[data-view='board']:not(.paying):has(.options) {
+    --scene: 31dvh;
+  }
+  body.playing[data-view='board']:not(.paying) .ledger:not(.resources) {
+    display: none;
+  }
+  body.playing[data-view='board']:not(.paying) .cafe {
+    padding: 1px 5px;
+  }
+  body.playing[data-view='board']:not(.paying) .cashtray {
+    padding: 1px 4px;
+  }
+  body.playing[data-view='board']:not(.paying) .cash-coins {
+    height: 26px;
+  }
+  body.playing[data-view='board']:not(.paying) .cashtray small {
+    display: none;
+  }
+  body.playing[data-view='board']:not(.paying) .tables button b {
+    display: inline;
+    margin-left: 2px;
+  }
+  body.playing[data-view='board']:not(.paying) .tables button {
+    padding: 2px;
+    font-size: 10px;
+  }
+  body.playing[data-view='board']:not(.paying) .book-spine {
+    padding: 3px;
+  }
+  body[data-view='board'] aside {
+    gap: 3px;
+    padding: 5px;
+  }
+  body[data-view='board'] aside h2 {
+    font-size: 15px;
+  }
+  body[data-view='board']
+    aside:has(.toggle-actions + .options, .toggle-actions + .filters)
+    .board-guide {
+    display: none;
+  }
+  body[data-view='board'] aside .toggle-actions {
+    font-size: 12px;
+    padding: 2px;
+  }
+  body[data-view='board'] footer button {
+    padding: 5px 1px;
+  }
+}
+@media (max-height: 660px) and (orientation: portrait) {
+  body[data-view='board'] .scorecard {
+    display: none;
+  }
+  body[data-view='board'] aside footer {
+    margin-top: auto;
+  }
+}
