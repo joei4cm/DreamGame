@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { guide } from './postcards.js'
 import { names } from './landmarks.js'
 import { place } from './cities.js'
@@ -427,10 +428,10 @@ export function expose(canvas, photo, assets, t = shutterTime, zoom = 1, framed 
   c.textAlign = 'left'
   c.fillStyle = '#153e3c'
   c.font = 'bold 41px serif'
-  c.fillText(guide[id].country + ' · ' + place(id), 18, 663, 690)
+  c.fillText(localized(guide[id].country + ' · ' + place(id)), 18, 663, 690)
   c.fillStyle = '#746345'
   c.font = '26px sans-serif'
-  c.fillText(names[id] + '   /   ' + new Date(photo.taken).toLocaleDateString('zh-CN'), 18, 707, 690)
+  c.fillText(localized(names[id]) + '   /   ' + new Date(photo.taken).toLocaleDateString(document.documentElement.lang), 18, 707, 690)
   c.save()
   c.translate(815, 674)
   c.rotate(-0.084)

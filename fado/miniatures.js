@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { loja, wavePaving, setting, tile } from './lisboa.js'
 import { casting } from './performance.js'
 import { phrase } from './audio.js'
@@ -35,7 +36,7 @@ function plaque(parent, x, y, z, w, h) {
     const lines = msg.split('|'),
       size = Math.round((c.height / (lines.length + 0.33)) * 0.83)
     ink.font = 'bold ' + size + 'px system-ui,sans-serif'
-    lines.forEach((s, i) => ink.fillText(s, 256, (c.height * (i + 0.5)) / lines.length, 475))
+    lines.forEach((s, i) => ink.fillText(localized(s), 256, (c.height * (i + 0.5)) / lines.length, 475))
     map.needsUpdate = true
   }
 }

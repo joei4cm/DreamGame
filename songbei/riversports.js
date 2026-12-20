@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { weather } from './seasons.js'
 import { daylight } from './clock.js'
 import { biteWindow } from './outings.js'
@@ -35,7 +36,7 @@ export function playRound(g, dialog, kind, done) {
     c.font = 'bold 13px sans-serif'
     c.fillStyle = '#fff9d8'
     c.textAlign = 'center'
-    c.fillText(s, x, y)
+    c.fillText(localized(s), x, y)
   }
   const lanes = [69, 180, 291]
   let index = 0,

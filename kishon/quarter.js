@@ -1,3 +1,4 @@
+import { workshop } from './workshop.js'
 import { troop, clamp } from './battle.js'
 import { icon } from './effects.js'
 import { projects, structures, invest, cancel, valid, income, maxArmy } from './strategy.js'
@@ -21,11 +22,20 @@ const tent = path(
   '#ffe296',
 )
 const tower = path('M2 1H6V5H10V1H14V5H18V1H22V8L19 11V23H14V17H10V23H5V11L2 8Z', '#ffe296')
-export function quarter(onSay, redraw) {
+export function quarter(onSay, redraw, selected) {
   let g,
     place,
     revision,
     help = ''
+  const refresh = workshop(
+    () => g,
+    selected,
+    onSay,
+    () => {
+      redraw()
+      update(g.units.filter((u) => u.hp && u.s === g.side).length)
+    },
+  )
   function open(on) {
     el('quarter').hidden = !on
     el('base').setAttribute('aria-expanded', on)
@@ -38,6 +48,7 @@ export function quarter(onSay, redraw) {
   }
   function reset(game) {
     g = game
+    el('workTip').textContent = ''
     place = null
     revision = g.stores[g.side].revision
     help = ''
@@ -86,15 +97,16 @@ export function quarter(onSay, redraw) {
       ' 粮 ' +
       lumber +
       ' 木</small>'
-    b.title = (hints[k] || troop[k].tip) + ' · ' + seconds + ' 秒'
+    const tip = (hints[k] || troop[k].tip) + ' · ' + seconds + ' 秒'
+    b.title = tip
     b.onpointerenter = () => {
-      help = (valid(g, g.side, k) || '') + ' ' + b.title
+      help = (valid(g, g.side, k) || '') + ' ' + tip
       hint()
     }
     b.onclick = () => {
       const reason = valid(g, g.side, k)
       if (reason) {
-        help = reason + ' · ' + b.title
+        help = reason + ' · ' + tip
         hint()
         return
       }
@@ -126,6 +138,7 @@ export function quarter(onSay, redraw) {
     if (q.length) el('orders').textContent = left(q[0])
     el('base').textContent = place ? '取消' : q.length && compact() ? '征 ' + q.length : '营务'
     if (el('quarter').hidden) return
+    refresh()
     const [f, w] = income(g, g.side)
     el('yield').textContent =
       '每秒　粮 +' + f.toFixed(2) + '　木 +' + w.toFixed(2) + '　｜　' + q.length + '/4'

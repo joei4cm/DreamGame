@@ -55,6 +55,7 @@ for idx, (lat, lon, scale, bearing) in enumerate([
     (32.583, 35.189, 105, 228),# Megiddo
     (31.768, 35.237, 36, 118), # Jerusalem, eastern approach
     (31.774, 35.23, 32, 352),  # Jerusalem, north
+    (28.32, 33.18, 65, 95),   # West Sinai, regional context only. Not a proposed crossing site.
 ]):
     step = 2 if idx >= 3 else 1
     s, c = math.sin(math.radians(bearing)), math.cos(math.radians(bearing))

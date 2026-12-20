@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { atlas, drawMap, radar, mapTap, bindAtlas, hitRadar } from './atlas.js'
 import { dashboard, storefront } from './dashboard.js'
 import { startRoam, initGear, checkpoint, raceTick, circuits } from './garage.js'
@@ -863,13 +864,13 @@ const button = (k, b) => +(keys.has(k) || keys.has(b))
 function label(x, y, name, on = false) {
   ctx.font = mapFont()
   ctx.textAlign = 'center'
-  const w = ctx.measureText(name).width + 14
+  const w = ctx.measureText(localized(name)).width + 14
   ctx.fillStyle = on ? '#ffca61' : '#132532d9'
   ctx.beginPath()
   ctx.roundRect(x - w / 2, y - 18, w, 24, 5)
   ctx.fill()
   ctx.fillStyle = on ? '#322111' : '#fce7ba'
-  ctx.fillText(name, x, y - 2)
+  ctx.fillText(localized(name), x, y - 2)
 }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const mapFont = () =>

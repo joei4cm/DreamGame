@@ -1,0 +1,294 @@
+/* Preview the local deck and landscape without re-rendering the rack. */
+[data-scenery] { display: none }
+[data-theme=coast] [data-scenery=coast],
+[data-theme=israel] [data-scenery=israel],
+[data-theme=sakura] [data-scenery=sakura],
+[data-theme=fjord] [data-scenery=fjord],
+[data-theme=nile] [data-scenery=nile] { display: inline-block }
+.mast [data-scenery] { letter-spacing: .16em }
+.mast [lang=he] { letter-spacing: normal }
+.scenery::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: 0 3px 3px 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.scenery { color: var(--gold) }
+dialog:has(.gallery) {
+  width: min(760px, 96vw);
+  padding: clamp(12px, 3vw, 24px);
+  max-height: 94dvh;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+.gallery .swatch {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: end;
+  text-align: left;
+  padding: 14px;
+  min-height: clamp(118px, 22vh, 182px);
+  color: #fff3db;
+  border-radius: 13px;
+  grid-column: span 2;
+  background: linear-gradient(transparent 26%, var(--swatch) 84%),
+    var(--preview) center/cover no-repeat, var(--swatch);
+  box-shadow: inset 0 0 0 1px #ffefb480, 0 3px 6px #080b1240;
+  text-shadow: 0 2px 3px #150612;
+}
+.gallery .swatch:nth-child(-n+2) { grid-column: span 3 }
+.swatch span { display: inline-flex; gap: 7px; align-items: center; font-size: 18px }
+.swatch small { font-size: 12px; color: #f6d898; margin-top: 4px }
+.swatch svg { width: 22px; height: 22px; fill: currentColor }
+.gallery .swatch[aria-pressed=true] { outline: solid 3px #ffdf95; outline-offset: -2px }
+.gallery .swatch[aria-pressed=true]::after {
+  content: '✓';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 25px;
+  height: 25px;
+  color: #382319;
+  background: #ffdf95;
+  border-radius: 100%;
+  text-align: center;
+  text-shadow: none;
+  line-height: 25px;
+}
+.gallery .swatch:focus-visible { outline: 3px solid #fef7eb; outline-offset: 2px }
+@media (max-width: 550px) {
+  .gallery { gap: 9px }
+  .gallery .swatch { grid-column: span 3; padding: 10px; min-height: clamp(124px, 20dvh, 160px) }
+  .gallery .swatch:last-child { grid-column: 1/-1 }
+  .swatch span { font-size: 14px; gap: 4px }
+  .swatch svg { width: 17px; height: 17px }
+}
+@media (max-height: 485px) {
+  .gallery { gap: 7px; margin: 6px 0 }
+  .gallery .swatch { min-height: 103px; padding: 8px }
+  dialog:has(.gallery) { padding: 11px }
+  dialog:has(.gallery) h2 { font-size: 19px; margin: 0 }
+}
+/* Each material preset controls the landscape, timber, bevels and felt. */
+:root[data-theme=sakura] {
+  --landscape: url(sakura.svg);
+  --panel: #321929;
+  --lacquer: #742f47;
+  --raised: #a53644;
+  --shelf: #f5a085;
+  --gold: #ffe6a7;
+  --metal: #ffb793;
+  --felt-edge: #e6a8ba;
+  --felt: radial-gradient(ellipse at 30% 12%, #94465a, #662640 65%, #391932);
+  --tile-edge: #dda89a;
+  --tile-shadow: #95576a;
+  --tile-tint: #f3d5ce;
+  --back-color: #ffdeba;
+  --back: radial-gradient(circle, transparent 43%, #e78e7f 46%, #e78e7f 51%, transparent 54%)
+    0 0/12px 12px, radial-gradient(circle, #a9444e 50%, #59192b);
+  --pattern: radial-gradient(ellipse at 50% 100%, transparent 50%, #ffdca780 53%, transparent 58%)
+    0 -1px/16px 9px;
+  --shadow: #2a0e21;
+  --letters: #572240;
+  --highlight: #f29383;
+  background: #321929;
+}
+:root[data-theme=fjord] {
+  --landscape: url(fjord.svg);
+  --panel: #0a2538;
+  --lacquer: #205662;
+  --raised: #497b7e;
+  --shelf: #b8eef0;
+  --gold: #a5ffe1;
+  --metal: #a1efe6;
+  --felt-edge: #6fe8ed;
+  --felt: radial-gradient(ellipse at 72% 0%, #196078, #123855 54%, #0b213a);
+  --tile-edge: #a8d6e4;
+  --tile-shadow: #41798f;
+  --tile-tint: #bce6ea;
+  --back-color: #e2fbff;
+  --back: linear-gradient(142deg, #5fc4c610, transparent 60%), repeating-conic-gradient(from 30deg,
+    #2b7389 0deg 60deg, #173f60 60deg 120deg, #306979 120deg 180deg) 0/17px 15px;
+  --pattern: repeating-linear-gradient(125deg, #d8fcfb4f 0 1px, transparent 2px 10px),
+    repeating-linear-gradient(55deg, #d8fcfb4f 0 1px, transparent 2px 10px);
+  --shadow: #061326;
+  --letters: #edfff9;
+  --highlight: #6bdfe1;
+  background: #0b1b2a;
+}
+:root[data-theme=nile] {
+  --landscape: url(nile.svg);
+  --panel: #381e24;
+  --lacquer: #7d3f28;
+  --raised: #9e5d2a;
+  --shelf: #ffc65a;
+  --gold: #ffe096;
+  --metal: #ffd177;
+  --felt-edge: #e8b47c;
+  --felt: radial-gradient(ellipse at 44% 12%, #a74c31, #7c3024 56%, #4e2022);
+  --tile-edge: #edbd68;
+  --tile-shadow: #92543a;
+  --tile-tint: #f7dbac;
+  --back-color: #fcdd88;
+  --back: repeating-linear-gradient(128deg, transparent 0 9px, #e9b2488c 9px 10px),
+    repeating-linear-gradient(52deg, transparent 0 9px, #e9b2488c 9px 10px), #145665;
+  --pattern: repeating-conic-gradient(from 45deg, #fcdf8596 0 25%, transparent 25% 50%) 0 0/12px 12px;
+  --shadow: #271317;
+  --letters: #572329;
+  --highlight: #f7a142;
+  background: #321923;
+}
+:root:is([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) {
+  --wood: repeating-linear-gradient(179deg, #fff8dc14 0 1px, transparent 1px 4px, #060b1614 5px 6px),
+    linear-gradient(93deg, var(--shadow), transparent 18% 85%, var(--shadow)),
+    linear-gradient(var(--shelf), var(--raised) 4%, var(--panel) 19%, var(--lacquer) 88%, var(--panel));
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .home::after {
+  box-shadow: 0 -3px 0 var(--shelf), 0 -8px 0 var(--panel), 0 -15px var(--raised),
+    0 -17px var(--shelf), inset 0 18px 48px var(--shadow);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .mast {
+  color: var(--letters);
+  text-shadow: 0 1px 2px #fffdc3, 0 0 19px #ffecd4;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .mast h1 {
+  text-shadow: 0 -1px #fffad1, 0 2px #fff4ca, 0 4px var(--highlight), 0 6px 18px #39172942;
+}
+[data-theme=fjord] .mast { text-shadow: 0 1px 4px #041b34 }
+[data-theme=fjord] .mast h1 { text-shadow: 0 2px #1d7985, 0 5px #083952, 0 5px 26px #76fff0aa }
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) :is(.options, .panel, dialog) {
+  background: var(--grain), linear-gradient(145deg, var(--lacquer), var(--panel));
+  box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 5px var(--raised), 0 14px 37px #09081979;
+  border-color: var(--shelf);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile])
+  button:not(.tile, .primary, .on, .link, .deck, .smallGold, .swatch, .fit-board, .add) {
+  background: linear-gradient(var(--lacquer),var(--panel));
+  border-color: var(--felt-edge);
+  box-shadow: 0 2px 2px var(--shadow);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) :is(.primary, .on, .smallGold) {
+  background: linear-gradient(#ffffe5,var(--metal));
+  color: var(--panel);
+  box-shadow: inset 0 1px #ffffda, 0 3px var(--raised), 0 5px 9px #0004;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .match {
+  background: linear-gradient(var(--shadow),transparent 24%,var(--panel) 89%), var(--landscape) center top/cover;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .seat {
+  background: var(--panel);
+  border-color: var(--raised);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .seat.active {
+  background: linear-gradient(120deg,var(--lacquer),var(--raised));
+  border-color: var(--gold);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .desk {
+  background: var(--grain), radial-gradient(ellipse at 90% 15%, #fff9c011, transparent 40%), var(--felt);
+  border-color: var(--raised);
+  box-shadow: inset 0 0 0 2px var(--shelf), inset 0 0 0 6px var(--panel), inset 0 0 0 8px var(--raised),
+    inset 0 9px 40px var(--shadow), 0 4px 12px #080b1988;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .rack {
+  box-shadow: 0 -2px var(--shelf), 0 4px var(--panel), 0 7px var(--raised), 0 14px 21px #090b1980,
+    inset 0 5px 12px #fff4b61e;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .rack::after {
+  background: var(--pattern), linear-gradient(var(--shelf), var(--raised) 35%, var(--panel));
+  box-shadow: 0 -1px var(--shelf), 0 -4px 3px #1d102760;
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) :is(.back,.verso) {
+  background: var(--back);
+  color: var(--back-color);
+  border-color: var(--shelf);
+}
+:where([data-theme=sakura],[data-theme=fjord],[data-theme=nile]) .tile {
+  background: linear-gradient(145deg,#fffffff7,#ffffff59 33%,transparent 35%),
+    radial-gradient(ellipse at 27% 21%,#fffefa,#fffc 5%,transparent 75%), linear-gradient(#fff, var(--tile-tint));
+}
+[data-theme=sakura] .tile::before { border-color: #bf546c4d; border-radius: 20% }
+[data-theme=fjord] .tile::before { border-color: #0f829a50; border-radius: 7% 29% }
+[data-theme=nile] .tile::before { border-color: #dc942b69; border-radius: 50% 50% 10% 10% }
+[data-theme=fjord] .glint::before, [data-theme=fjord] .glint::after {
+  background: linear-gradient(135deg,transparent,#60f3bb77,transparent);
+  mask-image: radial-gradient(#000, transparent 73%);
+  top: 2%;
+  width: 60%;
+  height: 33%;
+  left: 0;
+}
+[data-theme=fjord] .glint::after { left: 47%; top: 14% }
+[data-theme=sakura] .glint::before, [data-theme=sakura] .glint::after { opacity: 0.5; top: 54% }
+/* Keep the add target beside, not on top of, the last tile. */
+.match .marker { padding-block: 13px 1px; justify-content: flex-start }
+.match .marker span:first-of-type { margin: 0 auto }
+.match .marker span:nth-of-type(2) { margin-left: auto }
+.match .marker .fit-board {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid #ffffff45;
+  color: #f8eed4;
+  min-height: 29px;
+  height: 29px;
+  width: 32px;
+  flex: none;
+  padding: 3px;
+  box-shadow: none;
+}
+.match .marker .fit-board[aria-pressed=true] { background: #121b2a63; color: var(--gold) }
+.fit-board svg {
+  width: 18px; height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.match .board .groups { padding-inline: 11px }
+.match .board .group { padding-right: 18px }
+.match .board .group.fixed { padding-right: 6px }
+.match .group .add {
+  bottom: calc(50% - 14px);
+  right: -11px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+.match .board.tight .groups { gap: 10px 12px; padding: 10px 11px }
+.match .board.tight .group { column-gap: 1px; padding: 3px 16px 6px 3px; border-radius: 6px }
+.match .board.tight .group.fixed { padding-right: 3px }
+.match .board.tight .add { width: 24px; height: 26px; min-height: 26px; min-width: 24px; right: -9px; bottom: calc(50% - 13px) }
+.match .board.tight .badge { font-size: 10px; top: -10px; line-height: 1.1 }
+.match .board.tight .tile { outline-width: 2px; outline-offset: 0 }
+@media (max-width: 620px) {
+  .match .marker span:nth-of-type(2) { display: none }
+  .match .marker { padding: 10px 5px 1px }
+  .match .marker .fit-board { margin-left: auto }
+  .match .scenery span { display: none }
+  .match .scenery svg, .home .scenery svg { display: block; height: 15px; width: 15px }
+  .match .scenery::after { margin-left: 1px }
+}
+/* Preserve a full 1–13 run on a 390px phone. On narrower screens balance
+   the two lines so the last tile does not wrap by itself. */
+.match .board.tight .group:has(.tile:nth-child(12)) { column-gap: 0 }
+@media (max-width: 388px) {
+  .match .board.tight .group:has(.tile:nth-child(12)) {
+    width: calc(var(--tile) * 7 + 21px);
+    justify-content: center;
+  }
+}
+@media (max-height: 500px) and (min-width: 621px) {
+  .match .seat { gap: 4px; padding: 2px 5px }
+  .match .seat :is(b, small) { display: block; margin: 0; line-height: 1.17 }
+  .match .seat small { font-size: 10px }
+}

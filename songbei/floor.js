@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { identity } from './life.js'
@@ -68,9 +69,9 @@ export function floor(ctx, g) {
     ctx.lineJoin = 'round'
     ctx.strokeStyle = '#111c2ad9'
     ctx.lineWidth = 0.076
-    ctx.strokeText(text, x, y, max)
+    ctx.strokeText(localized(text), x, y, max)
     ctx.fillStyle = ink
-    ctx.fillText(text, x, y, max)
+    ctx.fillText(localized(text), x, y, max)
   }
   for (const o of room.objects) {
     const { x, z, w, l } = o,

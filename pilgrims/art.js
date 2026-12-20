@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { canvas, ink, paper, gold, sepia, pen, age, colors, dyes, vellum } from './art/ink.js'
 import { icon } from './art/sigils.js'
 import { treasure } from './art/goods.js'
@@ -6,6 +7,7 @@ import { landscape, scene } from './art/stories.js'
 
 export { icon }
 const cache = new Map()
+globalThis.addEventListener?.('dream-language', () => cache.clear())
 function token(k, id, x, y, r, bg) {
   if (bg === 'square') k.box(x - r, y - r, r * 2, r * 2, 6, paper, ink, 4)
   else if (bg) k.oval(x, y, r, r, paper, ink, 3)
@@ -36,7 +38,14 @@ function title(k, s, y, w = 300) {
   for (const x of [180 - side, 180 + side]) k.star(x, y, 4, 8, 3, sepia, null)
 }
 function split(desc, n) {
-  const t = desc.replaceAll('。', '').replaceAll(' ', '')
+  const phrase = localized(desc)
+  if (phrase !== desc && phrase.includes(' ')) {
+    const mid = Math.floor(phrase.length / 2)
+    const cuts = [...phrase.matchAll(/ /g)].map((m) => m.index)
+    const i = cuts.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]
+    return [phrase.slice(0, i), phrase.slice(i + 1)]
+  }
+  const t = phrase.replaceAll('。', '').replaceAll(' ', '')
   if (t.length <= n) return [t]
   const mid = Math.ceil(t.length / 2)
   const pivot = t.indexOf('，')
@@ -62,7 +71,9 @@ function character(k, d) {
   const lines = split(info, 9)
   lines
     .slice(0, 2)
-    .forEach((s, i) => k.text(s, (335 + sx) / 2, lines.length > 1 ? 424 + 34 * i : 440, 26, ink, 327 - sx))
+    .forEach((s, i) =>
+      k.text(s, (335 + sx) / 2, lines.length > 1 ? 424 + 34 * i : 440, 26, ink, 327 - sx),
+    )
 }
 function item(k, d) {
   const hue = dyes[d.color]
@@ -72,7 +83,14 @@ function item(k, d) {
     336,
     476,
     14,
-    k.wash(175, 245, 310, paper, hue, ['#833f4b', '#215a7b', '#406a37', '#93611e'][Math.floor(d.art / 4)]),
+    k.wash(
+      175,
+      245,
+      310,
+      paper,
+      hue,
+      ['#833f4b', '#215a7b', '#406a37', '#93611e'][Math.floor(d.art / 4)],
+    ),
     ink,
     3,
   )
@@ -90,17 +108,12 @@ function item(k, d) {
   vellum(k, d.art + 27)
   token(k, d.color, 60, 61, 39, 'round')
   token(k, d.symbol, 56, 144, 31, 'square')
-  k.box(
-    180 - Math.max(68, d.name.length * 19 + 9),
-    414,
-    Math.max(136, d.name.length * 38 + 18),
-    52,
-    14,
-    paper,
-    sepia,
-    3,
+  const half = Math.min(
+    153,
+    Math.max(68, localized(d.name).length * (localized(d.name) === d.name ? 19 : 13) + 9),
   )
-  k.text(d.name, 180, 442, 34)
+  k.box(180 - half, 414, half * 2, 52, 14, paper, sepia, 3)
+  k.text(d.name, 180, 442, 34, ink, half * 2 - 10)
 }
 function price(k, cost) {
   const r = Math.min(24, 121 / cost.length),
@@ -129,7 +142,9 @@ function adventure(k, d) {
   k.text(d.level === 1 ? 'I' : 'II', 324, 315, 26, paper)
   if (d.improvement) {
     const lines = split(d.improvement, 9)
-    lines?.slice(0, 2).forEach((s, i) => k.text(s, 111, lines.length > 1 ? 426 + i * 31 : 441, 24, ink, 183))
+    lines
+      ?.slice(0, 2)
+      .forEach((s, i) => k.text(s, 111, lines.length > 1 ? 426 + i * 31 : 441, 24, ink, 183))
   }
   k.star(291, 441, 8, 49, 33, gold, ink, 3)
   k.text(d.vp + '', 291, 445, 43)
@@ -164,8 +179,9 @@ function parchment(k, d) {
       206,
       67,
     )
-    const lines = d.desc?.match(/.{1,10}/gu)
-    lines?.slice(0, 4).forEach((s, i) => k.text(s, 180, 300 + i * 33, 25))
+    const lines =
+      d.desc && (localized(d.desc) === d.desc ? d.desc.match(/.{1,10}/gu) : split(d.desc, 12))
+    lines?.slice(0, 4).forEach((s, i) => k.text(s, 180, 300 + i * 33, 25, ink, 300))
   }
   if (d.vp) {
     token(k, 'vp', 185, 446, 39)
@@ -245,6 +261,7 @@ function border({ at, oval, line, star, c }, color) {
   } else {
     for (let i = 0; i < 19; i++)
       at(180, 252, 1, () => line('M0-154L-8-235L13-244L0-154M5-194L6-236', null, tint, 1), i * 0.331)
-    for (let i = 0; i < 10; i++) star(i % 2 ? 53 : 304, 54 + ((i / 2) | 0) * 85, 7, 21, 9, null, tint, 1.3)
+    for (let i = 0; i < 10; i++)
+      star(i % 2 ? 53 : 304, 54 + ((i / 2) | 0) * 85, 7, 21, 9, null, tint, 1.3)
   }
 }

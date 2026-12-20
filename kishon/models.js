@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from './terrain.js'
-import { batch, flame } from './geometry.js'
+import { batch, flame, plate, profile, upload } from './geometry.js'
 const gold = 0xeeb65a,
   bronze = 0xae6a33,
   iron = 0x939dae,
@@ -20,7 +20,9 @@ export function model(kind, side, hero, low) {
     parts = []
   const face = hero && !side ? 0xd99c67 : [0xb87241, 0xac643b, 0xc68551][(kind.length + side) % 3]
   function add(g, x, y, z, c, angle = 0, joint = 0, ry = 0, rx = 0) {
-    if (g.index) g = g.toNonIndexed()
+    // Keep shared vertices for the many plated surfaces. Only the occasional
+    // polyhedron primitive arrives unindexed.
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
     g.rotateX(rx)
     g.rotateZ(angle)
     g.rotateY(ry)
@@ -31,7 +33,9 @@ export function model(kind, side, hero, low) {
       paint = new T.Color(c)
     for (let i = 0; i < n; i++) paint.toArray(colors, 3 * i)
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
-    g.setAttribute('joint', new T.BufferAttribute(new Float32Array(n).fill(joint), 1))
+    g.setAttribute('joint', new T.BufferAttribute(new Int8Array(n).fill(joint), 1))
+    const shine = c === gold ? 255 : c === bronze ? 162 : c === iron ? 217 : 0
+    g.setAttribute('polish', new T.BufferAttribute(new Uint8Array(n).fill(shine), 1, true))
     parts.push(g)
   }
   const box = (x, y, z, w, h, d, ...a) => add(new T.BoxGeometry(w, h, d), x, y, z, ...a)
@@ -41,6 +45,18 @@ export function model(kind, side, hero, low) {
     add(new T.IcosahedronGeometry(0.5).scale(w, h, d), x, y, z, c, 0, j)
   const hoop = (x, y, z, r, b, c, j = 0) =>
     add(new T.TorusGeometry(r, b, 4, low ? 9 : 14), x, y, z, c, 0, j)
+  const contour = (x, y, z, rows, paint, joint = 0, angle = 0, n = 8, pleats = 0) =>
+    add(profile(rows, n, pleats), x, y, z, paint, angle, joint)
+  const link = (a, b, diameter, paint, joint = 0) => {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2]
+    const yAxis = new T.Vector3(0, 1, 0),
+      axis = new T.Vector3(dx, dy, dz)
+    const shape = new T.CylinderGeometry(0.46 * diameter, 0.54 * diameter, axis.length(), low ? 3 : 6, 1, true)
+    shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(yAxis, axis.normalize()))
+    add(shape, a[0] + dx / 2, a[1] + dy / 2, a[2] + dz / 2, paint, 0, joint)
+  }
   if (kind === 'standard') {
     tube(0, 2.15, 0, 0.049, 4.3, leather)
     tube(0, 4.56, 0, 0.15, 0.56, gold, 0, 0, 0)
@@ -65,6 +81,16 @@ export function model(kind, side, hero, low) {
   } else if (kind === 'cart') {
     box(-0.3, 0.68, 0, 1.55, 0.25, 1.72, wood)
     box(0.41, 1, 0, 0.2, 0.78, 1.71, cloth)
+    if (!low) {
+      // Hide panels over a light wood frame, with brass fittings and a yoke.
+      box(0.429, 1.412, 0, 0.138, 0.119, 1.817, gold)
+      box(0.512, 0.738, 0, 0.117, 0.114, 1.828, gold)
+      box(2.23, 1.36, 0, 0.157, 0.156, 2.269, wood)
+      for (const d of [-1, 0, 1]) {
+        box(0.524, 1.069, d * 0.558, 0.029, 0.353, 0.351, trim, 0, 0, 0, 0.785)
+        gem(0.568, 1.069, d * 0.558, 0.165, 0.247, 0.244, gold)
+      }
+    }
     for (const d of [-1, 1]) {
       box(-0.2, 1, d * 0.81, 1.4, 0.65, 0.13, bronze)
       box(-0.2, 1.34, d * 0.81, 1.5, 0.09, 0.19, gold)
@@ -92,26 +118,38 @@ export function model(kind, side, hero, low) {
         }
         for (let k = 0; k < 3; k++)
           tube(0.81 + k * 0.091, 1.168, z, 0.073, 0.954, 0x31251b, -0.32 - k * 0.18, 0, 0.096)
-        for (let k = 0; k < 5; k++) {
-          const a = k * 0.26 - 0.74
-          box(
-            -0.22 + 0.26 * Math.sin(a),
-            2.311 + 0.262 * Math.cos(a),
-            d * 0.34,
-            0.093,
-            0.184,
-            0.081,
-            trim,
-            -a,
-          )
+        // Strung breastbands and a split bridle sit clear of the neck.
+        for (const k of [-1, 1]) {
+          const zz = z + k * 0.452
+          link([2.108, 1.635, zz], [2.267, 1.004, zz], 0.109, leather)
+          link([2.216, 1.347, zz], [2.704, 1.23, z + k * 0.287], 0.077, gold)
+          gem(2.229, 1.373, zz, 0.214, 0.22, 0.15, gold)
+          gem(2.209, 1.367, zz + k * 0.079, 0.102, 0.103, 0.063, cloth)
+          tube(2.997, 2.633, z + k * 0.122, 0.097, 0.31, hair, 0.22, 0, 0.016)
         }
+        box(1.624, 1.591, z, 0.951, 0.116, 0.978, trim)
+        box(1.624, 1.253, z, 1.064, 0.071, 0.949, gold)
+        box(1.624, 1.196, z + d * 0.461, 0.207, 0.206, 0.046, cloth, 0.785)
+        for (let j = 0; j < 3; j++) {
+          const a = 0.226 * j - 0.118
+          tube(2.97 - 0.21 * Math.sin(a), 2.851, z, 0.068, 0.401, j === 1 ? gold : trim, a, 0, 0.021, 5)
+        }
+        add(new T.TorusGeometry(0.637, 0.031, 3, 14), -0.28, 0.67, 1.086 * d, bronze, 0, 6)
+        for (let j = 0; j < 8; j++) {
+          const a = j * 0.7854
+          box(-0.28 + Math.cos(a) * 0.642, 0.67 + Math.sin(a) * 0.642,
+            1.106 * d, 0.109, 0.082, 0.057, gold, a, 6)
+        }
+        for (let j = 0; j < 3; j++)
+          box(-0.751 + j * 0.518, 1.103, 0.893 * d, 0.214, 0.227, 0.047, trim, 0.785)
         box(-0.25, 1.04, d * 0.916, 0.44, 0.45, 0.067, cloth, 0.78)
         gem(-0.25, 1.04, d * 0.96, 0.19, 0.19, 0.16, gold)
       }
       box(2.56, 2, z, 0.23, 1.25, 0.57, 0x281f1a, -0.45)
       gem(3.15, 2.3, z, 1.09, 0.68, 0.58, hair)
       box(3.48, 2.13, z, 0.47, 0.39, 0.47, hair, -0.31)
-      tube(2.98, 2.68, z, 0.115, 0.42, hair, 0.28, 0, 0)
+      if (low) tube(2.98, 2.68, z, 0.115, 0.42, hair, 0.28, 0, 0)
+      else tube(2.975, 2.601, z, 0.118, 0.169, gold, 0.11, 0, 0.089)
       box(3.29, 2.2, z, 0.08, 0.55, 0.58, gold, -0.37)
       box(1.62, 1.44, z, 1.04, 0.36, 0.93, cloth)
       box(1.05, 0.99, z, 0.17, 1.07, 0.88, gold)
@@ -128,60 +166,63 @@ export function model(kind, side, hero, low) {
           box(1.9 + k * 0.67, 0.085, z + m * 0.19, 0.26, 0.17, 0.24, 0x211a18, 0, joint)
         }
       box(1.42, 1.71, z, 3.15, 0.046, 0.052, wood, 0.29)
-      tube(-0.24, 1.41, d * 0.34, 0.27, 0.99, cloth, 0, 0, 0.34)
-      gem(-0.24, 2.06, d * 0.34, 0.56, 0.62, 0.53, skin)
-      tube(-0.24, 2.3, d * 0.34, 0.35, 0.31, bronze, 0, 0, 0.22)
-      box(0.1, 1.84, d * 0.34, 0.81, 0.18, 0.19, skin)
+      const riderZ = d * 0.35
+      if (low) {
+        tube(-0.24, 1.41, riderZ, 0.27, 0.99, cloth, 0, 0, 0.34)
+        gem(-0.24, 2.06, riderZ, 0.55, 0.61, 0.53, skin)
+        tube(-0.24, 2.3, riderZ, 0.35, 0.31, bronze, 0, 0, 0.22)
+        box(0.1, 1.84, riderZ, 0.81, 0.18, 0.19, skin)
+      } else {
+        // Driver holds both reins. The second rider braces a thrusting spear.
+        contour(-0.237, 0, riderZ, [
+          [0.817,0.25,0.241], [1.409,0.208,0.23], [1.74,0.206,0.291],
+          [1.856,0.197,0.263], [1.908,0.125,0.109],
+        ], cloth)
+        tube(-0.217, 1.498, riderZ, 0.231, 0.071, leather)
+        gem(-0.147, 1.822, riderZ, 0.338, 0.204, 0.579, gold)
+        gem(-0.164, 2.061, riderZ, 0.446, 0.556, 0.413, skin)
+        gem(-0.083, 1.928, riderZ, 0.331, 0.271, 0.366, leather)
+        gem(0.042, 2.051, riderZ, 0.11, 0.137, 0.092, skin)
+        tube(-0.191, 2.276, riderZ, 0.266, 0.251, bronze, 0, 0, 0.125)
+        tube(-0.191, 2.173, riderZ, 0.274, 0.064, gold)
+        for (const k of [-1, 1]) {
+          const zz = riderZ + k * 0.258
+          const shoulder = [-0.163, 1.781, zz], hand = [0.371, 1.898, zz]
+          const elbow = [0.102, 1.675, zz]
+          link(shoulder, elbow, 0.184, skin)
+          link(elbow, hand, 0.158, leather)
+          gem(...shoulder, 0.301, 0.213, 0.211, bronze)
+          gem(...hand, 0.183, 0.219, 0.159, skin)
+          box(0.029, 2.113, riderZ + k * 0.084, 0.071, 0.041, 0.068, leather)
+          gem(-0.172, 2.059, riderZ + k * 0.189, 0.199, 0.282, 0.091, bronze)
+        }
+        for (let k = 0; k < 5; k++) {
+          const a = k * 0.273 - 0.488
+          tube(-0.215 - 0.223 * Math.sin(a), 2.493, riderZ, 0.057, 0.311,
+            k === 2 ? gold : trim, a, 0, 0.047, 5)
+        }
+      }
     }
     tube(1.56, 0.88, 0, 0.076, 3.37, wood, 1.57)
-    tube(-0.23, 2.27, -0.48, 0.044, 2.6, gold, -0.3)
+    tube(0.411, 2.061, -0.612, 0.048, 2.293, wood, -0.24, 17)
+    tube(0.719, 3.309, -0.612, 0.119, 0.369, iron, -0.24, 17, 0)
   } else {
     const heavy = (hero && side) || kind === 'guard',
       armor = heavy || kind === 'axe',
       range = kind === 'bow' || kind === 'sling',
       archer = kind === 'bow',
       sling = kind === 'sling'
-    const hat = armor ? bronze : side ? iron : linen
+    const hat = armor ? bronze : archer ? cloth : side ? iron : linen
     const crest = side ? 0xf36a34 : 0x70c3cd
+    const armband = armor ? bronze : leather
     const hair = 0x291b1c
-    // The cross-sections follow anatomy rather than joining primitive solids at the waist.
-    const contour = (x, y, z, rows, paint, joint = 0, angle = 0, n = 8, pleats = 0) => {
-      const vertices = [],
-        ix = []
-      for (let l = 0; l < rows.length; l++) {
-        const [h, rx, rz, dx = 0] = rows[l]
-        for (let i = 0; i < n; i++) {
-          const a = ((i + 0.5) * Math.PI * 2) / n,
-            f = 1 + (i % 2 ? 1 : -1) * pleats
-          vertices.push(Math.cos(a) * rx * f + dx, h, Math.sin(a) * rz * f)
-          if (l > 0) {
-            const u = n * (l - 1) + i,
-              v = n * (l - 1) + ((i + 1) % n)
-            ix.push(u, u + n, v, v, u + n, v + n)
-          }
-        }
-      }
-      const geometry = new T.BufferGeometry()
-      geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-      geometry.setIndex(ix)
-      geometry.computeVertexNormals()
-      add(geometry, x, y, z, paint, angle, joint)
-    }
-    const link = (a, b, diameter, paint, joint = 0) => {
-      const dx = b[0] - a[0],
-        dy = b[1] - a[1],
-        dz = b[2] - a[2]
-      const yAxis = new T.Vector3(0, 1, 0),
-        axis = new T.Vector3(dx, dy, dz)
-      const shape = new T.CylinderGeometry(0.46 * diameter, 0.54 * diameter, axis.length(), 6)
-      shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(yAxis, axis.normalize()))
-      add(shape, a[0] + dx / 2, a[1] + dy / 2, a[2] + dz / 2, paint, 0, joint)
-    }
     if (low) {
       // Far ranks keep the same silhouette and animation with few faces per part.
       for (const s of [-1, 1]) {
         box(0.014, 0.424, 0.123 * s, 0.18, 0.81, 0.159, leather, 0, s)
-        box(0.21, 1.19, 0.282 * s, 0.49, 0.153, 0.153, face, 0.18, s * 2)
+        if (archer) link([0, 1.41, s * 0.28], s < 0 ? [0.67, 1.38, -0.19] : [0.43, 1.38, -0.11],
+          0.147, face, s < 0 ? 0 : 15)
+        else box(0.21, 1.19, 0.282 * s, 0.49, 0.153, 0.153, face, 0.18, s * 2)
       }
       contour(
         0,
@@ -198,7 +239,8 @@ export function model(kind, side, hero, low) {
         0,
         6,
       )
-      box(0.04, 1.682, 0, 0.31, 0.34, 0.29, face)
+      gem(0.032, 1.694, 0, 0.394, 0.393, 0.354, face)
+      if (!sling && !archer) gem(0.104, 1.555, 0, 0.241, 0.203, 0.261, hair)
       tube(0, 1.839, 0, 0.225, 0.21, hat, 0, 0, 0.126)
       box(-0.325, 1.054, 0, 0.05, 0.91, 0.56, trim, -0.22, 7)
     } else {
@@ -233,13 +275,19 @@ export function model(kind, side, hero, low) {
         for (const h of [0.12, 0.39]) tube(-0.008, h, z, 0.101, 0.032, armor ? gold : 0x99603c, 0, s)
         gem(0.051, 0.074, z, 0.355, 0.167, 0.21, leather, s)
         box(0.071, 0.033, z, 0.31, 0.048, 0.181, 0x2c1c19, 0, s)
+        const draw = archer && s > 0
         const shoulder = [0, 1.42, 0.29 * s],
-          elbow = [0.115, 1.136, 0.332 * s],
-          hand = [0.433, 1.182, 0.337 * s]
-        link(shoulder, elbow, 0.169, face, s * 2)
-        link(elbow, hand, 0.151, face, s * 2)
-        link([0.236, 1.154, 0.334 * s], [0.391, 1.178, 0.334 * s], 0.168, leather, s * 2)
-        gem(...hand, 0.184, 0.19, 0.152, face, s * 2)
+          elbow = archer ? (draw ? [0.19, 1.25, 0.29] : [0.334, 1.325, -0.25])
+            : [0.115, 1.136, 0.332 * s],
+          hand = archer ? (draw ? [0.412, 1.38, -0.11] : [0.666, 1.38, -0.192])
+            : [0.433, 1.182, 0.337 * s]
+        const arm = archer ? (draw ? 15 : 0) : sling && s < 0 ? 0 : s * 2
+        const wrist = (t) => elbow.map((v, i) => v + (hand[i] - v) * t)
+        link(shoulder, elbow, 0.169, face, arm)
+        link(elbow, hand, 0.151, face, arm)
+        link(wrist(0.36), wrist(0.89), 0.17, armband, arm)
+        link(wrist(0.76), wrist(0.84), 0.179, gold, arm)
+        gem(...hand, 0.184, 0.19, 0.152, face, arm)
         for (const h of [1.375, 1.46])
           gem(
             0.006,
@@ -375,7 +423,7 @@ export function model(kind, side, hero, low) {
         box(0.173, 1.742, s * 0.065, 0.035, 0.026, 0.06, hair, 0.01)
         box(0.172, 1.776, s * 0.071, 0.031, 0.019, 0.086, hair, -0.062)
       }
-      if (!hero || side) {
+      if ((!hero || side) && !sling && !archer) {
         contour(
           0.111,
           0,
@@ -412,7 +460,21 @@ export function model(kind, side, hero, low) {
           gem(0.05, 1.712, s * 0.151, 0.152, 0.309, 0.063, bronze)
           gem(0.072, 1.792, s * 0.178, 0.053, 0.051, 0.043, gold)
         }
-        for (let j = 0; j < 8; j++) {
+        if (heavy && side) {
+          // A high band and splayed feathers distinguish the Philistine shield line.
+          tube(0, 1.943, 0, 0.224, 0.106, bronze, 0, 0, 0.253, 12)
+          for (let j = 0; j < 13; j++) {
+            const a = j * Math.PI * 2 / 13
+            const r = 0.24
+            add(profile([[0, 0.022, 0.046], [0.183, 0.026, 0.084],
+              [hero ? 0.471 : 0.275, 0.016, 0.04]], 5), r * Math.cos(a), 1.965,
+              r * Math.sin(a), j % 3 ? cloth : crest, -0.246, 0, -a)
+          }
+          gem(0.226, 1.939, 0, 0.084, 0.117, 0.11, gold)
+        } else if (heavy) {
+          tube(0, 2.069, 0, 0.118, 0.206, bronze, 0.14, 0, 0.027)
+          gem(-0.021, 2.17, 0, 0.127, 0.127, 0.127, gold)
+        } else for (let j = 0; j < 8; j++) {
           const a = (j - 2) * 0.331
           box(
             -0.295 * Math.sin(a),
@@ -425,6 +487,25 @@ export function model(kind, side, hero, low) {
             a,
           )
         }
+      } else if (archer) {
+        // The padded linen hood leaves the cheek and bowstring clear.
+        contour(-0.086, 0, 0, [
+          [1.47, 0.158, 0.259, -0.028], [1.768, 0.17, 0.181],
+          [1.863, 0.224, 0.179, 0.053], [2.003, 0.141, 0.118], [2.023, 0, 0, -0.061],
+        ], cloth)
+        tube(-0.019, 1.833, 0, 0.212, 0.051, trim, -0.08)
+        for (const d of [-1, 1])
+          link([0.097, 1.823, d * 0.151], [0.038, 1.52, d * 0.145], 0.041, trim)
+      } else if (hero && !side) {
+        // David in a plain shepherd's tunic, with a leather satchel and river stones.
+        for (let i = 0; i < 11; i++) {
+          const a = i * 0.571
+          gem(-0.03 + 0.157 * Math.sin(a), 1.853 + 0.026 * Math.cos(i * 5),
+            0.135 * Math.cos(a), 0.15, 0.155, 0.132, i % 3 ? hair : leather)
+        }
+        gem(0.126, 0.863, 0.255, 0.314, 0.282, 0.16, 0x8d512c)
+        for (let j = 0; j < 5; j++)
+          gem(0.05 + j * 0.043, 0.968 + 0.025 * (j % 2), 0.292, 0.056, 0.074, 0.059, 0x887870)
       } else if (side) {
         contour(
           0,
@@ -458,6 +539,24 @@ export function model(kind, side, hero, low) {
       tube(0.46, 1.05, 0.36, 0.049, 0.6, linen, -1.42, 2, 0.103)
       tube(0.87, 1.21, 0.36, 0.094, 0.49, 0xe2b576, -0.71, 2, 0.158)
       tube(1.046, 1.38, 0.36, 0.165, 0.08, bronze, -0.71, 2, 0.165)
+    } else if (heavy && !hero) {
+      // Tall, hide-covered shield with an arched crown. Both LODs retain
+      // the same outline so the shield line reads at tactical zoom.
+      const arch = [[-0.413, -0.693], [0.413, -0.693], [0.421, 0.316], [0.314, 0.559],
+        [0.172, 0.664], [0, 0.695], [-0.172, 0.664], [-0.314, 0.559], [-0.421, 0.316]]
+      add(plate(arch, 0.116), 0.51, 0.874, 0.259, gold, 0, 2, Math.PI / 2)
+      add(plate(arch, 0.119).scale(0.881, 0.917, 1), 0.548, 0.874, 0.259, cloth, 0, 2, Math.PI / 2)
+      if (!low) {
+        for (const d of [-1, 1]) {
+          box(0.611, 0.827, 0.259 + d * 0.253, 0.037, 0.969, 0.054, trim, 0, 2)
+          for (const v of [0.348, 0.716, 1.026, 1.278])
+            gem(0.634, v, 0.259 + d * 0.253, 0.061, 0.058, 0.059, gold, 2)
+        }
+        box(0.438, 0.895, 0.259, 0.058, 1.05, 0.104, wood, 0, 2)
+        add(plate([[0,-0.48], [0.207,0], [0,0.45], [-0.207,0]], 0.068),
+          0.633, 0.913, 0.259, gold, 0, 2, Math.PI / 2)
+      }
+      gem(0.681, 0.91, 0.259, 0.183, 0.295, 0.243, bronze, 2)
     } else if (!range) {
       const r = heavy ? 0.551 : kind === 'javelin' ? 0.312 : 0.431,
         x = 0.518
@@ -477,38 +576,87 @@ export function model(kind, side, hero, low) {
         }
       }
     }
-    if (kind === 'bow') {
-      add(new T.TorusGeometry(0.511, 0.038, 4, 12, Math.PI), 0.47, 1.19, -0.315, wood, -Math.PI / 2, 0)
-      for (const s of [-1, 1])
-        box(0.475, 1.19 + s * 0.254, -0.315, 0.016, 0.512, 0.021, linen, 0, 10 * s)
+    if (archer) {
+      // Recurved limbs meet a two-piece string at the nock. Its draw weight
+      // is interpolated from the hand to zero at both horn tips.
+      for (const d of [-1, 1]) {
+        const tip = [0.443, 1.38 + d * 0.652, -0.17]
+        const center = [0.671, 1.38, -0.17]
+        const shoulder = [0.631, 1.38 + d * 0.293, -0.17]
+        link(center, shoulder, 0.072, wood)
+        if (low) link(shoulder, tip, 0.054, wood)
+        else {
+          const knee = [0.383, 1.38 + d * 0.563, -0.17]
+          link(shoulder, knee, 0.053, wood)
+          link(knee, tip, 0.046, linen)
+          link([0.654, 1.38 + d * 0.119, -0.17], [0.649, 1.38 + d * 0.161, -0.17], 0.081, gold)
+        }
+        link(tip, [0.426, 1.38, -0.13], 0.013, linen, 10)
+      }
+      box(0.832, 1.38, -0.13, 0.82, 0.025, 0.025, leather, 0, 11)
+      gem(1.251, 1.38, -0.13, 0.164, 0.081, 0.064, iron, 11)
       if (!low) {
         for (let j = 0; j < 5; j++) {
-          const x = -0.289 + (j % 3) * 0.039,
-            z = 0.214 + j * 0.023
-          tube(x, 1.862, z, 0.014, 0.397, wood, 0.117)
-          box(x - 0.022, 2, z, 0.067, 0.141, 0.017, linen, 0.117)
+          const x = -0.32 + (j % 3) * 0.039, z = 0.152 + j * 0.028
+          tube(x, 1.796, z, 0.014, 0.46, wood, 0.117)
+          box(x - 0.022, 1.963, z, 0.059, 0.121, 0.012, j % 2 ? linen : trim, 0.117)
         }
-        box(0.634, 1.18, -0.32, 0.85, 0.024, 0.024, leather, 0, 11)
-        gem(1.062, 1.18, -0.32, 0.166, 0.081, 0.069, iron, 11)
+        tube(-0.308, 1.699, 0.21, 0.143, 0.072, bronze, 0.117)
+        box(0.508, 1.38, -0.13, 0.131, 0.067, 0.012, linen, 0, 11)
       }
-      tube(-0.31, 1.33, 0.23, 0.136, 0.8, leather, 0.117)
+      tube(-0.27, 1.33, 0.21, 0.13, 0.8, leather, 0.117)
     } else if (kind === 'sling') {
       for (const j of [-1, 1])
-        box(0.46 + j * 0.051, 1.47, -0.37, 0.032, 1.03, 0.037, leather, j * 0.056, 9)
+        box(0.46 + j * 0.037, 1.59, -0.37, 0.019, 0.84, 0.019, j > 0 ? linen : leather, -j * 0.054, 9)
       gem(0.46, 1.99, -0.37, 0.234, 0.126, 0.16, leather, 9)
-      if (hero) tube(0.11, 1.05, 0.37, 0.042, 2.16, wood, 0.14, 2)
+      if (!low) gem(0.46, 1.962, -0.37, 0.208, 0.044, 0.15, trim, 9)
+      gem(0.46, 2.037, -0.37, 0.15, 0.12, 0.135, 0xbcb4a8, 9)
+      if (hero) {
+        tube(0.42, 1.038, 0.37, 0.042, 2.16, wood, -0.23, 2)
+        tube(0.617, 1.871, 0.37, 0.049, 0.215, leather, -0.23, 2)
+      }
     } else if (kind === 'torch') {
       tube(0.391, 1.41, -0.36, 0.064, 1.27, wood, -0.21, 13)
       tube(0.52, 2, -0.36, 0.14, 0.36, bronze, 0, 13, 0.19)
     } else if (kind === 'axe') {
       tube(0.452, 1.42, -0.4, 0.051, 1.54, wood, -0.12, 14)
-      box(0.665, 2.03, -0.4, 0.498, 0.338, 0.105, iron, -0.11, 14)
-      box(0.888, 2.01, -0.4, 0.1, 0.425, 0.105, linen, -0.11, 14)
+      // Socketed crescent head and a polished cutting edge.
+      add(plate([[-0.119,-0.066], [0.133,-0.091], [0.362,-0.238], [0.441,-0.077],
+        [0.439,0.115], [0.347,0.216], [0.123,0.102], [-0.119,0.066]], 0.121),
+        0.526, 2.039, -0.4, iron, -0.092, 14)
+      if (!low) {
+        add(plate([[0.354,-0.234], [0.441,-0.077], [0.439,0.115],
+          [0.347,0.216], [0.363,0.051], [0.362,-0.069]], 0.146),
+          0.526, 2.039, -0.4, linen, -0.092, 14)
+        tube(0.528, 2.051, -0.4, 0.087, 0.214, gold, -0.12, 14)
+        for (const y of [1.44, 1.509, 1.578])
+          tube(0.452 + (y - 1.42) * 0.12, y, -0.4, 0.056, 0.046, linen, -0.12, 14)
+      }
+    } else if (heavy && !hero) {
+      // Short leaf blade, carried in the gap between adjacent shields.
+      tube(0.443, 1.159, -0.37, 0.049, 0.391, leather, -0.117, 14)
+      gem(0.421, 0.982, -0.37, 0.13, 0.134, 0.127, gold, 14)
+      box(0.464, 1.329, -0.37, 0.31, 0.068, 0.09, gold, -0.117, 14)
+      contour(0.467, 1.346, -0.37, [[0,0.092,0.032], [0.356,0.076,0.029],
+        [0.577,0.099,0.026], [0.838,0,0]], iron, 14, -0.117, 5)
     } else {
-      const length = kind === 'spear' || hero ? 3.23 : 2.47
-      tube(0.53, length / 2 + 0.1, -0.409, 0.036, length, wood, -0.145, 12)
-      tube(0.53 + length * 0.073, length + 0.2, -0.409, 0.116, 0.46, iron, -0.145, 12, 0)
-      if (!low) tube(0.53 + length * 0.069, length - 0.093, -0.409, 0.057, 0.184, gold, -0.145, 12)
+      const length = kind === 'spear' || hero ? 3.23 : 2.29
+      const tip = 0.487 + length * 0.071
+      tube(0.487, length / 2 + 0.1, -0.376, hero ? 0.056 : 0.038, length, wood, -0.145, 12)
+      contour(tip, length + 0.072, -0.376, [[0,0.046,0.04], [0.13,0.136,0.068],
+        [0.463,0,0]], iron, 12, -0.145, 5)
+      if (!low) {
+        tube(tip - 0.008, length + 0.011, -0.376, 0.057, 0.184, gold, -0.145, 12)
+        tube(0.486 - length * 0.071, 0.132, -0.376, 0.051, 0.166, bronze, -0.145, 12)
+      }
+      if (kind === 'javelin') {
+        for (const d of low ? [1] : [-1,1]) {
+          const a = 0.234 + d * 0.088
+          tube(-0.42, 1.198, 0.17, 0.031, 1.814, wood, a)
+          tube(-0.42 - Math.sin(a), 1.198 + Math.cos(a), 0.17, 0.077, 0.258, iron, a, 0, 0)
+        }
+        if (!low) tube(-0.479, 1.406, 0.17, 0.125, 0.19, leather, 0.234)
+      }
     }
   }
   return mergeGeometries(parts)
@@ -534,6 +682,26 @@ export function battalions(scene, software) {
   })
   const shadowMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
   shadowMaterial.onBeforeCompile = material.onBeforeCompile = (shader) => {
+    // One material and draw call for cloth, wood and metal. A small glint
+    // follows the light on moving bronze without an environment texture.
+    if (shader.fragmentShader.includes('#include <opaque_fragment>')) {
+      shader.vertexShader = 'attribute float polish; varying float glint;\n' +
+        shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nglint=polish;')
+      shader.fragmentShader = 'varying float glint;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        #if NUM_DIR_LIGHTS > 0
+          if (glint > 0.) {
+            vec3 eye = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+            vec3 h = normalize(directionalLights[0].direction + eye);
+            float gloss = pow(max(0.,dot(normal,h)), 22.);
+            outgoingLight += glint * (.026 + gloss * .36) * directionalLights[0].color;
+          }
+        #endif
+        #include <opaque_fragment>
+        `,
+      )
+    }
     shader.uniforms.seconds = anim
     shader.vertexShader =
       'uniform float seconds; attribute float joint; attribute vec3 action;\n' +
@@ -556,9 +724,14 @@ export function battalions(scene, software) {
     transformed.y+=max(0.,-ang)*max(0.,.51-position.y)*.89;
   }
   if(j==2.){transformed.x+=motion*(joint<0.?.148:.063)*smoothstep(0.,.36,position.x);}
-  if(j==9.){pivot=vec2(.46,1.16);ang=-motion*6.1;transformed.x+=motion*.148;}
-  if(j==10.){transformed.x-=motion*.41*(1.-abs(position.y-1.19)*1.94);}
-  if(j==11.){transformed.x-=.34*motion;}
+  if(j==9.){pivot=vec2(.46,1.16);ang=-motion*12.56637;}
+  if(j==17.){
+    pivot=vec2(.37,1.898);
+    ang=-motion*.81;
+  }
+  if(j==10.)transformed.x-=motion*.32*max(0.,1.-abs(position.y-1.38)/.652);
+  if(j==11.)transformed.x-=.32*motion;
+  if(j==15.)transformed.x-=.32*motion*smoothstep(.02,.39,position.x);
   if(j==12.||j==13.||j==14.){
     pivot=vec2(.43,1.18);
     ang=(j==12.?-1.32:(j==14.?-1.69:0.))*motion;
@@ -567,7 +740,8 @@ export function battalions(scene, software) {
   if(j==6.){pivot=vec2(-.28,.67);ang=-action.z;}
   if(j==7.)transformed.x-=sin(seconds*3.+position.z*4.+action.z)*.07*(1.54-position.y);
   if(j==8.){transformed.z+=sin(seconds*3.1+position.x*3.+action.z)*position.x*.157;transformed.y+=position.x*(.056+.047*sin(seconds*4.+position.x));}
-  transformed.xy=mat2(cos(ang),sin(ang),-sin(ang),cos(ang))*(transformed.xy-pivot)+pivot;
+  if(ang!=0.)transformed.xy=mat2(cos(ang),sin(ang),-sin(ang),cos(ang))*(transformed.xy-pivot)+pivot;
+
   `,
       )
   }
@@ -633,36 +807,54 @@ export function battalions(scene, software) {
       const width = Math.min(count, cart ? 3 : u.kind === 'torch' ? 8 : u.kind === 'guard' ? 7 : 8)
       const depth = Math.ceil(count / width),
         loose = !!u.shot && !u.hero
+      const dx = Math.cos(a), dz = -Math.sin(a)
+      const spacing = cart ? 2.18 : loose ? 1.12 : 0.927
+      const row = cart ? 3.9 : 1.063
+      const base = H(u.x, u.z)
+      // Sample the corners once per company. On a steep rise compress the
+      // uphill wing towards the standard rather than placing men on cliffs.
+      let left = 0, right = 0, front = 0, back = 0
+      if (!u.hero) {
+        for (let corner = 0; corner < 4; corner++) {
+          const f = (corner & 1 ? 1 : -1) * row * (depth - 1) * 0.5
+          const l = (corner & 2 ? 1 : -1) * spacing * (width - 1) * 0.5
+          const rise = H(u.x + f * dx - l * dz, u.z + f * dz + l * dx) - base
+          const shift = Math.min(0.32, Math.max(0, (rise - 1.95) * 0.186))
+          if (f > 0) front = Math.max(front, shift)
+          else back = Math.max(back, shift)
+          if (l > 0) right = Math.max(right, shift)
+          else left = Math.max(left, shift)
+        }
+      }
       for (let j = 0; j < count; j += stride) {
         const file = Math.floor(j / width)
-        const lateral =
-          ((j % width) - (Math.min(width, count - file * width) - 1) / 2) *
-          (cart ? 2.18 : loose ? 1.12 : 0.927)
-        let forward =
-          ((depth - 1) / 2 - file) * (cart ? 3.9 : 1.063) - (cart ? Math.abs(lateral) * 0.34 : 0)
-        // Avoid marching files up the side of a sheer escarpment behind the commander.
-        const dx = Math.cos(a),
-          dz = -Math.sin(a)
-        const edge = H(u.x + dx * forward - dz * lateral, u.z + dz * forward + dx * lateral)
-        if (!cart && forward < 0 && edge > H(u.x, u.z) + 3) forward *= 0.61
-        const x = u.x + forward * Math.cos(a) + lateral * Math.sin(a) + 0.063 * Math.cos(17 * j)
-        const z = u.z - forward * Math.sin(a) + lateral * Math.cos(a) + 0.057 * Math.cos(3 * j)
+        let lateral = ((j % width) - (Math.min(width, count - file * width) - 1) / 2) * spacing
+        let forward = ((depth - 1) / 2 - file) * row - (cart ? Math.abs(lateral) * 0.34 : 0)
+        lateral = lateral * (1 - (lateral > 0 ? right : left) * 0.66) +
+          (left - right) * spacing * (width - 1) * 0.18
+        forward = forward * (1 - (forward > 0 ? front : back) * 0.63) +
+          (back - front) * row * (depth - 1) * 0.185
+        const x = u.x + forward * dx - lateral * dz + 0.063 * Math.cos(17 * j)
+        const z = u.z + forward * dz + lateral * dx + 0.057 * Math.cos(3 * j)
         const ground = H(x, z)
         sphere.center.set(x, ground + 1, z)
         sphere.radius = cart ? 3.3 : 2.7
         if (!clipPlane.intersectsSphere(sphere)) continue
         const phase = u.moving ? Math.sin(u.walk * 4 + j * 0.76) * 0.54 : 0
-        const y = ground + 0.012 + Math.abs(phase) * 0.083
+        const y = ground + 0.012 - Math.abs(phase) * (cart ? 0.061 : 0.115)
+        const pitch = cart ? Math.atan2(H(x + 1.61 * dx, z + 1.61 * dz) - ground, 1.61) : 0
         const age = g.time - u.hit - (j % 5) * 0.026
         const recoil = age < 0 || age > 0.37 || cart ? 0 : 0.16 * Math.sin(age * 8.43)
-        const swing = Math.max(
-          0,
-          Math.sin(Math.PI * Math.min(1, Math.max(0, (g.time - u.attackTime - (j % 7) * 0.028) * 1.9))),
-        )
+        const strike = Math.min(1, Math.max(0, (g.time - u.attackTime - (j % 7) * 0.028) * 1.9))
+        // Keep the sling spinning forward. A drawn bow snaps back immediately
+        // on release, then comes to rest more slowly than a sword stroke.
+        const swing = u.kind === 'sling' ? (strike === 1 ? 0 : strike)
+          : u.kind === 'bow' ? Math.sin(Math.PI * Math.pow(strike, 1.9))
+          : Math.sin(Math.PI * strike)
         const s = scale * (1 + 0.055 * Math.sin(j * 34))
-        place(u, u.kind, x, y, z, s, a, phase, swing, fall * 1.48 + recoil, low)
+        place(u, u.kind, x, y, z, s, a, phase, swing, fall * 1.48 + recoil + pitch, low)
         if (close || software) {
-          tmp.position.set(x, H(x, z) + 0.069, z)
+          tmp.position.set(x, ground + 0.069, z)
           tmp.rotation.set(H(x, z - 0.5) - H(x, z + 0.5), 0, H(x + 0.5, z) - H(x - 0.5, z), 'YXZ')
           tmp.scale.set(cart ? 2.9 : 1.14 * s, 1, cart ? 1.85 : 0.82 * s)
           tmp.updateMatrix()
@@ -728,13 +920,13 @@ export function battalions(scene, software) {
           )
       }
     }
-    shadows.instanceMatrix.needsUpdate = true
+    upload(shadows.instanceMatrix, shadows.count)
     props.flush()
     light.flush()
     for (const m of meshes.values())
       if (m.count) {
-        m.instanceMatrix.needsUpdate = true
-        m.geometry.attributes.action.needsUpdate = true
+        upload(m.instanceMatrix, m.count)
+        upload(m.geometry.attributes.action, m.count)
       }
   }
 }

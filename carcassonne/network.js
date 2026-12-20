@@ -1,3 +1,4 @@
+import { withNames } from '../languages/display.js'
 import { Peer, util } from 'peerjs'
 import {
   newRoom,
@@ -54,7 +55,8 @@ const options = loopback
     }
   : { config: rtc }
 
-export function connect({ name, limit, restore, river = false }, onState, onStatus) {
+export function connect({ name, limit, restore, river = false }, receiveState, onStatus) {
+  const onState = withNames(receiveState)
   const id = limit ? randomID() : invited()
   const life = new AbortController()
   const hostID = 'cc-towers-1-' + id

@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { cities, place } from './cities.js'
 import { transport, vehicles } from './transport.js'
 import { guide } from './postcards.js'
@@ -47,7 +48,7 @@ async function image(path) {
 function label(c, text, x, y, size, color = cream, max = 1200, serif = false) {
   c.fillStyle = color
   c.font = 'bold ' + size + 'px ' + (serif ? 'Georgia,serif' : 'system-ui,sans-serif')
-  c.fillText(text, x, y, max)
+  c.fillText(localized(text), x, y, max)
 }
 function box(c, x, y, w, h, r, color) {
   c.beginPath()

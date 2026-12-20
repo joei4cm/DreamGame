@@ -30,10 +30,18 @@ const relief = (name, x, z, bx, bz, target = 100) => ({
   target,
 })
 function objective({ mode, name, target, points }) {
+  if (mode === 'crossing')
+    return ['守住岸口，限时88秒护送三队百姓过海。', '截断岸口，连续独占12秒，或拖到时限。']
   if (mode === 'choir')
-    return ['圈内独占并坚守累计40秒。限时' + target + '秒。', '进圈打断歌声，让蓝军在' + target + '秒内无法完成。']
+    return [
+      '圈内独占并坚守累计40秒。限时' + target + '秒。',
+      '进圈打断歌声，让蓝军在' + target + '秒内无法完成。',
+    ]
   if (mode === 'parley')
-    return ['同时独占两圈累计30秒，接应使者。限时' + target + '秒。', '阻止蓝军同时独占两圈，维持包围' + target + '秒。']
+    return [
+      '同时独占两圈累计30秒，接应使者。限时' + target + '秒。',
+      '阻止蓝军同时独占两圈，维持包围' + target + '秒。',
+    ]
   if (mode === 'build')
     return [
       '两圈分别独占40秒，圈内建成箭塔进度加倍。限时' + target + '秒。',
@@ -693,4 +701,27 @@ chapter({
     rush(10, (u, g) => blue(u) && !inCircle(u, g), 5),
     rush(24, (u, g) => blue(u) && inCircle(u, g), 3),
   ],
+})
+
+// 26 • Exodus 14. The corridor and the timed rear guard are tactical interpretations.
+chapter({
+  title: '红海之路',
+  verse: '出埃及记 14',
+  teams: '以色列 摩西 埃及 法老',
+  place: '红海 · 西奈海岸推演',
+  weather: '大东风',
+  land: '海岸 · 旷野',
+  biome: 'desert',
+  ranks: '矛盾矛投投标 车盾车弓矛车',
+  intro: '身后是法老的战车，前面是海。云柱移到两营之间。一夜东风吹来，百姓要从海中走干地。',
+  story: '摩西向海伸杖。水在左右成了墙，百姓扶老携幼踏上干地。晨更将至，埃及的车马随后追来。',
+  tip: '分兵守住岸口。追兵进入金圈就会拖慢队伍，独占则截断通道。',
+  end: '天亮时海水复原。以色列人得救，在海边敬畏耶和华。摩西和以色列人唱起了歌。',
+  lines: [
+    ['云柱后移', '守住岸口，等待东风。', '不要惧怕，只管站住！', '14:13'],
+    ['海中干地', '百姓开始过海，护住金圈。', '水便分开，海就成了干地。', '14:21'],
+    ['晨更', '追入岸边的战车一时受阻。', '又使他们的车轮脱落，难以行走', '14:25'],
+  ],
+  mission: { mode: 'crossing', name: '岸口', points: [[-6, 0]], target: 88 },
+  beats: [rush(7, blue, 3), shock(25, (u) => carts(u) && u.x < 5, 7)],
 })

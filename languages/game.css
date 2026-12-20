@@ -1,0 +1,140 @@
+html:is(:lang(en), :lang(pt), :lang(es)) :is(button, h1, h2, h3, .tags, .hint, .label, .tips, .log) {
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html:lang(en) .desk #commissions > b::after {
+  content: 'Destinations';
+}
+html:lang(ja) .desk #commissions > b::after {
+  content: '目的地';
+}
+html:lang(pt) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(es) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(en) .spread #neighbours::before {
+  content: 'Direct routes';
+}
+html:lang(ja) .spread #neighbours::before {
+  content: '直行便';
+}
+html:lang(pt) .spread #neighbours::before {
+  content: 'Rotas diretas';
+}
+html:lang(es) .spread #neighbours::before {
+  content: 'Rutas directas';
+}
+html:is(:lang(en), :lang(es), :lang(pt)) .living h2::after {
+  content: 'Songbei';
+}
+html[data-game='pilgrims']:not(:lang(zh)) #title h1 {
+  white-space: normal;
+  line-height: 1.08;
+  font-size: clamp(19px, min(5.9vw, 3.8vh), 32px);
+  text-wrap: balance;
+}
+@media (max-width: 660px) {
+  html[data-game='number-rummy']:not(:lang(zh)) .home header {
+    padding: 6px 4px;
+    gap: 3px;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header > div {
+    gap: 3px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header :is(a, button) {
+    font-size: 11px;
+    padding: 5px;
+    white-space: normal;
+  }
+}
+html[data-game='kishon'] {
+  --language-y: 76%;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #play {
+  white-space: normal;
+  line-height: 1.1;
+  font-size: 12px;
+  min-width: 66px;
+  padding: 4px;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #tools button {
+  font-size: 11px;
+  line-height: 1.1;
+  min-width: 45px;
+  width: auto;
+  white-space: normal;
+  overflow-wrap: normal;
+  padding: 4px;
+}
+html[data-game='burgundy']:not(:lang(zh)) button[data-id='end'] {
+  padding-inline: 3px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.1;
+}
+html[data-game='fado']:not(:lang(zh)) .playing main > nav > button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+html[data-game='kishon']:not(:lang(zh)) #notice span {
+  margin-inline-start: 0.4em;
+}
+html[data-game='kishon']:not(:lang(zh)) #craft small {
+  letter-spacing: 0;
+  font: 11px system-ui;
+}
+@media (max-width: 640px) {
+  html[data-game='kishon']:not(:lang(zh))
+    :is(#commands button, #units button, aside button, #resource button, header button) {
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.1;
+    padding-inline: 3px;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #clock {
+    font-size: 10px;
+    max-width: 25%;
+    white-space: normal;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #objective {
+    font-size: 10px;
+  }
+  html[data-game='carcassonne']:not(:lang(zh)) #tools {
+    width: max-content;
+    max-width: 98vw;
+  }
+}
+@media (max-width: 640px) {
+  html[data-game='pilgrims']:not(:lang(zh)) header {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) header :is(button, a) {
+    font-size: 11px;
+    white-space: normal;
+    padding: 4px;
+    min-width: 0;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) #fit {
+    white-space: normal;
+    width: auto;
+    font-size: 11px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header {
+    gap: 3px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header :is(button, a, b) {
+    font-size: 10px;
+    white-space: normal;
+    padding-inline: 4px;
+  }
+}

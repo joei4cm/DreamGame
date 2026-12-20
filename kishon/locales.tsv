@@ -1,0 +1,290 @@
+长矛	Spears	槍兵	Lanças	Lanzas
+克制战车。坚守时抵御冲锋。	Counter chariots. Hold to brace for charges.	戦車に強い。死守で突撃を防ぐ。	Fortes contra carros. Firme resiste a cargas.	Frenan carros. Con Resistir aguantan cargas.
+盾卫	Guards	盾兵	Guardas	Guardias
+大盾抵挡箭雨。坚守时减伤。	Shields block arrows. Hold reduces damage.	大盾で矢を防ぎ、死守で被害軽減。	Escudos bloqueiam flechas. Firme reduz danos.	Los escudos frenan flechas. Resistir reduce daños.
+弓手	Archers	弓兵	Arqueiros	Arqueros
+高处射程更远。小心近身战。	Extra range uphill. Vulnerable in melee.	高所で射程増加。接近戦に注意。	Maior alcance em altura. Cuidado no corpo a corpo.	Más alcance en altura. Evita el cuerpo a cuerpo.
+投石	Slingers	投石兵	Fundeiros	Honderos
+机动投石，能猛击重盾。	Mobile slingers hit heavy shields hard.	機動力が高く、重盾に強い。	Ágeis e eficazes contra escudos pesados.	Ágiles y eficaces contra escudos pesados.
+斧兵	Axemen	斧兵	Machados	Hacheros
+劈开盾阵，擅长近身作战。	Break shield lines and excel in melee.	盾の列を破る近接戦の精鋭。	Rompem escudos e dominam o corpo a corpo.	Rompen escudos y dominan el cuerpo a cuerpo.
+标枪	Javelins	投槍兵	Dardos	Jabalinas
+中距投矛，近战仍能守住阵线。	Throw at midrange and hold the line up close.	中距離で投擲し、近接でも戦線を維持。	Atacam a média distância e seguram a linha de perto.	Atacan a media distancia y mantienen la línea de cerca.
+战车	Chariots	戦車	Carros	Carros
+直线冲锋重击步兵。避开长矛与泥地。	Charge infantry in a straight line. Avoid spears and mud.	直進突撃で歩兵に大打撃。槍兵と泥地は避けよう。	Ataque a infantaria em linha reta. Evite lanças e lama.	Carga en línea recta contra infantería. Evita lanzas y barro.
+持炬	Torches	松明兵	Tochas	Antorchas
+贴近营地，火把亮起时震慑近敌。	Approach camp. Lit torches frighten nearby enemies.	敵営に接近せよ。松明に火がつくと付近の敵が怯む。	Chegue perto do acampamento. Tochas acesas assustam inimigos próximos.	Acércate al campamento. Las antorchas encendidas asustan a los enemigos cercanos.
+左翼	Left flank	左翼	Ala esquerda	Ala izquierda
+基甸	Gideon	ギデオン	Gideão	Gedeón
+右翼	Right flank	右翼	Ala direita	Ala derecha
+歌利亚	Goliath	ゴリアテ	Golias	Goliat
+大卫	David	ダビデ	Davi	David
+自由遭遇战	Skirmish	遭遇戦	Escaramuça	Escaramuza
+攻占田庄和林场，开设兵营并扩军。	Take farms and lumber camps. Build barracks and raise troops.	農場と伐採場を奪い、兵舎を建てて増兵せよ。	Tome fazendas e madeireiras. Erga quartéis e recrute.	Toma granjas y aserraderos. Construye cuarteles y recluta.
+米甸军避开了火把，尚能维持阵线。	The Midianites avoided the torches and held their line.	ミディアン軍は松明を避けて戦線を保った。	Os midianitas evitaram as tochas e mantiveram a linha.	Los madianitas evitaron las antorchas y mantuvieron la línea.
+倒下，部众溃退。两军开始交锋。	falls. His troops flee as the armies clash.	が倒れ、部下が潰走。両軍が激突する。	cai. Suas tropas fogem e os exércitos se enfrentam.	cae. Sus tropas huyen y los ejércitos chocan.
+勇士未分胜负，双方主力开始交锋。	The duel ends in a draw. Both armies engage.	一騎打ちは引き分け。両軍の主力が交戦開始。	Duelo empatado. Os exércitos entram em combate.	Duelo en tablas. Los ejércitos entran en combate.
+因为争战的胜败全在乎耶和华。	For the battle belongs to the Lord.	戦いの勝敗は主の御手にある。	Pois a batalha pertence ao Senhor.	Porque la batalla pertenece al Señor.
+余	left	残り	restam	quedan
+秒	s	秒	s	s
+两段城墙	Two wall sections	二つの城壁	Dois trechos de muralha	Dos tramos de muralla
+城墙连合	Walls joined	城壁接続	Muralhas unidas	Murallas unidas
+城墙未能及时修复	Wall repairs too late	修復が間に合わなかった	Reparo tardio	Reparación tardía
+圈内坚守	Hold the circle	円内死守	Defenda o círculo	Defiende el círculo
+双圈会合	Meet in both circles	両円で合流	Reunião nos dois círculos	Reunión en ambos círculos
+赞美之声	Songs of praise	賛美の声	Cantos de louvor	Cantos de alabanza
+敌军获释，平安离去	The enemy was released and left in peace	敵軍は解放され平安のうちに去った	O inimigo foi liberto e partiu em paz	El enemigo quedó libre y partió en paz
+包围难解	Siege unbroken	包囲継続	Cerco mantido	Cerco intacto
+· 守	· Hold	· 防衛	· Defender	· Defender
+秒　敌占	s · Enemy holds	秒 敵占領	s · Inimigo	s · Enemigo
+失守	Lost	陥落	Perdido	Perdido
+守住	Held	防衛成功	Defendido	Defendido
+· 回守后圈	· Fall back to rear circle	· 後方の円へ戻れ	· Volte ao círculo de trás	· Vuelve al círculo trasero
+/14　余	/14 · left	/14 残り	/14 · restam	/14 · quedan
+接应成功	Rescue complete	救援成功	Resgate concluído	Rescate logrado
+先遣准备	Vanguard ready	先遣準備	Vanguarda pronta	Vanguardia lista
+前圈	Front circle	前方の円	Círculo da frente	Círculo delantero
+救援超时	Rescue timed out	救援時間切れ	Tempo de resgate esgotado	Tiempo de rescate agotado
+控制	Control	制圧	Controle	Control
+· 蓝	· Blue	· 青	· Azul	· Azul
+红	Red	赤	Vermelho	Rojo
+田庄	Farm	農場	Fazenda	Granja
+林场	Lumber camp	伐採場	Madeireira	Aserradero
+兵营	Barracks	兵舎	Quartel	Cuartel
+箭塔	Tower	弓塔	Torre	Torre
+夺旗	Flag	奪旗	Bandeira	Bandera
+我营	Our camp	自陣	Nossa base	Base propia
+敌营	Enemy camp	敵陣	Base rival	Base rival
+眩	Stun	眩	Atord.	Aturd.
+退	Flee	退	Fuga	Huye
+守	Hold	守	Def.	Def.
+模型数量超出上限	Model limit exceeded	モデル数上限超過	Limite de modelos excedido	Límite de modelos superado
+上一战	Previous battle	前の戦い	Batalha anterior	Batalla anterior
+下一战	Next battle	次の戦い	Próxima batalha	Próxima batalla
+点按定位镜头	Tap to move camera	タップで視点移動	Toque para mover a câmera	Pulsa para mover la cámara
+全景	Overview	全景	Geral	General
+基顺河之歌 · 圣经战记	Song of the Kishon · Biblical Battles	キション川の歌・聖書戦記	Cântico do Quisom · Batalhas bíblicas	Canto del Cisón · Batallas bíblicas
+‹　游戏大厅	‹ Lobby	‹ ロビー	‹ Início	‹ Inicio
+‹　战役	‹ Campaign	‹ 戦役	‹ Campanha	‹ Campaña
+圣经战记	Biblical Battles	聖書戦記	Batalhas bíblicas	Batallas bíblicas
+战史	History	戦史	História	Historia
+音效开	Sound on	音あり	Som ligado	Sonido sí
+暂停	Pause	一時停止	Pausa	Pausa
+进入战役	Enter battle	戦役開始	Entrar	Entrar
+回看战况	Replay	戦況再生	Rever	Repetición
+再战	Retry	再戦	Repetir	Repetir
+返回结算	Results	結果へ	Resultado	Resultados
+营务	Camp	軍営	Base	Base
+集结点	Rally point	集合地点	Destino	Reunión
+收起	Hide	閉じる	Ocultar	Ocultar
+随军	Follow	追従	Seguir	Seguir
+地图	Map	地図	Mapa	Mapa
+框选	Box	範囲選択	Área	Área
+全选	All	全選択	Tudo	Todo
+推进	Advance	前進	Avançar	Avanzar
+坚守	Hold	死守	Firme	Resistir
+出击	Attack	出撃	Atacar	Atacar
+振军	Rally	鼓舞	Ânimo	Ánimo
+返回	Back	戻る	Voltar	Volver
+初阵	Rookie	初陣	Novato	Novato
+久战	Veteran	歴戦	Veterano	Veterano
+劲敌	Elite	強敵	Elite	Élite
+横阵	Line	横陣	Linha	Línea
+楔阵	Wedge	楔形	Cunha	Cuña
+纵列	Column	縦列	Coluna	Columna
+以色列	Israel	イスラエル	Israel	Israel
+战役卷册	Campaigns	戦役一覧	Campanhas	Campañas
+按卷次展开战役，或直接选择任一章。胜利后在本机记录双方通过的最高难度。	Open a volume or choose any chapter. Victories save each side's highest difficulty on this device.	巻を開くか任意の章を選択。勝利した陣営の最高難度をこの端末に保存する。	Abra um volume ou escolha um capítulo. Cada vitória salva a maior dificuldade de cada lado neste dispositivo.	Abre un volumen o elige capítulo. Cada victoria guarda la mayor dificultad de cada bando en este dispositivo.
+难度 ·	Difficulty ·	難度 ·	Dificuldade ·	Dificultad ·
+继续上次战局	Resume battle	前回の続き	Retomar batalha	Retomar batalla
+地形采样　 NASA SRTM	Terrain data · NASA SRTM	地形データ NASA SRTM	Relevo · NASA SRTM	Relieve · NASA SRTM
+自由遭遇战 · 击溃敌军或独占敌旗 8 秒	Skirmish · Rout the enemy or hold their flag alone for 8 s	遭遇戦 · 敵を全滅させるか敵旗を8秒独占	Escaramuça · Derrote o inimigo ou domine a bandeira por 8 s sem rivais	Escaramuza · Derrota al enemigo o controla su bandera 8 s sin rivales
+亦可	or	または	ou	o
+击溃敌军或独占敌旗 8 秒	Rout the enemy or hold their flag alone for 8 s	敵を全滅させるか敵旗を8秒独占	Derrote o inimigo ou domine a bandeira por 8 s sem rivais	Derrota al enemigo o controla su bandera 8 s sin rivales
+音效关	Sound off	消音	Sem som	Sin sonido
+战役胜利	Victory	勝利	Vitória	Victoria
+战役失利	Defeat	敗北	Derrota	Derrota
+夺下战旗	Flag captured	旗を奪取	Bandeira tomada	Bandera tomada
+击溃敌军	Enemy routed	敵軍撃破	Inimigo derrotado	Enemigo derrotado
+·　我方余	· Ours left	· 味方残り	· Restam	· Quedan
+队	squads	隊	grupos	grupos
+战局推演　/	Simulation /	戦況予想 /	Simulação /	Simulación /
+经文后记	Scriptural epilogue	聖書の結末	Epílogo bíblico	Epílogo bíblico
+此结局为架空推演，下文按经文记述。	This outcome is fictional. The account below follows Scripture.	この結末は架空。以下は聖書の記述に基づく。	O resultado é fictício. O relato abaixo segue as Escrituras.	Este resultado es ficticio. El relato siguiente sigue las Escrituras.
+指挥	Command	指揮	Comando	Mando
+自由遭遇战 ·	Skirmish ·	遭遇戦 ·	Escaramuça ·	Escaramuza ·
+我军累计出阵	Troops deployed	出陣合計	Total mobilizado	Total desplegado
+队　｜　击溃敌军	squads · Enemy defeated	隊｜敵撃破	grupos · Inimigos vencidos	grupos · Enemigos vencidos
+返回卷首	Back to start	巻頭へ	Voltar ao início	Volver al inicio
+下一战　⟶	Next battle →	次の戦い →	Próxima batalha →	Próxima batalla →
+率军出战　⟶	Lead troops →	出陣 →	Liderar →	Dirigir →
+战况回放　·	Replay ·	戦況再生 ·	Revisão ·	Repetición ·
+战局自动保存在本机，新开战役将覆盖	Autosaved on this device. A new battle overwrites this save.	端末に自動保存。新しい戦いで上書きされる。	Salvo neste aparelho. Uma nova batalha substitui o jogo salvo.	Guardado en este dispositivo. Una nueva batalla sustituirá la partida.
+保存并返回	Save & exit	保存して戻る	Salvar e sair	Guardar y salir
+重新开战	Restart	やり直す	Reiniciar	Reiniciar
+作战目标	Objectives	作戦目標	Objetivos	Objetivos
+点兵牌选队，按住 Shift 可加选。点地面行军，点敌军集火。坚守原地迎敌，出击自动寻敌，夺旗直奔敌营。振军让全军加速、增强攻击 7 秒并重整阵形，冷却 27 秒。坡度影响行军，高地增加远程射程。	Tap a unit card to select a squad. Hold Shift to add more. Tap ground to march or an enemy to focus fire. Hold fights in place, Attack seeks targets, Flag rushes the enemy camp. Rally reforms your army and boosts speed and attack for 7 seconds, with a 27-second cooldown. Slopes affect movement. High ground extends range.	兵札で部隊選択、Shiftで追加。地面で行軍、敵をタップで集中攻撃。死守はその場で迎撃、出撃は自動索敵、奪旗は敵陣に直行。鼓舞で陣形を整え全軍の速度と攻撃力が7秒間上昇。再使用は27秒後。傾斜で移動速度が変わり、高所で射程が伸びる。	Toque na carta para selecionar um grupo. Com Shift, adicione outros. Toque no chão para marchar ou no inimigo para concentrar fogo. Firme mantém posição, Atacar busca alvos e Bandeira avança até a base rival. Ânimo reorganiza o exército e aumenta velocidade e ataque por 7 s. Recarga de 27 s. Encostas afetam a marcha. Altura aumenta o alcance.	Pulsa una carta para elegir un grupo. Mantén Shift para añadir otros. Pulsa el suelo para marchar o un enemigo para concentrar fuego. Resistir mantiene la posición, Atacar busca objetivos y Bandera va a la base rival. Ánimo reorganiza el ejército y aumenta velocidad y ataque 7 s. Recarga de 27 s. Las pendientes afectan a la marcha. La altura mejora el alcance.
+左拖框选，右拖移动镜头。触屏拖动平移，点「框选」后拖动选兵。滚轮缩放，随军跟拍选中部队，点战场返回俯视。Shift 或 Ctrl 加数字绑定编队，数字召回，A 全选，空格暂停，暂停中仍可下令。	Drag with the left mouse button to select or the right to pan. On touchscreens drag to pan, or tap Box then drag to select. Scroll to zoom. Follow tracks the selected squad. Tap the field to return overhead. Shift or Ctrl plus a number saves a group. Press the number to recall, A to select all, Space to pause. Orders still work while paused.	左ドラッグで範囲選択、右で視点移動。タッチ操作はドラッグで移動し、範囲選択を押してからドラッグで選兵。ホイールで拡大。追従で選択隊を追い、戦場を押すと俯瞰に戻る。ShiftかCtrlと数字で編隊登録、数字で呼出、Aで全選択、スペースで一時停止。停止中も命令可能。	Arraste com o botão esquerdo para selecionar ou direito para mover a câmera. Na tela tátil arraste para mover ou toque em Área e arraste para selecionar. Use a roda para ampliar. Seguir acompanha o grupo. Toque no campo para voltar à vista aérea. Shift ou Ctrl mais número salva um grupo. Número chama, A seleciona tudo e espaço pausa. Pode dar ordens na pausa.	Arrastra con el botón izquierdo para seleccionar o derecho para mover la cámara. En pantalla táctil arrastra para mover o pulsa Área y arrastra para seleccionar. Usa la rueda para ampliar. Seguir acompaña al grupo. Pulsa el campo para volver a la vista aérea. Shift o Ctrl más número guarda un grupo. Número lo recupera, A selecciona todo y espacio pausa. Puedes dar órdenes en pausa.
+调兵与后勤	Movement & logistics	部隊移動と補給	Marcha e logística	Marcha y logística
+点「横阵」切换楔阵、纵列。「推进」再点地面，部队会沿途接战。按住 Shift 连点地面排队行军。高处增加伤害和射程，近战绕后提高 38% 伤害。普通部队在己方营旗附近休整，脱战 6 秒后恢复生命。	Tap Line to switch to Wedge or Column. Tap Advance then ground to engage along the way. Shift-tap to queue waypoints. Height boosts damage and range. Rear melee attacks deal 38% extra damage. Rest regular units by your camp flag to heal after 6 seconds out of combat.	横陣で楔形や縦列に切替。前進を押して地面を選ぶと道中も交戦。Shiftを押しながら複数の地点を指定できる。高所で威力と射程が増し、背後からの近接攻撃は威力38%増。通常部隊は自軍の旗のそばで休むと戦闘終了6秒後から回復。	Toque em Linha para mudar para Cunha ou Coluna. Avançar e depois chão combate no caminho. Com Shift, marque várias etapas. Altura aumenta dano e alcance. Golpes pelas costas causam mais 38% de dano corpo a corpo. Tropas comuns descansando junto à bandeira recuperam vida após 6 s fora de combate.	Pulsa Línea para pasar a Cuña o Columna. Pulsa Avanzar y luego el suelo para combatir por el camino. Con Shift añade destinos. La altura aumenta daño y alcance. Los ataques cuerpo a cuerpo por detrás causan un 38% más de daño. Las tropas normales en reposo junto a su bandera se curan tras 6 s sin combatir.
+派一队在田庄或林场独占 4 秒，额外生产粮草或木材。敌军可夺回。按 B 或点「营务」征募新兵，在本营或己方部队附近点地建兵营和箭塔。建成兵营可招募高级兵种，加快征募速度。集结点指定新兵去向。全军上限 11 队。点敌方建筑可摧毁它。	Hold a farm or lumber camp uncontested for 4 seconds to gain food or wood. Enemies can retake it. Press B or Camp to recruit. Build barracks and towers near your base or troops. Barracks unlock advanced units and speed up recruitment. Set a rally point for recruits. Limit 11 squads. Tap enemy buildings to destroy them.	農場や伐採場を4秒間独占すると食糧や木材が増える。敵も奪還可能。Bか軍営で募兵。自陣か味方の近くに兵舎や弓塔を建てる。兵舎で上級兵を解禁し募兵を加速。集合地点で新兵の行き先を指定。全軍11隊まで。敵施設を押して破壊。	Ocupe uma fazenda ou madeireira sem rivais por 4 s para gerar comida ou madeira. O inimigo pode retomá-la. Use B ou Base para recrutar. Construa quartéis e torres perto da base ou das tropas. Quartéis liberam unidades avançadas e aceleram o recrutamento. Defina o destino dos recrutas. Limite de 11 grupos. Toque nos edifícios inimigos para destruí-los.	Ocupa una granja o aserradero sin rivales durante 4 s para generar comida o madera. El enemigo puede recuperarlo. Usa B o Base para reclutar. Construye cuarteles y torres cerca de tu base o tropas. Los cuarteles desbloquean unidades avanzadas y aceleran el reclutamiento. Fija la reunión de reclutas. Límite de 11 grupos. Pulsa los edificios enemigos para destruirlos.
+双方兵种	Forces on both sides	両軍の兵種	Tropas dos dois lados	Tropas de ambos bandos
+经文与战局	Scripture & simulation	聖書と戦況	Escrituras e simulação	Escrituras y simulación
+节选自《和合本》。战局可偏离记载，胜负不代表神的评判。地图取自现代 SRTM 高程，每单位约	Based on the Chinese Union Version. Battles can differ from Scripture. Victory does not imply divine judgment. Modern SRTM elevation data, approximately	中国語和合本に基づく。戦況は記述と異なる場合があり、勝敗は神の裁きを示さない。現代のSRTM標高データを使用し、一単位は約	Baseado na Bíblia chinesa União. A batalha pode divergir das Escrituras e o resultado não expressa juízo divino. Elevação moderna SRTM, cada unidade equivale a cerca de	Basado en la Biblia china Unión. La batalla puede diferir de las Escrituras y el resultado no expresa juicio divino. Elevación SRTM moderna, cada unidad equivale a unos
+米。古水道、营地、武备、天气时序与兵力比例为推演。	m per unit. Ancient waterways, camps, equipment, weather timing and troop ratios are simulated.	m。古代の水路、陣地、装備、天候の推移と兵力比は推定。	m. Cursos antigos, acampamentos, armas, clima e proporções militares são simulados.	m. Los cauces antiguos, campamentos, armas, clima y proporciones militares son simulaciones.
+本机存储不可用，离开会失去进度	Storage unavailable. Leaving loses progress.	端末に保存できません。終了すると進行が失われます。	Sem armazenamento. Sair apaga o progresso.	Sin almacenamiento. Salir borra el progreso.
+放弃并返回	Abandon & exit	放棄して戻る	Abandonar e sair	Abandonar y salir
+高处射程 +	High ground range +	高所射程 +	Alcance em altura +	Alcance en altura +
+请先选择部队	Select troops first	先に部隊を選択	Selecione tropas antes	Elige tropas primero
+下次行军采用	Next march uses	次の陣形	Próxima marcha	Próxima marcha
+点地面目标 · 沿途迎敌	Tap a destination · Fight en route	地面を指定 · 道中迎撃	Toque no destino · Lute no caminho	Pulsa el destino · Combate en ruta
+取消推进	Cancel advance	前進解除	Cancelar avanço	Cancelar avance
+拖动选取部队	Drag to select troops	ドラッグで部隊選択	Arraste para selecionar	Arrastra para seleccionar
+退出框选	Exit box selection	範囲選択終了	Sair da seleção	Salir de selección
+已选中	Selected	選択中	Seleção	Selección
+支部队	squads	部隊	grupos	grupos
+坚守阵地	Hold position	陣地死守	Manter posição	Mantener posición
+自主迎敌	Seek enemies	自動迎撃	Buscar inimigos	Buscar enemigos
+直取敌营 · 独占战旗 8 秒	Rush enemy camp · Hold flag alone for 8 s	敵陣へ直行 · 旗を8秒独占	Avance à base · Domine a bandeira por 8 s	Ve a la base · Domina la bandera 8 s
+号令已下 · 破瓶举火	Signal given · Break jars and raise torches	合図 · 壺を割り松明を掲げよ	Sinal dado · Quebrem jarros e ergam tochas	Señal dada · Romped jarras y alzad antorchas
+侧步躲闪 · 向大卫突进	Sidestep · Charge David	横にかわす · ダビデへ突撃	Esquive · Ataque Davi	Esquiva · Carga contra David
+重整阵形 · 强攻 7 秒	Regroup · Power attack for 7 s	再編 · 7秒強攻	Reagrupar · Ataque forte por 7 s	Reagrupar · Ataque fuerte 7 s
+涉水减速	Slowed in water	渡河減速	Água reduz velocidade	El agua ralentiza
+向高处进发	Taking high ground	高所へ	Rumo à altura	Hacia las alturas
+下坡行军	March downhill	下り坂を進む	Descendo	Descendiendo
+行军	March	行軍	Marchar	Marchar
+追加路线 ·	Waypoint added ·	経路追加 ·	Rota ampliada ·	Ruta ampliada ·
+沿途迎敌 ·	Engage en route ·	道中迎撃 ·	Lutar no caminho ·	Combatir en ruta ·
+米	m	m	m	m
+已选	Selected	選択	Seleção	Selección
+框内没有我军	No friendly troops in box	範囲内に味方なし	Sem aliados na área	Sin aliados en la zona
+勇士对阵期间，主力待命	Armies wait during the duel	決闘中は主力待機	Exércitos aguardam o duelo	Ejércitos esperan el duelo
+集火 ·	Focus fire ·	集中攻撃 ·	Fogo concentrado ·	Fuego concentrado ·
+进驻	Occupy	駐屯	Ocupar	Ocupar
+· 独占 4 秒	· Hold alone for 4 s	· 4秒独占	· Controle por 4 s sem rivais	· Controla 4 s sin rivales
+攻打	Assault	攻撃	Atacar	Atacar
+编队	Group	編隊	Grupo	Grupo
+· 已编入	· Assigned	· 登録	· Atribuído	· Asignado
+· 剩余	· Left	· 残り	· Restam	· Quedan
+暴雨	Downpour	豪雨	Temporal	Aguacero
+雨歇	Rain stopped	雨上がり	Fim da chuva	Fin de lluvia
+继续	Resume	再開	Retomar	Continuar
+俯视	Overhead	俯瞰	Aérea	Aérea
+吹角	Horn	角笛	Trompa	Cuerno
+闪避	Dodge	回避	Esquiva	Esquiva
+强攻	Strike	強攻	Golpe	Golpe
+· 我方	· Allies	· 味方	· Aliados	· Aliados
+近营后吹角破瓶，倒计时结束自动吹角	Near camp sound horns and break jars. Horns sound when time expires.	敵営近くで角笛を吹き壺を割る。時間切れで自動発動。	Perto da base toque a trompa e quebre jarros. Automático no fim do tempo.	Cerca de la base toca el cuerno y rompe jarras. Automático al acabar el tiempo.
+慢镜 · 大卫余	Slow motion · David has	スロー · ダビデ残り	Câmera lenta · Davi tem	Cámara lenta · David tiene
+石	stones	石	pedras	piedras
+石子飞来时点「闪避」	Tap Dodge as the stone flies	石が飛んだら回避	Toque em Esquiva ao vir a pedra	Pulsa Esquiva cuando vuele la piedra
+点战场返回俯视	Tap field for overhead view	戦場を押して俯瞰	Toque no campo para vista aérea	Pulsa el campo para vista aérea
+点地面走位，进入射程自动投石	Tap to move · Auto-sling in range	地面で移動 · 射程内で自動投石	Toque para mover · Disparo automático ao alcance	Pulsa para mover · Disparo automático en alcance
+点地选址 · 点营务取消	Tap to build · Camp cancels	地面で建設 · 軍営で解除	Toque para construir · Base cancela	Pulsa para construir · Base cancela
+点地推进 · 沿途接战	Tap to advance · Fight en route	地面で前進 · 道中交戦	Toque para avançar e combater	Pulsa para avanzar y luchar
+派兵占田庄林场 · 点营务建造征兵	Take farms and wood · Camp to build or recruit	農場と伐採場を確保 · 軍営で建設と募兵	Tome recursos · Base para construir e recrutar	Toma recursos · Base para construir y reclutar
+队 ·	squads ·	隊 ·	grupos ·	grupos ·
+米 ·	m ·	m ·	m ·	m ·
+高地射程 +	Height range +	高所射程 +	Alcance elevado +	Alcance elevado +
+点地行军 · 点敌集火	Tap ground to move · Enemy to attack	地面で行軍 · 敵で集中攻撃	Chão para mover · Inimigo para atacar	Suelo para mover · Enemigo para atacar
+暂停 ·	Pause ·	一時停止 ·	Pausa ·	Pausa ·
+已暂停 · 可下令	Paused · Orders available	停止中 · 命令可能	Pausa · Pode dar ordens	Pausa · Puedes dar órdenes
+我方	Allies	味方	Aliados	Aliados
+敌方	Enemy	敵	Rival	Rival
+夺旗中	Capturing	奪旗中	Captura	Captura
+/ 8 秒	/ 8 s	/ 8秒	/ 8 s	/ 8 s
+随军视角 · 点战场返回俯视	Following · Tap field for overhead	追従中 · 戦場で俯瞰	Seguindo · Toque no campo para vista aérea	Siguiendo · Pulsa el campo para vista aérea
+解锁重装、弓手和战车。每座加快征募 32%，最多两座。	Unlock armor, archers and chariots. Each boosts recruitment by 32%. Limit two.	重装、弓兵、戦車を解禁。一棟で募兵速度32%増。二棟まで。	Libera tropas pesadas, arqueiros e carros. Cada quartel acelera o recrutamento em 32%. Limite de dois.	Desbloquea tropas pesadas, arqueros y carros. Cada cuartel acelera el reclutamiento un 32%. Máximo dos.
+自动射击附近敌军，建在高处能射得更远。最多三座。	Auto-fires at nearby enemies. More range on high ground. Limit three.	付近の敵を自動射撃。高所で射程増加。三棟まで。	Atira nos inimigos próximos. Altura aumenta alcance. Máximo de três.	Dispara a enemigos cercanos. La altura mejora el alcance. Máximo tres.
+派兵独占田庄或林场 4 秒增加收入。点队列退还未用物资。	Hold a farm or lumber camp alone for 4 s for more income. Tap queue to refund unused supplies.	農場か伐採場を4秒独占で収入増。待ち列を押すと未使用資源を返還。	Domine fazenda ou madeireira por 4 s para gerar recursos. Toque na fila para reaver o saldo.	Domina granja o aserradero 4 s para ganar recursos. Pulsa la cola para recuperar lo no gastado.
+点地图设新兵集结点	Tap map to set recruit rally point	地図で新兵の集合地を指定	Toque no mapa para reunir recrutas	Pulsa el mapa para reunir reclutas
+在我营或我军附近点地建造	Tap near camp or troops to build	自陣か味方付近で建設	Toque perto da base ou tropas para construir	Pulsa cerca de base o tropas para construir
+新兵将向此处集结	Recruits gather here	新兵はここへ	Recrutas virão aqui	Reclutas vendrán aquí
+· 重选或点营务取消	· Reselect or tap Camp to cancel	· 再選択か軍営で解除	· Selecione de novo ou Base para cancelar	· Elige de nuevo o Base para cancelar
+开工 ·	Building ·	建設中 ·	Construção ·	Construcción ·
+已取消选址	Placement canceled	配置解除	Construção cancelada	Ubicación cancelada
+粮	Food	糧	Comida	Comida
+木	Wood	木	Madeira	Madera
+已加入征募队列。	added to recruitment queue.	を募兵待ち列に追加。	na fila de recrutamento.	en cola de reclutamiento.
+取消	Cancel	取消	Cancelar	Cancelar
+征	Train	募	Treinar	Formar
+每秒　粮 +	Per s · Food +	毎秒 糧 +	Por s · Comida +	Por s · Comida +
+木 +	Wood +	木 +	Madeira +	Madera +
+取消征募	Cancel recruitment	募兵取消	Cancelar recrutamento	Cancelar reclutamiento
+已退还未用物资	Unused supplies refunded	未使用資源返還	Recursos restantes devolvidos	Recursos sobrantes devueltos
+自由遭遇战　｜	Skirmish ｜	遭遇戦 ｜	Escaramuça ｜	Escaramuza ｜
+沙盘布阵	Deploy forces	配置	Disposição	Despliegue
+自己配两军的六支先遣队。无剧情事件及章节时限，双方从本营出发。独占敌旗 8 秒或消灭所有敌军即可获胜。本模式不计入战役卷册。	Choose six starting squads per side. Both armies start at camp without story events or chapter timers. Hold the enemy flag alone for 8 s or eliminate all foes. This mode does not count toward campaign progress.	両軍の先遣隊を各六隊選ぶ。物語イベントや時間制限なしで自陣から出発。敵旗を8秒独占するか敵軍全滅で勝利。戦役の記録には残らない。	Escolha seis grupos por lado. Ambos partem da base sem eventos ou limite de tempo. Domine a bandeira inimiga por 8 s sem rivais ou elimine todos os inimigos. Não conta para a campanha.	Elige seis grupos por bando. Ambos parten de la base sin eventos ni límite de tiempo. Domina la bandera rival 8 s sin enemigos o elimínalos a todos. No cuenta para la campaña.
+· 电脑	· CPU	· CPU	· CPU	· CPU
+混编	Mixed	混成	Misto	Mixto
+车阵	Chariots	戦車陣	Carros	Carros
+弓阵	Archers	弓陣	Arcos	Arcos
+前	Front	前	Frente	Frente
+后	Rear	後	Atrás	Atrás
+开战	Start	開戦	Iniciar	Iniciar
+不可用	Unavailable	使用不可	Indisponível	No disponible
+勇士对阵结束后可调度	Available after duel	決闘終了後に可能	Disponível após duelo	Disponible tras el duelo
+已达建造上限	Building limit reached	建設上限	Limite de construções	Límite de edificios
+请在战场内选址	Choose a battlefield location	戦場内を指定	Escolha dentro do campo	Elige dentro del campo
+河道内无法施工	Can't build in river	川には建設不可	Não construa no rio	No se construye en el río
+靠营旗或其他据点太近	Too close to flag or outpost	旗か拠点に近すぎる	Muito perto de bandeira ou posto	Muy cerca de bandera o puesto
+需要靠近己方部队或营地	Build closer to your troops or camp	味方か自陣に近づける	Aproxime da base ou tropas	Acerca a la base o tropas
+需建成兵营	Barracks required	兵舎が必要	Requer quartel	Requiere cuartel
+军队已满	Army full	部隊上限	Exército lotado	Ejército completo
+征募队列已满	Recruitment queue full	募兵待ち列満員	Fila cheia	Cola llena
+粮草不足	Not enough food	糧不足	Falta comida	Falta comida
+木材不足	Not enough wood	木材不足	Falta madeira	Falta madera
+请选择位置	Select location	場所を選択	Escolha um local	Elige ubicación
+到达战场	arrived	到着	chegou	llegó
+失守 ·	Lost ·	陥落 ·	Perdido ·	Perdido ·
+已占领	Captured	占領済み	Capturado	Capturado
+获得粮草	Food gained	糧獲得	Comida recebida	Comida obtenida
+获得木材	Wood gained	木材獲得	Madeira recebida	Madera obtenida
+已建成	Built	建設完了	Concluído	Construido
+掩护	Cover	援護	Cobertura	Cobertura
+全军减伤四成，持续八秒	All troops take 40% less damage for 8 s	全軍の被害を8秒間40%軽減	Todas as tropas sofrem 40% menos dano por 8 s	Todas las tropas reciben un 40% menos de daño durante 8 s
+突袭	Ambush	奇襲	Emboscada	Emboscada
+近战增伤四成，持续九秒	Melee damage +40% for 9 s	近接威力が9秒間40%増加	Dano corpo a corpo +40% por 9 s	Daño cuerpo a cuerpo +40% durante 9 s
+齐射	Volley	一斉射撃	Salva	Salva
+射程加三，远射增伤两成，持续十秒	Range +3 and ranged damage +20% for 10 s	10秒間射程+3、遠射威力20%増加	Alcance +3 e dano à distância +20% por 10 s	Alcance +3 y daño a distancia +20% durante 10 s
+疾行	Haste	疾走	Marcha rápida	Marcha rápida
+解除迟滞，全军加速五成，持续八秒	Clear slows and boost army speed by 50% for 8 s	足止め解除、全軍が8秒間50%加速	Remove lentidão e acelera as tropas em 50% por 8 s	Quita la ralentización y acelera las tropas un 50% durante 8 s
+动员	Mobilize	動員	Mobilizar	Movilizar
+训练和工坊产速翻倍，持续十二秒	Double training and crafting speed for 12 s	訓練と工房の速度が12秒間倍増	Treino e produção em dobro por 12 s	Entrenamiento y producción al doble durante 12 s
+整备	Refit	整備	Reparar	Reparar
+全军恢复两成兵力并修复建筑	Restore 20% health to all squads and repair buildings	全軍の兵力を20%回復し、施設を修復	Recupera 20% da vida das tropas e repara edifícios	Recupera el 20% de la salud de las tropas y repara edificios
+药囊	Salve	薬袋	Bálsamo	Bálsamo
+选中部队各恢复最多三十点兵力	Heal each selected squad by up to 30 HP	選択部隊ごとに最大30回復	Recupera até 30 PV por grupo selecionado	Recupera hasta 30 PS por grupo elegido
+藤盾	Wicker shield	籐盾	Escudo	Escudo
+选中部队减伤三成，持续十二秒	Selected squads take 30% less damage for 12 s	選択部隊の被害を12秒間30%軽減	Grupos selecionados sofrem 30% menos dano por 12 s	Los grupos elegidos reciben un 30% menos de daño durante 12 s
+箭囊	Quiver	矢筒	Aljava	Carcaj
+选中远程部队射速提高五成，持续十四秒	Selected ranged troops fire 50% faster for 14 s	選択した遠隔部隊の射撃速度が14秒間50%増加	Tropas de tiro selecionadas disparam 50% mais rápido por 14 s	Las tropas a distancia elegidas disparan un 50% más rápido durante 14 s
+工坊忙碌	Workshop busy	工房稼働中	Oficina ocupada	Taller ocupado
+库存已满	Stock full	在庫上限	Estoque cheio	Almacén lleno
+请先选择适用部队	Select eligible squads first	対象部隊を選択	Selecione grupos compatíveis	Elige grupos compatibles
+已入库	stocked	入庫済み	em estoque	en almacén
+主伐木	Wood first	伐採優先	Madeira	Madera
+均衡	Balanced	均衡	Equilíbrio	Equilibrio
+主屯粮	Food first	食糧優先	Comida	Comida
+使用 ×	Use ×	使用 ×	Usar ×	Usar ×
+优先资源增加三成半，另一种减少三成半	Preferred resource +35%, other resource −35%	優先資源+35%、もう一方は−35%	Recurso prioritário +35%, outro −35%	Recurso prioritario +35%, otro −35%
+岸口	Shore	岸辺	Margem	Orilla
+岸防溃散	Shore defenses collapsed	岸の防衛線が崩壊	Defesa da margem desfeita	Defensa de la orilla rota
+过海	Crossing	渡海	Travessia	Cruce
+封锁	Blockade	封鎖	Bloqueio	Bloqueo
+百姓平安过海	The people crossed safely	民は無事に海を渡った	O povo atravessou em segurança	El pueblo cruzó a salvo
+退路被截断	Retreat cut off	退路が断たれた	Retirada bloqueada	Retirada bloqueada
+游戏大厅	Lobby	ロビー	Início	Inicio
+战役	Campaign	戦役	Campanha	Campaña
+基顺河之歌	Song of the Kishon	キション川の歌	Cântico do Quisom	Canto del Cisón
+难度	Difficulty	難度	Dificuldade	Dificultad
+敌占	Enemy holds	敵占領	Inimigo	Enemigo
+蓝	Blue	青	Azul	Azul
+率军出战	Lead troops	出陣	Liderar	Dirigir
+每秒	Per s	毎秒	Por s	Por s
+我方余	Allies left	味方残り	Aliados restantes	Aliados restantes
+高处射程	High ground range	高所射程	Alcance em altura	Alcance en altura
+高地射程	High ground range	高所射程	Alcance em altura	Alcance en altura
+地形采样	Terrain data	地形データ	Relevo	Relieve
+战况回放	Replay	戦況再生	Revisão	Repetición
+使用	Use	使用	Usar	Usar

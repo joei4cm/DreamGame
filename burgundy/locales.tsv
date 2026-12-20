@@ -1,0 +1,433 @@
+选择教学目标格	Select the tutorial space	練習用のマスを選択	Escolha a casa indicada	Elige la casilla indicada
+解散房间	Close room	部屋を解散	Encerrar sala	Cerrar sala
+退出房间	Leave room	部屋を出る	Sair da sala	Salir de la sala
+所有玩家将断开	Everyone will disconnect	全員の接続が切れます	Todos serão desconectados	Se desconectará a todos
+联机进度将丢失	Online progress will be lost	オンライン対戦の進行状況は失われます	O progresso online será perdido	Se perderá el progreso en línea
+可以在当前标签页重新打开邀请链接	Reopen the invite link in this tab	このタブで招待リンクを開き直すと	Reabra o convite nesta aba	Vuelve a abrir la invitación en esta pestaña
+回到原座位	to reclaim your seat	元の席に戻れます	para recuperar seu lugar	para volver a tu sitio
+取消	Cancel	キャンセル	Cancelar	Cancelar
+确认退出	Leave	退出する	Sair	Salir
+在线联机	Play online	オンライン対戦	Jogar online	Jugar en línea
+重新连接	Reconnect	再接続	Reconectar	Reconectar
+返回单机	Back to solo	一人プレイに戻る	Voltar ao modo solo	Volver al modo individual
+请从网页版创建房间	Create a room in the web version	ブラウザ版で部屋を作り	Crie uma sala na versão web	Crea una sala en la versión web
+分享给朋友	and invite friends	友達を招待してください	e convide amigos	e invita a tus amigos
+打开在线版	Open web version	ブラウザ版を開く	Abrir versão web	Abrir versión web
+关闭	Close	閉じる	Fechar	Cerrar
+加入好友房间	Join a friend	友達の部屋に参加	Entrar na sala de um amigo	Entrar en la sala de un amigo
+创建联机房间	Host a game	部屋を作成	Criar sala online	Crear sala en línea
+领主昵称	Player name	領主の名前	Nome do jogador	Nombre del jugador
+最多	Up to	最大	Até	Hasta
+个字	characters	文字	caracteres	caracteres
+对局人数	Players	人数	Jogadores	Jugadores
+人	players	人	jogadores	jugadores
+分享链接	Share the link	リンクを共有し	Compartilhe o link	Comparte el enlace
+等好友到齐后开局	then start when everyone joins	全員が揃ったら開始します	e comece quando todos entrarem	y empieza cuando estén todos
+空位由	Empty seats go to	空席は	Vagas para	Plazas para
+补齐	players	が埋めます	jogar	jugar
+开局后不再接受新玩家	No new players after kickoff	開始後は新規参加できません	Não há novas entradas após o início	No se admiten nuevos jugadores una vez iniciada la partida
+通过	Using	接続方式	Via	Mediante
+和	and	と	e	y
+联机	online	で対戦	online	en línea
+参与者可能看到彼此的	Players may see each other's	参加者同士で互いの	Os jogadores podem ver os	Los jugadores pueden ver las
+地址	addresses	アドレスが見える場合があります	dos demais	de los demás
+请只邀请信任的朋友	Invite only trusted friends	信頼できる友達だけを招待し	Convide apenas amigos de confiança	Invita solo a amigos de confianza
+房主需保持页面在线	The host must keep this page open	ホストはこのページを開いたままにしてください	O anfitrião deve manter esta página aberta	El anfitrión debe mantener abierta esta página
+加入房间	Join room	部屋に参加	Entrar na sala	Entrar en la sala
+创建房间	Create room	部屋を作る	Criar sala	Crear sala
+已选址	Castle chosen	初期城を選択済み	Castelo escolhido	Castillo elegido
+房主	Host	ホスト	Anfitrião	Anfitrión
+在线	Online	接続中	Online	En línea
+已离线	Offline	切断中	Offline	Sin conexión
+等待好友	Waiting for friends	友達を待っています	Aguardando amigos	Esperando amigos
+空位	Open seat	空席	Vaga	Libre
+你	You	あなた	Você	Tú
+改为	Switch to	交代	Trocar por	Cambiar por
+开始对局	Start game	対戦開始	Iniciar partida	Empezar partida
+返回对局	Resume	対戦に戻る	Retomar	Volver a la partida
+好友房间	Friends' room	友達の部屋	Sala de amigos	Sala de amigos
+邀请链接	Invite link	招待リンク	Link de convite	Enlace de invitación
+复制链接	Copy link	リンクをコピー	Copiar link	Copiar enlace
+掉线后请用原标签页刷新重连	Refresh the original tab to reconnect	切断時は元のタブを更新して再接続してください	Recarregue a aba original para reconectar	Recarga la pestaña original para reconectar
+房主可将离线座位永久交给	The host can permanently assign offline seats to	ホストは切断した人の席を最後まで	O anfitrião pode passar as vagas offline em definitivo para	El anfitrión puede ceder definitivamente las plazas desconectadas a
+请等好友到齐再开始	Wait for friends before starting	全員揃ってから開始してください	Aguarde os amigos antes de iniciar	Espera a tus amigos antes de empezar
+剩余空位将由	Remaining seats go to	残った空席は	As vagas restantes ficam para	Las plazas restantes quedan para
+已加入	Joined	参加しました	Você entrou	Has entrado
+正在等待房主开始对局	Waiting for the host to start	ホストの開始を待っています	Aguardando o anfitrião começar	Esperando a que el anfitrión empiece
+已复制	Copied	コピー済み	Copiado	Copiado
+请手动复制	Copy manually	手動でコピーしてください	Copie manualmente	Copia el enlace manualmente
+交给	Hand over to	交代	Passar para	Ceder a
+该玩家将无法再加入本局	This player cannot rejoin this game	このプレイヤーはこの対戦に戻れません	Este jogador não poderá voltar à partida	Este jugador no podrá volver a la partida
+确认接管	Confirm takeover	交代を確定	Confirmar troca	Confirmar sustitución
+勃艮第城堡	The Castles of Burgundy	ブルゴーニュの城	Os Castelos da Borgonha	Los castillos de Borgoña
+在勃艮第河谷掷下骰子	Roll the dice in the Burgundy valley	ブルゴーニュの谷でサイコロを振り	Role os dados no vale da Borgonha	Lanza los dados en el valle de Borgoña
+建造城堡	build castles	城を築き	construa castelos	construye castillos
+开辟商路	open trade routes	交易路を開き	abra rotas comerciais	abre rutas comerciales
+与其他领主争夺最繁荣的庄园	and compete to build the most prosperous estate	一番豊かな領地をめざしましょう	e dispute o domínio mais próspero	y compite por tener el dominio más próspero
+策略桌游	Strategy	戦略ボードゲーム	Estratégia	Estrategia
+人联机	players online	人でオンライン対戦	jogadores online	jugadores en línea
+对战	match	対戦	partida	partida
+第一次玩可点	New here? Try	初めてなら	Na primeira partida, escolha	Si es tu primera vez, elige
+教学关卡	Tutorial	チュートリアル	Tutorial	Tutorial
+跟随箭头和金色高亮	Follow the arrows and gold highlights	矢印と金色のガイドに従い	Siga as setas e os destaques dourados	Sigue las flechas y los destellos dorados
+完成取货	to collect goods	荷物を積み	para recolher mercadorias	para recoger mercancías
+卖货和建塔的三轮练习	sell them and build a tower in three rounds	売却して塔を建てるまでを3ラウンドで練習します	vendê-las e erguer uma torre em três rodadas	venderlas y levantar una torre en tres rondas
+右上角点	At top right tap	右上の	No alto à direita, toque em	Arriba a la derecha, pulsa
+建房	to host	から部屋を作り	para criar uma sala	para crear una sala
+复制链接给朋友	Share the link with friends	リンクを友達に送り	Envie o link aos amigos	Envía el enlace a tus amigos
+等大家加入后开局	Start once everyone joins	揃ったら開始します	Comece quando todos entrarem	Empieza cuando estén todos
+可选择	Choose	選べる人数は	Escolha	Elige
+个座位	seats	席	lugares	plazas
+自动补满空位	fills open seats automatically	が空席に入ります	ocupa as vagas	ocupa las plazas libres
+单机可直接点城堡开始	In solo play, tap a castle to start	一人なら城をタップして開始	No modo solo, toque num castelo para começar	En solitario, pulsa un castillo para empezar
+每轮有两颗骰子	You have two dice each round	毎ラウンド、サイコロを2個使えます	Você tem dois dados por rodada	Tienes dos dados por ronda
+点击公共仓库拿取板块	Tap a depot to take a tile	共用倉庫をタップしてタイルを取り	Toque num depósito para pegar uma peça	Pulsa un depósito para tomar una loseta
+再点击暂存板块	Then tap a tile in reserve	手元のタイルを選び	Depois toque numa peça da reserva	Después pulsa una loseta de tu reserva
+选择相邻的同色地格放置	and place it on an adjacent space of the same color	隣接する同じ色のマスに置きます	e coloque-a numa casa adjacente da mesma cor	y colócala en una casilla adyacente del mismo color
+骰点不合时可用工人调整	Spend workers to adjust a die	出目が合わない時は労働者で調整できます	Use trabalhadores para ajustar um dado	Usa trabajadores para ajustar un dado
+你也可以出售货物	You can also sell goods	ほかにも商品を売る	Também pode vender mercadorias	También puedes vender mercancías
+招募工人	Recruit workers	労働者を雇う	Recrutar trabalhadores	Reclutar trabajadores
+或花两枚银币从黑市购买板块	or buy a tile at the black market for two silver	銀貨2枚で闇市のタイルを買うこともできます	ou comprar uma peça no mercado negro por duas moedas	o comprar una loseta en el mercado negro por dos monedas
+完成同色区域可获得额外分数	Complete a region of one color for bonus points	同色の区域を埋めると追加点	Complete uma região da mesma cor para ganhar bônus	Completa una región del mismo color para obtener puntos extra
+轮后总分最高者获胜	rounds later, highest score wins	ラウンド後、最高得点の人が勝利	rodadas depois, vence a maior pontuação	rondas después, gana la mayor puntuación
+拖动旋转	Drag to rotate	ドラッグで回転	Arraste para girar	Arrastra para girar
+滚轮缩放	Scroll to zoom	ホイールで拡大縮小	Use a roda para ampliar	Usa la rueda para ampliar
+自动跟随对手行动	Automatically follow opponents	相手の行動を自動で追跡	Acompanhe as jogadas dos rivais	Sigue las jugadas de los rivales
+金边标示对手最近的落子	A gold rim marks the opponent's last tile	金枠は相手が最後に置いたタイルです	A borda dourada marca a última peça do rival	El borde dorado marca la última loseta del rival
+联机时房主需保持页面在线	The host must stay online	ホストは接続を維持してください	O anfitrião deve permanecer online	El anfitrión debe seguir en línea
+掉线请在原标签页刷新	Refresh the original tab if disconnected	切断時は元のタブを更新してください	Se cair, recarregue a aba original	Si se corta la conexión, recarga la pestaña original
+城堡	Castle	城	Castelo	Castillo
+矿山	Mine	鉱山	Mina	Mina
+船	Ship	船	Navio	Barco
+牧场	Pasture	牧場	Pasto	Pasto
+城镇	Town	町	Cidade	Ciudad
+修道院	Abbey	修道院	Abadia	Abadía
+仓库	Warehouse	倉庫	Armazém	Almacén
+瞭望塔	Watchtower	見張り塔	Torre de vigia	Atalaya
+木工作坊	Carpenter	大工の工房	Carpintaria	Carpintería
+教堂	Church	教会	Igreja	Iglesia
+市场	Market	市場	Mercado	Mercado
+旅舍	Inn	宿屋	Estalagem	Posada
+银行	Bank	銀行	Banco	Banco
+市政厅	Town hall	市庁舎	Prefeitura	Ayuntamiento
+牛	Cattle	牛	Gado	Vacas
+猪	Pigs	豚	Porcos	Cerdos
+绵羊	Sheep	羊	Ovelhas	Ovejas
+山羊	Goats	ヤギ	Cabras	Cabras
+免费卖掉一种货物	Sell one type of goods for free	商品1種を無料で売却	Venda um tipo de mercadoria grátis	Vende gratis un tipo de mercancía
+立即得	Immediately gain	即座に	Ganhe já	Gana ya
+分	pts	点	pts	pts
+免费拿一座建筑	Take a building for free	建物を1枚無料で取る	Pegue um edifício grátis	Toma gratis un edificio
+免费拿城堡	Take a free castle	無料で城	Pegue de graça um castelo	Toma gratis un castillo
+矿山或修道院	mine or abbey	鉱山か修道院を取る	mina ou abadia	mina o abadía
+免费拿船或动物	Take a ship or animal tile for free	船か動物を無料で取る	Pegue um navio ou animal grátis	Toma gratis un barco o animal
+获得	Gain	獲得	Ganhe	Gana
+名工人	workers	人の労働者	trabalhadores	trabajadores
+枚银币	silver	枚の銀貨	moedas de prata	monedas de plata
+免费放置一块暂存板块	Place one reserve tile for free	手元のタイルを1枚無料で置く	Coloque uma peça da reserva grátis	Coloca gratis una loseta de la reserva
+城镇允许重复建筑	Towns may have duplicate buildings	同じ町に同種の建物を置ける	Pode repetir edifícios na mesma cidade	Puedes repetir edificios en una misma ciudad
+每座矿山同时产出一名工人	Each mine also produces one worker	鉱山ごとに労働者も1人獲得	Cada mina também dá um trabalhador	Cada mina también da un trabajador
+卖货得两枚银币	Selling goods earns two silver	売却時に銀貨2枚	Vendas rendem duas moedas	Las ventas dan dos monedas
+卖货时加一名工人	Gain one worker per sale	売却ごとに労働者1人追加	Ganhe um trabalhador por venda	Gana un trabajador por venta
+船可连取相邻港口	Ships may also load at an adjacent port	船は隣の港でも積み込める	Navios podem carregar também no porto vizinho	Los barcos también cargan en el puerto vecino
+可用银币购买编号仓库板块	Buy tiles from numbered depots with silver	銀貨で番号付き倉庫からも買える	Compre peças de depósitos numerados com prata	Compra losetas de depósitos numerados con plata
+每次牧场计分额外加一分	Gain one extra point when scoring a pasture	牧場の得点時に1点追加	Ganhe um ponto extra por pontuação de pasto	Gana un punto extra al puntuar un pasto
+领工人多得两名	Recruit two extra workers	労働者の獲得時に2人追加	Recrute dois trabalhadores extras	Recluta dos trabajadores más
+放建筑免费调整一点	Adjust a die by one for free to place a building	建物配置時に無料で出目を±1	Ajuste grátis de um ponto ao colocar edifícios	Ajuste gratis de un punto al colocar edificios
+放船或动物免费调整一点	Free one-pip adjustment for ships or animals	船か動物の配置時に無料で出目を±1	Ajuste grátis de um ponto para navios ou animais	Ajuste gratis de un punto para barcos o animales
+放城堡	When placing a castle	城	Ao colocar castelo	Al colocar castillo
+矿山或修道院免费调整一点	mine or abbey, adjust by one for free	鉱山か修道院の配置時に無料で出目を±1	mina ou abadia, ajuste um ponto grátis	mina o abadía, ajusta un punto gratis
+拿板块免费调整一点	Free one-pip adjustment when taking a tile	タイル獲得時に無料で出目を±1	Ajuste um ponto grátis ao pegar uma peça	Ajusta un punto gratis al tomar una loseta
+领工人时加一枚银币	Recruiting workers also gives one silver	労働者獲得時に銀貨1枚追加	Recrutar também rende uma moeda	Reclutar también da una moneda
+每名工人可调两点	Each worker adjusts a die by two	労働者1人で出目を2つ調整	Cada trabalhador ajusta dois pontos	Cada trabajador ajusta dos puntos
+终局每种已售货物得	At game end, each type sold scores	終了時、売った商品1種につき	No fim, cada tipo vendido vale	Al final, cada tipo vendido vale
+终局每座	At game end, each	終了時、1軒ごとに	No fim, cada	Al final, cada
+得	scores	で	vale	vale
+终局每种动物得	At game end, each animal species scores	終了時、動物1種につき	No fim, cada espécie vale	Al final, cada especie vale
+终局每件已售货物得	At game end, each item sold scores	終了時、売った商品1個につき	No fim, cada item vendido vale	Al final, cada artículo vendido vale
+终局每个颜色奖励得	At game end, each color bonus scores	終了時、色ボーナス1個につき	No fim, cada bônus de cor vale	Al final, cada bonificación de color vale
+任选点数再行动一次	Take another action with any die value	好きな出目でもう一度行動	Faça outra ação com qualquer valor	Haz otra acción con cualquier valor
+阶段末产出一枚银币	Earn one silver at phase end	各フェイズ終了時に銀貨1枚	Receba uma moeda ao fim da fase	Recibe una moneda al final de la fase
+任选港口取货	Load goods at any port	好きな港で商品を積み	Carregue em qualquer porto	Carga en cualquier puerto
+船轨前进一步	Advance one space on the ship track	船トラックを1マス進む	Avance uma casa na trilha naval	Avanza una casilla en la ruta naval
+本牧场内同种动物每只计一分	Score one per animal of this species in this pasture	この牧場の同種の動物1頭につき1点	Marque um ponto por animal dessa espécie neste pasto	Gana un punto por animal de esta especie en este pasto
+奠基	Founded	開拓	Fundou	Fundó
+购买	Buy	購入	Comprar	Comprar
+拿取	Take	取る	Pegar	Tomar
+放置	Place	置く	Colocar	Colocar
+出售	Sell	売却	Vender	Vender
+号货物	goods	番の商品	mercadorias	mercancías
+从	from	から	de	de
+号港取货	load at port	番港で積み込む	carregar no porto	cargar en puerto
+跳过奖励	Skip bonus	ボーナスを辞退	Pular bônus	Omitir bonificación
+号仓库	depot	番倉庫	depósito	depósito
+黑市	Black market	闇市	Mercado negro	Mercado negro
+奥托	Otto	オットー	Otto	Otto
+阿黛尔	Adèle	アデル	Adèle	Adèle
+路易	Louis	ルイ	Luís	Luis
+伊莎贝尔	Isabelle	イザベル	Isabel	Isabel
+领主	Lord	領主	Lorde	Señor
+无效人数	Invalid player count	人数が不正です	Número de jogadores inválido	Número de jugadores no válido
+连接中断	Disconnected	接続が切れました	Conexão perdida	Conexión perdida
+请检查网络和房主页面后重试	Check your network and the host's page, then retry	回線とホストのページを確認して再試行してください	Confira a rede e a página do anfitrião e tente de novo	Revisa la red y la página del anfitrión y vuelve a intentar
+正在重连	Reconnecting	再接続中	Reconectando	Reconectando
+房间已满或对局已经开始	Room full or game already started	満室または開始済みです	Sala cheia ou partida já iniciada	Sala llena o partida ya iniciada
+请联系房主重新邀请	Ask the host for a new invite	ホストに再招待を頼んでください	Peça novo convite ao anfitrião	Pide al anfitrión otra invitación
+正在创建房间	Creating room	部屋を作成中	Criando sala	Creando sala
+正在连接房主	Connecting to host	ホストに接続中	Conectando ao anfitrião	Conectando al anfitrión
+建立庄园	Found your estate	領地を開く	Funde seu domínio	Funda tu dominio
+点中央城堡作为起点	Tap the central castle to start	中央の城をタップして開始	Toque no castelo central para começar	Pulsa el castillo central para empezar
+接下来要用船取货	Next, use a ship to load goods	次は船で商品を積み	Depois, use um navio para carregar mercadorias	Después, usa un barco para cargar mercancías
+赚到建塔的钱	and earn enough for a tower	塔の建設費を稼ぎます	e financie a torre	y costea la torre
+拿一艘船	Take a ship	船を取る	Pegue um navio	Toma un barco
+点	pips	の目	pontos	puntos
+号仓库的船	depot's ship	番倉庫の船	navio do depósito	barco del depósito
+确认用	Confirm with a	確認して	Confirme com	Confirma con
+点拿取	to take it	の目で取ります	para pegar	para tomar
+准备放船	Ready the ship	船を準備	Prepare o navio	Prepara el barco
+船已进暂存区	The ship is in reserve	船が手元に入りました	O navio está na reserva	El barco está en la reserva
+点选这艘船	Select this ship	この船を選び	Selecione o navio	Selecciona el barco
+用另一颗骰子放置	Use the other die to place it	もう一方のサイコロで置きます	Use o outro dado para colocá-lo	Usa el otro dado para colocarlo
+开辟航道	Open a sea route	航路を開く	Abra uma rota marítima	Abre una ruta marítima
+点城堡旁的蓝色	Tap the blue space by the castle marked	城の隣にある青い	Toque na casa azul junto ao castelo com	Pulsa la casilla azul junto al castillo con
+点格	pips	のマス	pontos	puntos
+放置要同色	Match the color	同色で	Combine a cor	Haz coincidir el color
+相邻	adjacent	隣接し	adjacentes	adyacentes
+骰点也要匹配	and match the die	出目も一致させます	e combine o dado	y el dado
+到港取货	Load goods	入港して積む	Carregue mercadorias	Carga mercancías
+船能从任意港口免费取货	Ships load for free at any port	船は任意の港で無料で積めます	Navios carregam grátis em qualquer porto	Los barcos cargan gratis en cualquier puerto
+号港	port	番港	porto	puerto
+收下这件	Take this	この	Pegue esta	Toma esta
+结束首轮	Finish round one	第1ラウンド終了	Termine a primeira rodada	Termina la primera ronda
+货仓最多放三种货物	Your hold fits three types of goods	積めるのは3種類まで	O porão comporta três tipos de mercadoria	La bodega admite tres tipos de mercancía
+同号可叠加	Matching numbers stack	同じ番号は重ねられます	Números iguais se empilham	Los números iguales se apilan
+结束回合	End turn	手番終了	Encerrar turno	Finalizar turno
+教学会快进对手行动	The tutorial skips ahead through rival turns	練習では相手の手番を早送りします	O tutorial acelera os turnos rivais	El tutorial acelera los turnos rivales
+用工人改点	Adjust a die	労働者で出目調整	Ajuste um dado	Ajusta un dado
+点货仓的	In your hold, tap	船倉にある	No porão, toque em	En la bodega, pulsa
+花	Spend	使用	Gaste	Gasta
+名工人把	worker to change	人で	trabalhador para mudar	trabajador para cambiar
+点调到	to	から	para	a
+一次卖光	Sell them all	まとめて売却	Venda tudo	Véndelo todo
+卖货赚了	Sales earned you	売却額は	A venda rendeu	La venta te dio
+分和	pts and	点と	pts e	pts y
+领工人	Get workers	労働者を得る	Recrutar	Reclutar
+任意骰可换	Trade any die for	どの出目でも	Troque qualquer dado por	Cambia cualquier dado por
+逛黑市	Visit the black market	闇市へ	Vá ao mercado negro	Visita el mercado negro
+点黑市的瞭望塔	Tap the watchtower in the black market	闇市の見張り塔をタップ	Toque na torre de vigia no mercado negro	Pulsa la atalaya del mercado negro
+枚银币购买	silver to buy it	枚の銀貨で購入	moedas para comprar	monedas para comprar
+不用骰子	No die needed	サイコロ不要	Sem usar dado	Sin usar dado
+每回合限一次	Once per turn	手番に1回	Uma vez por turno	Una vez por turno
+留待下轮	Save for next round	次ラウンドへ	Guarde para a próxima rodada	Guarda para la próxima ronda
+暂存区能留三块板块	Reserve holds three tiles	手元には3枚まで置けます	A reserva guarda três peças	La reserva admite tres losetas
+下轮再建塔	Build next round	次のラウンドに建てます	Construa na próxima rodada	Construye en la próxima ronda
+选中瞭望塔	Select the watchtower	見張り塔を選ぶ	Escolha a torre	Elige la atalaya
+点暂存区的瞭望塔	Tap the watchtower in reserve	手元の見張り塔をタップ	Toque na torre da reserva	Pulsa la atalaya de la reserva
+找一找城堡旁只有一格的米色城镇	Find the single beige town space by the castle	城の隣のベージュの1マスの町を探します	Ache a cidade bege de uma casa ao lado do castelo	Busca junto al castillo la ciudad beige de una casilla
+完成城镇	Complete the town	町を完成	Complete a cidade	Completa la ciudad
+点金边的	Tap the gold-rimmed	金枠の	Toque na casa dourada de	Pulsa la casilla dorada de
+点格建塔	space to build the tower	のマスに塔を建てます	pontos para construir a torre	puntos para construir la torre
+铺满这片城镇	Fill this town	町を埋めると	Complete a cidade	Completa la ciudad
+还能拿到区域分和阶段奖励	to score region and phase bonuses too	区域点とフェイズボーナスも獲得	para ganhar bônus de região e fase	para ganar bonos de región y fase
+格区域	spaces in region	マスの区域	casas na região	casillas en la región
+已使用	Used	使用済み	Usado	Usado
+空货位	Empty slot	空き	Vazio	Vacío
+件	units	個	unid.	uds.
+点击全部出售	Tap to sell all	タップで全売却	Toque para vender tudo	Pulsa para vender todo
+号	type	番	tipo	tipo
+暂无货物	No goods	商品なし	Sem mercadorias	Sin mercancías
+共	total	合計	total	total
+港口暂无货物	Port empty	港は空です	Porto vazio	Puerto vacío
+已持有的货种会自动装船	Matching goods load automatically	所持中の商品は自動で積まれます	Tipos já guardados são carregados automaticamente	Los tipos que ya tienes se cargan automáticamente
+请选择	Choose	選択	Escolha	Elige
+种新货物	new types	種の新商品	tipos novos	tipos nuevos
+已选	Selected	選択済み	Escolhidos	Elegidos
+种	types	種	tipos	tipos
+货物将装入你的货仓	Goods will enter your hold	商品は船倉に入ります	A carga vai para o porão	La carga irá a tu bodega
+不消耗骰子	No die spent	出目を使いません	Sem gastar dado	Sin gastar dado
+货仓已满	Hold full	船倉が満杯	Porão cheio	Bodega llena
+请选择有同种货物的港口	Choose a port with matching goods	同じ商品がある港を選択	Escolha um porto com tipos iguais	Elige un puerto con tipos iguales
+放置船后可从一个港口取货	Place a ship to load from one port	船を置くと1つの港から積めます	Coloque um navio para carregar em um porto	Coloca un barco para cargar en un puerto
+货仓最多容纳三种货物	Up to three types of goods	船倉は3種類まで	Até três tipos no porão	Hasta tres tipos en la bodega
+号港口	port	番港	porto	puerto
+取货	Load	積む	Carregar	Cargar
+轮到你行动	Your move	あなたの手番	Sua vez	Te toca
+教学完成	Tutorial complete	練習完了	Tutorial concluído	Tutorial completado
+你用船运回	You shipped	船で	Você trouxe	Trajiste
+件货物	goods	個の商品を運び	mercadorias	mercancías
+和原有的	and sold them with your	元の	e vendeu com as	y las vendiste con las
+件一起卖了	existing goods	個と一緒に売却	que já tinha	que ya tenías
+卖货所得的银币帮你买到了瞭望塔	You used the profit to buy a watchtower	売却で得た銀貨で見張り塔を買えました	Com a venda você comprou a torre	Con la venta compraste la atalaya
+建塔再得	Building the tower added	建設でさらに	A construção rendeu mais	La construcción dio otros
+其中瞭望塔	including the tower's	内訳は塔	incluindo a torre	incluida la atalaya
+单格城镇	single-space town	1マスの町	cidade de uma casa	ciudad de una casilla
+阶段奖励	phase bonus	フェイズボーナス	bônus de fase	bono de fase
+越早完成区域	The sooner a region is complete	区域を早く埋めるほど	Quanto antes concluir a região	Cuanto antes completes la región
+奖励越高	the higher the bonus	ボーナスが増えます	maior o bônus	mayor el bono
+正式对局共	Full game	通常は全	Partida completa	Partida completa
+轮	rounds	ラウンド	rodadas	rondas
+总分最高者获胜	Highest score wins	最高得点で勝利	Vence a maior pontuação	Gana la mayor puntuación
+你的原对局已保留	Your previous game is safe	元の対戦は保存済み	Sua partida anterior está salva	Se conserva tu partida anterior
+返回正式对局	Return to game	対戦に戻る	Voltar à partida	Volver a la partida
+再练一次	Practice again	もう一度練習	Praticar de novo	Practicar de nuevo
+查看得分	View score	得点を見る	Ver pontos	Ver puntos
+教学	Tutorial	練習	Tutorial	Tutorial
+退出教学	Exit tutorial	練習を終了	Sair do tutorial	Salir del tutorial
+等待离线玩家重连	Waiting for reconnection	再接続待ち	Aguardando reconexão	Esperando reconexión
+房主可在好友房间安排	The host can arrange	ホストは友達の部屋で	O anfitrião pode pedir	El anfitrión puede solicitar
+接管	takeover in the room	に交代できます	substituição na sala	sustitución en la sala
+正在行动	Playing	行動中	Jogando	Jugando
+查看中	Viewing	表示中	Vendo	Viendo
+的庄园	estate	の領地	domínio	dominio
+回到我的庄园	My estate	自分の領地へ	Meu domínio	Mi dominio
+跟随对手	Follow rival	対戦相手を追跡	Seguir rival	Seguir rival
+已选定城堡	Castle chosen	城を選択済み	Castelo escolhido	Castillo elegido
+等待其他领主选址	Waiting for other lords	他の領主を待っています	Aguardando os demais	Esperando al resto
+查看结算	Results	結果を見る	Resultado	Resultado
+选择起始城堡	Choose a starting castle	最初の城を選ぶ	Escolha o castelo inicial	Elige el castillo inicial
+点击棋盘上的任一城堡	Tap any castle on the board	盤上の城をタップ	Toque em qualquer castelo	Pulsa cualquier castillo
+任选点数行动一次	One action at any value	好きな出目で1回行動	Uma ação de qualquer valor	Una acción de cualquier valor
+点击亮起的港口取货	Tap a lit port to load	光る港をタップして積む	Toque num porto iluminado	Pulsa un puerto iluminado
+可从相邻港口取货	Load from a neighboring port	隣の港でも積めます	Carregue no porto vizinho	Carga en el puerto vecino
+免费出售一种货物	Sell one type for free	商品1種を無料で売却	Venda um tipo grátis	Vende un tipo gratis
+免费拿建筑	Take a free building	建物を無料で取る	Pegue um edifício grátis	Toma gratis un edificio
+免费放置暂存板块	Place a reserve tile for free	手元から無料で配置	Coloque da reserva grátis	Coloca gratis de la reserva
+点击高亮格放置	Tap a lit space to place	光るマスをタップ	Toque na casa destacada	Pulsa la casilla resaltada
+跳过	Skip	スキップ	Pular	Omitir
+骰子已用完	No dice left	サイコロを使い切りました	Sem dados	Sin dados
+可以结束回合	End your turn	手番終了	Encerre o turno	Termina tu turno
+或购买板块	or buy a tile	またはタイル購入	ou compre uma peça	o compra una loseta
+你的回合	Your turn	あなたの手番	Sua vez	Tu turno
+再点取消	Tap again to cancel	再タップで解除	Toque de novo para cancelar	Vuelve a pulsar para cancelar
+点击仓库拿取	Tap a depot to take	倉庫から取る	Toque no depósito para pegar	Pulsa un depósito para tomar
+暂存区放置或货物出售	reserve to place or goods to sell	手元から置くか商品を売却	na reserva para colocar ou na carga para vender	la reserva para colocar o la carga para vender
+第	No.	第	Nº	N.º
+对局记录	Game log	対戦記録	Histórico	Registro
+玩法说明	How to play	遊び方	Como jogar	Cómo jugar
+音效	Sound	効果音	Som	Sonido
+对局菜单	Menu	メニュー	Menu	Menú
+查看庄园	View estate	領地を見る	Ver domínio	Ver dominio
+位行动	in turn order	番手	na ordem	en el turno
+电脑	CPU	CPU	CPU	CPU
+离线	Offline	オフライン	Offline	Sin conexión
+工人	Workers	労働者	Trabalhadores	Trabajadores
+可调整骰点	Adjust dice	出目を調整	Ajustam dados	Ajustan dados
+银币	Silver	銀貨	Prata	Plata
+两枚可购买一块黑市板块	Two buy a black market tile	2枚で闇市のタイルを購入	Duas compram uma peça do mercado negro	Dos compran una loseta del mercado negro
+我的	My	自分の	Meu	Mi
+货物	Goods	商品	Carga	Carga
+公共仓库	Depots	共用倉庫	Depósitos	Depósitos
+放大查看	Inspect	拡大表示	Ampliar	Ampliar
+已购买	Bought	購入済み	Comprado	Comprado
+每回合一次	Once per turn	手番に1回	Uma vez por turno	Una vez por turno
+白骰决定本轮货物送往几号港口	The white die picks the delivery port	白い出目が配送先の港を決めます	O dado branco decide o porto de entrega	El dado blanco elige el puerto de entrega
+待投放	Upcoming	入荷予定	Próximas	Próximas
+缩小	Zoom out	縮小	Reduzir	Alejar
+重置视角	Reset view	視点リセット	Restaurar vista	Restablecer vista
+放大	Zoom in	拡大	Ampliar	Acercar
+暂存区	Reserve	手元	Reserva	Reserva
+最多三块	Up to three	3枚まで	Até três	Hasta tres
+暂存区已满	Reserve full	手元が満杯です	Reserva cheia	Reserva llena
+请先选择弃掉的板块	Choose a tile to discard first	先に捨てるタイルを選択	Escolha uma peça para descartar	Elige una loseta para descartar
+弃掉	Discard	捨てる	Descartar	Descartar
+当前无法执行	Action unavailable	今は実行できません	Ação indisponível	Acción no disponible
+请检查骰点	Check your dice	出目	Confira os dados	Revisa los dados
+工人或本轮奖励	workers or current bonus	労働者やボーナスを確認	trabalhadores ou bônus	trabajadores o bonificación
+选择板块	Choose a tile	タイルを選択	Escolha uma peça	Elige una loseta
+本区域共	Region size	この区域は	Tamanho da região	Tamaño de la región
+格	spaces	マス	casas	casillas
+需要同色暂存板块	Use a reserve tile of the same color	手元から同色のタイルを使い	Use peça da reserva da mesma cor	Usa una loseta de la reserva del mismo color
+匹配点数并紧邻已放置板块	Match the die and place next to a tile	出目を合わせて配置済みタイルの隣へ	Combine o dado e coloque junto a outra peça	Iguala el dado y coloca junto a otra loseta
+同一城镇不能重复建造同种建筑	No duplicate buildings in a town	同じ町に同じ建物は置けません	Sem repetir edifícios na mesma cidade	No repitas edificios en una ciudad
+获胜	wins	勝利	vence	gana
+局内	In game	対戦中	Partida	Partida
+修院	Abbeys	修道院	Abadias	Abadías
+总分	Total	合計	Total	Total
+新对局	New game	新規対戦	Nova partida	Nueva partida
+返回游戏大厅	Game lobby	ロビーへ	Voltar ao salão	Volver a la sala
+所有领主使用	All lords use	全員が使うのは	Todos usam o	Todos usan el
+号庄园	estate	番領地	domínio	dominio
+选择人数将替换当前自动存档	Choosing a player count replaces the autosave	人数の選択で自動保存を上書きします	Escolher o número de jogadores substitui o salvamento	Al elegir jugadores se sobrescribe el guardado
+领主手册	Lord's guide	領主の手引き	Guia do lorde	Guía del señor
+在四座城堡中点选一座作为起点	Tap one of four castles to start	4つの城から1つを選んで開始	Escolha um dos quatro castelos para começar	Elige uno de los cuatro castillos para empezar
+每轮两颗骰	Two dice each round	毎ラウンド2個のサイコロを	Dois dados por rodada	Dos dados por ronda
+先后顺序自定	Use in either order	好きな順に使います	Use na ordem que quiser	Úsalos en cualquier orden
+点击目标后选用骰子	Tap a target, then a die	対象を選んでから出目を選択	Toque no alvo e no dado	Pulsa el objetivo y luego el dado
+工人差额自动计算	Worker cost is automatic	必要な労働者数は自動計算	Custo de trabalhadores automático	Coste de trabajadores automático
+与	and	と	e	y
+点仓库模型	Tap a depot model	倉庫の模型をタップし	Toque numa peça do depósito	Pulsa una loseta del depósito
+按仓库编号拿取到暂存区	Match its number to take a tile into reserve	番号と同じ出目で手元に取ります	Use o número dele para levar à reserva	Usa su número para llevarla a la reserva
+点每排白骰可放大挑选	Tap a row's white die to zoom in	各列の白いサイコロで拡大	Toque no dado branco da linha para ampliar	Pulsa el dado blanco de la fila para ampliar
+两枚银币可在黑市额外购买一次	Spend two silver for one extra black market purchase	銀貨2枚で闇市から1枚追加購入	Duas moedas dão uma compra extra no mercado negro	Dos monedas permiten una compra extra en el mercado negro
+点下方暂存板块	Tap a reserve tile below	下の手元のタイルを選び	Toque numa peça da reserva abaixo	Pulsa una loseta de la reserva inferior
+再点金边相邻格	then an adjacent gold-rimmed space	隣接する金枠のマスをタップ	depois numa casa vizinha dourada	luego en una casilla vecina dorada
+用对应点数放置	Place with a matching die	同じ出目で置きます	Coloque com o dado correspondente	Coloca con el dado correspondiente
+城镇建筑不可重复	No duplicate buildings per town	同じ町では建物の重複禁止	Sem repetir edifícios numa cidade	No repitas edificios en una ciudad
+点已建板块查看效果	Tap a placed tile for effects	配置済みタイルで効果を確認	Toque numa peça colocada para ver efeitos	Pulsa una loseta colocada para ver efectos
+点港口查看清单	Tap a port for its inventory	港をタップして在庫を確認	Toque no porto para ver a carga	Pulsa el puerto para ver la carga
+彩条代表货物种类	Color bars show types	色は商品の種類	Cores indicam tipos	Los colores indican tipos
+后为件数	shows quantity	の後は個数	indica quantidade	indica cantidad
+点个人货物	Tap your goods	自分の商品をタップ	Toque na sua carga	Pulsa tu carga
+同号一次卖光	Sell all of one number	同じ番号を一括売却	Venda tudo do mesmo número	Vende todo del mismo número
+每件得人数等值分	Points per item equal the player count	1個につき人数分の点	Pontos por item iguais ao total de jogadores	Cada unidad vale tantos puntos como jugadores
+另得一银币	Plus one silver	さらに銀貨1枚	Mais uma moeda	Más una moneda
+船从港口取货	Ships load at ports	船は港で商品を積みます	Navios carregam nos portos	Los barcos cargan en puertos
+下轮船多者先手	Most ships goes first next round	次は船が多い順	Mais navios começa a próxima rodada	Quien tenga más barcos empieza la próxima ronda
+同数后来者优先	Last to tie goes first	同数なら後着優先	Empate favorece o último a chegar	Si empatan, va primero el último en llegar
+任意骰可领两名工人	Trade any die for two workers	任意の出目で労働者2人	Troque qualquer dado por dois trabalhadores	Cambia cualquier dado por dos trabajadores
+用完两骰并结清奖励后结束回合	End after using both dice and resolving bonuses	両方の出目とボーナスを使い手番終了	Termine após usar ambos os dados e resolver bônus	Termina tras usar ambos dados y resolver bonos
+区域完工得格数的三角数	Completed regions score 1 + 2 + … up to their size	区域の完成点は1からマス数までの合計	Some de 1 ao tamanho da região concluída	Suma desde 1 hasta el tamaño de la región completada
+另加阶段分	plus phase points	フェイズ点も加算	mais pontos da fase	más puntos de fase
+单色铺满前两名各得人数加三	First to finish a color scores player count + 3	色の完成は1位が人数＋3点	Quem completar uma cor primeiro ganha nº de jogadores + 3	El primero en completar un color gana nº de jugadores + 3
+人数等值分	second scores player count	2位が人数分	o segundo ganha o nº de jogadores	el segundo gana el nº de jugadores
+每阶段五轮	Five rounds per phase	各フェイズ5ラウンド	Cinco rodadas por fase	Cinco rondas por fase
+阶段结束后结算余货	ends with scoring for leftover goods	終了時に残りの商品	termina com pontos por mercadorias restantes	termina puntuando mercancías restantes
+工人和修道院	workers and abbeys	労働者と修道院を得点化	trabalhadores e abadias	trabajadores y abadías
+拖动棋盘旋转	Drag the board to rotate	盤をドラッグして回転	Arraste o tabuleiro para girar	Arrastra el tablero para girar
+点击领主查看庄园	Tap a lord to view their estate	領主をタップして領地を表示	Toque no lorde para ver o domínio	Pulsa un señor para ver su dominio
+点击在线联机创建房间	Tap Play online to host	オンライン対戦で部屋を作成	Toque em Jogar online para criar sala	Pulsa Jugar en línea para crear sala
+小屏可点	On small screens tap	小画面では	Em telas pequenas toque em	En pantallas pequeñas pulsa
+切换货架	to switch shelves	で棚を切替	para trocar de estante	para cambiar de estante
+右上菜单可重开单机对局	Restart solo in the top-right menu	右上メニューで一人プレイを再開	Reinicie o modo solo no menu superior direito	Reinicia el modo individual en el menú superior derecho
+书本中可查看颜色奖励与行动历史	Open the book for color bonuses and moves	本で色ボーナスと履歴を確認	O livro mostra bônus de cor e jogadas	El libro muestra bonos de color y jugadas
+单机进度保存在本机	Solo progress saves locally	一人用の進行は端末に保存	Partida solo salva neste aparelho	La partida individual se guarda en este dispositivo
+对手行动时自动切换庄园	The view follows each player's estate	相手の手番には相手の領地を表示	A vista acompanha cada jogador	La vista sigue a cada jugador
+金边标示最近一次落子	Gold marks the latest tile	金枠は最後に置いたタイル	Dourado marca a última peça	El dorado marca la última loseta
+点击回到我的庄园可暂停跟随	Tap My estate to stop following	自分の領地へ戻ると追跡を一時停止	Toque em Meu domínio para parar de seguir	Pulsa Mi dominio para dejar de seguir
+本版共用	Everyone uses	全員共通の	Todos usam o	Todos usan el
+仓库与黑市统一随机发牌	Depots and market share one random pool	倉庫と闇市は共通の山からランダムに補充	Depósitos e mercado usam o mesmo sorteio	Depósitos y mercado comparten la reserva aleatoria
+号使用暂定效果	use provisional effects	番の効果は暫定版です	usam efeitos provisórios	usan efectos provisionales
+跟着做一遍	Follow along	練習してみよう	Pratique comigo	Practica paso a paso
+练习不会覆盖正式对局	Practice will not overwrite your game	練習で本番は上書きされません	O treino preserva sua partida	La práctica conserva tu partida
+重新练习	Restart tutorial	練習をやり直す	Repetir tutorial	Repetir tutorial
+下一份颜色奖励	Next color bonus	次の色ボーナス	Próximo bônus de cor	Próximo bono de color
+尚未开始	Not started	開始前	Não iniciado	Sin empezar
+本仓库已空	Depot empty	この倉庫は空です	Depósito vazio	Depósito vacío
+点击棋盘上的四座城堡之一开始	Tap one of the four castles to begin	4つの城から1つを選んで開始	Toque num dos quatro castelos para começar	Pulsa uno de los cuatro castillos para empezar
+可在右上菜单调整人数	Set players in the top-right menu	右上メニューで人数を変更	Ajuste os jogadores no menu superior direito	Ajusta los jugadores en el menú superior derecho
+使用任意一颗骰子	Use either die	好きなサイコロを使う	Use qualquer dado	Usa cualquier dado
+卖出	Sell	売却	Vender	Vender
+得到	Gain	獲得	Ganhe	Gana
+暂无可放置的位置	No valid placement	置ける場所がありません	Sem espaço válido	No hay casillas válidas
+请检查相邻地块	Check adjacent spaces	隣接マス	Confira casas adjacentes	Revisa las casillas vecinas
+骰点与工人	dice and workers	出目と労働者を確認	dados e trabalhadores	dados y trabajadores
+黑市需两枚银币	Black market costs two silver	闇市には銀貨2枚が必要	Mercado negro custa duas moedas	El mercado negro cuesta dos monedas
+点 1 号仓库的船，确认用 1 点拿取。	Tap the ship at depot 1 and confirm the die showing 1.	1番倉庫の船をタップし、1の目で獲得を確定。	Toque no navio do depósito 1 e confirme o dado de valor 1.	Pulsa el barco del depósito 1 y confirma el dado de valor 1.
+点城堡旁的蓝色 5 点格。放置要同色、相邻，骰点也要匹配。	Tap the blue 5 beside the castle. The space must be adjacent and match both the tile color and your die.	城の隣の青い5をタップ。置けるのは隣接し、色と出目が合うマスです。	Toque no 5 azul junto ao castelo. A casa deve ser vizinha e combinar com a cor da peça e o dado.	Pulsa el 5 azul junto al castillo. La casilla debe ser adyacente y coincidir con el color de la loseta y el dado.
+点 1 号港，收下这件 4 号货物。	Tap port 1 to take the type 4 goods.	1番港をタップして4番の商品を受け取ります。	Toque no porto 1 para recolher a mercadoria 4.	Pulsa el puerto 1 para recoger la mercancía 4.
+点货仓的 4 号货物。花 1 名工人把 3 点调到 4 点，一次卖光。	Tap goods 4 in your hold. Spend one worker to turn the 3 into a 4 and sell the whole stack.	船倉の4番の商品を選び、労働者1人で3を4に変えて一括売却。	Toque na mercadoria 4 no porão. Gaste um trabalhador para mudar o 3 para 4 e vender a pilha.	Pulsa la mercancía 4 en la bodega. Usa un trabajador para cambiar el 3 a 4 y vender toda la pila.
+卖货赚了 6 分和 1 枚银币。点「领工人」，任意骰可换 2 名工人。	You earned 6 points and 1 silver. Tap the worker action to trade either die for two workers.	売却で6点と銀貨1枚を獲得。労働者の獲得をタップ。どの出目でも2人獲得できます。	Ganhou 6 pontos e 1 moeda de prata. Toque na ação de trabalhadores para trocar qualquer dado por dois trabalhadores.	Has ganado 6 puntos y 1 moneda de plata. Pulsa la acción de trabajadores para cambiar un dado por dos trabajadores.
+点黑市的瞭望塔。花 2 枚银币购买，不用骰子，每回合限一次。	Tap the black market watchtower. Once per turn, spend 2 silver to buy a tile without a die.	闇市の見張り塔をタップ。手番に一度、銀貨2枚でサイコロを使わず購入できます。	Toque na torre do mercado negro. Uma vez por turno, pague 2 moedas de prata para comprar sem dado.	Pulsa la atalaya del mercado negro. Una vez por turno paga 2 monedas de plata para comprar sin dado.
+点「结束回合」，下轮再建塔。	Tap “End turn” and build the tower next round.	「手番終了」をタップし、次のラウンドに塔を建てましょう。	Toque em “Encerrar turno” e construa a torre na próxima rodada.	Pulsa «Terminar turno» y construye la torre en la próxima ronda.
+点金边的 3 点格建塔。	Build the tower on the gold-rimmed 3.	金枠の3のマスに塔を建てます。	Construa a torre no 3 com borda dourada.	Construye la torre en el 3 de borde dorado.
+{0} 号仓库	Depot {0}	{0}番倉庫	Depósito {0}	Depósito {0}
+{0} 号庄园	Estate {0}	{0}番領地	Domínio {0}	Dominio {0}
+{0} 号港口	Port {0}	{0}番港	Porto {0}	Puerto {0}
+{0} 号港	Port {0}	{0}番港	Porto {0}	Puerto {0}
+从 {0} 号港取货	Load at port {0}	{0}番港で積み込む	Recolher no porto {0}	Cargar en puerto {0}
+{0} 号货物	Goods {0}	{0}番の商品	Mercadoria {0}	Mercancía {0}
+第 {0} 位行动	Turn order {0}	{0}番手	Ordem {0}	Orden {0}
+第 {0} 轮	Round {0}	第{0}ラウンド	Rodada {0}	Ronda {0}
+{0} 点格	Space {0}	{0}のマス	Casa {0}	Casilla {0}
+1 与 6 相邻	1 and 6 are adjacent	1と6は隣り合います	1 e 6 são adjacentes	1 y 6 son adyacentes
+点击	Tap	タップ	Toque em	Pulsa

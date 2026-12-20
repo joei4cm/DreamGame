@@ -516,3 +516,64 @@ dialog::backdrop {
     padding: 22px;
   }
 }
+#language {
+  min-width: 38px;
+  height: 34px;
+  font-weight: 650;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+html:lang(en) article h2 {
+  font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.15;
+  letter-spacing: normal;
+}
+html:lang(en) article .tags {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+@media (max-width: 850px) {
+  .tools a {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  html:lang(en) footer {
+    font-size: 11px;
+    gap: 14px;
+  }
+}
+#stats,
+#stats > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+#stats {
+  margin: -14px 0 22px;
+  gap: 20px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+#stats b {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.beacon {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+.live .beacon {
+  color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+@media (max-width: 540px) {
+  #stats {
+    margin: -4px 0 16px;
+    font-size: 12px;
+    gap: 12px;
+  }
+}

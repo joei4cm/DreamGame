@@ -1,3 +1,4 @@
+import { withNames } from '../languages/display.js'
 import { Peer, util } from 'peerjs'
 import { newRoom, nickname, begin, join, replaceOffline, snapshot, applyAction, playAI } from './room.js'
 
@@ -44,7 +45,8 @@ const options = loopback
     }
   : { config: rtc }
 
-export function connect({ name, limit, restore, rounds = 1 }, onState, onStatus) {
+export function connect({ name, limit, restore, rounds = 1 }, receiveState, onStatus) {
+  const onState = withNames(receiveState)
   const id = limit ? randomID() : invited()
   const hostID = 'jaffa1-' + id
   const room = limit ? newRoom(name, limit, { rounds }) : restore?.room

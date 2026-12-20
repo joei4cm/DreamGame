@@ -1,3 +1,4 @@
+import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
 import { readFileSync as read, mkdirSync, writeFileSync } from 'node:fs'
 const {
@@ -19,3 +20,5 @@ writeFileSync(
     read('node_modules/peerjs/LICENSE', 'utf8') +
     ' -->',
 )
+
+localize('dist/burgundy.html')

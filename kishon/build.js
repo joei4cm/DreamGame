@@ -1,3 +1,4 @@
+import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
 import { copyFileSync, readFileSync } from 'node:fs'
 await build({
@@ -8,3 +9,5 @@ await build({
   banner: { js: '/* ' + readFileSync('node_modules/three/LICENSE', 'utf8') + ' */' },
 })
 for (const f of ['index.html', 'style.css']) copyFileSync(f, 'dist/' + f)
+
+localize()

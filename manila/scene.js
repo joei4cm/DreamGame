@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import * as T from 'three'
 import { GOODS, DOCK, REPAIR } from './rules.js'
 import { barge, sailor, pier, town, island } from './shipyard.js'
@@ -448,7 +449,7 @@ function paintChart({
     c.textAlign = align
     c.textBaseline = 'middle'
     c.fillStyle = color
-    c.fillText(s, x, y + 0.5)
+    c.fillText(localized(s), x, y + 0.5)
   }
   function rect(x, y, width, height, fill, line, r = 7) {
     c.beginPath()
@@ -482,7 +483,7 @@ function paintChart({
     c.font = 'bold ' + font + 'px Georgia, "Noto Sans CJK SC",sans-serif'
     const width = Math.max(
       39,
-      Math.ceil(c.measureText(txt).width) +
+      Math.ceil(c.measureText(localized(txt)).width) +
         (seat != null ? (compact ? 26 : 30) : compact ? 11 : 14),
     )
     const height = font * 1.924
@@ -524,7 +525,7 @@ function paintChart({
       letter(seat + 1, x - width / 2 + 12, y, seat === 2 ? dark : 'white', 10)
     }
     if (price) {
-      const split = x + width / 2 - (compact ? 4 : 6) - c.measureText(price).width
+      const split = x + width / 2 - (compact ? 4 : 6) - c.measureText(localized(price)).width
       const left = x - width / 2 + (seat != null ? (compact ? 21 : 22) : compact ? 4 : 6)
       letter(label, left, y, '#421e13', font, 'left')
       letter(price, split, y, a.fee < 0 ? '#0b5833' : '#942810', font, 'left')

@@ -16,6 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '_site')
 const read = (path) => readFileSync(path, 'utf8')
 const games = []
+const english = JSON.parse(read(join(root, 'lobby/english.json')))
 
 // Only ship explicitly selected web exports, never a whole project.
 function local(dir, path) {
@@ -65,14 +66,42 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
   else if (extname(src) === '.html') publish(src, join(dest, 'index.html'))
   else throw Error(id + ' 需要独立 HTML 或网页导出目录')
   if (!lstatSync(join(dest, 'index.html')).isFile()) throw Error(id + ' 缺少 index.html')
+  const entryPage = join(dest, 'index.html')
+  const html = read(entryPage)
+  writeFileSync(
+    entryPage,
+    html.replace(/<body\b[^>]*>/i, (tag) => tag + '<script defer src="../stats.js"></script>'),
+  )
   const picture = id + extname(cover)
   publish(local(dir, cover), join(output, 'covers', picture))
-  games.push({ id, title, subtitle, description, tags, instructions, picture })
+  games.push({ id, title, subtitle, description, tags, instructions, picture, en: english[id] })
 }
 
 if (!games.length) throw Error('未发现可发布游戏')
-for (const file of ['style.css', 'app.js']) publish(join(root, 'lobby', file), join(output, file))
+for (const file of ['style.css', 'app.js', 'stats.js'])
+  publish(join(root, 'lobby', file), join(output, file))
 const page = read(join(root, 'lobby/index.html')).replace('/*CATALOG*/', () =>
   JSON.stringify(games).replaceAll('<', '\\u003c'),
 )
 writeFileSync(join(output, 'index.html'), page)
+
+// Check the public counting API from the hosting environment, never from local builds.
+// The separate probe counter keeps automated deployments out of visitor statistics.
+if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'joei4cm/DreamGame') {
+  try {
+    const res = await fetch('https://api.counterapi.dev/v1/joei4cm-dreamgame/health/up', {
+      headers: { Origin: 'https://joei4cm.github.io' },
+      signal: AbortSignal.timeout(7500),
+    })
+    const cors = res.headers.get('access-control-allow-origin')
+    if (
+      !res.ok ||
+      !['*', 'https://joei4cm.github.io'].includes(cors) ||
+      !Number.isSafeInteger((await res.json()).count)
+    )
+      throw Error('HTTP ' + res.status + ', CORS ' + cors)
+    console.log('CounterAPI browser check passed')
+  } catch (e) {
+    console.warn('::warning::CounterAPI unavailable during build — ' + e.message)
+  }
+}

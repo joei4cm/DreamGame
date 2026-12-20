@@ -45,7 +45,24 @@ export function stepCampaign(g, dt, { event, effect, hurt }) {
   const [a, b] = m.zones,
     score = m.score
   const remaining = '　余 ' + Math.max(0, Math.ceil(target - g.time)) + '秒'
-  if (mode === 'build') {
+  if (mode === 'crossing') {
+    if (m.phase) {
+      score[1] = a.owner === 1 ? score[1] + dt : 0
+      // Each party needs twelve seconds of safe passage. Partial escorts still help.
+      score[0] = Math.min(36, score[0] + dt * (a.owner === 0 ? 1 : a.owner === 1 ? 0 : 0.35))
+    }
+    m.status =
+      '过海 ' +
+      Math.floor(score[0] / 12) +
+      '/3 · ' +
+      Math.floor(score[0] % 12) +
+      's　封锁 ' +
+      Math.floor(score[1]) +
+      '/12' +
+      remaining
+    if (score[0] >= 36) win(0, '百姓平安过海')
+    else if (score[1] >= 12 || g.time >= target) win(1, '退路被截断')
+  } else if (mode === 'build') {
     for (const [i, zone] of m.zones.entries()) {
       if (zone.owner !== 0) continue
       const tower = g.sites?.some(

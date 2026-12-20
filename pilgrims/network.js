@@ -1,3 +1,4 @@
+import { withNames } from '../languages/display.js'
 import { Peer, util } from 'peerjs'
 import { newRoom, nickname, begin, join, replaceOffline, snapshot, applyAction, playAI } from './room.js'
 
@@ -44,7 +45,8 @@ const options = loopback
     }
   : { config: rtc }
 
-export function connect({ name, limit, restore, settings = {} }, onState, onStatus) {
+export function connect({ name, limit, restore, settings = {} }, receiveState, onStatus) {
+  const onState = withNames(receiveState)
   const id = limit ? randomID() : invited()
   const life = new AbortController()
   const hostID = 'pil-camp-1-' + id

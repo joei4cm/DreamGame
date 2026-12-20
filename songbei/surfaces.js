@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
 
@@ -26,7 +27,7 @@ function text(ctx, s, x, y, size, color, width) {
   ctx.font = '900 ' + size + 'px "Noto Serif CJK SC",serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(s, x, y, width)
+  ctx.fillText(localized(s), x, y, width)
 }
 
 // One repeat spans the intersection and four half-streets. Ruts continue through the crossing.

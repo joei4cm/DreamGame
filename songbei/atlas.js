@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 // Local street atlas. Coordinates agree with the collision grid, including the
 // northern edge of the river. The plate is static; routes and all markers are live.
 import { pins, buildings } from './addresses.js'
@@ -60,7 +61,7 @@ function text(c, s, x, y, px, color, align = 'center', weight = 600) {
   c.textAlign = align
   c.textBaseline = 'middle'
   c.font = weight + ' ' + px + 'px "Noto Sans CJK SC",sans-serif'
-  c.fillText(s, x, y)
+  c.fillText(localized(s), x, y)
 }
 function north(c, x, y, n) {
   c.save()
@@ -537,7 +538,7 @@ function streets(c, selected) {
       b = y + (p.z === 89 || p.z < 0 ? -1 : 1) * Math.min(21, Math.max(9, k * 5.5))
     rows
       .get(row)
-      .push({ i, x, y, a, b, name, on, w: c.measureText(name).width + margin * 2 + (tiny ? 0 : 16) })
+      .push({ i, x, y, a, b, name, on, w: c.measureText(localized(name)).width + margin * 2 + (tiny ? 0 : 16) })
   }
   const labels = []
   for (const row of rows.values()) {

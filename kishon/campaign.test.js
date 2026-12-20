@@ -5,9 +5,9 @@ import { create, tick, troop } from './battle.js'
 import { stepCampaign } from './campaign.js'
 import { height, metres, mobility, river } from './terrain.js'
 
-test('六卷顺序覆盖每个独立战场，单位与经文可查', () => {
-  assert.equal(chapters.length, 26)
-  assert.equal(new Set(campaignOrder.map((id) => chapters[id].era)).size, 6)
+test('七卷顺序覆盖每个独立战场，单位与经文可查', () => {
+  assert.equal(chapters.length, 27)
+  assert.equal(new Set(campaignOrder.map((id) => chapters[id].era)).size, 7)
   assert.deepEqual(
     campaignOrder.slice().sort((a, b) => a - b),
     chapters.map((_, i) => i),
@@ -124,4 +124,23 @@ test('诗班需坚守，双坡需齐驻，修墙可筑塔加速，饥荒影响�
   assert.equal(b.winner, 0)
   const f = setup(24)
   assert.equal(f.stores[1].food - f.stores[0].food, 36)
+})
+
+test('红海开路前不计进度，连续封锁可被打断，三队过海与截断退路分别判胜', () => {
+  const g = setup(26)
+  park(g, 0, 0)
+  step(g, 6)
+  assert.equal(g.mission.score[0], 0)
+  step(g, 37)
+  assert.equal(g.winner, 0)
+  const h = setup(26)
+  park(h, 1, 0)
+  step(h, 16)
+  assert.equal(h.mission.score[1], 10)
+  park(h, 0, 0)
+  step(h, 1)
+  assert.equal(h.mission.score[1], 0)
+  h.units[0].x = -33
+  step(h, 12)
+  assert.equal(h.winner, 1)
 })

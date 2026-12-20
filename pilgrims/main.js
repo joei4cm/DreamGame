@@ -1061,3 +1061,7 @@ function render() {
   options.scrollTop = 0
   drawTable()
 }
+
+window.addEventListener('dream-language', () => {
+  if (game) render()
+})

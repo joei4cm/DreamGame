@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./style.css">
   <script id="catalog" type="application/json">/*CATALOG*/</script>
   <script defer src="./app.js"></script>
+  <script defer src="./stats.js"></script>
 </head>
 <body>
   <header>
@@ -25,6 +26,7 @@
         <button id="favorites" aria-pressed="false"><i data-icon="heart"></i>我的收藏</button>
       </nav>
       <div class="tools">
+        <button id="language" lang="en">EN</button>
         <button id="theme" aria-label="切换主题"></button>
         <a href="https://github.com/joei4cm/DreamGame" target="_blank" rel="noopener" aria-label="GitHub 仓库"><i data-icon="code"></i>GitHub<i data-icon="out"></i></a>
       </div>
@@ -34,6 +36,10 @@
     <div class="row">
       <h1><span>游戏大厅</span><svg viewBox="0 0 48 44" aria-hidden="true"><path fill="currentColor" d="M18 4Q19 21 35 22Q19 23 18 40Q17 23 1 22Q17 21 18 4M38 0Q39 8 47 9Q39 10 38 18Q37 10 29 9Q37 8 38 0"/></svg></h1>
       <label><i data-icon="search"></i><input type="search" placeholder="搜索游戏" aria-label="搜索游戏"></label>
+    </div>
+    <div id="stats">
+      <span><i data-icon="eye"></i><span id="viewLabel">大厅访问</span> <b data-dg-views>—</b></span>
+      <span><i class="beacon"></i><span id="onlineLabel">全站在线估算</span> <b data-dg-online>—</b></span>
     </div>
     <section id="games" aria-label="游戏列表"></section>
     <section id="empty" hidden>

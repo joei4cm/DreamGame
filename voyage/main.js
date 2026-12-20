@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { screen, library } from './cinema.js'
 import { itinerary as movieFor, films, archive, decodeFilm } from './journey.js'
 import { prepare } from './viewfinder.js'
@@ -694,8 +695,8 @@ function album() {
         .map((c, i) =>
           c &&
           (list === 'all' || (list === 'original') === (c.edition === '原创配乐')) &&
-          [c.city, c.country, sights[i], c.track, c.context, String(i).padStart(2, '0')].some((text) =>
-            text.toLowerCase().includes(q),
+          [c.city, c.country, sights[i], c.track, c.context, String(i).padStart(2, '0')].some(
+            (text) => text.toLowerCase().includes(q) || localized(text).toLowerCase().includes(q),
           )
             ? `<button data-do="view-${i}" style="${tint(i)}">${model(i)}<span>${i} · ${c.city}<small>${sights[i]}</small><em>♫ ${c.track}</em></span></button>`
             : '',

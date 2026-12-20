@@ -1,6 +1,6 @@
 # 配乐与采样
 
-乐曲《白帆》采用 6/8 拍，竖琴与长笛交织。《石巷霍拉》以 4/4 拍、弗雷吉什调式音阶和手鼓衬托单簧管与小提琴。两首均为原创器乐，以不同地区音乐风格为灵感。
+乐曲《白帆》采用 6/8 拍，竖琴与长笛交织。《石巷霍拉》以 4/4 拍、弗雷吉什调式音阶和手鼓衬托单簧管与小提琴。《樱吹雪》以五声音阶写成，竖琴与长笛轮奏。《雪线》里的小提琴与单簧管以较慢的 6/8 拍交替奏出长音。《金色河岸》以长笛和单簧管为主旋律，在手鼓与拨弦上演奏。五首均为原创器乐，以不同地区音乐风格为灵感。
 
 乐曲为本项目原创。真实单音来自 [VS Chamber Orchestra · Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)。录制 Sam Gossner、Simon Dalzell，采样剪辑 Elan Hickler / Soundemote。[CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE)。没有使用既有乐曲的录音。
 

@@ -41,6 +41,13 @@ export const wet = (i, x, z) => (width(i) ? Math.abs(x - river(i, z)) : Infinity
 export const width = (i, f = 0) => (i === 0 ? 1.52 + 2.15 * f : channels[i] || 0)
 export function height(i, x, z) {
   const e = metres(i, x, z)
+  if (i === 26) {
+    const shore = clamp((Math.abs(x + 20) - 6) / 8, 0, 1)
+    return (
+      shore * clamp(((e - profiles[i].floor) * 4) / profiles[i].span, 0, 7) +
+      0.13 * Math.cos(z * 1.9 + x * 0.43)
+    )
+  }
   if (i >= 3) {
     const { floor, span } = profiles[i]
     const y = clamp(((e - floor) * 5) / span, -2, 13)

@@ -8,7 +8,9 @@ import { structures, isResource } from './strategy.js'
 import { height, metres, wet, width } from './terrain.js'
 import { recorder } from './replay.js'
 import { field } from './field.js'
-import { call } from './sound.js'
+import { call, soundscape, unlockAudio } from './sound.js'
+import { weatherAt } from './weather.js'
+window.addEventListener('pointerdown', unlockAudio)
 import { overlay, icon, color } from './effects.js'
 const $ = (s) => document.querySelector(s),
   el = (id) => $('#' + id)
@@ -30,9 +32,13 @@ const mini = atlas(el('atlas'), (x, z) => {
   cz = clamp(z, -21, 21)
   zoom = Math.max(zoom, 1.8)
 })
-const logistics = quarter(say, () => {
-  changed = true
-})
+const logistics = quarter(
+  say,
+  () => {
+    changed = true
+  },
+  () => selected,
+)
 let c,
   g,
   side = 0,
@@ -49,11 +55,9 @@ let c,
   changed = true,
   age = 0
 let tape, clips, elapsed, clipIndex, burst
-let drum = -1
 let message = '',
   until = 0,
   seen = 0,
-  shots = 0,
   down,
   autoDuel = true
 const play = (s) => {
@@ -80,6 +84,8 @@ function show(name) {
   el('return').hidden = name === 'menu'
   el('pause').hidden = name !== 'play'
   el('clock').textContent = ''
+  el('clock').title = ''
+  delete el('clock').dataset.detail
 }
 function choose(s) {
   side = s
@@ -196,6 +202,7 @@ function menu(i) {
 }
 function objective() {
   if (g?.skirmish) return '自由遭遇战 · 击溃敌军或独占敌旗 8 秒'
+  if (chapter === 26) return c.objective[side]
   return (c.objective?.[side] ? c.objective[side] + '　亦可' : '') + '击溃敌军或独占敌旗 8 秒'
 }
 el('blue').onclick = () => choose(0)
@@ -338,9 +345,7 @@ function start(saved, skirmish) {
   paused = !!saved
   speed = 1
   seen = 0
-  shots = 0
   until = 0
-  drum = -1
   autoDuel = true
   down = null
   selected = g.duel ? [ours()[0].id] : ours().map((u) => u.id)
@@ -488,7 +493,9 @@ el('all').onclick = () => {
 el('hold').onclick = () => issue({ type: 'hold' }, '坚守阵地')
 el('advance').onclick = () => issue(null, '自主迎敌')
 el('raid').onclick = () =>
-  issue({ type: 'move', ...flag(1 - side), raid: true }, '直取敌营 · 独占战旗 8 秒')
+  chapter === 26 && !g.skirmish
+    ? issue({ type: 'move', x: -6, z: 0 }, '岸口')
+    : issue({ type: 'move', ...flag(1 - side), raid: true }, '直取敌营 · 独占战旗 8 秒')
 el('rally').onclick = () => {
   if (!g.skirmish && blowHorn(g)) {
     say('号令已下 · 破瓶举火')
@@ -726,21 +733,12 @@ function update() {
   if (camera === 'duel' && !g.duel && g.time - e.time > 0.95) camera = null
   selected = selected.filter((id) => g.units[id].hp)
   if (!selected.length && focus()) selected = [focus().id]
-  if (!paused && !g.duel && (chapter !== 1 || g.signal) && drum !== Math.floor(g.time / 0.57)) {
-    drum = Math.floor(g.time / 0.57)
-    if ([0, 3, 4, 6].includes(drum % 8)) play(drum % 4 === 0 ? 'bass' : 'march')
+  const climate = weatherAt(g)
+  if (el('clock').dataset.detail !== climate.detail) {
+    el('clock').dataset.detail = climate.detail
+    el('clock').title = climate.detail || ''
   }
-  if (g.time > shots && g.effects.some((v) => v.kind === 'hit' && g.time - v.time < 0.25)) {
-    shots = g.time + 0.46
-    play('clash')
-  }
-  const weather = g.skirmish
-    ? '自由遭遇战'
-    : chapter === 0 && g.signal
-      ? g.flood
-        ? '暴雨'
-        : '雨歇'
-      : c.weather
+  const weather = climate.name || (chapter === 0 && g.signal ? (g.flood ? '暴雨' : '雨歇') : c.weather)
   el('clock').textContent = duration(g.time) + '　' + weather
   el('pause').textContent = paused ? '继续' : '暂停'
   el('cam').textContent = camera ? '俯视' : '随军'
@@ -756,6 +754,7 @@ function update() {
   el('rally').classList.toggle('ready', (evade || horn) && !el('rally').disabled)
   document.body.classList.toggle('cinema', !!camera)
   el('raid').disabled = g.duel
+  el('raid').textContent = chapter === 26 && !g.skirmish ? '岸口' : '夺旗'
   el('rally').textContent = horn
     ? '吹角' + Math.ceil(g.horn - g.time)
     : evade
@@ -769,6 +768,7 @@ function update() {
     const u = g.units[+b.dataset.unit]
     b.disabled = !u.hp || (g.duel && !u.hero)
     b.classList.toggle('on', selected.includes(u.id))
+    b.classList.toggle('equipped', u.quiver > g.time || u.shield > g.time)
     b.classList.toggle('hit', g.time - u.hit < 0.34)
     b.classList.toggle('retreat', u.retreat > 0 || u.stun > 0)
     b.lastElementChild.style.width = (100 * u.hp) / u.max + '%'
@@ -839,8 +839,11 @@ function update() {
       '</span>' +
       '</div>'
     : ''
-  el('notice').hidden = innerWidth < 900 && !el('quarter').hidden
-  if (el('notice').innerHTML !== banner) el('notice').innerHTML = banner
+  el('notice').hidden = innerWidth < 1150 && !el('quarter').hidden
+  if (el('notice').dataset.banner !== banner) {
+    el('notice').dataset.banner = banner
+    el('notice').innerHTML = banner
+  }
 }
 function resize() {
   if (innerWidth < 900 || innerHeight < 600) el('atlas').hidden = true
@@ -853,6 +856,15 @@ let last = 0,
   animTime = 0
 function frame() {
   requestAnimationFrame(frame)
+  soundscape(g, {
+    mode,
+    paused: paused || $('dialog').open || document.hidden,
+    muted,
+    cx,
+    cz,
+    zoom,
+    side,
+  })
   const t = now()
   if ($('dialog').open) {
     last = t

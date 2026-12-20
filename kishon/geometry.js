@@ -44,8 +44,8 @@ export function batch(scene, capacity, luminous = false) {
     },
     flush() {
       for (const m of Object.values(meshes)) {
-        m.instanceMatrix.needsUpdate = true
-        m.instanceColor.needsUpdate = true
+        upload(m.instanceMatrix, m.count)
+        upload(m.instanceColor, m.count)
       }
     },
   }
@@ -98,4 +98,63 @@ export function flame(batch, x, y, z, t, size) {
     0,
     0.23,
   )
+}
+
+// Instanced battalions keep their maximum allocation between frames. Only upload
+// the active prefix as units come into view or disappear.
+export function upload(attribute, count) {
+  if (!count) return
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0, count * attribute.itemSize)
+  attribute.needsUpdate = true
+}
+
+// Faceted cross-sections along the +Y axis, usable for fluted cloth, blades
+// and the stepped profiles of helmets. Leave the ends open under adjoining pieces.
+export function profile(rows, n = 8, pleats = 0) {
+  const vertices = [], ix = []
+  for (let l = 0; l < rows.length; l++) {
+    const [h, rx, rz, dx = 0] = rows[l]
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) * Math.PI * 2) / n,
+        f = 1 + (i % 2 ? 1 : -1) * pleats
+      vertices.push(Math.cos(a) * rx * f + dx, h, Math.sin(a) * rz * f)
+      if (l > 0) {
+        const u = n * (l - 1) + i,
+          v = n * (l - 1) + ((i + 1) % n)
+        ix.push(u, u + n, v, v, u + n, v + n)
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geometry.setIndex(ix)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// A closed metal plate with a narrow bevel. The outline is in the XY plane.
+export function plate(points, thickness, bevel = 0.1) {
+  const vertices = [], ix = [], n = points.length
+  const cx = points.reduce((s, p) => s + p[0], 0) / n
+  const cy = points.reduce((s, p) => s + p[1], 0) / n
+  for (const sign of [-1, 1]) {
+    const offset = vertices.length / 3
+    vertices.push(cx, cy, sign * thickness * 0.64)
+    for (const f of [1 - bevel, 1])
+      for (const [x, y] of points)
+        vertices.push(cx + (x - cx) * f, cy + (y - cy) * f, f === 1 ? 0 : sign * thickness * 0.5)
+    const face = (a, b, c) => sign > 0 ? ix.push(a, b, c) : ix.push(a, c, b)
+    for (let i = 0; i < n; i++) {
+      const a = offset + 1 + i, b = offset + 1 + ((i + 1) % n)
+      face(offset, a, b)
+      face(a, a + n, b + n)
+      face(a, b + n, b)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  g.setIndex(ix)
+  g.computeVertexNormals()
+  return g
 }

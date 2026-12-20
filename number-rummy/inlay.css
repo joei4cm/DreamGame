@@ -173,7 +173,7 @@
     inset 0 0 0 6px #deb66d88,
     0 14px 37px #06071b89;
 }
-[data-theme='israel'] button:not(.tile, .primary, .on, .link, .deck, .scenes button, .smallGold) {
+[data-theme='israel'] button:not(.tile, .primary, .on, .link, .deck, .scenes button, .smallGold, .swatch, .fit-board) {
   background: linear-gradient(#343969, #1c2249);
   border-color: #ffe2a754;
   box-shadow: 0 2px 2px #0c0d25;

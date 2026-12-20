@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 // Original miniature illustrations for the printed surfaces, in board coordinates.
 import { fame } from './rules.js'
 import { likeness, tuning } from './balance.js'
@@ -39,7 +40,7 @@ function tools(c) {
     c.textBaseline = 'middle'
     c.font = 'bold ' + size + 'px ' + face
     c.fillStyle = color
-    c.fillText(s, x, y, max)
+    c.fillText(localized(s), x, y, max)
   }
   function shade(y, h, a, b) {
     const g = c.createLinearGradient(0, y, 0, y + h)

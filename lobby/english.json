@@ -1,0 +1,139 @@
+{
+  "burgundy": {
+    "title": "The Castles of Burgundy",
+    "subtitle": "Lords of the valley",
+    "description": "Roll the dice, build castles and open trade routes to grow the most prosperous estate in Burgundy.",
+    "tags": ["Strategy", "2–4 online", "AI rivals", "3D"],
+    "instructions": [
+      "Start with the tutorial. Follow the arrows through three practice rounds to collect goods, sell them and build a tower.",
+      "Start a room, choose 2–4 seats and share the link. AI fills any vacancies. For solo play, select your starting castle.",
+      "Spend one die to take a tile from a depot. Spend another to place it beside your estate on a matching space. Workers adjust die values.",
+      "Sell goods, recruit workers or pay two silver to buy a black market tile. Finish regions for bonus points. Highest score after 25 rounds wins.",
+      "Drag to rotate and scroll to zoom. Gold outlines show the last opponent move. Hosts must keep the page open. Reload the same tab to reconnect."
+    ]
+  },
+  "canaan": {
+    "title": "The Settlers of Canaan",
+    "subtitle": "Stones of Jerusalem",
+    "description": "Trade along the coast, use copper to cover shortages and build Jerusalem before the plague lays its last black stone.",
+    "tags": ["Strategy", "2–4 players", "Online", "AI rivals"],
+    "instructions": [
+      "Choose the number of players. Play against AI or invite friends to a room. AI fills vacant seats.",
+      "Select a junction, place roads and choose a village to supply your tribe. Try the guided game first.",
+      "After rolling, trade before building. Look for copper, harbors and gold junctions near Jerusalem.",
+      "Reach 12 points on your turn or finish the 28-stone wall and compare scores and sacred stones."
+    ]
+  },
+  "carcassonne": {
+    "title": "Carcassonne",
+    "subtitle": "Walls in the mist",
+    "description": "Turn a meadow into a medieval landscape. Rotate tiles, close cities and claim the best fields in southern France.",
+    "tags": ["3D tiles", "2–5 players", "AI", "Pass & play", "Online"],
+    "instructions": [
+      "Choose the classic 72 tiles or a river start. Play against AI, pass the device or share a room link. AI fills empty seats.",
+      "Select a gold outline to preview a tile. Tap again or press R to rotate. Select a feature for your follower or skip placement.",
+      "Completed roads, cities and monasteries score immediately and return followers. Farmers stay until the end. Each field scores adjacent completed cities for the majority.",
+      "Drag to pan, scroll or pinch to zoom. Fit the map to see every tile and open the log to review scoring."
+    ]
+  },
+  "fado": {
+    "title": "House of Fado",
+    "subtitle": "Music in Alfama",
+    "description": "Run a restaurant in 1955 Lisbon. Bring in a crowd for your trio, then take the stage on festival night.",
+    "tags": ["Strategy", "1–4 players", "Online", "AI", "Pass & play"],
+    "instructions": [
+      "Take on Alfama solo, play against AI, share a screen or invite friends. Select the round number for the action log.",
+      "Drag a worker to a lit shop or a musician to their stage position. You can also tap a piece and then a gold target.",
+      "Select guests from the same row and drag them to an empty table. Close to collect payment and spend applause to increase fame.",
+      "Hiring and inviting critics costs money immediately. Use the action list to preview the receipt or open the cash tray to check the ledger.",
+      "Tap your restaurant or the stage for a closer view. In Sound, choose a historic record and jump to the first vocal line.",
+      "Displacing a rival worker gives its owner a bonus. After three placements you must move an existing worker.",
+      "Finish the round when the third star is claimed. Most prestige wins."
+    ]
+  },
+  "kishon": {
+    "title": "Song of the Kishon",
+    "subtitle": "Chronicles of the Valley",
+    "description": "Protect the Red Sea crossing or command a chariot charge. Explore 27 battlefields, train armies and put your commander’s talents to work.",
+    "tags": ["Real-time strategy", "3D", "Solo", "Campaign"],
+    "instructions": [
+      "Choose a chapter and side. Rout the enemy, hold their flag alone for eight seconds or complete the chapter objective. Set up both armies in Skirmish.",
+      "Drag with the left mouse button to select and the right to pan. On touchscreens use Box select first. Tap ground to move or enemies to focus fire. Issue orders while paused.",
+      "Hold a farm or forest alone for four seconds to gain resources. Use Camp to recruit, build barracks and raise towers. Attack from high ground for range or flank for extra damage.",
+      "Open the chronicle to see objectives and scripture. Resume your battle in the same browser."
+    ]
+  },
+  "manila": {
+    "title": "Manila",
+    "subtitle": "Monsoon passage",
+    "description": "Bid for command and bet on three cargo ships. A pirate raid can turn a sure profit into a costly repair.",
+    "tags": ["3D harbor", "3–5 players", "AI", "Pass & play", "Online"],
+    "instructions": [
+      "Play against AI, pass the device or share an invitation link. Pass the screen before revealing a local player's shares. AI can fill empty seats.",
+      "The harbor master can buy one share, load three goods and distribute nine starting steps. Drag workers to a boat or harbor, or tap the position.",
+      "Pirates can board ships on 13 after the second roll and plunder them after the third. Cargo delivered to port increases in value.",
+      "Select a player to see assignments or open accounts to manage shares. The season ends when any share reaches 30. Count cash and unmortgaged shares minus debts. The host must stay online."
+    ]
+  },
+  "number-rummy": {
+    "title": "Sea Breeze Rummy",
+    "subtitle": "Jaffa · Number Rummy",
+    "description": "Choose from five tables, from the Mediterranean to Mount Fuji. Open with 30 points and empty your rack first.",
+    "tags": ["Tile rummy", "2–4 players", "AI", "Pass & play", "Online"],
+    "instructions": [
+      "Choose the Mediterranean, Israel, cherry blossoms at Fuji, the Northern Lights or the Nile. Play one, three or five rounds with AI, local or online friends. The board fits melds automatically. Tap the fit icon to restore full size.",
+      "Tap or drag tiles into runs of one color or sets of equal numbers in different colors. Your opening meld needs at least 30 points.",
+      "After opening you can rearrange the table. Empty your rack to score the tiles your rivals still hold. Highest total wins."
+    ]
+  },
+  "pilgrims": {
+    "title": "Pilgrims",
+    "subtitle": "Curious Adventures",
+    "description": "Ride to the campfire, meet companions and turn a pack of curious objects into four days of stories.",
+    "tags": ["3D fairytale", "1–4 players", "Falconer", "AI", "Local", "Online"],
+    "instructions": [
+      "Set out from a corner. Take three turns each day, using each travel method at most once. Tap a lit card to choose your destination.",
+      "Use an item to activate a companion or take a clover. Complete adventures with your party and items, or sign up for public quests.",
+      "Face the Falconer solo or visit three waypoints in the advanced journey. For online play the host shares the link and keeps the page open."
+    ]
+  },
+  "songbei": {
+    "title": "Songbei, 1996",
+    "subtitle": "Four seasons in northeast China",
+    "description": "Tune a station wagon, solve six mysteries as a police officer, or put down roots with a shop and a family.",
+    "tags": ["Open city", "Free driving", "2D / 3D", "Solo"],
+    "instructions": [
+      "Start in Free Drive. W accelerates, S brakes or reverses, A/D steer and Space applies the handbrake. On mobile push the stick up or diagonally. Press F or tap to get in or out.",
+      "You start outside the dumpling house. On foot use the register or X for supplies or a robbery. Avoid the search to keep the loot. A red notice lets you return stolen cash or surrender.",
+      "I opens inventory and upgrades. Use 1 for first aid, 2 for repairs and 3 for soda. V opens street activities. Beat three time trials to unlock racing tires.",
+      "Tap the radar or press M for the map. Mint marks shops, blue P marks parking and red lanterns mark stories. Pan and pinch to zoom, or use the crosshair to follow.",
+      "Each career has its own save. The police officer, cab driver and mechanic can also drive, customize cars, rob shops and race.",
+      "Open Life and Contacts to call neighbors. Read replies the next day. Build friendships, date, decorate your home and start a family.",
+      "Tap the date or press Y for the calendar. Accept invitations, celebrate festivals, go boating and fishing in summer, or have snowball fights in winter.",
+      "Life or G opens riverside navigation. Work at the docks, sleep in Songlin, restock at the morning market or skate through seven flags.",
+      "Q greets a neighbor. Use Contacts for calls and gifts. Invite friends to dinner or hold goods for them at your riverside shop.",
+      "Open Night Stories with B. Complete light puzzles, record melodies and collect three keepsakes for an encore at the culture hall.",
+      "Use H on a 3D street to take day and night photos of the same landmark, then develop or submit them.",
+      "Walk with WASD, arrows or the joystick. Select a task or map location to navigate. Use E to interact, F for vehicles and J for the journal.",
+      "Drag horizontally to turn the camera and vertically to zoom, or use the wheel. C switches to overhead view. Change cars at the dealership.",
+      "Check street addresses. Use Q to talk, R to enter or inspect, E to speak with the owner and F to leave.",
+      "As a police officer, use P for calls. L assists pursuit, E sounds the siren. Stay within 13 meters for 1.8 seconds. Inspect evidence, question witnesses and identify the culprit with two pieces of evidence.",
+      "Open the radio with T to help callers, find vehicles, use bandages or wait. Exclamation marks identify timed encounters.",
+      "Watch for pedestrians and traffic. Help after collisions, recover at the clinic or garage, and evade or surrender during pursuits.",
+      "Look for errands at newsstands, phone booths and bathhouses. Helping improves your reputation. Theft can trigger a chase."
+    ]
+  },
+  "voyage": {
+    "title": "Globetrotter",
+    "subtitle": "Around the world in 84 stops",
+    "description": "Travel by train and balloon with little monsters. Hear local tunes, take snapshots and race home with your collection.",
+    "tags": ["Travel", "1–6 players", "Online", "Pass & play"],
+    "instructions": [
+      "Try to finish solo in as few turns as possible or play against AI, local or online friends. Copy your room link to invite others. AI fills vacancies.",
+      "Roll two dice for tickets. Spend a matching ticket per leg. Choose any color on a wild face. Save tickets or travel several legs in one turn.",
+      "Tap a city or destination to compare fares. Choose a route for automatic transfers. Stop and end your turn at a starred city to collect its card. Be first home with the target of 6–12 cards, six by default.",
+      "Pan with one finger and pinch to zoom. Read city notes, rotate landmark models and hear music. Open your album to favorite or save photos. Travelers in one city pose together. Replay, export or share your trip at the end.",
+      "Enable special events for ten kinds of surprises. Solo disaster drills let you try four hazards without changing your save. Markets and congestion have separate switches."
+    ]
+  }
+}

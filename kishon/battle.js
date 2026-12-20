@@ -1,3 +1,5 @@
+import { active } from './command.js'
+import { weatherAt } from './weather.js'
 import { setup, strategy } from './strategy.js'
 import { initCampaign, stepCampaign } from './campaign.js'
 import { chapters } from './chapters.js'
@@ -137,6 +139,10 @@ export function create(side = 0, rng = Math.random, chapter = 0, options = null)
         x = s ? 8 + (i % 2) * 7 : -20 + Math.abs(i - 1) * 8
         z = s ? (i - 2) * 6 : (i - 1) * 17
       }
+      if (!skirmish && chapter === 26 && !s) {
+        x = i < 3 ? -4 : -10
+        z = [-9, 0, 9, -6, 5, 14][i]
+      }
       if (!skirmish && chapter === 2) {
         x = -dir * [14, 22, 19, 27, 26, 24][i]
         z = [0, -8, 6, -16, 15, 0][i]
@@ -212,6 +218,8 @@ function effect(g, kind, u) {
 }
 function hurt(g, v, power, kind) {
   if (v.hp <= 0) return
+  if (!v.structure && !g.duel)
+    power *= (active(g, v.s, 'screen') ? 0.6 : 1) * (v.shield > g.time ? 0.7 : 1)
   v.hp = Math.max(
     0,
     v.hp - power * (v.order?.type === 'hold' && ['guard', 'spear'].includes(v.kind) ? 0.77 : 1),
@@ -371,6 +379,7 @@ function story(g, living, dt) {
 function strike(g, u, v, d) {
   const shot = u.shot && (!u.hero || u.stones > 0) && d > 3.4
   u.cool = shot ? (u.hero ? 2.5 : u.kind === 'javelin' ? 1.62 : 1.38) : 1.13
+  if (shot && u.quiver > g.time) u.cool /= 1.5
   u.attackTime = g.time
   u.firing = !!shot
   const counter = u.hero
@@ -391,6 +400,7 @@ function strike(g, u, v, d) {
   const power =
     (u.hero && !u.s && !shot ? 5 : u.power) *
     counter *
+    (shot ? (active(g, u.s, 'volley') ? 1.2 : 1) : active(g, u.s, 'ambush') ? 1.4 : 1) *
     (1 + highGround) *
     (flank ? 1.38 : 1) *
     (u.shot && !shot && !u.hero && u.kind !== 'javelin' ? 0.48 : 1) *
@@ -430,6 +440,7 @@ export function tick(g, dt) {
   if (!g.skirmish) story(g, living, dt)
   if (g.winner !== null) return
   if (g.stores) strategy(g, dt, living, reinforce, rally)
+  const weather = weatherAt(g)
   for (const u of living) {
     u.moving = false
     if (!u.hp || (g.duel && !u.hero)) continue
@@ -463,7 +474,9 @@ export function tick(g, dt) {
             g.stores ? 5 : 4,
           )
         : 0
-    const range = u.range + u.bonus
+    const range =
+      (u.range + u.bonus) * (u.shot && !u.hero ? weather.range : 1) +
+      (u.shot && active(g, u.s, 'volley') ? 3 : 0)
     const move = order?.type === 'move' && (!order.fight || d > range)
     const closing = g.duel && g.time < 3
     const ambush = !g.skirmish && g.chapter === 1 && !g.signal && u.s && order?.type === 'hold'
@@ -481,6 +494,9 @@ export function tick(g, dt) {
         dz = (goal.z - u.z) / dist
       const speed =
         u.speed *
+        (g.duel ? 1 : weather.speed) *
+        (active(g, u.s, 'march') ? 1.5 : 1) *
+        (g.chapter === 26 && u.x < -12 && u.x > -27 && Math.abs(u.z) > 4 ? 0.24 : 1) *
         (u.sprint > g.time ? 1.95 : 1) *
         mobility(g.chapter, u.x, u.z, dx, dz, u.kind, g.flood) *
         (closing ? 0.37 : 1) *
@@ -512,6 +528,13 @@ export function tick(g, dt) {
     hurt(g, a.v, a.power, 'hit')
     return false
   })
+  if (g.chapter === 26 && !g.skirmish) {
+    if (!g.units.some((u) => u.hp && !u.s)) {
+      g.winner = 1
+      g.result = '岸防溃散'
+    }
+    return
+  }
   for (const s of [0, 1]) {
     const near = living.filter((u) => u.hp && distance(u, flag(1 - s)) < 6)
     g.capture[s] = clamp(g.capture[s] + (near.length && near.every((u) => u.s === s) ? dt : -dt), 0, 8)

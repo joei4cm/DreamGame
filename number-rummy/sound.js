@@ -102,6 +102,68 @@ const israel = [
   ['D', 66, 67, 69, 70, 69, 66, 63, 0],
   ['D', 62, 0, 0, 0, -1, -1, 62, 0],
 ]
+// A measure starts with a chord. 0 holds a note and -1 leaves space to breathe.
+const sakura = [
+  ['G', 74, 0, 71, 69, 0, 67],
+  ['e', 64, 0, 0, -1, 62, 64],
+  ['G', 67, 69, 71, 74, 0, 76],
+  ['D', 69, 0, 0, 0, -1, -1],
+  ['e', 71, 74, 76, 79, 0, 76],
+  ['C', 74, 0, 71, 69, 0, 67],
+  ['a', 64, 0, 67, 69, 71, 69],
+  ['G', 67, 0, 0, 0, -1, -1],
+  ['C', 76, 0, 0, 74, 0, 71],
+  ['G', 74, 0, 0, 67, 0, 69],
+  ['e', 71, 0, 74, 76, 0, 79],
+  ['D', 81, 0, 0, 0, -1, 79],
+  ['C', 76, 0, 74, 71, 0, 69],
+  ['e', 67, 0, 64, 62, 0, 64],
+  ['D', 69, 0, 71, 74, 0, 69],
+  ['G', 67, 0, 0, 0, -1, -1],
+]
+const fjord = [
+  ['e', 64, 0, 0, 71, 0, 0],
+  ['G', 74, 0, 0, 0, 71, 69],
+  ['C', 67, 0, 69, 72, 0, 0],
+  ['D', 66, 0, 0, -1, 67, 69],
+  ['e', 71, 0, 0, 76, 0, 0],
+  ['b', 78, 0, 0, 74, 0, 71],
+  ['a', 72, 0, 71, 69, 0, 66],
+  ['e', 64, 0, 0, 0, -1, -1],
+  ['G', 79, 0, 0, 0, 78, 76],
+  ['D', 74, 0, 0, 69, 0, 0],
+  ['a', 72, 0, 0, 0, 71, 69],
+  ['C', 67, 0, 0, -1, 64, 67],
+  ['a', 69, 0, 0, 76, 0, 74],
+  ['G', 71, 0, 0, 67, 0, 69],
+  ['b', 66, 0, 67, 71, 0, 66],
+  ['e', 64, 0, 0, 0, 0, -1],
+]
+const nile = [
+  ['D', 62, 0, -1, 63, 66, 0, 67, 69],
+  ['E', 70, 0, 0, 69, 67, 0, -1, 66],
+  ['g', 67, 0, 70, 69, 67, 66, 63, 0],
+  ['D', 62, 0, 0, 0, -1, -1, 62, 63],
+  ['D', 66, 0, 67, 69, 74, 0, 0, -1],
+  ['c', 72, 0, 70, 72, 75, 0, 74, 72],
+  ['g', 70, 0, 0, 67, 69, 70, 69, 67],
+  ['D', 66, 0, 0, 0, 62, 0, -1, -1],
+  ['g', 79, 0, 0, 78, 75, 0, 74, 72],
+  ['D', 74, 0, 0, 0, 69, 0, -1, -1],
+  ['E', 70, 0, 72, 74, 75, 0, 74, 72],
+  ['g', 70, 0, 0, 67, 62, 0, -1, -1],
+  ['c', 63, 0, 0, 67, 72, 0, 70, 69],
+  ['g', 70, 0, 67, 66, 67, 0, 69, 70],
+  ['D', 69, 0, 0, 67, 66, 0, 63, 0],
+  ['D', 62, 0, 0, 0, 0, -1, -1, -1],
+]
+const scores = {
+  coast: [coast, 0.302, 'flute', 'harp', 0.284],
+  israel: [israel, 0.225, 'clarinet', 'fiddle', 0.143],
+  sakura: [sakura, 0.324, 'harp', 'flute', 0.235],
+  fjord: [fjord, 0.36, 'fiddle', 'clarinet', 0.35],
+  nile: [nile, 0.268, 'flute', 'clarinet', 0.197],
+}
 const chords = {
   G: [43, 55, 59, 62],
   C: [36, 55, 60, 64],
@@ -147,10 +209,9 @@ function play(out, kind, m, t, len, amp, pan, bend) {
   tone(out, f * 2.004, t, len * 0.54, amp * 0.19)
 }
 function beat(i, t) {
-  const dance = theme === 'israel',
-    bars = dance ? israel : coast,
-    beats = dance ? 8 : 6,
-    pulse = dance ? 0.225 : 0.302
+  const [bars, pulse, firstLead, secondLead] = scores[theme]
+  const beats = bars[0].length - 1
+  const dance = beats === 8
   const j = Math.floor(i / beats) % bars.length,
     k = i % beats,
     second = i >= bars.length * beats
@@ -180,7 +241,7 @@ function beat(i, t) {
   if (m > 0) {
     const gap = line.slice(k + 1).findIndex((n) => n !== 0)
     const sustain = (gap < 0 ? beats - k : 1 + gap) * pulse
-    const lead = dance ? (second ? 'fiddle' : 'clarinet') : second ? 'harp' : 'flute'
+    const lead = second ? secondLead : firstLead
     if (dance && sustain > 0.33 && k === 0) instrument('clarinet', m + 1, 0.13, 0.078, 0.27)
     instrument(
       lead,
@@ -201,7 +262,8 @@ function pump() {
   if (next < ac.currentTime - 0.03) next = ac.currentTime + 0.04
   while (next < ac.currentTime + 0.55) {
     next += beat(step++, next)
-    if (step >= (theme === 'coast' ? 6 : 8) * 48) step = 0
+    const [bars] = scores[theme]
+    if (step >= (bars[0].length - 1) * bars.length * 2) step = 0
   }
 }
 function transport() {
@@ -225,7 +287,7 @@ function crossfade() {
   score.gain.setTargetAtTime(0.87, t, 0.12)
   score.connect(master)
   const echo = ac.createDelay()
-  echo.delayTime.value = theme === 'coast' ? 0.284 : 0.143
+  echo.delayTime.value = scores[theme][4]
   const room = ac.createGain()
   room.gain.value = 0.149
   score.connect(echo).connect(room).connect(master)
@@ -253,7 +315,7 @@ export function unlock() {
   } else if (sound && ac.state === 'suspended' && !document.hidden) ac.resume().catch(() => {})
 }
 export function setTheme(key) {
-  const target = key === 'israel' ? 'israel' : 'coast'
+  const target = Object.hasOwn(scores, key) ? key : 'coast'
   if (target === theme) return
   theme = target
   if (ac) {

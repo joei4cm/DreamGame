@@ -1,7 +1,8 @@
 import { points, number, color, wild, palette, ranks, ai, inspect, meld } from './rules.js'
 import { connect, invited, resume, local, saved } from './network.js'
-import { switcher, stamp, emblem, theme, sceneTo, opposite } from './theme.js'
+import { switcher, stamp, emblem, theme, sceneTo, gallery } from './theme.js'
 import { unlock, clack, sound, toggle, setTheme } from './sound.js'
+import { sizeBoard, toggleFit, fitControl } from './board-fit.js'
 setTheme(theme)
 const $ = (s) => document.querySelector(s)
 const app = $('#app'),
@@ -42,7 +43,9 @@ let name = '旅人',
   rounds = 1,
   mode = invited() ? 'join' : 'ai',
   connectionText = ''
-const musicTitle = () => (theme === 'coast' ? '白帆' : '石巷霍拉')
+const musicTitle = () => ({
+  coast: '白帆', israel: '石巷霍拉', sakura: '樱吹雪', fjord: '雪线', nile: '金色河岸',
+})[theme]
 const mine = () => g?.phase === 'play' && seat === g.turn && !curtain
 const label = (i) => esc(state.seats[i].name)
 const delta = () => draft.flat().filter((id) => g.hands[seat].includes(id))
@@ -427,10 +430,9 @@ function render(animation = '', focusCard = null) {
     eventLine() +
     '</span><span>桌面 ' +
     tableCount +
-    ' 张</span></div>' +
-    '<div class="board ' +
-    (tableCount > 60 ? 'dense' : '') +
-    '" data-drop="new"><div class="groups">' +
+    ' 张</span>' +
+    (tableCount ? fitControl() : '') + '</div>' +
+    '<div class="board" data-drop="new"><div class="groups">' +
     draft.map(groupView).join('') +
     (!draft.length
       ? '<div class="empty"><i>' +
@@ -470,6 +472,7 @@ function render(animation = '', focusCard = null) {
           !allow,
         )) +
     '</div></div></div></div>'
+  sizeBoard($('.board'), draft)
   $('.board').scrollTop = offset
   $('.tray').scrollTop = slide
   if (focusCard !== null) {
@@ -845,8 +848,19 @@ document.addEventListener('click', async (e) => {
   }
   const [key, idx] = button.dataset.act.split(':'),
     i = Number(idx)
+  if (key === 'fit') {
+    toggleFit($('.board'))
+    button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true')
+    return toast(button.getAttribute('aria-pressed') === 'true' ? '自动适配牌桌' : '原始牌面大小')
+  }
+  if (key === 'themes') {
+    show(gallery() + btn('dismiss', '返回', 'link'))
+    modal.querySelector('[aria-pressed="true"]').focus()
+    return
+  }
   if (key === 'scenery') {
-    const next = idx || opposite()
+    modal.close()
+    const next = idx
     if (next === theme) return
     sceneTo(next)
     setTheme(next)

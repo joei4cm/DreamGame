@@ -1,3 +1,4 @@
+import { localized } from '../../languages/display.js'
 // Paper, walnut ink and translucent colour washes shared by the small prints.
 export const ink = '#352422',
   sepia = '#88412b',
@@ -55,7 +56,7 @@ export function pen(a) {
     c.textAlign = 'center'
     c.font = 'bold ' + size + 'px Georgia,"Songti SC","STSong","Noto Serif CJK SC","Microsoft YaHei",serif'
     c.fillStyle = color
-    c.fillText(s, x, y, max)
+    c.fillText(localized(s), x, y, max)
   }
   function wash(x, y, r, ...tones) {
     const grad = c.createRadialGradient(x, y, 0, x, y, r)

@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { render, sculpt, tau } from './miniature.js'
 import { dye, tickets } from './cities.js'
 import { active, phase } from './rules.js'
@@ -159,7 +160,7 @@ function stock(color) {
   c.fillText('✦   ONE   PASSAGE   ✦', 191, 175)
   c.fillStyle = dye[color]
   c.font = '900 45px sans-serif'
-  c.fillText(tickets[color], 416, 85)
+  c.fillText(localized(tickets[color]), 416, 85)
   c.font = 'bold 22px Georgia'
   c.fillText('Nº 0' + (color + 1), 416, 126)
   for (let x = 388; x < 445; x += 6) c.fillRect(x, 149, (x % 7) + 1, 30)

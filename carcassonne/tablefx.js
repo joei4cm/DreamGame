@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { colors, anchor, seatHeight, line } from './landscape.js'
 import { shape } from './rules.js'
 const ink = '#152b32',
@@ -24,7 +25,7 @@ function label(c, text, x, y, size, color) {
   c.textBaseline = 'middle'
   c.font = 'bold ' + size + 'px sans-serif'
   c.fillStyle = color
-  c.fillText(text, x, y + 0.6)
+  c.fillText(localized(text), x, y + 0.6)
 }
 function stroke(c, path, color, width) {
   c.beginPath()

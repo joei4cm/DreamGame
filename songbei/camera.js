@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { clock, daylight } from './clock.js'
 import { pins } from './addresses.js'
 import { available } from './night.js'
@@ -98,11 +99,11 @@ export function camera(g, source, { popup, dialog, stop, persist }) {
     ctx.fillRect(pad, pad, w, h)
     ctx.fillStyle = '#722e25'
     ctx.font = 'bold ' + Math.floor(base * 0.42) + 'px serif'
-    ctx.fillText(title, pad, pad + h + base * 0.64)
+    ctx.fillText(localized(title), pad, pad + h + base * 0.64)
     ctx.fillStyle = '#574942'
     ctx.textAlign = 'right'
     ctx.font = Math.floor(base * 0.32) + 'px monospace'
-    ctx.fillText(stamp, pad + w, pad + h + base * 0.63)
+    ctx.fillText(localized(stamp), pad + w, pad + h + base * 0.63)
   }
   preview(0)
 }

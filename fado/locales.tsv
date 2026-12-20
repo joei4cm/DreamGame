@@ -1,0 +1,817 @@
+关店	Close	閉店	Fechar	Cerrar
+谱写	Compose	作曲	Compor	Componer
+分	pts	点	pts	pts
+取万能音符	Take a wild note	万能音符を取る	Obter nota universal	Tomar nota comodín
+万能音符	Wild note	万能音符	Nota universal	Nota comodín
+位入座	seated	名着席	sentados	sentados
+签约	Sign	契約	Contratar	Fichar
+跟随玩家关店	Close with player	プレイヤーと同時に閉店	Fechar com o jogador	Cerrar con el jugador
+餐厅	Restaurant	レストラン	Restaurante	Restaurante
+吧台	Bar	カウンター	Balcão	Barra
+人桌	seats	人卓	lugares	plazas
+待解锁	Locked	未解放	Bloqueada	Bloqueada
+已收	Collected	受領済み	Recebido	Cobrado
+待收	Due	未収	A receber	Por cobrar
+元	coins	金	moedas	monedas
+评	Critic	評	Crítico	Crítico
+空	Empty	空席	Livre	Libre
+首位	First	最初	Primeiro	Primero
+级	level	レベル	nível	nivel
+等待登榜	Awaiting promotion	宣伝待ち	Aguarda promoção	Sin promocionar
+终局计分	Final scoring	最終得点	Pontuação final	Puntuación final
+选地点	Pick a location	場所を選ぶ	Escolher local	Elegir lugar
+调员工	Move a worker	従業員を移す	Mover funcionário	Mover trabajador
+留助手	Leave assistant	助手を残す	Deixar ajudante	Dejar ayudante
+选挤出位	Pick a bonus space	押し出し先を選ぶ	Escolher espaço de bónus	Elegir casilla de bonificación
+领奖励	Take bonus	ボーナスを受け取る	Receber bónus	Recibir bonificación
+继续雇用	Keep hiring	雇用を続ける	Continuar a contratar	Seguir contratando
+在	At	場所	Em	En
+选择行动	Pick an action	行動を選ぶ	Escolher ação	Elegir acción
+分掌声	Assign applause	拍手を配る	Distribuir aplausos	Repartir aplausos
+续约或解聘	Renew or dismiss	更新または解雇	Renovar ou dispensar	Renovar o despedir
+决定去留	Stay or leave	残留か引退か	Ficar ou sair	Quedarse o salir
+送回评论家	Return critic	評論家を戻す	Devolver crítico	Devolver crítico
+结束计分	Score at end	終了後に集計	Pontuar no fim	Puntuar al final
+下轮	Next round	次のラウンド	Próxima ronda	Próxima ronda
+下一位	Next	次	A seguir	Siguiente
+第	Round	第	Ronda	Ronda
+轮	of play	ラウンド	de jogo	de juego
+末轮	Last round	最終ラウンド	Última ronda	Última ronda
+已结束	Finished	終了	Fim	Fin
+回合	Turn	手番	Turno	Turno
+的回合	to play	の手番	a jogar	en turno
+本轮已完成	Round complete	ラウンド終了	Ronda concluída	Ronda terminada
+进入终局计分	Proceed to final scoring	最終集計へ	Passar à pontuação final	Pasar a la puntuación final
+的回合中	is playing	の手番中	está a jogar	está jugando
+先处理挤出	resolves the bump first	が先に押し出しを処理	resolve primeiro a deslocação	resuelve antes el desplazamiento
+随后由	then	続いて	depois	después
+继续	Continue	続ける	Continuar	Continuar
+本回合结束后计分	Score after this turn	この手番後に集計	Pontuar após este turno	Puntuar tras este turno
+下一位是	Up next	次は	Segue-se	Le toca a
+下轮先手	First next round	次ラウンドの先手	Inicia a próxima ronda	Abre la próxima ronda
+本回合	Current turn	今回の手番	Turno atual	Turno actual
+已完成	Done	完了	Feito	Hecho
+待行动	Waiting	待機中	À espera	En espera
+正在操作	Acting now	操作中	A agir	En acción
+挤出	Bump	押し出し	Deslocação	Desplazamiento
+每轮每店行动一次	Each restaurant acts once per round	各店は毎ラウンド1回行動	Cada casa joga uma vez por ronda	Cada casa juega una vez por ronda
+派出或调动员工	Place or move a worker	従業員を配置または移動	Colocar ou mover um funcionário	Colocar o mover un trabajador
+处理挤出	Resolve bump	押し出しを処理	Resolver deslocação	Resolver desplazamiento
+执行地点行动	Take location action	場所の行動を実行	Executar ação do local	Realizar acción del lugar
+拿到第三颗星时	Once the third star is claimed	3つ目の星が取られたら	Quando sair a terceira estrela	Al conseguir la tercera estrella
+打完本轮再计分	finish the round before scoring	ラウンドを最後まで行って集計	terminem a ronda antes de pontuar	terminad la ronda antes de puntuar
+关店顺序为收餐费	Close by collecting meal fees	閉店は食事代の回収から	Ao fechar, cobrar refeições	Al cerrar, cobrar comidas
+审查	Review	審査	Crítica	Reseña
+顾客离场	Guests leave	退店	Saída dos clientes	Salida de clientes
+逐轮记录	Round log	ラウンド記録	Histórico por ronda	Historial por ronda
+派出第一名员工后开始记录	Log starts with the first placement	最初の配置から記録開始	O registo começa com a primeira colocação	El registro empieza con la primera colocación
+近期经营动态	Recent activity	最近の動き	Atividade recente	Actividad reciente
+葡萄牙吉他	Portuguese guitar	ポルトガルギター	Guitarra portuguesa	Guitarra portuguesa
+歌手	Singer	歌手	Fadista	Cantante
+古典吉他	Classical guitar	クラシックギター	Viola de fado	Guitarra clásica
+灰	Gray	灰	Cinzento	Gris
+黑	Black	黒	Preto	Negro
+棕	Brown	茶	Castanho	Marrón
+谱号	Clef	音部記号	Clave	Clave
+三连音	Triplet	三連符	Tercina	Tresillo
+西市	West market	西市場	Mercado oeste	Mercado oeste
+东市	East market	東市場	Mercado este	Mercado este
+西街	West street	西通り	Rua oeste	Calle oeste
+东街	East street	東通り	Rua este	Calle este
+排练室	Rehearsal room	練習室	Sala de ensaio	Sala de ensayo
+西看板	West billboard	西看板	Cartaz oeste	Cartel oeste
+东看板	East billboard	東看板	Cartaz este	Cartel este
+蓝瓷	Blue tile	青磁	Azulejo	Azulejo
+石榴	Pomegranate	ザクロ	Romã	Granada
+月桂	Laurel	月桂樹	Louro	Laurel
+落日	Sunset	夕日	Pôr do sol	Ocaso
+领	Take	受け取る	Receber	Recibir
+吧台接客	Invite to bar	カウンターに招く	Convidar ao balcão	Invitar a la barra
+花	Spend	支払う	Gastar	Gastar
+元接客	coins for a guest	金で招客	moedas por cliente	monedas por cliente
+元拿音符	coins for a note	金で音符獲得	moedas por nota	monedas por nota
+付费升名气	Pay to raise fame	有料で人気アップ	Pagar para ganhar fama	Pagar para ganar fama
+拿音符	Take a note	音符を取る	Obter nota	Tomar nota
+圣安东尼节	St Anthony’s Day	聖アントニオ祭	Santo António	San Antonio
+阿尔法玛的游行	Alfama Parade	アルファマの行進	Marcha de Alfama	Desfile de Alfama
+六月的老街挂起彩旗	June bunting spans the old streets	6月の街路にはためく旗	Em junho, há bandeiras nas ruas antigas	Junio viste de banderines las calles antiguas
+铜铃伴着吉他	Brass bells join the guitars	鈴とギターが響き	Sinos acompanham as guitarras	Las campanas acompañan a las guitarras
+邻居们走上街头	Neighbors fill the streets	住民が街へ繰り出す	Os vizinhos saem à rua	Los vecinos salen a la calle
+法朵之夜	Fado Night	ファドの夜	Noite de Fado	Noche de Fado
+河岸的回声	Riverside Echoes	河畔のこだま	Ecos da Ribeira	Ecos de la Ribera
+蓝灯点亮老剧院	Blue lights bathe the old theatre	古い劇場に青い光がともる	Luzes azuis banham o velho teatro	Luces azules bañan el viejo teatro
+轻声的三重奏	A hushed trio	静かな三重奏を	Um trio em surdina	Un trío en sordina
+献给从特茹河出发的人	For those who sailed from the Tagus	テージョ川から旅立った人へ	Para quem partiu do Tejo	Para quienes zarparon del Tajo
+跨年夜	New Year’s Eve	大晦日	Passagem de ano	Nochevieja
+午夜十二响	Twelve Chimes	真夜中の十二鐘	Doze Badaladas	Doce Campanadas
+金色礼花越过屋顶	Golden fireworks soar over the roofs	屋根を越える金の花火	Fogo de artifício dourado sobre os telhados	Fuegos dorados sobre los tejados
+乐队用升调和鸣迎接新年	The band changes key to welcome the new year	楽団は転調で新年を迎える	A banda sobe de tom para saudar o ano novo	La banda sube de tono para recibir el año nuevo
+大剧院	Grand Theatre	大劇場	Grande Teatro	Gran Teatro
+西侧	West	西側	Oeste	Oeste
+中央	Center	中央	Centro	Centro
+东侧	East	東側	Este	Este
+需要	Requires	必要	Requer	Requiere
+至	to	～	a	a
+家餐厅	restaurants	店舗	restaurantes	restaurantes
+使用基础双人配置	Use standard two-player setup	基本の2人用配置	Preparação normal para dois	Preparación básica para dos
+玩家先手	Player starts	プレイヤーが先手	O jogador começa	Empieza el jugador
+里斯本入夜	Night falls on Lisbon	リスボンに夜が訪れ	Cai a noite em Lisboa	Anochece en Lisboa
+餐厅开门了	The restaurants open	店が開く	Abrem os restaurantes	Abren los restaurantes
+获得星星	Earned a star	星を獲得	Ganhou uma estrela	Ganó una estrella
+作曲家	Composer	作曲家	Compositor	Compositor
+名店	Renowned house	名店	Casa de renome	Casa de renombre
+开放四人桌	Unlock table for four	4人卓解放	Abrir mesa de quatro	Abrir mesa de cuatro
+掌声	Applause	拍手	Aplausos	Aplausos
+有评论家时可多移一枚方块	Remove an extra cube with a critic	評論家がいれば追加で1個取り除く	Remover mais um cubo se houver crítico	Retira otro cubo si hay crítico
+付费后得	After paying, gain	支払い後に獲得	Após pagar, receber	Tras pagar, recibir
+关店时可多用两个掌声	Two extra applause at closing	閉店時に拍手を2つ追加	Dois aplausos extra ao fechar	Dos aplausos extra al cerrar
+供应已空	Supply empty	在庫なし	Reserva vazia	Reserva agotada
+无法附送	No bonus available	特典なし	Sem oferta	Sin obsequio
+获得	Gain	獲得	Receber	Obtener
+名气	Fame	人気	Fama	Fama
+评论家	Critic	評論家	Crítico	Crítico
+独占	alone at	貸切	sozinho em	solo en
+取音符	Take a note	音符を取る	Obter nota	Tomar nota
+现有	Available	所持	Disponível	Disponible
+枚	tokens	枚	fichas	fichas
+宣传	Promote	宣伝	Promover	Promocionar
+得	Gain	獲得	Ganhar	Ganar
+名誉轨前进	Advance reputation by	評判を上げる	Avançar na reputação	Avanzar en reputación
+支付	Pay	支払い	Pagar	Pagar
+关店结算	Close accounts	閉店精算	Fecho de contas	Cierre de caja
+餐费	Meal fees	食事代	Refeições	Comidas
+挤出奖励	Bump bonus	押し出し特典	Bónus de deslocação	Bonificación por desplazamiento
+客人	Guest	客	Cliente	Cliente
+免费	Free	無料	Grátis	Gratis
+付	Pay	払う	Pagar	Pagar
+放弃奖励	Skip bonus	特典を辞退	Recusar bónus	Renunciar a la bonificación
+不支付费用	No charge	支払いなし	Sem custo	Sin coste
+没有可执行的行动	No action available	実行可能な行動なし	Sem ações disponíveis	Sin acciones disponibles
+的助手	assistant	の助手	ajudante	ayudante
+的员工	worker	の従業員	funcionário	trabajador
+聘葡琴手或歌手	Hire Portuguese guitarist or singer	ポルトガルギター奏者か歌手を雇う	Contratar guitarrista ou fadista	Contratar guitarra portuguesa o cantante
+聘歌手或古琴手	Hire singer or classical guitarist	歌手かクラシックギター奏者を雇う	Contratar fadista ou violista	Contratar cantante o guitarra clásica
+西侧或中央客群	West or center group	西か中央の客	Grupo oeste ou central	Grupo oeste o central
+中央或东侧客群	Center or east group	中央か東の客	Grupo central ou este	Grupo central o este
+取音符或写谱	Take a note or compose	音符を取るか作曲	Obter nota ou compor	Tomar nota o componer
+葡琴手或歌手	Portuguese guitar or singer	ポルトガルギターか歌手	Guitarra ou fadista	Guitarra portuguesa o cantante
+歌手或古琴手	Singer or classical guitar	歌手かクラシックギター	Fadista ou viola	Cantante o guitarra clásica
+收	Collect	受領	Cobrar	Cobrar
+分配掌声	Assign applause	拍手を配る	Distribuir aplausos	Repartir aplausos
+仅派遣	Placement only	配置のみ	Só colocar	Solo colocar
+可放弃行动	Action optional	行動は任意	Ação opcional	Acción opcional
+挤出位	Bump space	押し出し先	Espaço de bónus	Casilla de bonificación
+行动位	Action space	行動マス	Espaço de ação	Casilla de acción
+调往	Move to	移動先	Mover para	Mover a
+不留助手	No assistant	助手を残さない	Sem ajudante	Sin ayudante
+空出原行动格	Vacate original space	元のマスを空ける	Libertar o espaço anterior	Liberar la casilla anterior
+留下助手	Leave assistant	助手を残す	Deixar ajudante	Dejar ayudante
+从供应区派出	Deploy from supply	手元から配置	Colocar da reserva	Colocar desde la reserva
+从	From	元の場所	De	Desde
+调回	Recall	呼び戻す	Chamar de volta	Recuperar
+撤回	Undo	取り消す	Anular	Deshacer
+结束雇用	Finish hiring	雇用を終了	Terminar contratação	Terminar contratación
+结束回合	End turn	手番を終了	Terminar turno	Terminar turno
+保留本次雇用	Keep this hire	今回の雇用を確定	Manter contratação	Mantener contratación
+不执行地点行动	Skip location action	場所の行動を省略	Saltar ação do local	Omitir acción del lugar
+使用	Use	使用	Usar	Usar
+的掌声	applause	の拍手	aplausos	aplausos
+两个自选颜色的掌声	Two applause in any colors	好きな色の拍手2つ	Dois aplausos de cores à escolha	Dos aplausos de colores a elegir
+仅用于升级	Only for leveling up	昇級専用	Só para subir de nível	Solo para subir de nivel
+结束掌声	Finish applause	拍手を終了	Terminar aplausos	Terminar aplausos
+未使用的掌声不保留	Unused applause is lost	未使用の拍手は消滅	Perdem-se os aplausos por usar	Se pierden los aplausos sobrantes
+谢幕	Curtain call	引退	Despedida	Despedida
+离开餐厅	Leave restaurant	店を去る	Sair da casa	Dejar la casa
+留在台上	Stay on stage	舞台に残る	Ficar em palco	Seguir en escena
+保留名气	Keep fame	人気を保つ	Manter fama	Mantener fama
+的音乐家	musician	の演奏家	músico	músico
+的能力	ability	の能力	habilidade	habilidad
+评论家额外移除	Critic removes an extra	評論家が追加で除去	O crítico retira mais	El crítico retira además
+枚方块	cubes	個のキューブ	cubos	cubos
+解聘	Dismiss	解雇	Dispensar	Despedir
+保留名气回到市场	Return to market with fame	人気を保って市場へ	Voltar ao mercado com a fama	Volver al mercado con la fama
+其余全部续约	Renew all others	残り全員を更新	Renovar com os restantes	Renovar al resto
+进入评论家审查	Proceed to review	評論家の審査へ	Avançar para a crítica	Pasar a la reseña
+客人离场	Guests depart	退店	Saída dos clientes	Salida de clientes
+客群	Group	客のグループ	Grupo	Grupo
+重新派遣	Redeploy	再配置	Recolocar	Reubicar
+退回选地点	Back to locations	場所選択へ戻る	Voltar aos locais	Volver a los lugares
+派员工前往	Send worker to	従業員の派遣先	Enviar funcionário a	Enviar trabajador a
+雇用	Hire	雇う	Contratar	Contratar
+基础价	Base price	基本額	Preço base	Precio base
+市集加价	Market surcharge	市場の追加料金	Taxa do mercado	Recargo de mercado
+付款后返还	Refund after payment	支払い後の返金	Reembolso após pagamento	Reembolso tras pagar
+关店收款	Closing income	閉店収入	Receita ao fechar	Ingresos al cerrar
+客	guests	名	clientes	clientes
+只做审查	Review only	審査のみ	Só crítica	Solo reseña
+只鼓掌	Applause only	拍手のみ	Só aplausos	Solo aplausos
+没有付费的客人	No paying guests	支払う客なし	Sem clientes pagantes	Sin clientes de pago
+邀请评论家	Invite critic	評論家を招く	Convidar crítico	Invitar crítico
+餐厅名誉	Restaurant reputation	店の評判	Reputação da casa	Reputación de la casa
+邀请费	Invitation fee	招待費	Custo do convite	Coste de invitación
+领取现金	Take cash	現金を受け取る	Receber dinheiro	Recibir dinero
+接客费	Guest fee	招客費	Custo por cliente	Coste por cliente
+购买音符	Buy note	音符を購入	Comprar nota	Comprar nota
+提升名气	Raise fame	人気を上げる	Aumentar fama	Aumentar fama
+升至	Raise to	昇級先	Subir para	Subir a
+余	Balance	残り	Saldo	Saldo
+该音符已取完	No more of this note	この音符は品切れ	Esta nota esgotou	Esta nota se agotó
+聘请	Hire	雇う	Contratar	Contratar
+登顶	Peak	絶頂	Auge	Cima
+调动员工	Move worker	従業員を移動	Mover funcionário	Mover trabajador
+派遣	Deploy	配置	Colocar	Colocar
+写谱	Compose	作曲	Compor	Componer
+评论家回到	Critic returns to	評論家の戻り先	Crítico regressa a	Crítico vuelve a
+邀请	Invite	招く	Convidar	Invitar
+迎来	Welcome	迎える	Receber	Recibir
+位客人	guests	名の客	clientes	clientes
+收集	Collect	集める	Recolher	Recoger
+名气升至	Fame rises to	人気上昇先	Fama sobe para	Fama sube a
+评论家离席	Critic leaves	評論家が退店	Crítico sai	Sale el crítico
+名誉	Reputation	評判	Reputação	Reputación
+店长	Manager	店長	Gerente	Gerente
+无效人数	Invalid player count	人数が無効です	Número de jogadores inválido	Número de jugadores no válido
+结束	End	終了	Fim	Fin
+在岗	On duty	勤務中	Ao serviço	En servicio
+西	West	西	Oeste	Oeste
+中	Center	中央	Centro	Centro
+东	East	東	Este	Este
+侧街头	street	通り	rua	calle
+和	and	と	e	y
+位评论家	critics	名の評論家	críticos	críticos
+已成名	Famous	有名	Famoso	Famoso
+东西两市	Both markets	東西両市場	Ambos os mercados	Ambos mercados
+这里不能放	Cannot place here	ここには置けません	Não pode colocar aqui	No se puede colocar aquí
+请选金色标记的位置	Choose a gold marker	金色の目印を選んでください	Escolha uma marca dourada	Elige una marca dorada
+此乐手已满额或费用不足	Slot full or not enough money	枠が埋まっているか資金不足です	Lugar ocupado ou dinheiro insuficiente	Puesto ocupado o dinero insuficiente
+这枚棋子当前不可用	Piece unavailable now	今はこの駒を使えません	Peça indisponível agora	Ficha no disponible ahora
+人数超过空桌容量	Too many guests for that table	卓の定員を超えています	Demasiados clientes para a mesa	Demasiados clientes para la mesa
+可点选棋子取消	Tap the piece to cancel	駒をタップして解除	Toque na peça para cancelar	Toca la ficha para cancelar
+先选上方的棋子	Select a piece above first	まず上の駒を選択	Escolha primeiro a peça acima	Elige primero la ficha de arriba
+解锁	Unlock	解放	Desbloquear	Desbloquear
+人	players	人	jogadores	jugadores
+小夜曲	Fado Serenata	セレナーデ	Fado Serenata	Fado Serenata
+塞韦拉之歌	Fado da Severa	セヴェラの歌	Fado da Severa	Fado da Severa
+水手之歌	Fado do Marinheiro	船乗りの歌	Fado do Marinheiro	Fado do Marinheiro
+街头快板	Fado Corrido	街角のアレグロ	Fado Corrido	Fado Corrido
+低泣	Fado Choradinho	忍び泣き	Fado Choradinho	Fado Choradinho
+维米奥索伯爵	Fado do Conde de Vimioso	ヴィミオーゾ伯爵	Fado do Conde de Vimioso	Fado do Conde de Vimioso
+最后一曲	O Último Fado	最後のファド	O Último Fado	O Último Fado
+连接中断	Disconnected	接続が切れました	Ligação perdida	Conexión perdida
+请检查网络和房主页面后重试	Check the network and host page, then retry	回線とホスト画面を確認して再試行	Verifique a rede e a página do anfitrião e tente de novo	Comprueba la red y la página del anfitrión y vuelve a intentarlo
+正在重连	Reconnecting	再接続中	A restabelecer ligação	Reconectando
+房间已满或对局已经开始	Room full or game in progress	満室または開始済みです	Sala cheia ou jogo em curso	Sala llena o partida en curso
+请联系房主重新邀请	Ask the host for another invite	ホストに再招待を依頼してください	Peça novo convite ao anfitrião	Pide otra invitación al anfitrión
+正在创建房间	Creating room	ルーム作成中	A criar sala	Creando sala
+正在连接房主	Connecting to host	ホストに接続中	A ligar ao anfitrião	Conectando al anfitrión
+唱片播放位置	Playback position	再生位置	Posição de reprodução	Posición de reproducción
+停转	Stopped	停止中	Parado	Detenido
+器乐	Instrumental	器楽	Instrumental	Instrumental
+前奏	Intro	前奏	Introdução	Introducción
+唱段	Vocals	歌唱	Canto	Voz
+伴奏	Accompaniment	伴奏	Acompanhamento	Acompañamiento
+待命	Ready	待機	Disponível	Disponible
+满	Full	満席	Cheio	Lleno
+小调	Minor key	短調	Tom menor	Tono menor
+窗前的信	Letter by the Window	窓辺の手紙	Carta à Janela	Carta junto a la ventana
+快板	Allegro	アレグロ	Allegro	Allegro
+石阶回声	Stone Stair Echoes	石段の響き	Ecos da Escadaria	Ecos de la Escalinata
+晚风	Evening Breeze	夕風	Brisa da Tarde	Brisa de la Tarde
+特茹河	Tagus	テージョ川	Tejo	Tajo
+唱片不存在	Record not found	レコードが見つかりません	Disco não encontrado	Disco no encontrado
+开局资金	Starting cash	初期資金	Capital inicial	Capital inicial
+我的钱盘	My coin tray	私の金皿	A minha caixa	Mi caja
+查看账簿	Open ledger	帳簿を見る	Abrir livro de contas	Ver libro de cuentas
+最近一笔	Last transaction	直近の取引	Último movimento	Última operación
+到账	Received	入金	Recebido	Recibido
+账簿	Ledger	帳簿	Contas	Cuentas
+我	Me	自分	Eu	Yo
+折算	Worth	換算	Vale	Vale
+声望	Prestige	名声	Prestígio	Prestigio
+期初	Opening	期首	Saldo inicial	Saldo inicial
+收入	Income	収入	Receitas	Ingresos
+支出	Expenses	支出	Despesas	Gastos
+每剩	Every	残金	Cada	Cada
+元在终局得	coins left score	金につき最終得点	moedas restantes dão	monedas sobrantes suman
+本次餐费已入账	Meal fees already collected	食事代は受領済みです	Refeições já cobradas	Comidas ya cobradas
+关店还可收	Still due at closing	閉店時の未収額	Falta cobrar ao fechar	Por cobrar al cerrar
+已开快速结算	Quick payment on	簡易精算中	Pagamento rápido ativo	Pago rápido activo
+点此恢复逐笔确认	Tap to confirm each transaction again	タップで個別確認に戻す	Toque para voltar a confirmar cada movimento	Toca para volver a confirmar cada operación
+逐笔确认收付款	Confirm each transaction	取引ごとに確認	Confirmar cada movimento	Confirmar cada operación
+点此开启快速结算	Tap for quick payment	タップで簡易精算へ	Toque para ativar pagamento rápido	Toca para activar el pago rápido
+收支流水	Transactions	取引履歴	Movimentos	Movimientos
+旧存档从本次余额开始记账	Older saves start with the current balance	旧セーブは現在の残金から記帳	Jogos antigos usam o saldo atual como início	Las partidas antiguas parten del saldo actual
+余额变化	Balance change	残高の変化	Variação do saldo	Cambio de saldo
+还没有收支	No transactions yet	取引はまだありません	Sem movimentos	Sin movimientos
+先去市集雇乐手	Hire a musician at the market	市場で演奏家を雇う	Contrate um músico no mercado	Contrata a un músico en el mercado
+或接客后关店收款	or invite guests and close to collect	または客を招き閉店して集金	ou convide clientes e cobre ao fechar	o invita clientes y cobra al cerrar
+保留最近	Showing last	直近	Últimos	Últimos
+笔明细	entries	件を表示	movimentos	movimientos
+累计收支包含更早的交易	Totals include earlier transactions	合計には過去の取引も含みます	Os totais incluem movimentos anteriores	Los totales incluyen movimientos anteriores
+本次没有餐费	No meal fees this time	今回の食事代なし	Sem refeições a cobrar	Sin comidas por cobrar
+将钱盘里的金币拖到这里	Drag coins from the tray here	金皿からここへ硬貨をドラッグ	Arraste moedas da caixa para aqui	Arrastra monedas de la caja hasta aquí
+或点下方付款	or tap Pay below	または下の支払いをタップ	ou toque em Pagar abaixo	o pulsa Pagar abajo
+将金币拖进我的钱盘	Drag coins to my tray	硬貨を自分の金皿へドラッグ	Arraste as moedas para a sua caixa	Arrastra las monedas a tu caja
+或点下方收款	or tap Collect below	または下の受領をタップ	ou toque em Cobrar abaixo	o pulsa Cobrar abajo
+返回	Back	戻る	Voltar	Volver
+钱盘余额	Cash balance	残金	Saldo da caixa	Saldo de caja
+收取	Collect	受領	Cobrar	Cobrar
+确认关店	Confirm closing	閉店確定	Confirmar fecho	Confirmar cierre
+关店可收	Due at closing	閉店時に受領	A cobrar ao fechar	A cobrar al cerrar
+若关店格有人	If a worker occupies Close	閉店マスに従業員がいれば	Se houver funcionário no fecho	Si hay un trabajador en el cierre
+先把他调走	move them first	先に移動させます	mova-o primeiro	muévelo primero
+雇乐手至少要	Hiring costs at least	最低雇用費	Contratar custa pelo menos	Contratar cuesta al menos
+先上街接客	Invite street guests first	先に通りから招客	Convide primeiro clientes na rua	Invita primero a clientes de la calle
+关店收餐费	Close to collect meal fees	閉店して食事代を受け取る	Feche para cobrar refeições	Cierra para cobrar comidas
+要	Need	必要	Custa	Cuesta
+还差	Short by	不足	Faltam	Faltan
+待收餐费要关店后才能用	Meal fees are available only after closing	食事代は閉店後に使用可能	As refeições só rendem dinheiro ao fechar	Las comidas solo se cobran al cerrar
+吉他采样加载失败	Guitar samples failed to load	ギター音源の読込失敗	Falha ao carregar amostras de guitarra	Error al cargar muestras de guitarra
+使用备用音色	Using fallback sounds	代替音色を使用	A usar som alternativo	Usando sonido alternativo
+高音谱号	Treble clef	ト音記号	Clave de sol	Clave de sol
+四分音符	Quarter note	四分音符	Semínima	Negra
+双八分音符	Two eighth notes	連結八分音符	Duas colcheias	Dos corcheas
+已写乐谱	Composed pieces	作曲済み	Fados compostos	Fados compuestos
+任意	Any	任意	Qualquer	Cualquiera
+对手	Opponent	相手	Adversário	Rival
+你	You	あなた	Você	Tú
+玩家	Player	プレイヤー	Jogador	Jugador
+声音	Sound	サウンド	Som	Sonido
+已静音	Muted	消音中	Sem som	Silenciado
+本机录音	Local audio	端末の音源	Áudio local	Audio local
+阿尔法玛	Alfama	アルファマ	Alfama	Alfama
+历史唱片	Vintage records	古いレコード	Discos históricos	Discos históricos
+依次播放	Play in order	順番に再生	Tocar por ordem	Reproducir en orden
+上一首	Previous	前の曲	Anterior	Anterior
+人声轮播	Vocals only	歌唱曲ループ	Só canto	Solo voces
+下一首	Next	次の曲	Seguinte	Siguiente
+演唱	Vocals	歌唱	Canto	Voz
+从开唱前一秒听起	Start one second before the vocals	歌い出しの1秒前から再生	Ouvir um segundo antes do canto	Escuchar desde un segundo antes de la voz
+历史录音保留了少许唱片底噪	Vintage recordings retain some surface noise	古い録音にはレコードの雑音が少し残ります	Os discos antigos conservam algum ruído de fundo	Los discos antiguos conservan algo de ruido de fondo
+曲目来源与许可	Music sources and licenses	音源とライセンス	Fontes e licenças	Fuentes y licencias
+吉他二重奏	Guitar duets	ギター二重奏	Duetos de guitarra	Dúos de guitarra
+原创	Originals	オリジナル	Originais	Originales
+年里斯本旧谱	Lisbon scores	年リスボンの楽譜	partituras de Lisboa	partituras de Lisboa
+播放本机录音	Play local audio	端末の音源を再生	Ouvir áudio local	Reproducir audio local
+恢复节庆配乐	Restore festival music	祭りの音楽に戻す	Repor música das festas	Restaurar música festiva
+全部静音	Mute all	すべて消音	Silenciar tudo	Silenciar todo
+打开声音	Enable sound	音を出す	Ativar som	Activar sonido
+乐队	Ensemble	楽団	Conjunto	Conjunto
+街道与餐馆	Street and restaurant	通りと店内	Rua e restaurante	Calle y restaurante
+动作音效	Action sounds	操作音	Sons das ações	Sonidos de acciones
+试听音效	Preview effects	効果音の試聴	Ouvir efeitos	Probar efectos
+电车驶过	Passing tram	通り過ぎる市電	Elétrico a passar	Paso del tranvía
+硬币落桌	Coins on wood	硬貨が卓に落ちる音	Moedas na mesa	Monedas en la mesa
+餐具与进餐	Dinner service	食器と食事	Serviço à mesa	Servicio de mesa
+倒酒	Pouring wine	ワインを注ぐ	Servir vinho	Servir vino
+碰杯	Clinking glasses	乾杯	Brinde	Brindis
+满堂掌声	Applause	満場の拍手	Aplausos da sala	Aplausos del público
+仅在本机播放	Plays on this device only	この端末のみで再生	Só toca neste dispositivo	Solo se reproduce aquí
+不上传录音	No audio uploaded	アップロードなし	Sem envio de áudio	No se sube el audio
+无法播放该录音	Cannot play this recording	この録音を再生できません	Não é possível ouvir esta gravação	No se puede reproducir esta grabación
+请选择浏览器支持的音频文件	Choose an audio file your browser supports	ブラウザ対応の音声ファイルを選択してください	Escolha áudio compatível com o navegador	Elige un archivo compatible con el navegador
+关闭	Close	閉じる	Fechar	Cerrar
+游戏大厅	Game lobby	ゲームロビー	Sala de jogos	Sala de juegos
+玩法	How to play	遊び方	Como jogar	Cómo jugar
+法朵之家	House of Fado	ファドの家	Casa de Fado	Casa de Fado
+在里斯本的夜里	In Lisbon at night	リスボンの夜に	Na noite de Lisboa	En la noche de Lisboa
+把掌声谱成歌	turn applause into song	拍手を歌にしよう	transforme aplausos em canção	convierte los aplausos en canción
+餐厅数	Restaurants	店舗数	Restaurantes	Restaurantes
+特邀乐手	Guest musicians	特別演奏家	Músicos convidados	Músicos invitados
+双人助手	2-player assistants	2人用助手	Ajudantes a dois	Ayudantes para dos
+继续上次经营	Resume game	前回の続き	Retomar jogo	Continuar partida
+单人	Solo	ソロ	A solo	Solitario
+对战	Play against	対戦相手	Contra	Contra
+位电脑	AI rivals	人のAI	adversários IA	rivales IA
+同屏轮玩	Pass and play	交代プレイ	Jogar à vez	Por turnos
+教学局	Tutorial	チュートリアル	Tutorial	Tutorial
+联机房间	Online room	オンライン	Sala online	Sala en línea
+经营指南	Manager’s guide	経営ガイド	Guia de gestão	Guía de gestión
+在棋盘上玩	Playing on the board	盤上操作	Jogar no tabuleiro	Jugar en el tablero
+拖动员工进店	Drag workers into shops	従業員は店へ	Arraste funcionários para as lojas	Arrastra trabajadores a los locales
+市集里的乐手拖到舞台	musicians from market to stage	市場の演奏家は舞台へ	músicos do mercado para o palco	músicos del mercado al escenario
+街头的客人拖到餐桌	and guests from street to table	通りの客は卓へドラッグ	e clientes da rua para a mesa	y clientes de la calle a la mesa
+可以先点同一排的多位客人	Tap several guests in one row	同じ列の客を複数タップし	Selecione vários clientes da mesma fila	Elige varios clientes de la misma fila
+再拖动其中一位	then drag one of them	そのうち1人をドラッグ	depois arraste um deles	luego arrastra a uno
+金色牌子指示可放的位置	Gold signs mark valid spots	金色の札が配置可能な場所です	As placas douradas indicam os locais válidos	Los letreros dorados indican destinos válidos
+也可以先点棋子再点落点	You can also tap a piece and then its destination	駒をタップしてから行き先を選ぶこともできます	Também pode tocar na peça e depois no destino	También puedes tocar la ficha y luego su destino
+落下即按标价付款	Dropping pays the listed price	配置時に表示額を支払います	Ao largar, paga o preço indicado	Al soltar pagas el precio indicado
+想逐笔核对可展开行动列表	Open the action list to check each transaction	個別に確認するには行動一覧を開きます	Abra a lista de ações para conferir cada operação	Abre la lista de acciones para revisar cada operación
+轮次和回合	Rounds and turns	ラウンドと手番	Rondas e turnos	Rondas y turnos
+每轮从先手顺时针	Start with the first player and go clockwise	先手から時計回りに	Comecem pelo primeiro jogador e sigam o sentido horário	Empezad por el primer jugador en sentido horario
+每人行动一次	one turn per player	各自1回ずつ行動	um turno por jogador	un turno por jugador
+顶部显示轮次和当前座次	The top bar shows round and turn order	上部にラウンドと手番順を表示	A barra superior mostra a ronda e a ordem	La barra superior muestra la ronda y el orden
+点它可以看整轮记录	Tap it for the round log	タップでラウンド記録を表示	Toque para ver o histórico da ronda	Toca para ver el historial de la ronda
+派员工到一个地点	Send a worker to a location	場所に従業員を送り	Envie um funcionário a um local	Envía a un trabajador a un lugar
+被挤出者先领奖	The displaced player takes their bonus first	押し出された側が先に特典を取り	O jogador deslocado recebe primeiro o bónus	El desplazado cobra primero su bonificación
+接着由原玩家完成地点行动	then the active player takes the location action	手番の人が場所の行動を実行	depois o jogador ativo faz a ação do local	luego el jugador activo realiza la acción del lugar
+第三颗星出现后	Once the third star is claimed	3つ目の星が取られたら	Após a terceira estrela	Tras la tercera estrella
+其他还没行动的玩家打完本轮	remaining players finish the round	未行動の人も手番を終えてラウンド終了	os restantes jogadores terminam a ronda	los jugadores pendientes terminan la ronda
+乐谱图例	Notation key	楽譜の凡例	Legenda das notas	Leyenda de notas
+写谱时按图案和数量交付	Spend the matching symbols and quantities to compose	作曲には指定の種類と数の音符を支払います	Para compor, entregue os símbolos nas quantidades indicadas	Para componer entrega los símbolos y cantidades indicados
+每首曲子都要用掉	Every composition uses	どの曲にも必要な記号	Cada composição requer	Cada composición requiere
+桌边的钱盘	Your coin tray	卓の金皿	A caixa à mesa	La caja de la mesa
+你有	You start with	最初の所持金は	Começa com	Empiezas con
+元起始资金	coins	金です	moedas	monedas
+普通顾客入座后	When regular guests sit down	一般客が着席しても	Quando os clientes comuns se sentam	Cuando se sientan los clientes normales
+餐费要等关店时才收进钱盘	their meal fees come in only at closing	食事代は閉店時にのみ入金されます	só pagam ao fechar	solo pagan al cerrar
+每人付	Each pays	1人あたり	Cada um paga	Cada uno paga
+名誉到	at reputation	評判が	com reputação	con reputación
+或	or	または	ou	o
+后	or higher	以上なら	ou mais	o más
+被挤出也能选现金奖励	A bump can also earn you cash	押し出された時も現金を選べます	Também pode receber dinheiro por deslocação	También puedes cobrar por desplazamiento
+支付时把钱盘里的金币拖到小票	To pay, drag coins from the tray to the receipt	支払う時は金皿から伝票へ	Para pagar, arraste moedas da caixa para o recibo	Para pagar arrastra monedas de la caja al recibo
+收款时把小票上的金币拖回钱盘	to collect, drag them back	受領時は伝票から金皿へ硬貨をドラッグ	para cobrar, arraste-as de volta	para cobrar arrástralas de vuelta
+或直接点确认	or just tap Confirm	確認をタップしても構いません	ou toque em Confirmar	o pulsa Confirmar
+点击钱盘查看流水	Tap the tray to view transactions	金皿をタップして履歴を確認	Toque na caixa para consultar movimentos	Toca la caja para ver movimientos
+切换快速结算	and toggle quick payment	簡易精算の切り替えも可能	e alternar pagamento rápido	y cambiar el pago rápido
+元在终局值	coins left are worth	金ごとに最終得点	moedas restantes valem	monedas restantes valen
+第一晚	First night	初日の夜	Primeira noite	Primera noche
+先请一名乐手	Hire a musician first	まず演奏家を雇う	Comece por contratar um músico	Empieza contratando a un músico
+在街区点大剧院看演出	Tap the Grand Theatre in the district to watch a show	街区の大劇場をタップして鑑賞	Toque no Grande Teatro do bairro para assistir	Toca el Gran Teatro del barrio para ver la función
+点节庆名称选择夜景	Tap a festival name to choose the night scene	祭りの名前をタップして夜景を選ぶ	Toque no nome da festa para escolher o cenário noturno	Toca el nombre de la fiesta para elegir el ambiente nocturno
+点餐桌可查看餐费与掌声	Tap a table to check meal fees and applause	卓をタップすると食事代と拍手を確認できます	Toque numa mesa para ver receitas e aplausos	Toca una mesa para ver cobros y aplausos
+接客时可直接筛选空桌	Filter free tables when seating guests	招客時は空卓を絞り込めます	Filtre mesas livres ao receber clientes	Filtra mesas libres al recibir clientes
+点亮起的店面	Tap a lit shop	明るい店をタップ	Toque numa loja iluminada	Toca un local iluminado
+或使用行动按钮	or use the action buttons	または行動ボタンを使用	ou use os botões de ação	o usa los botones de acción
+左右拖动可旋转场景	Drag sideways to rotate the scene	左右にドラッグして回転	Arraste na horizontal para rodar a vista	Arrastra de lado para girar la vista
+点西市或东市	Tap either market	東西どちらかの市場をタップし	Toque num dos mercados	Toca un mercado
+雇一名吉他手和一名歌手	hire a guitarist and a singer	ギター奏者と歌手を1人ずつ雇う	contrate um guitarrista e um fadista	contrata a un guitarrista y un cantante
+普通乐手会带来一个音符	Each regular musician brings a note	通常の演奏家は音符を1つ持参します	Cada músico normal traz uma nota	Cada músico normal aporta una nota
+下一回合去街上接客	Next turn, invite street guests	次の手番で通りから客を招き	No próximo turno, convide clientes da rua	En el próximo turno invita clientes de la calle
+优先选灰客	favor gray guests	灰色の客を優先	prefira os cinzentos	prioriza los grises
+再到自己餐厅关店	then close your restaurant	次に自分の店を閉め	depois feche o restaurante	luego cierra el restaurante
+把掌声分给乐手	assign applause to musicians	演奏家に拍手を配る	distribua aplausos pelos músicos	reparte los aplausos entre los músicos
+三名员工	Three workers	3人の従業員	Três funcionários	Tres trabajadores
+轮流调度	Take turns moving them	順に配置転換	Revezar colocações	Alternar colocaciones
+前三次从手中派员工	Place workers from your hand for three turns	最初の3手は手元から配置	Nos três primeiros turnos, coloque funcionários da mão	En los tres primeros turnos coloca trabajadores de tu mano
+此后从原店铺拖到新地点	then drag from the old shop to a new location	以降は元の店から新しい場所へドラッグ	depois arraste da loja anterior para outro local	después arrastra del local anterior al nuevo
+也可先选目的地再选员工	You can choose a destination before a worker	行き先を先に選んでも構いません	Pode escolher o destino antes do funcionário	Puedes elegir el destino antes que al trabajador
+自己有人驻守的区域	Locations with your own workers	自分の従業員がいる場所は	Locais com funcionários seus	Los lugares con trabajadores propios
+含挤出位	including bump spaces	押し出し先を含む	incluindo espaços de bónus	incluidas las casillas de bonificación
+不可选	are unavailable	選べません	ficam indisponíveis	no están disponibles
+挤出其他餐厅的员工时	When you bump another worker	他店の従業員を押し出すと	Ao deslocar outro funcionário	Al desplazar a otro trabajador
+对方立即选空位拿奖励	their owner immediately chooses a free bonus space	相手はすぐに空きマスを選び特典を受け取り	o dono escolhe logo um espaço livre e recebe o bónus	su dueño elige una casilla libre y cobra la bonificación
+然后你继续行动	then you continue	その後に自分の行動を再開します	depois continua a jogar	luego continúas
+可以只派遣	You may place only	配置だけでもよく	Pode só colocar	Puedes limitarte a colocar
+不做行动	skipping the action	行動は省略可能	sem executar a ação	sin realizar la acción
+棋盘模式中可从行动列表结束回合	In board view, end your turn from the action list	盤面では行動一覧から手番を終了できます	No tabuleiro, termine o turno pela lista de ações	En el tablero termina el turno desde la lista de acciones
+街头与关店	Street and closing	通りと閉店	Rua e fecho	Calle y cierre
+从同一客群选客人坐同一张空桌	Seat guests from one group at one empty table	同じグループの客を空卓1つに着席させます	Sente clientes do mesmo grupo numa só mesa livre	Sienta a los clientes de un grupo en una sola mesa libre
+评论家独占一桌	A critic takes a whole table	評論家は卓を独占し	O crítico ocupa uma mesa inteira	El crítico ocupa toda una mesa
+不付款也不鼓掌	and neither pays nor applauds	支払いも拍手もしません	e não paga nem aplaude	y no paga ni aplaude
+关店先收餐费	At closing, collect meal fees first	閉店時はまず食事代を回収	Ao fechar, cobre primeiro as refeições	Al cerrar cobra primero las comidas
+再用灰	Then use gray	次に灰	Depois use cinzento	Luego usa gris
+棕掌声升吉他手	and brown applause for guitarists	茶の拍手でギター奏者を昇級	e castanho para os guitarristas	y marrón para los guitarristas
+用灰	gray	灰	cinzento	gris
+黑升歌手	and black for singers	黒で歌手を昇級	e preto para fadistas	y negro para cantantes
+级依次需	require respectively	に必要な人数は順に	exigem respetivamente	requieren respectivamente
+吧台只给掌声	Bar guests only applaud	カウンター客は拍手のみ	Clientes do balcão só aplaudem	Los clientes de la barra solo aplauden
+解聘可得名气分	Dismiss musicians to score their fame	解雇で人気分を得点	Dispense para pontuar a fama	Despide para puntuar la fama
+续约则留下乐手	renew to keep them	更新で残留	renove para manter o músico	renueva para conservar al músico
+评论家离场使名誉前进两格	Departing critics advance reputation by two	評論家が帰ると評判が2上昇	Ao sair, o crítico aumenta a reputação em dois	Al salir el crítico aumenta la reputación en dos
+达到	At	評判	Ao chegar a	Al llegar a
+解锁四人桌	unlock the table for four	で4人卓解放	abre a mesa de quatro	se abre la mesa de cuatro
+排练与宣传	Rehearsal and promotion	練習と宣伝	Ensaio e promoção	Ensayo y promoción
+排练室可拿一个音符或交出完整乐谱需要的音符	At rehearsal, take one note or spend all notes required for a piece	練習室で音符を1つ取るか曲に必要な全音符を支払います	No ensaio, obtenha uma nota ou entregue todas as notas de um fado	En el ensayo toma una nota o entrega todas las notas de un fado
+看板可宣传至少	Promote musicians with fame of at least	看板で宣伝できるのは人気	Promova no cartaz músicos com fama mínima de	Promociona en el cartel músicos con fama mínima de
+级且超过在榜者的乐手	and higher than the current headliner	以上で掲載中の人より高い演奏家です	e superior à do músico em destaque	y superior a la del músico anunciado
+得名气分	Score their fame	人気分を得点し	Pontue a fama	Puntúa la fama
+推进名誉	advance reputation	評判を上げ	avance na reputação	aumenta la reputación
+并留下排名标记	and leave a ranking marker	順位マーカーを残します	e deixe um marcador de classificação	y deja un marcador de clasificación
+也可付钱签回未满	You may also hire a featured musician below	また人気が	Pode também contratar um músico do cartaz abaixo do nível	También puedes fichar a un músico del cartel por debajo del nivel
+级的在榜乐手	fame by paying the fee	未満の掲載中の演奏家を有料で雇えます	mediante pagamento	pagando la tarifa
+五颗星	Five stars	5つの星	Cinco estrelas	Cinco estrellas
+第三颗触发终局	The third triggers the end	3つ目で終了条件達成	A terceira desencadeia o fim	La tercera activa el final
+每类乐手首位满	The first musician of each type to reach	各種の演奏家で初めて人気	O primeiro músico de cada tipo a chegar a	El primer músico de cada tipo en llegar a
+首位完成三首曲子	first to compose three pieces	最初に3曲完成させた人	primeiro a compor três fados	primero en componer tres fados
+首位名誉满	first to reach reputation	最初に評判	primeiro a atingir reputação	primero en alcanzar reputación
+各获一星	each earn a star	の人が各1つ獲得	ganham uma estrela cada	ganan una estrella cada uno
+第三颗出现后打完本轮	Finish the round after the third star	3つ目の星が出たラウンドを最後まで行います	Terminem a ronda após a terceira estrela	Terminad la ronda tras la tercera estrella
+合计局内分	Add points already scored	ゲーム中の得点に	Somem os pontos de jogo	Sumad los puntos de juego
+在场名气	fame on stage	舞台の人気	fama em palco	fama en escena
+星级	stars	星	estrelas	estrellas
+看板排名	billboard rankings	看板順位	classificação nos cartazes	clasificación de carteles
+乐谱和余钱	compositions and cash left	楽譜と残金を加算	fados e dinheiro restante	fados y dinero restante
+平局依次比星	Break ties by stars	同点なら星	Desempatem por estrelas	Desempatad por estrellas
+曲数和钱	then pieces, then cash	次に曲数、最後に残金で比較	depois fados e dinheiro	después fados y dinero
+可选扩展	Optional expansions	追加ルール	Expansões opcionais	Expansiones opcionales
+双人助手可留守离开的公共主格	With two players, leave an assistant in a shared action space you vacate	2人戦では離れた共同行動マスに助手を残せます	A dois, pode deixar um ajudante na casa de ação pública que desocupou	A dos, puedes dejar un ayudante en la casilla pública que dejas
+被对手挤出时也有奖励	They also earn a bonus when bumped	助手も押し出されると特典を得ます	Também ganha um bónus se for deslocado	También gana un bono al ser desplazado
+特邀乐手不给音符	Guest musicians give no notes	特別演奏家は音符を持参しません	Os músicos convidados não dão notas	Los músicos invitados no dan notas
+每店限一位	One per restaurant	各店1人まで	Um por casa	Uno por casa
+可在审查时多推进一格	adds one reputation during review	は審査で評判を追加で1上げます	dá mais um de reputação na crítica	da uno más de reputación en la reseña
+可补两个任意掌声	provides two wild applause	は好きな拍手を2つ追加	dá dois aplausos à escolha	da dos aplausos a elegir
+付清后返两元	refunds two coins after full payment	は全額支払い後に2金返金	devolve duas moedas após pagamento integral	devuelve dos monedas tras el pago íntegro
+每次聘期各限一次	Once each per contract	それぞれ雇用ごとに1回限り	Uma vez por contrato	Una vez por contrato
+阿尔法玛的夜晚	Alfama at night	アルファマの夜	Alfama à noite	Alfama de noche
+从特茹河边往坡上走	Climb uphill from the Tagus	テージョ川から坂を登ると	Ao subir a encosta desde o Tejo	Al subir la cuesta desde el Tajo
+可以看见红陶瓦	Past terracotta roofs	赤い瓦屋根	veem-se telhas de barro	se ven tejas de barro
+花砖外墙和窗外的铁艺阳台	tiled façades and wrought-iron balconies	タイルの壁や鉄細工のバルコニーが見えます	fachadas de azulejos e varandas de ferro forjado	fachadas de azulejos y balcones de hierro forjado
+脚下的黑白石铺地叫	The black and white paving is called	白黒の石畳は	O pavimento preto e branco chama-se	El pavimento blanco y negro se llama
+墙面彩釉砖叫	the glazed wall tiles are	色釉の壁タイルは	os ladrilhos vidrados são	las baldosas esmaltadas se llaman
+游戏把这些元素浓缩在一座虚构街区	The game brings them together in a fictional neighborhood	これらを架空の街区に集めました	O jogo reúne estes elementos num bairro fictício	El juego reúne estos elementos en un barrio ficticio
+传统三重奏中	In the traditional trio	伝統的な三重奏では	No trio tradicional	En el trío tradicional
+歌手站在中间	the singer stands in the middle	歌手が中央に立ちます	o fadista fica ao centro	el cantante está en el centro
+左边的葡萄牙吉他有六对金属弦	The Portuguese guitar on the left has six pairs of steel strings	左のポルトガルギターには金属弦が6対あり	A guitarra portuguesa à esquerda tem seis pares de cordas metálicas	La guitarra portuguesa de la izquierda tiene seis pares de cuerdas metálicas
+常用清亮的短句应答歌声	answering the voice with bright phrases	澄んだ短い旋律で歌に応えます	e responde à voz com frases límpidas	y responde a la voz con frases brillantes
+右边的古典吉他负责低音与和弦	The classical guitar on the right plays bass and chords	右のクラシックギターが低音と和音を担当します	À direita, a viola de fado toca baixos e acordes	La guitarra clásica de la derecha toca bajos y acordes
+点	Tap	タップ	Toque	Pulsa
+可切换历史唱片	to switch between vintage records	で古いレコード	para escolher discos históricos	para elegir discos históricos
+原创吉他二重奏和	original guitar duets and	オリジナル二重奏と	duetos originais e	dúos originales y
+年旧谱改编	score arrangements	年の楽譜の編曲を選択	arranjos de partituras	arreglos de partituras
+或打开人声轮播	or loop vocal tracks	または歌唱曲をループ再生できます	ou repetir só as vozes	o repetir solo las voces
+进餐时有杯盘和人声	Dine amid chatter and clinking dishes	食事時は食器と話し声が響き	À mesa ouvem-se vozes e louça	En la mesa se oye el ruido de voces y platos
+进剧院后会安静下来	the theatre is quieter	劇場では静かになります	no teatro faz-se silêncio	el teatro se queda en silencio
+规则依据	Based on rules	準拠ルール	Regras segundo	Reglas según
+部分未展示的牌面	Some unseen tile faces	未掲載の一部タイル面	Algumas faces de peças não ilustradas	Algunas caras de losetas sin ilustrar
+人数标记	player count markers	人数表記	marcas de jogadores	marcas de jugadores
+双人看板背面和音符分堆为补配	two-player billboard backs and note quantities were reconstructed	2人用看板の裏面と音符の配分は補完しました	versos dos cartazes a dois e quantidades de notas foram reconstituídos	reversos de carteles a dos y cantidades de notas se han reconstruido
+逐页对照与约定	Page references and assumptions	各ページとの対照と補完内容	Referências e pressupostos	Referencias y supuestos
+应邀入席	Join by invitation	招待から参加	Entrar por convite	Entrar con invitación
+创建联机房间	Create online room	ルーム作成	Criar sala online	Crear sala en línea
+输入昵称加入朋友的餐厅	Enter your name to join a friend	ニックネームを入力して友達の店に参加	Indique o seu nome para jogar com um amigo	Escribe tu nombre para jugar con un amigo
+人局	players	人戦	jogadores	jugadores
+开局时空位由电脑补齐	AI fills empty seats at start	空席は開始時にAIが担当	A IA ocupa os lugares livres ao começar	La IA ocupa los asientos libres al empezar
+请房主保持页面打开	Host must keep the page open	ホストはページを開いたままにしてください	O anfitrião deve manter a página aberta	El anfitrión debe mantener la página abierta
+店长昵称	Manager name	店長名	Nome do gerente	Nombre del gerente
+加入房间	Join room	参加	Entrar na sala	Entrar en sala
+创建并邀请	Create and invite	作成して招待	Criar e convidar	Crear e invitar
+未能连接	Connection failed	接続失敗	Falha na ligação	Error de conexión
+重试	Retry	再試行	Tentar de novo	Reintentar
+退出房间	Leave room	退室	Sair da sala	Salir de la sala
+将下方链接发给朋友	Send this link to your friends	下のリンクを友達に送ってください	Envie a ligação aos amigos	Envía este enlace a tus amigos
+空位由电脑接手	AI takes empty seats	空席はAIが担当	A IA ocupa vagas	La IA ocupa los huecos
+房主请保持在线	Host must stay online	ホストは接続を維持してください	O anfitrião deve continuar online	El anfitrión debe seguir conectado
+复制邀请链接	Copy invite link	招待リンクをコピー	Copiar convite	Copiar invitación
+等待加入	Waiting to join	参加待ち	A aguardar entrada	Esperando entrada
+开始营业	Open for business	開店	Abrir portas	Abrir el local
+等待房主开局	Waiting for host	ホストの開始待ち	A aguardar o anfitrião	Esperando al anfitrión
+里斯本	Lisbon	リスボン	Lisboa	Lisboa
+公共图板	Main board	共通ボード	Tabuleiro central	Tablero central
+星级里程碑	Star milestones	星の条件	Metas de estrelas	Metas de estrellas
+三首曲子	Three pieces	3曲	Três fados	Tres fados
+名誉满格	Max reputation	評判最大	Reputação máxima	Reputación máxima
+开局骰	Opening die	開始ダイス	Dado inicial	Dado inicial
+音符供应	Note supply	音符在庫	Reserva de notas	Reserva de notas
+公用余量	Remaining supply	共通の残り	Reserva restante	Reserva restante
+乐谱供应	Sheet music	楽譜在庫	Partituras	Partituras
+玩家不可选堆顶	Top tile unavailable to players	山札の一番上は選択不可	Os jogadores não podem escolher o topo	Los jugadores no pueden tomar la loseta superior
+街头	Street	通り	Rua	Calle
+乐手市集	Musicians’ market	演奏家市場	Mercado de músicos	Mercado de músicos
+特邀	Guest artist	特別出演	Convidado	Invitado
+已登顶	At peak	絶頂	No auge	En la cima
+宣传看板	Billboards	宣伝看板	Cartazes	Carteles
+排名奖励	Ranking rewards	順位報酬	Prémios por posição	Premios por posición
+格	space	マス	espaço	casilla
+员工位置	Worker positions	従業員の位置	Posições dos funcionários	Posiciones de trabajadores
+主格在前	Main space first	主マスが先	Casa principal primeiro	Casilla principal primero
+助手	Assistant	助手	Ajudante	Ayudante
+每客	Per guest	客1人	Por cliente	Por cliente
+驻场	Resident	専属	Residente	Residente
+我的店	My house	自分の店	A minha casa	Mi casa
+未开放	Locked	未解放	Bloqueada	Bloqueada
+元刚好够请一名普通吉他手和一名歌手	coins cover a regular guitarist and a singer	金で通常のギター奏者と歌手を雇えます	moedas bastam para um guitarrista normal e um fadista	monedas bastan para un guitarrista normal y un cantante
+金边推荐一名可用乐手	Gold highlights an available musician	金枠はおすすめの演奏家	O dourado sugere um músico disponível	El dorado sugiere un músico disponible
+特邀乐手带来一次性技能	Guest musicians have a one-use ability	特別演奏家の能力は1回のみ	Convidados têm uma habilidade de uso único	Los invitados tienen una habilidad de un solo uso
+每家限一位	One per restaurant	各店1人まで	Um por casa	Uno por casa
+去街上接客	Invite street guests	通りで招客	Convidar na rua	Invitar en la calle
+灰客能给所有乐手鼓掌	Gray guests applaud anyone	灰の客は全員に拍手可能	Os cinzentos aplaudem qualquer músico	Los grises aplauden a cualquier músico
+也可以请评论家推进名誉	or invite a critic to boost reputation	または評論家を招き評判を上げる	ou convide um crítico para subir a reputação	o invita a un crítico para subir la reputación
+升级	Level up	昇級	Subir de nível	Subir de nivel
+然后决定留下谁	then choose who stays	次に誰を残すか選ぶ	depois escolha quem fica	luego elige quién se queda
+关店格有员工时	If a worker occupies Close	閉店マスに従業員がいる場合	Se o fecho estiver ocupado	Si el cierre está ocupado
+先把他调到别处	move them elsewhere first	先に別の場所に移します	mova-o primeiro	muévelo primero
+从原岗位调走一人	Move a worker from their post	配置済みの1人を移動	Mova um funcionário do seu posto	Mueve un trabajador de su puesto
+建议优先腾出关店格	Try clearing Close first	閉店マスを先に空けましょう	Liberte primeiro o fecho	Libera primero el cierre
+你的人被挤出了	Your worker was bumped	従業員が押し出されました	O seu funcionário foi deslocado	Han desplazado a tu trabajador
+选一个空位拿奖励	Pick an empty space for a bonus	空きマスを選び特典を受け取る	Escolha um espaço livre para receber o bónus	Elige una casilla libre para obtener el bono
+同一位客人只能鼓掌一次	Each guest can applaud only once	各客の拍手は1回限り	Cada cliente só aplaude uma vez	Cada cliente solo aplaude una vez
+先升级接近登顶的乐手	Prioritize musicians near their peak	絶頂に近い演奏家を優先	Dê prioridade a quem está perto do auge	Prioriza a los músicos cerca de la cima
+解聘立即得分	Dismiss to score now	解雇ですぐに得点	Dispense para pontuar já	Despide para puntuar ya
+续约可以继续升级	Renew to keep improving	更新でさらに昇級可能	Renove para continuar a melhorar	Renueva para seguir mejorando
+挤出奖励属于你	The bump bonus is yours	押し出し特典はあなたのものです	O bónus de deslocação é seu	El bono por desplazamiento es tuyo
+领取后原玩家继续行动	The active player resumes after you collect	受領後に元の手番の人が再開	Depois de receber, o jogador ativo continua	Tras cobrar, sigue el jugador activo
+金边标出一种可行选择	Gold highlights a valid option	金枠は可能な選択肢です	O dourado indica uma opção válida	El dorado indica una opción válida
+点供应详情可查曲谱	Tap Supply to check scores	供給詳細で楽譜	Toque em Reserva para ver partituras	Pulsa Reserva para ver partituras
+看板奖励和员工去向	billboard rewards and worker positions	看板報酬と従業員の位置を確認	prémios de cartazes e posições dos funcionários	premios de carteles y puestos de trabajadores
+演出日历	Performance calendar	公演予定	Agenda de espetáculos	Calendario de actuaciones
+每三轮更换街景和节庆器乐	Street scenery and festival music change every three rounds	3ラウンドごとに街並みと祭りの音楽が変化	Cenário e música mudam a cada três rondas	La calle y la música cambian cada tres rondas
+选用历史唱片时保留原唱	Vintage records keep their original vocals	レコード選択時は原曲の歌声を維持	Os discos históricos mantêm a voz original	Los discos históricos conservan la voz original
+可在本机预览其他节庆	Preview other festivals locally	別の祭りをこの端末で試せます	Veja outras festas neste dispositivo	Prueba otras fiestas en este dispositivo
+不改变对局规则	without changing the rules	ルールは変わりません	sem alterar as regras	sin cambiar las reglas
+跟随轮次	Follow rounds	ラウンドに連動	Seguir rondas	Seguir rondas
+恢复跟随轮次	Resume following rounds	ラウンド連動を再開	Voltar a seguir rondas	Volver a seguir rondas
+本店已创作	Pieces composed here	作曲済み	Fados desta casa	Fados de esta casa
+进入大剧院	Enter Grand Theatre	大劇場へ	Entrar no Grande Teatro	Entrar al Gran Teatro
+座位	Seats	席	Lugares	Asientos
+按有客桌数升级	Level up by occupied tables	着席卓数で昇級	Subir por mesas ocupadas	Subir por mesas ocupadas
+全体乐手	All musicians	演奏家全員	Todos os músicos	Todos los músicos
+两种吉他手	Both guitarists	両ギター奏者	Ambos os guitarristas	Ambos guitarristas
+名誉达到	Reputation	評判	Reputação	Reputación
+时开放	to unlock	で解放	para abrir	para abrir
+还需	Still needed	あと	Faltam	Faltan
+评论家独占整桌	Critic takes the whole table	評論家は卓を独占	Crítico ocupa a mesa inteira	El crítico ocupa toda la mesa
+本次关店不付餐费	No meal fees at closing	閉店時の支払いなし	Não paga ao fechar	No paga al cerrar
+不鼓掌	No applause	拍手なし	Sem aplausos	Sin aplausos
+审查使名誉前进两格	Review advances reputation by two	審査で評判が2上昇	A crítica aumenta a reputação em dois	La reseña aumenta la reputación en dos
+入座人数	Guests seated	着席人数	Clientes sentados	Clientes sentados
+关店待得分	Points due at closing	閉店時の得点	Pontos ao fechar	Puntos al cerrar
+已收餐费	Meal fees collected	受領済み食事代	Refeições cobradas	Comidas cobradas
+关店待收餐费	Meal fees due at closing	閉店時に受け取る食事代	Refeições a cobrar ao fechar	Comidas por cobrar al cerrar
+可鼓掌的对象	Who can receive applause	拍手の対象	Quem pode receber aplausos	Quién recibe aplausos
+通过挤出奖励邀请吧台客人	Invite bar guests with a bump bonus	押し出し特典でカウンターに招く	Convide para o balcão com um bónus de deslocação	Invita a la barra con un bono por desplazamiento
+前往街头	Go to street	通りへ	Ir à rua	Ir a la calle
+在同一客群中选客入座	Seat guests from a single group	同じグループから選んで着席	Sente clientes de um só grupo	Sienta clientes de un mismo grupo
+查看餐厅全景	Restaurant overview	店内全景	Vista da casa	Vista del restaurante
+把待命工人拖到亮起的店铺	Drag a ready worker to a lit shop	待機中の従業員を明るい店へドラッグ	Arraste um funcionário livre para uma loja iluminada	Arrastra un trabajador libre a un local iluminado
+从店门或下方拖动在岗工人	Drag a worker from a doorway or below	店先または下から勤務中の従業員をドラッグ	Arraste um funcionário da porta ou de baixo	Arrastra un trabajador desde la puerta o desde abajo
+调往新地点	to a new location	新しい場所へ移動	para outro local	a otro lugar
+点选要调动的工人	Tap a worker to move	移動する従業員をタップ	Toque no funcionário a mover	Toca el trabajador que quieras mover
+或拖到	or drag to	またはドラッグ先	ou arraste para	o arrastra a
+拖到舞台即付费	Drag to stage to pay	舞台へドラッグして支払い	Arraste para o palco para pagar	Arrastra al escenario para pagar
+点已入团的乐手结束雇用	Tap a hired musician to finish hiring	雇った演奏家をタップして終了	Toque num músico contratado para terminar	Toca un músico contratado para terminar
+请对准相应的乐器位	Match the instrument slot	楽器の位置に合わせてください	Use o lugar do instrumento certo	Usa el puesto del instrumento correcto
+同排可多选	Select several in one row	同じ列から複数選択可能	Selecione vários na mesma fila	Elige varios de la misma fila
+拖到空桌	Drag to an empty table	空卓へドラッグ	Arraste para uma mesa livre	Arrastra a una mesa libre
+落座即付费	Pay on seating	着席時に支払い	Pague ao sentar	Paga al sentar
+也可先点棋子	Or tap a piece	または駒をタップ	Ou toque numa peça	O toca una ficha
+再点落点	then tap its destination	次に行き先をタップ	depois no destino	luego su destino
+西市有葡萄牙吉他手	Portuguese guitarists in the west market	西市場にポルトガルギター奏者	Guitarristas no mercado oeste	Guitarra portuguesa en el mercado oeste
+东市有古典吉他手	classical guitarists in the east	東市場にクラシックギター奏者	violistas no mercado este	guitarra clásica en el este
+两边都能请歌手	Singers in both markets	歌手は両市場にいます	Fadistas nos dois mercados	Cantantes en ambos mercados
+在西街或东街选同一组客人	Choose one group on either street	東西の通りで同じグループを選び	Escolha um grupo numa das ruas	Elige un grupo en una de las calles
+安排到一张空桌	seat them at one free table	空卓1つに座らせます	sente-os numa mesa livre	siéntalos en una mesa libre
+排练室取音符或写谱	Take a note or compose at rehearsal	練習室で音符獲得か作曲	Obtenha uma nota ou componha no ensaio	Toma una nota o compón en el ensayo
+名气达到	Fame	人気	Fama	Fama
+就可以上看板	allows billboard promotion	で看板に掲載可能	permite ir para o cartaz	permite salir en el cartel
+本次可收	Collect now	今回の受取額	A cobrar agora	Por cobrar ahora
+再用掌声提升乐手名气	then use applause to boost fame	その後拍手で人気を上げます	depois use aplausos para subir a fama	luego usa aplausos para subir la fama
+市集	Market	市場	Mercado	Mercado
+从上到下	Top to bottom	上から順に	De cima para baixo	De arriba abajo
+每行至多请一人	Hire at most one per row	各列から最大1人	Contrate no máximo um por fila	Contrata como máximo uno por fila
+乐手铭牌	Musician labels	演奏家の名札	Placas dos músicos	Placas de músicos
+图案代表入团赠送的音符	Symbols show the note gained on hiring	図は雇用時の音符	O símbolo indica a nota oferecida	El símbolo indica la nota recibida
+金币是本次雇用费	Coins show the hiring fee	硬貨は雇用費	A moeda indica o preço	La moneda indica el coste
+星标为特邀乐手	A star marks a guest musician	星印は特別演奏家	A estrela indica um convidado	La estrella indica un invitado
+一桌一批	One group per table	1卓1組	Um grupo por mesa	Un grupo por mesa
+点选同排客人	Tap guests in one row	同じ列の客をタップ	Toque em clientes da mesma fila	Toca clientes de la misma fila
+再点金色桌牌	then tap a gold table sign	次に金色の卓札をタップ	depois na placa dourada da mesa	luego en la placa dorada de la mesa
+再次点选可取消	Tap again to deselect	再タップで解除	Toque de novo para desmarcar	Toca de nuevo para desmarcar
+灰客支持全部乐手	Gray supports everyone	灰は全員	Cinzentos apoiam todos	Grises apoyan a todos
+棕客支持吉他手	Brown supports guitarists	茶はギター奏者	Castanhos apoiam guitarristas	Marrones apoyan a guitarristas
+黑客支持歌手	Black supports singers	黒は歌手	Pretos apoiam fadistas	Negros apoyan a cantantes
+评论家只提升名誉	Critics only boost reputation	評論家は評判のみ	Críticos só aumentam reputação	Críticos solo aumentan reputación
+餐厅图板	Restaurant board	店ボード	Tabuleiro da casa	Tablero del restaurante
+进入三重奏舞台	Visit the trio on stage	三重奏の舞台へ	Ver o trio no palco	Ver al trío en escena
+虚位以待	Vacant	募集中	Vaga	Vacante
+街区动态	District news	街区の近況	Notícias do bairro	Noticias del barrio
+放大棋盘	Zoom board	盤面を拡大	Ampliar tabuleiro	Ampliar tablero
+街景近看	Street close-up	街並みの近景	Rua ao perto	Vista de calle
+全景	Overview	全景	Panorama	Panorámica
+乐手近景	Musicians up close	演奏家の近景	Músicos de perto	Músicos de cerca
+进剧院	Enter theatre	劇場へ	Entrar no teatro	Entrar al teatro
+棋盘	Board	盤面	Tabuleiro	Tablero
+街区	District	街区	Bairro	Barrio
+舞台	Stage	舞台	Palco	Escenario
+看板	Billboard	看板	Cartaz	Cartel
+当前不可派遣	Cannot deploy now	今は配置できません	Não pode colocar agora	No puedes colocar ahora
+请先完成当前行动	Finish the current action first	現在の行動を先に終えてください	Termine primeiro a ação atual	Termina primero la acción actual
+今夜上演	Tonight’s show	今夜の公演	Em cena hoje	Esta noche
+终场	Finale	終演	Final	Final
+获胜	wins	勝利	vence	gana
+预计声望	Projected prestige	予想名声	Prestígio previsto	Prestigio previsto
+返回菜单	Back to menu	メニューへ	Voltar ao menu	Volver al menú
+派员工去哪儿	Where to send a worker	従業員をどこへ	Para onde enviar o funcionário	Adónde enviar al trabajador
+调动哪位员工	Which worker to move	移動する従業員	Que funcionário mover	Qué trabajador mover
+是否留守	Leave an assistant	助手を残しますか	Deixar ajudante	Dejar ayudante
+选择挤出位	Choose a bump space	押し出し先を選択	Escolher espaço de bónus	Elegir casilla de bono
+领取挤出奖励	Take bump bonus	押し出し特典を受け取る	Receber bónus de deslocação	Recibir bono por desplazamiento
+职业巅峰	Career peak	人気絶頂	Auge da carreira	Cima profesional
+今晚的成绩	Tonight’s results	今夜の成績	Resultados de hoje	Resultados de esta noche
+演出落幕	Curtain falls	終演	Cai o pano	Cae el telón
+查看计分	View scores	得点を見る	Ver pontos	Ver puntos
+全部	All	すべて	Tudo	Todo
+你的回合	Your turn	あなたの手番	A sua vez	Tu turno
+行动列表	Actions	行動一覧	Ações	Acciones
+收起列表	Hide list	一覧を閉じる	Ocultar lista	Ocultar lista
+回合中	turn in progress	手番中	em jogo	en turno
+剩余掌声	Applause left	残りの拍手	Aplausos restantes	Aplausos restantes
+缩回棋盘	Zoom out	盤面を縮小	Reduzir	Reducir
+菜单	Menu	メニュー	Menu	Menú
+供应详情	Supply	供給詳細	Reserva	Reserva
+经营记录	Game log	経営記録	Histórico	Historial
+回棋盘	Back to board	盤面へ	Ver tabuleiro	Ver tablero
+排名计分	Rankings	順位と得点	Classificação	Clasificación
+房间	Room	ルーム	Sala	Sala
+派往	Sent to	派遣先	Para	A
+调离	Moved from	移動元	De	De
+局内	In game	ゲーム中	Em jogo	En partida
+驻场名气	Resident fame	専属の人気	Fama residente	Fama residente
+曲目收藏	Compositions	作曲数	Fados	Fados
+余款	Cash left	残金	Saldo	Saldo
+唱片载入失败	Could not load record	レコードを読み込めません	Erro ao carregar disco	Error al cargar disco
+已恢复器乐配乐	Instrumental music restored	器楽を再開しました	Música instrumental retomada	Música instrumental restaurada
+每人经营一家店	Each player runs one restaurant	1人1店を経営し	Cada jogador gere uma casa	Cada jugador dirige una casa
+按座次轮流操作	Take turns in seating order	席順に交代します	Joguem pela ordem dos lugares	Jugad en orden de asiento
+轮到另一位玩家或需要对方领奖时	When another player acts or takes a bonus	他のプレイヤーの手番や特典受取時は	Quando outro jogador age ou recebe um bónus	Cuando otro jugador actúa o recibe un bono
+钱盘和操作区会自动切换到对方	the coin tray and controls switch automatically	金皿と操作欄が自動で切り替わります	a caixa e os controlos mudam automaticamente	la caja y los controles cambian automáticamente
+位玩家	players	人	jogadores	jugadores
+单人挑战	Solo challenge	ソロ挑戦	Desafio a solo	Desafío en solitario
+按	See	参照	Ver	Ver
+页的基础双人配置开局	for standard two-player setup	頁の基本2人用配置で開始	para preparar o jogo base a dois	para la preparación básica a dos
+关闭两种扩展	Disable both expansions	両拡張を無効化	Desativar ambas as expansões	Desactivar ambas expansiones
+你先手	You go first	あなたが先手	Começa a jogar	Empiezas tú
+掷骰派出三名员工	Roll to place three workers	ダイスで従業員3人を配置	Lance o dado para colocar três funcionários	Tira el dado para colocar tres trabajadores
+它会调动你落点顺时针方向的第一名员工	It moves its first worker clockwise from your placement	あなたの配置先から時計回りで最初の自分の従業員を	Move o primeiro funcionário seu no sentido horário a partir da sua jogada	Mueve a su primer trabajador en sentido horario desde tu posición
+去下一处可行动的地点	to the next available location	次の行動可能な場所へ移します	para o próximo local disponível	al siguiente lugar disponible
+你关店	When you close	あなたが閉店すると	Quando fechar	Cuando cierras
+它也立即关店	it closes immediately too	相手もすぐ閉店	também fecha de imediato	también cierra de inmediato
+它不收钱	It takes no cash	現金を受け取らず	Não recebe dinheiro	No recibe dinero
+按餐费得分	It scores meal fees	食事代を得点に換算	Pontua pelas refeições	Puntúa por las comidas
+按有客人的桌数给全团升级	and levels up the whole trio by occupied tables	着席卓数で全員昇級	e sobe todo o trio conforme as mesas ocupadas	y mejora a todo el trío según las mesas ocupadas
+它使用万能音符写牌堆顶的曲子	It uses wild notes to compose the top piece	万能音符で山札上の曲を作曲します	Usa notas universais para compor o fado do topo	Usa notas comodín para componer el fado superior
+看板方块平手时它排在前面	It wins ties for billboard cubes	看板のキューブ同数時は相手優先	Ganha empates em cubos nos cartazes	Gana empates de cubos en carteles
+蓝	Blue	青	Azul	Azul
+黄	Yellow	黄	Amarelo	Amarillo
+绿	Green	緑	Verde	Verde
+紫	Purple	紫	Roxo	Morado
+开始后会替换当前本机存档	Starting replaces your local save	開始すると端末のセーブを上書きします	Começar substitui o jogo guardado neste dispositivo	Empezar sustituye la partida local
+掷骰开局	Roll to start	ダイスで開始	Lançar e começar	Tirar y empezar
+开始新局	New game	新しいゲーム	Novo jogo	Nueva partida
+当前单人存档将被替换	This replaces your current solo save	現在のソロセーブを上書きします	Substitui o jogo a solo guardado	Se sustituye la partida en solitario guardada
+已复制	Copied	コピー済み	Copiado	Copiado
+请手动复制	Copy manually	手動でコピーしてください	Copie manualmente	Copia manualmente
+房间成员	Room members	参加者	Participantes	Participantes
+在线	Online	オンライン	Online	En línea
+离线	Offline	オフライン	Offline	Sin conexión
+让电脑接管	Hand over to AI	AIに任せる	Entregar à IA	Ceder a la IA
+复制房间链接	Copy room link	ルームリンクをコピー	Copiar ligação da sala	Copiar enlace de la sala
+轮次与经营记录	Rounds and game log	ラウンドと経営記録	Rondas e histórico	Rondas e historial
+退出后可用原链接在本标签重连	Rejoin with the original link in this tab	元のリンクをこのタブで開けば復帰できます	Volte com a ligação original neste separador	Vuelve con el enlace original en esta pestaña
+房主离开将结束联机房间	The room closes if the host leaves	ホスト退室でルーム終了	A sala fecha se o anfitrião sair	La sala se cierra si sale el anfitrión
+已在此设备自动保存	Autosaved on this device	この端末に自動保存済み	Guardado neste dispositivo	Guardado en este dispositivo
+里斯本三重奏	Lisbon Trio	リスボン三重奏	Trio de Lisboa	Trío de Lisboa
+左右拖动旋转视角	Drag left or right to rotate	左右にドラッグして回転	Arraste para os lados para rodar	Arrastra a los lados para girar
+助手变体仅供双人对局使用	Assistants require two players	助手は2人戦専用です	Os ajudantes exigem dois jogadores	Los ayudantes requieren dos jugadores
+无效的员工或行动区	Invalid worker or area	従業員か行動エリアが無効	Funcionário ou área inválida	Trabajador o zona no válida
+无效的员工归属	Invalid worker owner	従業員の所有者が無効	Dono inválido	Dueño no válido
+该区域已有己方员工	You already have a worker here	自分の従業員が既にいます	Já tem um funcionário aqui	Ya tienes un trabajador aquí
+只有离开主行动格的员工能留下助手	Only workers leaving main spaces can leave assistants	主マスを離れる時のみ助手を残せます	Só pode deixar ajudante ao sair da casa principal	Solo puedes dejar ayudante al salir de la casilla principal
+助手编号无效	Invalid assistant ID	助手番号が無効	Número de ajudante inválido	Número de ayudante no válido
+没有可用的挤出位	No free bump space	空き押し出し先なし	Sem espaço de bónus livre	Sin casilla de bono libre
+不能用助手替换员工	Cannot replace worker with assistant	助手と交代できません	Não pode substituir o funcionário pelo ajudante	No puedes sustituir al trabajador por un ayudante
+必须优先移走己方助手	Move your assistant first	自分の助手を先に移動	Mova primeiro o seu ajudante	Mueve primero a tu ayudante
+不能移走员工	Worker cannot move	従業員は移動不可	Não pode mover o funcionário	No puedes mover al trabajador
+该挤出位不可用	Bump space unavailable	この押し出し先は無効	Espaço de bónus indisponível	Casilla de bono no disponible
+缺少乐手类型或记谱符号	Missing musician type or symbol	演奏家の種類または記号がありません	Falta tipo de músico ou símbolo	Falta tipo de músico o símbolo
+需要三类各六位基础乐手	Six regular musicians of each of three types required	3種類の通常演奏家が各6人必要	São precisos seis músicos de cada um dos três tipos	Hacen falta seis músicos de cada uno de los tres tipos
+没有记谱符号互不重复的组合	No combination with distinct symbols	異なる記号の組み合わせなし	Sem combinação de símbolos distintos	Sin combinación de símbolos distintos
+未知乐手	Unknown musician	不明な演奏家	Músico desconhecido	Músico desconocido
+餐厅最多同时拥有一位特邀乐手	Only one guest musician per restaurant at a time	各店で同時に雇える特別演奏家は1人のみ	Só um músico convidado por casa de cada vez	Solo un músico invitado a la vez por casa
+须先付清费用	Pay in full first	先に全額支払ってください	Pague primeiro na íntegra	Paga antes la totalidad
+本次聘用的奖励已用完	Bonus used for this contract	今回の雇用特典は使用済み	Bónus deste contrato já usado	Bono de este contrato ya usado
+需要评论家在场且有可移除的声望方块	Requires a critic and a removable reputation cube	評論家と除去可能な評判キューブが必要	Requer crítico e cubo de reputação para remover	Requiere crítico y cubo de reputación para retirar
+须指定两个掌声的颜色	Choose colors for both applause	拍手2つの色を指定	Escolha as cores dos dois aplausos	Elige los colores de ambos aplausos
+第 {0} 轮	Round {0}	第{0}ラウンド	Ronda {0}	Ronda {0}
+名气 {0} 级	Fame {0}	人気{0}	Fama {0}	Fama {0}
+{0}级	Lv. {0}	レベル{0}	Nível {0}	Nivel {0}
+{0} 级	Level {0}	レベル{0}	Nível {0}	Nivel {0}
+{0} 人桌	Table for {0}	{0}人卓	Mesa de {0}	Mesa para {0}
+{0} 位电脑	{0} AI	AI {0}人	{0} IA	{0} IA
+对战 {0} 位电脑	Play vs {0} AI	AI {0}人と対戦	Contra {0} IA	Contra {0} IA
+{0} 人局	{0}-player game	{0}人戦	Partida para {0}	Partida para {0}
+{0} 位入座	Seat {0}	{0}名着席	Sentar {0}	Sentar a {0}
+1 元	1 coin	1金	1 moeda	1 moneda
+1 分	1 pt	1点	1 pt	1 pt
+1 位客人	1 guest	客1名	1 cliente	1 cliente
+1 位评论家	1 critic	評論家1名	1 crítico	1 crítico
+在里斯本的夜里，把掌声谱成歌。	Turn applause into song on a Lisbon night.	リスボンの夜に、拍手を歌にしよう。	Na noite de Lisboa, transforme aplausos em canção.	En la noche de Lisboa, convierte los aplausos en canción.
+按 v12 第 15–16 页的基础双人配置开局，关闭两种扩展。	Use the standard two-player setup on pp. 15–16 of v12, with both expansions off.	v12の15～16頁の基本2人用配置で両拡張を使わずに開始します。	Use a preparação base a dois das páginas 15–16 da v12, sem expansões.	Usa la preparación básica a dos de las páginas 15–16 de v12, sin expansiones.
+每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。	Each guest pays 1 coin. At reputation 3 this rises to 2 coins, and at 7 to 3 coins.	1人1金です。評判3で2金、7で3金になります。	Cada cliente paga 1 moeda. Com reputação 3 paga 2 moedas, com 7 paga 3.	Cada cliente paga 1 moneda. Con reputación 3 paga 2 monedas y con 7 paga 3.
+升至 2 至 6 级依次需 1、2、2、3、3 人。	Levels 2 to 6 require 1, 2, 2, 3 and 3 guests respectively.	レベル2～6には順に1、2、2、3、3人必要です。	Os níveis 2 a 6 exigem 1, 2, 2, 3 e 3 clientes, respetivamente.	Los niveles 2 a 6 requieren 1, 2, 2, 3 y 3 clientes respectivamente.
+每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。	Earn a star for each first achieved. Reach fame 6 in a musician category, compose three pieces or reach reputation 8.	各楽器で最初の人気6、最初の3曲完成、最初の評判8にそれぞれ星1つ。	Vale uma estrela cada estreia. Chegar à fama 6 por categoria, compor três fados ou atingir reputação 8.	Gana una estrella por cada primicia. Alcanza fama 6 en cada categoría, compón tres fados o llega a reputación 8.
+每剩 5 元在终局得 1 分。	Score 1 point per 5 coins left.	残金5金ごとに1点。	Ganhe 1 ponto por cada 5 moedas restantes.	Gana 1 punto por cada 5 monedas restantes.
+每剩 5 元在终局值 1 分。	Score 1 point per 5 coins left.	残金5金ごとに1点。	Ganhe 1 ponto por cada 5 moedas restantes.	Gana 1 punto por cada 5 monedas restantes.
+使用 Vital 的掌声	Use Vital’s applause	Vitalの拍手を使用	Usar aplausos de Vital	Usar aplausos de Vital
+1904 年里斯本旧谱	Lisbon scores of 1904	1904年のリスボン楽譜	Partituras de Lisboa de 1904	Partituras de Lisboa de 1904
+1904 年旧谱改编	arrangements of 1904 scores	1904年の楽譜の編曲	arranjos de partituras de 1904	arreglos de partituras de 1904
+无法播放该录音，请选择浏览器支持的音频文件。	Cannot play this recording. Choose a file your browser supports.	再生できません。ブラウザ対応の音声ファイルを選択してください。	Não foi possível ouvir esta gravação. Escolha um ficheiro compatível com o navegador.	No se pudo reproducir esta grabación. Elige un archivo compatible con el navegador.
+拖动员工进店，市集里的乐手拖到舞台，街头的客人拖到餐桌。可以先点同一排的多位客人，再拖动其中一位。金色牌子指示可放的位置。也可以先点棋子再点落点，落下即按标价付款。想逐笔核对可展开行动列表。	Drag workers into shops, musicians from the market to your stage, and guests from the street to a table. To bring a group, tap several guests in one row and drag any one of them. Gold markers show valid destinations. You can also tap a piece and then its destination. Dropping a piece pays the listed price. Open Actions to review individual payments.	従業員は店へ、市場の演奏家は舞台へ、通りの客は卓へドラッグします。同じ列の客を何人か選んだら、そのうち1人をドラッグすると全員を動かせます。金色の札が置ける場所です。駒と行き先を順にタップしても動かせます。置くと表示額を支払います。個別に確認するには行動一覧を開きます。	Arraste funcionários para as lojas, músicos do mercado para o palco e clientes da rua para uma mesa. Para levar um grupo, selecione vários clientes da mesma fila e arraste um deles. As placas douradas indicam destinos válidos. Também pode tocar na peça e depois no destino. Ao largar a peça, paga o preço indicado. Abra Ações para conferir cada pagamento.	Arrastra trabajadores a los locales, músicos del mercado al escenario y clientes de la calle a una mesa. Para llevar un grupo, selecciona varios clientes de la misma fila y arrastra a uno. Los letreros dorados indican destinos válidos. También puedes tocar la ficha y luego su destino. Al soltar pagas el precio indicado. Abre Acciones para revisar cada pago.
+每轮从先手顺时针，每人行动一次。顶部显示轮次和当前座次，点它可以看整轮记录。派员工到一个地点，被挤出者先领奖，接着由原玩家完成地点行动。第三颗星出现后，其他还没行动的玩家打完本轮。	Each player takes one turn per round, clockwise from the first player. Tap the round and turn order at the top to open the log. Send a worker to a location. If you bump a worker, its owner claims a bonus before you take the location action. When someone claims the third star, finish the round.	各ラウンドは先手から時計回りに1手ずつ。上部のラウンドと手番順をタップすると記録が開きます。従業員を配置し、他の駒を押し出した場合は、相手が特典を受け取ってから場所の行動を行います。3つ目の星が取られたらそのラウンドを最後まで行います。	Cada jogador tem um turno por ronda, no sentido horário a partir do primeiro. Toque na ronda e na ordem no topo para ver o histórico. Envie um funcionário a um local. Se deslocar outro, o dono recebe o bónus antes de executar a sua ação. Ao sair a terceira estrela, terminem a ronda.	Cada jugador tiene un turno por ronda, en sentido horario desde el primero. Toca la ronda y el orden de arriba para ver el historial. Envía un trabajador a un lugar. Si desplazas a otro, su dueño cobra el bono antes de que hagas tu acción. Tras la tercera estrella, terminad la ronda.
+你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。	You start with 5 coins. Regular guests pay only at closing. Each pays 1 coin, rising to 2 at reputation 3 and 3 at reputation 7. You can also take cash when bumped. Drag coins from the tray to the receipt to pay, or back to the tray to collect. You can tap Confirm instead. Tap the tray to view transactions or toggle quick payment. Every 5 coins left score 1 point.	初期資金は5金。一般客は閉店時に1人1金、評判3で2金、評判7で3金支払います。押し出された時も現金を選べます。支払いは金皿から伝票へ、受領は伝票から金皿へ硬貨をドラッグします。確認をタップしても構いません。金皿をタップして履歴を見たり簡易精算を切り替えたりできます。残金5金ごとに1点です。	Começa com 5 moedas. Os clientes comuns só pagam ao fechar. Cada um paga 1 moeda, 2 com reputação 3 e 3 com reputação 7. Pode receber dinheiro por deslocação. Para pagar, arraste moedas da caixa para o recibo. Para cobrar, faça o inverso. Também pode tocar em Confirmar. Toque na caixa para ver movimentos ou mudar o pagamento rápido. Cada 5 moedas restantes valem 1 ponto.	Empiezas con 5 monedas. Los clientes normales pagan al cerrar. Cada uno paga 1 moneda, 2 con reputación 3 y 3 con reputación 7. Puedes cobrar por desplazamiento. Para pagar arrastra monedas de la caja al recibo. Para cobrar haz lo contrario. También puedes pulsar Confirmar. Toca la caja para ver movimientos o cambiar el pago rápido. Cada 5 monedas restantes valen 1 punto.
+在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。	In the district, tap the Grand Theatre for a show or a festival name to change the night scene. Tap tables to see fees and applause. Filter for free tables when seating guests. Tap lit shops or use action buttons. Drag sideways to rotate. At either market hire a guitarist and a singer. Each regular musician brings one note. Invite street guests next turn, favoring gray guests. Then close your restaurant and assign applause.	街区では大劇場をタップして鑑賞し、祭りの名前で夜景を選べます。卓をタップして食事代と拍手を確認。招客時は空卓を絞り込めます。光る店か行動ボタンをタップし、左右ドラッグで回転します。東西どちらかの市場でギター奏者と歌手を雇いましょう。通常の演奏家は音符を1つ持参します。次の手番で灰色の客を優先して招き、その後閉店して拍手を配ります。	No bairro, toque no Grande Teatro para assistir ou numa festa para mudar o cenário. Toque nas mesas para ver receitas e aplausos. Ao receber clientes, filtre mesas livres. Toque nas lojas iluminadas ou nos botões. Arraste de lado para rodar. Num mercado contrate um guitarrista e um fadista. Cada músico normal traz uma nota. No turno seguinte convide clientes da rua, de preferência cinzentos. Depois feche e distribua os aplausos.	En el barrio, toca el Gran Teatro para ver la función o una fiesta para cambiar el ambiente. Toca mesas para ver cobros y aplausos. Al recibir clientes filtra las mesas libres. Toca locales iluminados o botones. Arrastra de lado para girar. En un mercado contrata a un guitarrista y un cantante. Cada músico normal aporta una nota. En el turno siguiente invita clientes de la calle, mejor grises. Después cierra y reparte los aplausos.
+前三次从手中派员工，此后从原店铺拖到新地点，也可先选目的地再选员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。可以只派遣，不做行动。棋盘模式中可从行动列表结束回合。	For your first three turns, place workers from your hand. Then drag workers between locations, or pick the destination before the worker. You cannot use a location where you have a worker, including a bump space. If you bump a rival, they pick an empty space and claim its bonus before you continue. You may skip the action after placement. In board view, end your turn under Actions.	最初の3手は手元から配置。その後は従業員を別の場所にドラッグするか、行き先を先に選びます。押し出し先を含め自分の従業員がいる場所には行けません。他店の駒を押し出すと相手が空きマスを選び特典を受け取ります。その後に自分の行動を再開します。配置だけで行動を省略しても構いません。盤面では行動一覧から手番を終了できます。	Nos três primeiros turnos coloque funcionários da mão. Depois arraste-os entre locais ou escolha primeiro o destino. Não pode ir onde já tem um funcionário, mesmo num espaço de bónus. Se deslocar um rival, ele escolhe uma vaga e recebe o bónus antes de continuar o seu turno. Pode colocar sem fazer a ação. No tabuleiro termine o turno em Ações.	En los tres primeros turnos coloca trabajadores de tu mano. Después arrástralos entre lugares o elige primero el destino. No puedes ir donde ya tengas un trabajador, incluso en una casilla de bono. Si desplazas a un rival, elige un hueco y cobra el bono antes de que continúes. Puedes colocar sin hacer la acción. En el tablero termina el turno desde Acciones.
+从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。	Seat guests from one group at one empty table. A critic sits alone and neither pays nor applauds. At closing, collect meal fees first. Gray and brown guests applaud guitarists, gray and black applaud singers. Levels 2 to 6 require 1, 2, 2, 3 and 3 guests respectively. Bar guests only applaud. Dismiss musicians to score their fame or renew to keep them. A departing critic raises reputation by two. At reputation 5 the four-seat table opens.	同じグループの客を空卓1つに座らせます。評論家は卓を独占し、支払いも拍手もしません。閉店時は食事代を回収してから、灰と茶の拍手でギター奏者、灰と黒で歌手を昇級。レベル2～6には順に1、2、2、3、3人必要です。カウンター客は拍手のみ。解雇で人気分を得点し、更新なら残留します。評論家が帰ると評判が2上がり、評判5で4人卓が開きます。	Sente clientes do mesmo grupo numa mesa livre. O crítico fica sozinho, não paga nem aplaude. Ao fechar, cobre primeiro. Cinzentos e castanhos aplaudem guitarristas, cinzentos e pretos aplaudem fadistas. Os níveis 2 a 6 exigem 1, 2, 2, 3 e 3 clientes respetivamente. O balcão só dá aplausos. Dispense músicos para pontuar a fama ou renove para os manter. Ao sair, o crítico dá dois de reputação. A mesa de quatro abre com reputação 5.	Sienta clientes de un grupo en una mesa libre. El crítico se sienta solo, no paga ni aplaude. Al cerrar cobra primero. Grises y marrones aplauden a guitarristas, grises y negros a cantantes. Los niveles 2 a 6 requieren 1, 2, 2, 3 y 3 clientes respectivamente. La barra solo aporta aplausos. Despide músicos para puntuar su fama o renueva para conservarlos. El crítico al salir da dos de reputación. Con reputación 5 se abre la mesa de cuatro.
+每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。第三颗出现后打完本轮。合计局内分、在场名气、星级、看板排名、乐谱和余钱。平局依次比星、曲数和钱。	Each musician category awards a star for the first to reach fame 6. Two more stars go to the first to compose three pieces and the first to reach reputation 8. Finish the round when the third star is claimed. Add points already earned, fame on stage, stars, billboard rankings, pieces and remaining cash. Break ties by stars, then pieces, then cash.	各種で最初に人気6になった演奏家、最初に3曲完成した人、最初に評判8を達成した人にそれぞれ星1つ。3つ目の星が取られたラウンドを最後まで行います。既得点、舞台の人気、星、看板順位、楽譜、残金を集計。同点なら星、曲数、残金の順に比較します。	Cada categoria dá uma estrela ao primeiro músico com fama 6. As outras duas premeiam o primeiro a compor três fados e o primeiro com reputação 8. Terminem a ronda ao sair a terceira estrela. Somem pontos obtidos, fama em palco, estrelas, posições nos cartazes, fados e dinheiro. Desempatem por estrelas, depois fados e dinheiro.	Cada categoría da una estrella al primer músico con fama 6. Las otras dos premian al primero en componer tres fados y al primero con reputación 8. Terminad la ronda al salir la tercera estrella. Sumad puntos ganados, fama en escena, estrellas, puestos en carteles, fados y dinero. Desempatad por estrellas, después fados y dinero.
+双人助手可留守离开的公共主格，被对手挤出时也有奖励。特邀乐手不给音符，每店限一位。João 可在审查时多推进一格，Vital 可补两个任意掌声，Marina 付清后返两元。每次聘期各限一次。	In a two-player game, you can leave an assistant behind on a shared main space. You also get a bonus if your assistant is bumped. Guest musicians give no notes. Hire at most one per restaurant at a time. João adds one step during review, Vital grants two applause of any colors, and Marina returns two coins after full payment. Each ability works once per contract.	2人戦では離れた共同行動マスに助手を残せます。助手が押し出されても特典があります。特別演奏家は音符を持参せず、同時に各店1人まで。Joãoは審査で追加の1歩、Vitalは好きな色の拍手2つ、Marinaは全額支払い後に2金返金。各能力は雇用ごとに1回です。	A dois, deixe um ajudante na casa pública principal que desocupar. Também recebe bónus se o deslocarem. Os convidados não dão notas e só pode ter um por casa. João avança mais uma casa na crítica, Vital dá dois aplausos à escolha e Marina devolve duas moedas após o pagamento integral. Use cada habilidade uma vez por contrato.	A dos, puedes dejar un ayudante en la casilla pública principal que abandones. También cobras bono si lo desplazan. Los invitados no dan notas y solo puedes tener uno por casa. João avanza una casilla más en la reseña, Vital aporta dos aplausos a elegir y Marina devuelve dos monedas tras pagar íntegramente. Usa cada habilidad una vez por contrato.
+从特茹河边往坡上走，可以看见红陶瓦、花砖外墙和窗外的铁艺阳台。脚下的黑白石铺地叫 calçada portuguesa，墙面彩釉砖叫 azulejos。游戏把这些元素浓缩在一座虚构街区。	Climbing from the Tagus, you pass terracotta roofs, tiled façades and wrought-iron balconies. The black and white paving is called calçada portuguesa and the glazed tiles are azulejos. The game brings these details together in a fictional neighborhood.	テージョ川から坂を登ると、赤い瓦屋根やタイルの壁、鉄細工のバルコニーが見えます。白黒の石畳はcalçada portuguesa、彩釉タイルはazulejosと呼ばれます。こうした景色を架空の街区に集めました。	Ao subir a encosta desde o Tejo veem-se telhas de barro, fachadas de azulejos e varandas de ferro forjado. Aos seus pés está a calçada portuguesa a preto e branco. O jogo reúne estes pormenores num bairro fictício.	Al subir la cuesta desde el Tajo se ven tejas de barro, fachadas de azulejos y balcones de hierro forjado. El pavimento blanco y negro se llama calçada portuguesa y las baldosas esmaltadas, azulejos. El juego reúne estos detalles en un barrio ficticio.
+传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。点「声音」可切换历史唱片、原创吉他二重奏和 1904 年旧谱改编，或打开人声轮播。进餐时有杯盘和人声，进剧院后会安静下来。	In a traditional trio the singer stands between two guitarists. On the left, the Portuguese guitar answers the voice in bright phrases on six pairs of metal strings. The classical guitar on the right plays bass and chords. Open Sound to choose vintage records, original duets or arrangements of Lisbon scores from 1904. You can also loop just the vocal records. Dishes and voices fade as you enter the theatre.	伝統的な三重奏では歌手が中央に立ちます。左のポルトガルギターは6対の金属弦で歌声に澄んだ旋律を返し、右のクラシックギターが低音と和音を奏でます。「サウンド」で古いレコード、オリジナル二重奏、1904年の楽譜の編曲を選べます。歌唱曲のループも可能です。劇場に入ると食器や話し声が静まります。	No trio tradicional, o fadista fica ao centro. À esquerda a guitarra portuguesa responde com frases límpidas em seis pares de cordas metálicas. À direita a viola toca baixos e acordes. Em Som escolha discos antigos, duetos originais ou arranjos de partituras de Lisboa de 1904. Pode repetir apenas os discos com voz. Ao entrar no teatro, o ruído da louça e das vozes diminui.	En el trío tradicional el cantante está en el centro. A la izquierda la guitarra portuguesa responde con frases claras en seis pares de cuerdas metálicas. A la derecha la clásica toca bajos y acordes. En Sonido elige discos antiguos, dúos originales o arreglos de partituras de 1904. Puedes repetir solo los discos con voz. Al entrar en el teatro se atenúan las voces y el ruido de platos.
+去街上接客，灰客能给所有乐手鼓掌。也可以请评论家推进名誉。	Invite street guests. Gray guests can applaud any musician. A critic can raise your reputation instead.	通りで客を招きましょう。灰の客は誰にでも拍手できます。代わりに評論家を招けば評判が上がります。	Convide clientes da rua. Os cinzentos aplaudem qualquer músico. Em alternativa, um crítico aumenta a reputação.	Invita a clientes de la calle. Los grises aplauden a cualquier músico. También puedes invitar a un crítico para mejorar tu reputación.
+关店收款、升级，然后决定留下谁。关店格有员工时，先把他调到别处。	Close to collect fees, raise fame and choose who stays. If a worker occupies Close, move them elsewhere first.	閉店して集金、昇級、契約更新の順に進めます。閉店マスに従業員がいる場合は先に移動します。	Feche para cobrar, subir a fama e escolher quem fica. Se o fecho estiver ocupado, mova primeiro o funcionário.	Cierra para cobrar, subir la fama y elegir quién se queda. Si el cierre está ocupado mueve primero al trabajador.
+评论家独占整桌。本次关店不付餐费、不鼓掌，审查使名誉前进两格。	A critic sits alone and neither pays nor applauds. The review raises reputation by two.	評論家は卓を独占し支払いも拍手もしません。審査で評判が2上がります。	O crítico fica sozinho e não paga nem aplaude. A crítica dá dois de reputação.	El crítico se sienta solo y no paga ni aplaude. Su reseña da dos de reputación.
+同排可多选，拖到空桌。评论家独占一桌，落座即付费	Select guests in one row and drag to a free table. A critic sits alone. Pay the fee on seating	同じ列の客を選んで空卓へドラッグ。評論家は卓を独占し招待費は着席時に支払います	Escolha clientes da mesma fila e arraste para uma mesa livre. O crítico fica sozinho. Pague ao sentar	Elige clientes de la misma fila y arrástralos a una mesa libre. El crítico se sienta solo. Paga al sentarlo
+灰客支持全部乐手，棕客支持吉他手，黑客支持歌手。评论家只提升名誉。	Gray guests applaud all musicians, brown guests applaud guitarists and black guests applaud singers. Critics only raise reputation.	灰は全員、茶はギター奏者、黒は歌手に拍手します。評論家は評判を上げるだけです。	Os cinzentos aplaudem todos, os castanhos os guitarristas e os pretos os fadistas. Os críticos só sobem a reputação.	Los grises aplauden a todos, los marrones a guitarristas y los negros a cantantes. Los críticos solo suben la reputación.
+每人经营一家店，按座次轮流操作。轮到另一位玩家或需要对方领奖时，钱盘和操作区会自动切换到对方。	Each player runs one restaurant. Play in seating order. The coin tray and controls switch automatically whenever another player acts or claims a bonus.	1人1店を経営し席順に交代します。他の人の手番や特典受取時に金皿と操作欄が自動で切り替わります。	Cada jogador gere uma casa. Joguem pela ordem dos lugares. A caixa e os controlos mudam automaticamente quando outro jogador age ou recebe bónus.	Cada jugador dirige una casa. Jugad en orden de asiento. La caja y los controles cambian automáticamente cuando otro jugador actúa o recibe un bono.
+按 v12 第 15–16 页的基础双人配置开局，关闭两种扩展。你先手，Alfama 掷骰派出三名员工。	Use the standard setup for two on pages 15–16 of v12, with both expansions off. You go first. Alfama rolls to place three workers.	v12の15～16頁にある基本2人用配置で両拡張を使わずに開始。あなたが先手で、Alfamaはダイスで3人の従業員を配置します。	Use a preparação normal a dois das páginas 15–16 da v12, sem expansões. Começa a jogar. Alfama lança o dado para colocar três funcionários.	Usa la preparación básica a dos de las páginas 15–16 de v12 sin expansiones. Tú empiezas. Alfama tira el dado para colocar tres trabajadores.
+它会调动你落点顺时针方向的第一名员工，去下一处可行动的地点。你关店，它也立即关店。它不收钱，按餐费得分，按有客人的桌数给全团升级。	Alfama moves its first worker clockwise from your placement to the next valid location. When you close, it closes immediately. It scores meal fees instead of taking cash and levels up its whole trio according to the number of occupied tables.	Alfamaはあなたの配置先から時計回りで最初にいる自分の従業員を次の有効な場所へ移します。あなたが閉店すると即閉店。食事代は現金でなく得点になり、着席卓数で全員昇級します。	A partir da sua colocação, Alfama move o primeiro funcionário que lhe pertence no sentido horário para o próximo local válido. Quando fechar, Alfama fecha de imediato. Ganha pontos pelas refeições em vez de dinheiro e sobe o nível de todo o trio conforme o número de mesas ocupadas.	Desde tu posición, Alfama mueve a su primer trabajador en sentido horario al siguiente lugar válido. Cuando cierras, cierra enseguida. Gana puntos por las comidas en vez de dinero y sube de nivel a todo el trío según las mesas ocupadas.

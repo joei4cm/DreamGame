@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { chapters } from './chapters.js'
 import { flag } from './battle.js'
 import { river, width, height } from './terrain.js'
@@ -217,7 +218,7 @@ export function overlay(canvas, view) {
     c.textBaseline = 'middle'
     c.font = 'bold ' + (compact ? 11 : 12) + 'px system-ui'
     function tag(x, y, label, col, active, hp) {
-      const w = c.measureText(label).width + 12
+      const w = c.measureText(localized(label)).width + 12
       c.fillStyle = '#07121ede'
       c.fillRect(x - w / 2, y - 10, w, 20)
       if (active) {
@@ -226,7 +227,7 @@ export function overlay(canvas, view) {
         c.strokeRect(x - w / 2, y - 10, w, 20)
       }
       c.fillStyle = col
-      c.fillText(label, x, y - 1)
+      c.fillText(localized(label), x, y - 1)
       c.fillRect(x - w / 2, y + 8, w * hp, 2.5)
       return w
     }
@@ -247,7 +248,7 @@ export function overlay(canvas, view) {
       c.fillStyle = '#19140de6'
       c.fillRect(a - width / 2, dy - 8, width, 17)
       c.fillStyle = hue
-      c.fillText(label, a, dy)
+      c.fillText(localized(label), a, dy)
       if (bar) {
         c.fillStyle = color[captor] ?? hue
         c.fillRect(a - width / 2, dy + 8, width * bar, 2.4)
@@ -309,7 +310,7 @@ export function overlay(canvas, view) {
         (u.bonus > 1 ? '↑' : '')
       // Keep touch targets out of the command bar and the chapter banner.
       if (x < -12 || y < -12 || x > W + 12 || y > H + 12) continue
-      const half = (c.measureText(label).width + 12) / 2
+      const half = (c.measureText(localized(label)).width + 12) / 2
       const low = (bounds?.top ?? 0) + 12,
         high = Math.max(low, (bounds?.bottom ?? H) - 12)
       const clampX = (n) => Math.max(half + 3, Math.min(W - half - 3, n))

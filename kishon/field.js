@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { batch, randomSequence, flame } from './geometry.js'
 import { height, river, wet, width, clamp } from './terrain.js'
+import { crossing } from './crossing.js'
+import { weatherAt } from './weather.js'
+import { weatherScene } from './weatherScene.js'
 import { atmosphere } from './atmosphere.js'
 import { settlements } from './sites.js'
 import { chapters } from './chapters.js'
@@ -89,12 +92,14 @@ function landscape(scene, i, software) {
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(12, 9)
   const lm = new T.MeshLambertMaterial({ vertexColors: true, map })
+  const cloud = { value: new T.Vector2() }
   lm.onBeforeCompile = (s) => {
+    s.uniforms.cloudFront = cloud
     s.vertexShader =
       'varying vec2 soil;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nsoil=position.xz;')
     s.fragmentShader =
-      'varying vec2 soil;\n' +
+      'uniform vec2 cloudFront; varying vec2 soil;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -103,6 +108,9 @@ function landscape(scene, i, software) {
     float noise=fract(sin(dot(cell,vec2(41.17,153.27)))*2739.22);
     float stripe=sin(soil.x*4.1+soil.y*2.+sin(soil.y*.7));
     float track=abs(abs(soil.y-1.5*sin(soil.x*.24))-.6);
+    float front = sin(dot(soil,vec2(.14,.083))-cloudFront.x*.46+sin(soil.y*.22));
+    float shadow = smoothstep(-.42,.72,front+sin(soil.y*.15+cloudFront.x*.18)*.39);
+    diffuseColor.rgb*=1.-shadow*cloudFront.y;
     diffuseColor.rgb*=1.09+.18*noise+.07*stripe-.17*(1.-smoothstep(.06,.19,track));
   `,
       )
@@ -170,6 +178,8 @@ function landscape(scene, i, software) {
       d = wet(i, x, z)
     const edge = Math.abs(x) > 34 || Math.abs(z) > 20,
       away = Math.abs(z - 1.5 * Math.sin(x * 0.24)) > 1.5
+    // The Red Sea fills the entire channel again once the escort has passed.
+    if (i === 26 && x >= -28 && x <= -11) continue
     if (!away || d < width(i) + 0.18) continue
     const chance = seed()
     if (
@@ -318,7 +328,7 @@ function landscape(scene, i, software) {
     w.needsUpdate = true
     stream.computeVertexNormals()
   }
-  return { ground, fires, flow }
+  return { ground, fires, flow, cloud }
 }
 
 export function field(canvas) {
@@ -354,10 +364,15 @@ export function field(canvas) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { phase: { value: 0 }, dark: { value: 0 }, storm: { value: 0 } },
+      uniforms: {
+        phase: { value: 0 },
+        dark: { value: 0 },
+        storm: { value: 0 },
+        horizon: { value: scene.fog.color },
+      },
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 dir;uniform float dark;uniform float storm;uniform float phase;
+      fragmentShader: `varying vec3 dir;uniform float dark;uniform float storm;uniform float phase; uniform vec3 horizon;
   float rand(vec2 p){return fract(sin(dot(p,vec2(71.37,91.13)))*16422.134);}
   float mist(vec2 p){
     vec2 u=floor(p),f=fract(p);
@@ -376,7 +391,8 @@ export function field(canvas) {
     col=mix(col,vec3(.91,.59,.41)*(1.-.87*dark),smoothstep(.37,.77,haze)*.55*smoothstep(.05,.15,h)*(1.-exp(-a*7.)));
     float star=fract(sin(dot(floor(n.xy*390.),vec2(51.54,47.33)))*17399.);
     col+=dark*step(.998,star)*.8;
-    gl_FragColor=vec4(mix(col,vec3(.17,.21,.27),storm*.84),1.);
+    col=mix(col,vec3(.17,.21,.27),storm*.84);
+    gl_FragColor=vec4(mix(horizon,col,smoothstep(.02,.21,h)),1.);
     #include <colorspace_fragment>
   }`,
     }),
@@ -384,6 +400,7 @@ export function field(canvas) {
   scene.add(skyDome)
   const drawSites = settlements(scene),
     drawAtmosphere = atmosphere(scene, software)
+  const drawWeather = weatherScene(scene, software, sun, sky)
   const drawArmy = battalions(scene, software)
   const flames = batch(scene, 400, true)
   const lights = Array.from({ length: 4 }, () => new T.PointLight(0xff8931, 0, 12, 1.35))
@@ -408,6 +425,7 @@ export function field(canvas) {
     level = new T.Group()
     scene.add(level)
     env = landscape(level, i, software)
+    env.sea = i === 26 ? crossing(level) : null
     index = i
   }
   function draw(g, { cx, cz, zoom, time, shot, progress, focus }) {
@@ -418,6 +436,10 @@ export function field(canvas) {
     prepare(i)
     const H = (x, z) => height(i, x, z)
     env.flow(f, time)
+    env.sea?.(g, time)
+    const weather = weatherAt(g)
+    const cloudCover = weather.kind === 'clouds' || weather.kind === 'rain' ? 0.25 : 0.12
+    env.cloud.value.set(g.time, weather.intensity * cloudCover)
     const haze = /(雾|岚)/.test(chapters[i]?.weather ?? ''),
       dusk = /(暮|日落|斜)/.test(chapters[i]?.weather ?? '')
     sky.color.set(night ? 0x91b5ff : haze ? 0xa0cded : 0xc6e3ff)
@@ -539,7 +561,9 @@ export function field(canvas) {
     skyDome.position.copy(camera.position)
     skyDome.material.uniforms.phase.value = time
     skyDome.material.uniforms.dark.value = +night
-    skyDome.material.uniforms.storm.value = f
+    const front = weather.kind === 'clouds' || weather.kind === 'rain'
+    skyDome.material.uniforms.storm.value = front ? weather.intensity * 0.53 : f
+    drawWeather(g, weather, camera, night)
     flames.reset()
     const fireSites = env.fires.slice()
     if (i === 1) fireSites.push([12, 0], [7, 5], [6, -6])

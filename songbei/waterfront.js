@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { frozen, openWater } from './seasons.js'
 import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
@@ -69,7 +70,7 @@ function iceSheet(scene, rand) {
   c.font = 'bold 3px serif'
   c.translate(-13.5, 140)
   c.rotate(pi)
-  c.fillText('松 北  ·  1 9 9 6', 0, 1, 19)
+  c.fillText(localized('松 北') + '  ·  1 9 9 6', 0, 1, 19)
   const map = new T.CanvasTexture(surface)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

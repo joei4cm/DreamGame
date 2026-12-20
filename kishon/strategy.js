@@ -1,3 +1,4 @@
+import { supplyStep, warCouncil } from './command.js'
 // The same costs, training queue and construction restrictions apply to both armies.
 import { clamp, height, wet, width } from './terrain.js'
 export const projects = {
@@ -39,7 +40,11 @@ export function setup(g, options) {
   for (const u of g.units) if (!u.hero && !u.order) u.order = { type: 'hold' }
 }
 export function income(g, s) {
-  return [1.55 + 1.45 * built(g, s, 'farm').length, 0.8 + 1.05 * built(g, s, 'timber').length]
+  const focus = g.stores[s].depot?.focus || 0
+  return [
+    (1.55 + 1.45 * built(g, s, 'farm').length) * (1 + 0.35 * focus),
+    (0.8 + 1.05 * built(g, s, 'timber').length) * (1 - 0.35 * focus),
+  ]
 }
 function report(g, s, text) {
   const a = g.stores[s]
@@ -56,6 +61,7 @@ export function valid(g, s, kind, at) {
     if (at) {
       if (!Number.isFinite(at.x + at.z) || Math.abs(at.x) > 36 || Math.abs(at.z) > 20)
         return '请在战场内选址'
+      if (g.chapter === 26 && at.x < -12 && at.x > -27) return '河道内无法施工'
       if (wet(g.chapter, at.x, at.z) < width(g.chapter, 1) + 1.5) return '河道内无法施工'
       if (d(at, camp(1 - s)) < 11 || d(at, camp(s)) < 4 || g.sites.some((p) => p.hp && d(p, at) < 5))
         return '靠营旗或其他据点太近'
@@ -108,10 +114,11 @@ function supply(g, s, dt, spawn) {
     [food, wood] = income(g, s)
   a.food += food * dt
   a.wood += wood * dt
+  const elapsed = supplyStep(g, s, dt)
   const line = certified(g, s)
   const task = a.queue[0]
   if (!task) return
-  task.left -= dt * (1 + line.length * 0.32)
+  task.left -= elapsed * (1 + line.length * 0.32)
   if (task.left > 0) return
   a.queue.shift()
   const at = line.at(-1) || camp(s)
@@ -194,7 +201,9 @@ function think(g, s, rally) {
   g.nextPlan = g.time + [8, 5, 3.6][policy]
   const n = g.round++
   const a = g.stores[s]
-  if (!built(g, s, 'barracks').length) invest(g, s, 'barracks', { x: post.x * 0.84, z: 10 })
+  if (g.chapter === 26 && !g.skirmish && a.point === null) a.point = { x: -6, z: 0 }
+  if (!built(g, s, 'barracks').length)
+    invest(g, s, 'barracks', { x: g.chapter === 26 && !s ? -30 : post.x * 0.84, z: 10 })
   if (!a.queue.length && (policy || n % 2 === 0)) {
     const kind =
       foes.some((v) => v.kind === 'cart') && !troops.some((u) => u.kind === 'spear')
@@ -207,6 +216,7 @@ function think(g, s, rally) {
     invest(g, s, 'tower', { x: post.x * 0.7, z: towers.length ? 5 : -4 })
   if (!g.skirmish && g.chapter === 1 && !g.signal) return
   if ((threats.length || g.time > 18) && policy) rally(g, s)
+  if (policy) warCouncil(g, s, troops, foes)
   const reserves = troops.slice()
   function dispatch(p) {
     reserves.sort((a, b) => d(a, p) - d(b, p))
@@ -253,7 +263,13 @@ function think(g, s, rally) {
       u.order = { type: 'siege', id: target.id }
       continue
     }
-    if (surge && policy && troops.length >= foes.length + 2 && u === reserves.at(-1)) {
+    if (
+      surge &&
+      policy &&
+      (g.skirmish || g.chapter !== 26) &&
+      troops.length >= foes.length + 2 &&
+      u === reserves.at(-1)
+    ) {
       u.order = { type: 'move', ...camp(1 - s), raid: true }
     } else if (policy && vulnerable.length && d(u, vulnerable[0]) < 13)
       u.order = { type: 'attack', id: vulnerable[0].id }

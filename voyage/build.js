@@ -1,3 +1,4 @@
+import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
 import { cpSync, copyFileSync, readFileSync } from 'node:fs'
 await build({
@@ -36,3 +37,5 @@ for (const name of [
   copyFileSync(name, 'dist/' + name)
 cpSync('flags', 'dist/flags', { recursive: true })
 await import('./bake.js')
+
+localize()

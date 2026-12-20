@@ -1,3 +1,4 @@
+import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
 import { copyFileSync, readFileSync } from 'node:fs'
 await build({
@@ -29,3 +30,5 @@ for (const name of [
   'cover.jpg',
 ])
   copyFileSync(name, 'dist/' + name)
+
+localize()

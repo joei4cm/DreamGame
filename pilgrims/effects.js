@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { valid } from './terrain.js'
 export const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 export const ease = (t) => t * t * (3 - 2 * t)
@@ -184,8 +185,8 @@ export function gridLabels(c, project, size, depth) {
   function stamp(p, label) {
     const x = Math.round(p.x),
       y = Math.round(p.y) + px * 0.07
-    c.strokeText(label, x, y)
-    c.fillText(label, x, y)
+    c.strokeText(localized(label), x, y)
+    c.fillText(localized(label), x, y)
   }
   // The brass dividers echo the crossed leaves of the item backs.
   if (size >= 58) {

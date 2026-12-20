@@ -131,7 +131,8 @@ chapters.push(...chronicles)
 
 // Keep the original three IDs for saved games, replay data and elevation samples.
 const volumes = [
-  ['族长与旷野', [3, 4]],
+  ['族长', [3]],
+  ['出埃及记', [26, 4]],
   ['约书亚', [5, 6, 7, 8]],
   ['士师', [9, 0, 1, 10]],
   ['扫罗与大卫', [11, 12, 2, 14, 13, 15, 16]],

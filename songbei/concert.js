@@ -1,3 +1,4 @@
+import { localized } from '../languages/display.js'
 import { done, postcard } from './night.js'
 
 let audio
@@ -76,7 +77,7 @@ export function showCard(g, dialog, popup, open, sound = true) {
     ctx.fillStyle = col
     ctx.textAlign = 'center'
     ctx.font = 'bold ' + size + 'px "Noto Serif CJK SC",serif'
-    ctx.fillText(s, x, y, 960)
+    ctx.fillText(localized(s), x, y, 960)
   }
   const sky = ctx.createLinearGradient(0, 0, 0, 570)
   ;['#0f1c37', '#314369', '#cf7963'].forEach((c, i) => sky.addColorStop(i / 2, c))
