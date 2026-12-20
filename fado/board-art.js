@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { likeness } from './balance.js'
 import { group, box, bar, oval, batch, brass, wood, ivory, black } from './models.js'
-import { loja, setting, tile } from './lisboa.js'
-export const coats = [0x118cad, 0xc3394b, 0x288450, 0xe37820]
-export const visitors = [0xb5bfca, 0x191728, 0x99501b, 0xf5ca70]
+import { setting, tile } from './lisboa.js'
+export const coats = [0x119aba, 0xffb41b, 0x879537, 0x8a4fb3]
+export const visitors = [0xb5bfca, 0x191728, 0x99501b, 0xff9584]
 const lamp = new T.MeshBasicMaterial({ color: 0xffe6a8 })
 // Shared, baked figurines. Only their transforms and illumination change.
 export function atelier(portrait) {
@@ -32,47 +33,55 @@ export function atelier(portrait) {
       prototypes.set(key, root)
     }
     const piece = prototypes.get(key).clone()
-    piece.userData.round =
-      !['town', 'market', 'guests'].includes(key) && !key.startsWith('stand') && !key.startsWith('shop')
+    piece.userData.round = !['town', 'market', 'guests'].includes(key)
     if (piece.userData.round) shadow(piece, key.startsWith('table') ? 3.1 : 1.65)
     parent.add(piece)
     return piece
   }
   function person(parent, color, role) {
     return copy(parent, role + color, (p) => {
-      const staff = role === 'worker',
-        critic = role === 'critic'
-      bar(p, wood, 0, 0.075, 0, 0.49, 0.15)
-      bar(p, brass, 0, 0.15, 0, 0.48, 0.07)
-      bar(p, color, 0, 0.2, 0, 0.43, 0.06)
-      for (const d of [-1, 1]) {
-        oval(p, black, d * 0.135, 0.28, 0.048, 0.119, 0.085, 0.17)
-        bar(p, black, d * 0.125, 0.42, 0, 0.105, 0.32)
-        oval(p, color, d * 0.3, 0.805, 0, 0.104, 0.243, 0.116, d * 0.24)
-        oval(p, 0xe99e68, d * 0.345, 0.614, 0.025, 0.085, 0.1, 0.09)
+      // Rounded birch cutout with a narrow bevel and a painted face.
+      const s = new T.Shape()
+      s.moveTo(-0.22, 1.21)
+      s.bezierCurveTo(-0.53, 1.88, 0.53, 1.88, 0.22, 1.21)
+      s.bezierCurveTo(0.62, 1.09, 1.03, 0.31, 0.39, 0.7)
+      s.lineTo(0.26, 0.72)
+      s.lineTo(0.56, 0.032)
+      s.lineTo(0.155, 0.032)
+      s.lineTo(0, 0.37)
+      s.lineTo(-0.155, 0.032)
+      s.lineTo(-0.56, 0.032)
+      s.lineTo(-0.26, 0.72)
+      s.lineTo(-0.39, 0.7)
+      s.bezierCurveTo(-1.03, 0.31, -0.62, 1.09, -0.22, 1.21)
+      const mesh = new T.Mesh(
+        new T.ExtrudeGeometry(s, {
+          depth: 0.29,
+          bevelSegments: 3,
+          bevelSize: 0.06,
+          bevelThickness: 0.048,
+        }),
+        new T.MeshStandardMaterial({ color, roughness: 0.48 }),
+      )
+      mesh.position.z = -0.145
+      mesh.rotation.x = -0.22
+      p.add(mesh)
+      if (role === 'worker') {
+        for (const d of [-1, 1]) oval(p, ivory, d * 0.099, 1.053, -0.006, 0.121, 0.082, 0.033, d * 0.23)
+        oval(p, brass, 0, 1.053, 0.018, 0.05, 0.05, 0.043)
+        for (let j = 0; j < 2; j++)
+          oval(p, brass, 0, 0.84 - j * 0.155, 0.035 + j * 0.034, 0.033, 0.033, 0.033)
       }
-      oval(p, color, 0, 0.78, 0, 0.322, 0.41, 0.245)
-      box(p, ivory, 0, 0.949, 0.227, 0.13, 0.21, 0.036)
-      for (const d of [-1, 1])
-        oval(p, critic ? black : 0xa22529, d * 0.058, 1.004, 0.251, 0.069, 0.046, 0.024, d * 0.25)
-      oval(p, 0xf6b578, 0, 1.313, 0.02, 0.318, 0.345, 0.302)
-      oval(p, 0x391c19, 0, 1.466, -0.039, 0.334, 0.248, 0.316)
-      for (const d of [-1, 1]) {
-        oval(p, black, 0.122 * d, 1.304, 0.299, 0.025, 0.046, 0.022)
-        oval(p, 0xe88f68, 0.181 * d, 1.22, 0.265, 0.059, 0.034, 0.022)
+      if (role === 'critic') {
+        box(p, ivory, 0, 0.892, 0.028, 0.378, 0.468, 0.054, -0.2)
+        for (let i = 0; i < 3; i++) box(p, black, 0, 1 - i * 0.092, 0.062, 0.226, 0.024, 0.016, -0.2)
       }
-      if (staff || critic) {
-        bar(p, critic ? black : color, 0, 1.617, 0, 0.401, 0.062)
-        bar(p, critic ? black : color, 0, 1.731, 0, 0.306, critic ? 0.33 : 0.2)
-        bar(p, brass, 0, 1.682, 0, 0.313, 0.047)
-      }
-      if (critic) box(p, ivory, 0.27, 0.826, 0.247, 0.34, 0.399, 0.055, 0.18)
-      if (staff) box(p, ivory, 0, 0.641, 0.227, 0.421, 0.27, 0.051)
     })
   }
-  function artist(parent, i) {
-    return copy(parent, 'band' + i, (p) => {
-      const model = portrait(p, ['joao', 'vital', 'marina'][i])
+  function artist(parent, i, name) {
+    const variant = likeness(i, name)
+    return copy(parent, 'band' + i + '-' + variant, (p) => {
+      const model = portrait(p, ['joao', 'vital', 'marina'][i], variant)
       model.root.scale.setScalar(0.687)
       model.root.position.y = 0.133
       bar(p, wood, 0, 0.058, 0, 0.604, 0.117)
@@ -114,9 +123,9 @@ export function atelier(portrait) {
       }
       if (kind === 'town') {
         for (const x of [-3.846, 0, 3.846]) {
-          bar(p, brass, x, 0.045, 4.82, 1.142, 0.036)
-          bar(p, 0x193031, x, 0.065, 4.82, 1.106, 0.041)
-          bar(p, 0x235651, x, 0.091, 4.82, 0.979, 0.032)
+          bar(p, brass, x, 0.045, 5.87, 0.919, 0.036)
+          bar(p, 0x193031, x, 0.065, 5.87, 0.887, 0.041)
+          bar(p, 0x235651, x, 0.091, 5.87, 0.83, 0.032)
         }
       }
       if (kind === 'market') {
@@ -126,16 +135,6 @@ export function atelier(portrait) {
           for (let j = 0; j < 3; j++)
             bar(p, j % 2 ? 0x84122c : 0xa52033, s * (5.58 + 0.117 * j), 1.062, 3.929, 0.155, 2.14)
       }
-    })
-  }
-  function house(parent, id) {
-    return copy(parent, 'shop' + id, (p) => loja(p, id, lamp))
-  }
-  function stand(parent, width) {
-    return copy(parent, 'stand' + width, (p) => {
-      box(p, wood, 0, 0.059, 0, width, 0.121, 3.3)
-      box(p, brass, 0, 0.141, 0, width - 0.071, 0.047, 3.222)
-      box(p, 0x255251, 0, 0.177, 0, width - 0.141, 0.053, 3.1)
     })
   }
   function reward(parent, event) {
@@ -157,5 +156,5 @@ export function atelier(portrait) {
       bar(p, ivory, 0, 0.783, 0, 0.351, 0.033)
     })
   }
-  return { person, artist, table, room, house, stand, reward }
+  return { person, artist, table, room, reward }
 }

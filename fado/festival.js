@@ -1,5 +1,5 @@
 import { balcony, telhado, tile } from './lisboa.js'
-import { tempo } from './audio.js'
+import { ensemble } from './performance.js'
 import * as T from 'three'
 import { group, box, bar, oval, brass, wood, ivory, black, pi, batch } from './models.js'
 export const nights = [
@@ -185,12 +185,7 @@ export function auditorium(scene, portrait, figure) {
       seats.push(f)
     }
   batch(land)
-  const trio = ['joao', 'vital', 'marina'].map((id, i) => {
-    const m = portrait(world, id)
-    m.root.position.set((i - 1) * 2.26, 0.54, i === 1 ? 0.3 : -0.32)
-    m.root.scale.setScalar(1.16)
-    return m
-  })
+  const { trio, perform, book } = ensemble(world, portrait)
   const beams = []
   for (const x of [-2.28, 0, 2.28]) {
     const cone = new T.Mesh(
@@ -216,16 +211,19 @@ export function auditorium(scene, portrait, figure) {
   return {
     world,
     update(g, p, ready, night) {
+      book(p?.band)
+      trio.forEach((m, i) => {
+        m.root.position.set((i - 1) * 2.26, 0.54, i === 1 ? 0.3 : -0.32)
+        m.root.scale.setScalar(1.16)
+      })
       beams.forEach((b) => b.material.color.setHex(nights[night].color))
     },
-    animate(t, elapsed) {
+    animate(t, elapsed, ms, reduced, active) {
       const u = Math.min(1, elapsed * 1.15)
       curtains.forEach((p, i) => (p.position.x = (i ? 1 : -1) * 4.22 * (1 - (1 - u) ** 3)))
       seats.forEach((p, i) => (p.rotation.z = 0.084 * Math.sin(t * 2.5 + i)))
+      perform(t, active, reduced)
       trio.forEach((m, i) => {
-        m.arm.rotation.z = Math.sin(tempo() * t) * (i === 1 ? 0.16 : 0.23)
-        m.body.rotation.z = 0.049 * Math.sin(t * 2.5 + i)
-        m.head.rotation.y = 0.14 * Math.sin(t * 1.5 + i)
         beams[i].rotation.z = 0.18 * Math.sin(t + i)
       })
     },

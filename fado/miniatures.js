@@ -1,14 +1,14 @@
 import { loja, wavePaving, setting, tile } from './lisboa.js'
-import { tempo } from './audio.js'
+import { casting } from './performance.js'
+import { phrase } from './audio.js'
+import { coats as colors, visitors as guestColors } from './board-art.js'
 import { terrace, auditorium } from './festival.js'
 import * as T from 'three'
 import { group, box, oval, bar, batch, brass, ivory, wood, black, pi } from './models.js'
 import { venue, areas, tuning, shades, instruments } from './balance.js'
 import { results, dinner } from './rules.js'
 
-const colors = [0x147889, 0xa72b42, 0x31774a, 0xba6120]
 const glow = new T.MeshBasicMaterial({ color: 0xffda89 })
-const guestColors = [0x9299a4, 0x141019, 0x9b4a21, 0xffb9a7]
 function plaque(parent, x, y, z, w, h) {
   const c = document.createElement('canvas')
   c.width = 512
@@ -343,6 +343,7 @@ function billboards(portrait) {
   const world = new T.Group(),
     base = group(world)
   pavement(base)
+  const { book, trio } = casting(world, portrait)
   const signs = colors.slice(0, 3).map((c, i) => {
     const x = (i - 1) * 3.75
     const p = group(base, x, 0, -0.56)
@@ -355,34 +356,34 @@ function billboards(portrait) {
     const who = plaque(world, x, 5.45, -0.1, 3.05, 0.79)
     const awards = plaque(world, x, 1.45, 0.02, 2.96, 0.6)
     const name = plaque(world, x, 0.76, 0.02, 3.14, 0.55)
-    const artist = portrait(world, ['joao', 'vital', 'marina'][i])
-    artist.root.position.set(x, 1.83, 0.48)
     const chips = colors.map((color, j) => {
       const blocks = []
       for (let k = 0; k < 8; k++)
         blocks.push(box(world, color, x + (j - 1.5) * 0.76, 0.12 + k * 0.195, 1.52, 0.571, 0.18, 0.46))
       return blocks
     })
-    return { who, awards, name, artist, chips }
+    return { who, awards, name, x, chips }
   })
   batch(base)
   return {
     world,
     update(g) {
-      signs.forEach(({ who, awards, name, artist, chips }, i) => {
-        const m = g.bill[i]
+      book(g.bill)
+      signs.forEach(({ who, awards, name, x, chips }, i) => {
+        const m = g.bill[i],
+          artist = trio[i]
         who(instruments[i], !!m)
         name(m ? m.name + ' · ' + m.fame + '级' : '等待登榜')
         awards(g.awards[i].join(' / ') + ' 分', true)
         artist.root.scale.setScalar(m ? 1 : 0.8)
-        artist.root.position.z = m ? 0.55 : 0.3
+        artist.root.position.set(x, 2.06, m ? 0.55 : 0.3)
         chips.forEach((stack, j) => stack.forEach((b, k) => (b.visible = k < g.ads[i][j])))
       })
     },
     animate(t) {
-      signs.forEach(({ artist }, i) => {
+      trio.forEach((artist, i) => {
         artist.root.rotation.y = Math.sin(t + i) * 0.21
-        artist.arm.rotation.z = Math.sin(t * tempo()) * 0.15
+        artist.arm.rotation.z = Math.sin(phrase(t).count * Math.PI) * 0.15
       })
     },
   }
@@ -447,7 +448,7 @@ export function miniatures(canvas, onPick, portrait) {
       player = p
       for (const pane of panes) pane.model.update(g, p, ready, night)
     },
-    render(renderer, aspect, t, drag, ms, reduced) {
+    render(renderer, aspect, t, drag, ms, reduced, active) {
       if (!panes.length) return false
       const w = canvas.clientWidth,
         h = canvas.clientHeight,
@@ -485,7 +486,7 @@ export function miniatures(canvas, onPick, portrait) {
         camera.position.set(Math.sin(a) * r, target + 18 * Math.sin(angle), Math.cos(a) * r)
         camera.lookAt(0, target, 0)
         camera.updateProjectionMatrix()
-        model.animate?.(t, reduced ? 1 : Math.max(0, (ms - started) / 1000), ms, reduced)
+        model.animate?.(t, reduced ? 1 : Math.max(0, (ms - started) / 1000), ms, reduced, active)
         scene.add(model.world)
         renderer.render(scene, camera)
         scene.remove(model.world)

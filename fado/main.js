@@ -19,12 +19,14 @@ import {
 import { instruments, venue, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
 import { nights, festivalFor } from './festival.js'
-import { music, cue, setNight, levels, adjust, record, recordName } from './audio.js'
+import { restaurant } from './illumination.js'
+import { phrase, music, cue, setNight, levels, adjust, record, recordName } from './audio.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
   modal = $('dialog'),
   canvas = $('canvas')
 let mode = null,
+  lastResources,
   listOpen = false,
   filter = 'all',
   scene,
@@ -135,6 +137,7 @@ modal.addEventListener('input', (e) => {
   const k = e.target.dataset.level
   if (k) {
     adjust(k, e.target.value)
+    if (k === 'music' && g) showScene()
     e.target.nextElementSibling.value = e.target.value
   }
 })
@@ -158,6 +161,7 @@ function saved() {
 function home() {
   pending = origin = null
   previousGame = listOpen = false
+  lastResources = null
   $('#cash-note').className = ''
   mode = null
   preview = null
@@ -200,7 +204,7 @@ function rules() {
  <h3>可选扩展</h3>双人助手可留守离开的公共主格，被对手挤出时也有奖励。特邀乐手不给音符，每店限一位。João 可在审查时多推进一格，Vital 可补两个任意掌声，Marina 付清后返两元。每次聘期各限一次。
  <h3>阿尔法玛的夜晚 · 1955</h3>从特茹河边往坡上走，可以看见红陶瓦、花砖外墙和窗外的铁艺阳台。脚下的黑白石铺地叫 calçada portuguesa，墙面彩釉砖叫 azulejos。游戏把这些元素浓缩在一座虚构街区。
  <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。游戏用原创器乐表现这组对话。进餐时有杯盘和人声，进剧院后会安静下来。</p>
- <p>本版按所提供图文制作，未展示的曲目、双人看板分值和部分开局配置使用补配数据。</p>`,
+ <p>本版按所提供图文及 v12 规则书制作，沿用原有对局，未展示的曲目、双人看板分值和部分开局配置使用补配数据。</p>`,
   )
 }
 function online(restore) {
@@ -516,8 +520,8 @@ function boardGuide() {
   if (g.phase === 'place')
     hint = active(g).turns < 3 ? '把待命工人拖到亮起的店铺' : '从店门或下方拖动在岗工人，调往新地点'
   if (g.phase === 'source') hint = '点选要调动的工人，或拖到' + title(g.destination)
-  if (market) hint = '拖乐手到对应舞台位，落下即付费' + (g.hired ? '。点已入团的乐手结束雇用' : '')
-  if (street) hint = '点选同一排的客人，拖到空桌。评论家独占一桌，落座即付费'
+  if (market) hint = '拖到舞台即付费' + (g.hired ? '，点已入团的乐手结束雇用' : '，请对准相应的乐器位')
+  if (street) hint = '同排可多选，拖到空桌。评论家独占一桌，落座即付费'
   if (!hint) return ''
   return '<div class="board-guide">' + hint + '<small>也可先点棋子，再点落点</small></div>'
 }
@@ -545,14 +549,14 @@ function scorecard(actor) {
             ]
           : []
   return (
-    '<div class="scorecard"><h3>今夜的三重奏</h3><div class="lineup">' +
+    '<div class="scorecard"><div class="private-mat"><button class="performance-link" data-do="view:live" aria-label="餐厅图板，进入三重奏舞台"><canvas id="restaurant" aria-hidden="true"></canvas></button><div class="lineup">' +
     instruments
       .map((label, t) => {
         const m = actor.band[t]
         return '<span>' + label + '<b>' + (m ? m.name + ' · ' + fame(m) : '虚位以待') + '</b></span>'
       })
       .join('') +
-    '</div>' +
+    '</div></div>' +
     hints.map(([label, info]) => '<p><b>' + label + '</b>　' + info + '</p>').join('') +
     '<h3>街区动态</h3>' +
     g.log
@@ -738,12 +742,12 @@ function command() {
       : '<b class="actor">' +
         (g.actor !== g.turn ? '挤出 · ' + venue[me] : g.humans ? name(me) : '你的回合') +
         '</b>') +
+    (compact ? btn('actions', folded ? '行动列表 ⌄' : '收起列表 ⌃', 'toggle-actions') : '') +
     '</div>' +
     (g.actor !== g.turn
       ? '<div class="interrupt">' + venue[g.turn] + '回合中，' + venue[g.actor] + '先处理挤出。</div>'
       : '') +
     guide +
-    (compact ? btn('actions', folded ? '展开行动列表　⌄' : '收起行动列表　⌃', 'toggle-actions') : '') +
     (folded
       ? scorecard(actor)
       : filters +
@@ -865,6 +869,19 @@ function draw() {
     btn('results', '计分') +
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
+  const mat = $('#restaurant')
+  if (mat) restaurant(mat, g.ps[focusId], phrase, () => sound && levels.music > 0)
+  const counts = g.ps.map((p) => [p.sheets.length, ...p.notes])
+  if (fresh && lastResources) {
+    const now = counts[focusId],
+      prior = lastResources[focusId]
+    document.querySelectorAll('.resources .tile-note').forEach((tile, i) => {
+      if (!prior || prior[i] === now[i]) return
+      tile.classList.add(now[i] > prior[i] ? 'note-gain' : 'note-spent')
+    })
+  }
+  lastResources = counts
+
   if (
     !firstFrame &&
     fresh &&

@@ -277,7 +277,7 @@
 }
 .worker {
   position: relative;
-  background: #933c3a;
+  background: #efad2a;
   display: inline-block;
   margin-left: 7px;
   width: 12px;
@@ -301,10 +301,10 @@
   background: #127984;
 }
 .worker.owner2 {
-  background: #33774a;
+  background: #71802b;
 }
 .worker.owner3 {
-  background: #b75c22;
+  background: #874d9f;
 }
 .tag {
   display: inline-flex;
@@ -744,31 +744,42 @@ aside .commit:focus-visible {
   height: 1.7em;
   display: inline-block;
   vertical-align: middle;
-  background: #ffe7a8;
-  border-radius: 22%;
-  border: 1px solid #b0793b;
+  color: #231b1a;
+  background: linear-gradient(135deg, #fffef2, #f1dfbf);
+  border: 1px solid #947755;
   box-shadow:
-    inset 0 1px #fff9ce,
-    0 1px #86481d,
-    0 2px 3px #1e090531;
-  color: #713323;
+    0 2px #876a47,
+    0 3px 4px #1c101059;
+  border-radius: 15%;
   margin: 0 2px;
 }
-.tile-note.n1 {
-  color: #174863;
-  background: #bce2e5;
-}
-.tile-note.n2 {
-  color: #0e4634;
-  background: #a8dbc0;
-}
-.tile-note.n3 {
-  color: #571034;
-  background: #f5bcc4;
-}
 .tile-note.n4 {
-  color: #614325;
-  background: #f9efce;
+  color: #fff4c1;
+  background: #23543c;
+}
+@keyframes collect-note {
+  0% {
+    transform: translateY(-36px) rotate(-26deg) scale(1.5);
+    filter: drop-shadow(0 0 6px #ffc049);
+  }
+  53% {
+    transform: translateY(2px) rotate(7deg) scale(0.93);
+  }
+  74% {
+    transform: translateY(-6px) scale(1.14);
+  }
+}
+@keyframes play-note {
+  50% {
+    transform: translateY(-18px) rotate(23deg);
+    opacity: 0.32;
+  }
+}
+.note-gain {
+  animation: collect-note 0.83s ease-out;
+}
+.note-spent {
+  animation: play-note 0.68s;
 }
 .resources > * {
   display: inline-flex;
@@ -781,28 +792,11 @@ aside .commit:focus-visible {
   width: 21px;
 }
 .patron {
-  position: relative;
   display: inline-block;
-  width: 0.85em;
-  height: 0.77em;
-  margin: 0.45em 0.05em 0.04em;
+  width: 1.14em;
+  height: 1.32em;
   vertical-align: middle;
-  border-radius: 50% 50% 20% 20%;
-  background: linear-gradient(120deg, #fff6, transparent 60%, #0005), var(--paint);
-  box-shadow:
-    0 0 0 1px #bb9162,
-    0 2px 2px #3716057d;
-}
-.patron:before {
-  content: '';
-  background: inherit;
-  position: absolute;
-  left: 17%;
-  top: -53%;
-  width: 66%;
-  aspect-ratio: 1;
-  border-radius: 100%;
-  box-shadow: 0 0 0 1px #bb9162;
+  filter: drop-shadow(0 1px 1px #200e0e85);
 }
 .c0 {
   --paint: #aab3bd;
@@ -814,7 +808,7 @@ aside .commit:focus-visible {
   --paint: #ac4a21;
 }
 .c3 {
-  --paint: #f5bb23;
+  --paint: #ffa08c;
 }
 .playing .tables .patron {
   font-size: 12px;
@@ -832,13 +826,14 @@ aside .commit:focus-visible {
   margin-right: 5px;
 }
 .seat-mark.seat1 {
-  background: #a73142;
+  background: #ffbe32;
+  color: #382108;
 }
 .seat-mark.seat2 {
-  background: #33774a;
+  background: #71802b;
 }
 .seat-mark.seat3 {
-  background: #b75c22;
+  background: #874d9f;
 }
 .players .turn-owner {
   outline: 1px solid #ffd577;
@@ -1135,7 +1130,7 @@ body[data-view='board'] .cafe {
   margin-top: auto;
 }
 body[data-view='board'] .stage {
-  background: #10222e30;
+  background: transparent;
 }
 body[data-view='board'] .bulletin {
   display: none;
@@ -1364,9 +1359,7 @@ body[data-view='board'] aside .options {
   body[data-view='board'] aside h2 {
     font-size: 15px;
   }
-  body[data-view='board']
-    aside:has(.toggle-actions + .options, .toggle-actions + .filters)
-    .board-guide {
+  body[data-view='board'] aside:has(.toggle-actions):has(.options) .board-guide {
     display: none;
   }
   body[data-view='board'] aside .toggle-actions {
@@ -1383,5 +1376,136 @@ body[data-view='board'] aside .options {
   }
   body[data-view='board'] aside footer {
     margin-top: auto;
+  }
+}
+
+.engraved.city strong {
+  font-size: clamp(10px, 0.304em, 18px);
+  padding: 0.12em 0.32em;
+  border-radius: 8px;
+}
+.engraved.city .shop-sign {
+  margin-right: 0.16em;
+  width: 1.16em;
+  height: 1.16em;
+}
+.playing .performance-link {
+  display: block;
+  width: 100%;
+  background: #532317;
+  border: 2px solid #ae7838;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  box-shadow:
+    0 3px 0 #563121,
+    0 6px 12px #53260f4a;
+}
+.playing .performance-link:hover {
+  filter: brightness(1.08);
+}
+#restaurant {
+  position: static;
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  border-radius: 0;
+  aspect-ratio: 820/478;
+}
+.private-mat .lineup {
+  margin: 8px 0 6px;
+  padding: 6px 0;
+}
+.private-mat .lineup b {
+  margin-top: 2px;
+}
+@media (max-width: 899px), (max-height: 640px) {
+  .private-mat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(94px, 32%);
+    align-items: center;
+    gap: 7px;
+    margin: 3px 0 6px;
+  }
+  .private-mat .lineup {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: 11px;
+  }
+  .private-mat .lineup span + span {
+    border: 0;
+  }
+  .private-mat .lineup b {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .private-mat .performance-link {
+    max-width: 330px;
+    justify-self: center;
+  }
+}
+@media (max-width: 415px), (max-height: 700px) {
+  .engraved.city .shop-sign {
+    display: none;
+  }
+  .engraved.city strong {
+    padding: 0.14em 0.45em;
+    font-size: clamp(9px, 0.345em, 12px);
+  }
+}
+
+.playing .row .toggle-actions {
+  border: 1px solid #aa794d;
+  white-space: nowrap;
+  background: #fff3d6;
+  padding: 5px 8px;
+}
+.playing .row:has(.toggle-actions) .actor {
+  display: none;
+}
+.playing .row:has(.toggle-actions) .undo {
+  margin-left: auto;
+  margin-right: 6px;
+}
+.scorecard {
+  container-type: size;
+}
+@container (height < 245px) {
+  .private-mat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(98px, 32%);
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0 5px;
+  }
+  .private-mat .performance-link {
+    max-width: clamp(136px, calc(170cqh - 12px), 390px);
+    justify-self: center;
+  }
+  .private-mat .lineup {
+    display: grid;
+    gap: 4px;
+    padding: 4px 0;
+    margin: 0;
+    font-size: 11px;
+  }
+  .private-mat .lineup span + span {
+    border: 0;
+  }
+  .private-mat .lineup b {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 374px) {
+  .playing .row:has(.toggle-actions) .undo,
+  .playing .row .toggle-actions {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .playing .row:has(.toggle-actions) h2 {
+    font-size: 14px;
   }
 }

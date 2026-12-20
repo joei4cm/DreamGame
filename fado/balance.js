@@ -55,9 +55,18 @@ export const scores = [
 ]
 export const names = [
   ['Ângelo', 'Custódio', 'Vilela', 'Pedro', 'José', 'Luís'],
-  ['Carmo', 'Carlos', 'Maria', 'Manuel', 'Sandra', 'Rui'],
-  ['André', 'Bernardo', 'Ricardo', 'Marco', 'Vítor', 'Jorge'],
+  ['Carmo', 'Carlos', 'Maria', 'Manuel', 'Sandra', 'Rute'],
+  ['André', 'Bernardo', 'Ricardo', 'Marco', 'Lativ', 'Jorge'],
 ]
+// Printed tiles, the market, billboards and both stages share these casts.
+// Keep old local / network saves and the three promo tiles recognizable.
+export function likeness(type, name) {
+  const index = names[type].indexOf(name)
+  if (index >= 0) return index
+  if (type === 1 && name === 'Vital') return 1
+  if ((type === 1 && name === 'Rui') || (type === 2 && name === 'Vítor')) return 3
+  return 0
+}
 export const symbols = [
   [2, 0, 1, 3, 0, 2],
   [1, 0, 2, 3, 1, 0],

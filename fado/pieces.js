@@ -19,14 +19,18 @@ export const note = (i) =>
 export const notation = (list) => list.map(note).join('')
 export const printed = (text) => text.replace(/谱号|♩|♫|三连音/g, (m) => note(notes.indexOf(m)))
 export const guest = (i) =>
-  '<i class="patron c' + i + '" role="img" aria-label="' + (shades[i] || '任意') + '客人"></i>'
+  '<svg class="patron c' +
+  i +
+  '" role="img" aria-label="' +
+  (shades[i] || '任意') +
+  '客人" viewBox="0 0 30 34"><path d="M11 10C6 11 -2 25 6 22L9 20L5 32H12L15 26L18 32H25L21 20L24 22C32 25 24 11 19 10C26 -1 4 -1 11 10Z" fill="var(--paint)" stroke="#e3c796" stroke-width="1.4"/></svg>'
 export const patrons = (list) => list.map(guest).join('') || '空'
 const destinations = [
-  '<path d="M14 5L18 1L21 4L17 8L15 7L11 13Q16 16 12 20Q8 25 3 20Q-1 15 4 12Q3 7 9 9L14 5Z"/><circle cx="8" cy="14" r="2.4" fill="#21423a"/>',
-  '<rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 10Q5 18 12 18T19 10M12 18V22M8 22H16" stroke="currentColor" stroke-width="2.3" fill="none"/>',
-  '<circle cx="8" cy="7" r="4"/><circle cx="17" cy="9" r="3"/><path d="M1 20Q1 12 8 12T15 20ZM16 20L14 14Q22 11 23 20Z"/>',
+  '<g transform="rotate(39 12 12)"><path d="M11 2H14V14H11ZM9 1H16L15 5H10ZM9 10Q0 22 12 23Q24 22 15 10Z"/><circle cx="12" cy="15" r="2.7" fill="#21423a"/><path stroke="#21423a" d="M9 20H15"/></g>',
+  '<path d="M2 10L5 8V16L2 14ZM6 8L14 4V20L6 16ZM17 6Q24 12 17 18L16 15Q20 12 16 9Z"/><path d="M11 16L20 21L17 23L9 18Z"/>',
+  '<path d="M6 8C-2 13 0 17 5 14L2 21H7L9 17L11 21H15L12 14C19 17 17 12 12 8C17 0 1 0 6 8ZM17 10C13 3 25 3 21 10Q27 17 21 15L23 21H19L17 18L16 20L14 15Z"/>',
   '<path d="M6 19V5L21 2V16H18V7L9 9V19Z"/><ellipse cx="5" cy="19" rx="4.4" ry="3.6"/><ellipse cx="17" cy="16" rx="4.4" ry="3.6"/>',
-  '<path d="M2 3H22V16H2ZM6 17H9V22H6ZM15 17H18V22H15Z"/><path d="M12 4L14 8H18L15 11L16 15L12 13L8 15L9 11L6 8H10Z" fill="#21423a"/>',
+  '<path d="M12 0L15 4L22 8L18 19L12 24L6 19L2 8L9 4Z"/><path d="M7 9H17L15 17L12 19L9 17Z" fill="#21423a"/><path d="M12 9V18" stroke="currentColor" stroke-width="2"/>',
   '<path d="M2 15H22Q22 8 13 6V5H15V3H9V5H11V6Q2 8 2 15ZM1 17H23V20H1Z"/>',
 ]
 export const destination = (i) =>

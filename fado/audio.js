@@ -98,7 +98,7 @@ try {
 } catch {}
 function balance() {
   if (!mix) return
-  const outside = ['street', 'district', 'bill'].includes(zone),
+  const outside = ['street', 'district', 'bill', 'board'].includes(zone),
     onStage = ['theatre', 'live'].includes(zone)
   mix.gain(mix.music, (levels.music / 86) * (outside ? 0.68 : onStage ? 1 : 0.78))
   mix.gain(mix.fx, levels.effects / 75, 0.035)
@@ -121,6 +121,7 @@ export function setNight(n, mode = 'live', guests = 0) {
   if (arrangement !== n) {
     step = 0
     verse = 0
+    beats.length = 0
     arrangement = n
   }
   const change = zone !== mode
@@ -130,8 +131,22 @@ export function setNight(n, mode = 'live', guests = 0) {
   balance()
   if (change && zone === 'theatre') cue('curtain')
 }
-export function tempo() {
-  return Math.PI / songs[arrangement][1]
+const beats = []
+// Map scheduled beats (including the slight swing and phrase pauses) to
+// a continuous visual clock. Local recordings only have a tempo estimate.
+export function phrase(t) {
+  const now = ctx?.currentTime
+  let b
+  if (!manual && enabled) {
+    for (let i = beats.length - 1; i >= 0; i--) {
+      if (beats[i].start <= now) {
+        b = beats[i]
+        break
+      }
+    }
+  }
+  const count = b ? b.step + Math.min(1, (now - b.start) / b.duration) : t / songs[arrangement][1]
+  return { count, melody: b?.melody ?? true, accent: Math.exp(-5 * (count % 1)) }
 }
 function schedule() {
   const now = ctx.currentTime
@@ -178,14 +193,17 @@ function schedule() {
       mix.string(ch[3], t, 0.111, true, true)
       mix.string(ch[4], t + beat * 0.57, 0.126, true, true)
     }
-    next +=
+    const duration =
       beat * (1 + 0.028 * Math.sin(step * 0.42) + (space ? 0.098 : 0) + (cadence && i === 7 ? 0.18 : 0))
+    beats.push({ step: verse * 128 + step, start: next, duration, melody: !!key && !rest })
+    if (beats.length > 12) beats.shift()
+    next += duration
     if (step === 127) verse++
     step = (step + 1) % 128
   }
   if (now >= ambientAt) {
     const x = Math.random() * 1.4 - 0.7
-    if (['street', 'district', 'bill'].includes(zone)) mix.ambient('street', now + 0.08, x)
+    if (['street', 'district', 'bill', 'board'].includes(zone)) mix.ambient('street', now + 0.08, x)
     if (occupied && ['dining', 'district'].includes(zone)) mix.ambient('cafe', now + 0.36, -x)
     if (['live', 'theatre'].includes(zone)) mix.ambient('house', now + 0.1, x)
     ambientAt = now + 3.2 + Math.random() * 3.1

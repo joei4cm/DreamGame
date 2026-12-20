@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { atelier, coats, visitors } from './board-art.js'
 import { layout, drop, party, motionPath } from './gestures.js'
+import { printBoard, stations } from './illumination.js'
 import { note, destination } from './pieces.js'
 import { tuning } from './balance.js'
 import { group, bar, brass } from './models.js'
@@ -33,6 +34,18 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     hud = document.createElement('div')
   hud.id = 'table-labels'
   document.body.append(hud)
+  const paper = document.createElement('canvas')
+  paper.width = 1800
+  paper.height = 1260
+  const map = new T.CanvasTexture(paper)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  const board = new T.Mesh(
+    new T.PlaneGeometry(12.16, 7.36 / sine),
+    new T.MeshBasicMaterial({ map, toneMapped: false }),
+  )
+  board.rotation.x = -Math.PI / 2
+  board.position.set(0, 0.118, (-1.1 + 0.118 * cosine) / sine)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let landing,
     plan,
@@ -68,7 +81,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     e.className = 'engraved ' + style
     e.dataset.key = item.key || 'target' + item.id
     e.style.left = 'calc(' + item.x + 'em * var(--spread))'
-    e.style.top = item.d + 1.025 + 'em'
+    e.style.top = item.d + (item.caption ?? 1.025) + 'em'
     e.innerHTML = '<strong>' + html + '</strong>'
     hud.append(e)
     item.badge = e
@@ -86,7 +99,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
           p.x,
           p.d + 0.464 - (chosen ? 0.18 : 0),
           p.scale * (chosen ? 1.08 : 1),
-          chosen ? 0.28 : 0.082,
+          chosen ? 0.28 : 0.128,
         )
     }
     for (const t of plan.targets) {
@@ -119,32 +132,39 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
     art.room(surface, kind)
     const town = kind === 'town',
       market = kind === 'market'
+    if (town) {
+      printBoard(paper, g)
+      map.needsUpdate = true
+      surface.add(board)
+    }
     for (const [index, t] of targets.entries()) {
-      t.x = slot(index % 4, town ? 4 : 3)
-      t.d = rows[town ? Math.floor(index / 4) : 2]
-      t.width = town ? 2.84 : 3.75
+      t.x = slot(index, 3)
+      t.d = rows[2]
+      t.width = 3.75
       if (town) {
-        at(art.stand(surface, 2.746), t.x, t.d + 0.217)
-        const shop = at(art.house(surface, Math.min(t.id, 7)), t.x, t.d + 0.269, 0.706, 0.202)
-        shop.rotation.y = ((index % 4) - 1.5) * -0.166
-        shop.userData.shop = true
+        const [x, y] = stations[Math.min(t.id, 7)]
+        t.x = ((x - 600) * 12.16) / 1200
+        t.d = -4.78 + (y * 7.36) / 840
+        t.width = t.id >= 4 ? 1.85 : 2.44
+        t.height = t.id >= 4 ? 0.835 : 0.9
+        t.caption = 0.54
         const present = g.board[t.id].filter(Boolean)
         present.forEach((worker, j) => {
           const x = t.x + (j - (present.length - 1) / 2) * 0.53
           const obj = at(
             art.person(surface, coats[worker.owner], 'worker'),
             x,
-            t.d + 0.721,
-            worker.role === 'assistant' ? 0.517 : 0.663,
-            1.48,
+            t.d + 0.341,
+            worker.role === 'assistant' ? 0.37 : 0.54,
+            0.19,
           )
           if (worker.owner === p.id && worker.role === 'worker') {
             const source = pieces.find((s) => s.id === worker.id)
-            source.shop = { x, d: t.d + 0.48, obj }
+            source.shop = { x, d: t.d, obj }
           }
         })
       } else if (market) {
-        if (t.occupied) at(art.artist(surface, t.id), t.x, t.d + 0.543, 1.01, 0.13)
+        if (t.occupied) at(art.artist(surface, t.id, t.label), t.x, t.d + 0.543, 1.01, 0.13)
         else {
           const spot = group(surface, t.x, 0, t.d / sine)
           spot.userData.round = true
@@ -161,27 +181,31 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
       }
       const ring = (t.ring = group(surface, t.x, 0.247, (t.d + 0.32) / sine))
       for (const sign of [-1, 1]) {
-        const peg = bar(ring, 0xffd36b, sign * (town ? 1.2 : 1.48), 0, 0, 0.083, 0.087)
+        const peg = bar(ring, 0xffd36b, sign * (town ? 0.498 : 1.48), 0, 0, 0.083, 0.087)
         peg.castShadow = false
       }
       const icon = town ? '<i class="shop-sign">' + destination(t.id) + '</i>' : ''
       const ending = market && t.occupied && g.hired ? ' · 结束' : ''
-      badge(t, icon + t.label + ending, 'receiver')
+      badge(t, icon + t.label + ending, town ? 'receiver city' : 'receiver')
     }
     for (const piece of pieces) {
       const { id, color, critic, type } = piece
       const row = town ? 2 : market ? type - g.destination : piece.group - (g.destination - 2)
       const count = town ? 3 : market ? g.market[type].length : 5
       piece.x = slot(id, count)
-      piece.d = rows[row]
+      piece.d = town ? 3.48 : rows[row]
+      if (town) {
+        piece.caption = 0.71
+        piece.height = 0.982
+      }
       piece.width = 11.54 / count
       let text = piece.label
       if (town) {
         piece.model = art.person(surface, coats[p.id], 'worker')
-        piece.scale = 1.044
+        piece.scale = 0.825
         if (!piece.enabled && piece.from >= 0 && g.phase === 'place') text += ' · 在岗'
       } else if (market) {
-        piece.model = art.artist(surface, type)
+        piece.model = art.artist(surface, type, piece.label)
         piece.scale = 0.985
         text +=
           '<small>' +
@@ -270,7 +294,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
       d: (e.clientY - b.top - b.height / 2) / unit,
     }
   }
-  const near = (q, t) => Math.abs(q.x - t.x) < t.width / 2 && Math.abs(q.d - t.d) < 1.436
+  const near = (q, t) => Math.abs(q.x - t.x) < t.width / 2 && Math.abs(q.d - t.d) < (t.height ?? 1.436)
   const targetAt = (q) => plan.targets.find((t) => near(q, t))
   const sourceAt = (q) =>
     plan.pieces.find((p) => near(q, p)) ||
@@ -387,7 +411,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
         const seat = chair(table, index)
         at(child, seat.x, seat.d, 0.528, 0.49)
       }
-      if (child.userData.shop) child.scale.x = child.scale.y * Math.sqrt(unit / horizontal)
+
       if (child.userData.round) child.scale.x = (child.scale.y * unit) / horizontal
     }
     renderer.render(world, camera)
