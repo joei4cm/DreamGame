@@ -40,10 +40,19 @@
         <div id="verse"></div>
         <p id="intro"></p>
         <div class="sides"><button id="blue"></button><button id="red"></button></div>
+        <div class="campaign">
+          <button id="index"></button>
+          <button id="level"></button><button id="skirmish">自由遭遇战</button>
+        </div>
         <button class="gold" id="enter">进入战役 <span>⟶</span></button>
+        <button id="resume" hidden></button>
       </div>
       <div id="place"></div>
-      <nav id="chapters"></nav>
+      <div id="rail">
+        <button id="previous" aria-label="上一战">‹</button>
+        <nav id="chapters"></nav>
+        <button id="next" aria-label="下一战">›</button>
+      </div>
     </section>
     <section id="film" hidden>
       <div id="filmhead"></div>
@@ -66,15 +75,32 @@
     <section id="play" hidden>
       <div id="balance"></div>
       <div id="notice"></div>
+      <div id="box" hidden></div>
+      <div id="objective"></div>
+      <div id="resource">
+        <button id="base" aria-expanded="false">营务</button>
+        <span id="flow"></span>
+        <button id="orders" hidden></button>
+      </div>
+      <div id="quarter" hidden>
+        <div id="yield"></div>
+        <div id="plans"></div>
+        <div id="queue"></div>
+        <div id="directions"></div>
+        <nav><button id="rendezvous">集结点</button><button id="back">收起</button></nav>
+      </div>
+      <canvas id="atlas" title="点按定位镜头"></canvas>
       <aside>
-        <button id="cam">随军</button><button id="plus">＋</button
-        ><button id="home" aria-label="全景">◎</button><button id="minus">−</button>
+        <button id="cam">随军</button><button id="mini">地图</button><button id="boxmode">框选</button
+        ><button id="plus">＋</button><button id="home" aria-label="全景">◎</button
+        ><button id="minus">−</button>
       </aside>
       <footer>
         <div id="msg"></div>
         <div id="units"></div>
         <nav id="commands">
-          <button id="all">全选</button><button id="hold">坚守</button><button id="advance">出击</button
+          <button id="all">全选</button><button id="shape"></button><button id="sweep">推进</button
+          ><button id="hold">坚守</button><button id="advance">出击</button
           ><button id="raid">夺旗</button><button id="rally">振军</button><button id="speed">1×</button>
         </nav>
       </footer>

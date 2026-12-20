@@ -296,3 +296,148 @@ dialog:has(.print-view) {
     display: none;
   }
 }
+
+.cinema-link,
+.cinema-list button {
+  display: block;
+  width: 100%;
+  color: #ffedb7;
+  background: linear-gradient(115deg, #154945, #082e34);
+  border: 1px solid #9e7336;
+  margin: 10px 0;
+  padding: 12px;
+}
+.cinema-list button {
+  text-align: left;
+}
+.cinema-list small {
+  margin: 2px 0 0 24px;
+  color: white;
+}
+dialog:has(.cinema) {
+  width: min(96vw, 1040px, calc(162dvh - 360px));
+  min-width: min(96vw, 440px);
+  max-height: 97dvh;
+  padding: 14px 18px 12px;
+}
+#sheet:has(.cinema) > .topline {
+  display: none;
+}
+#sheet:has(.cinema) h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+#sheet:has(.cinema) .x {
+  top: 7px;
+}
+.cinema canvas {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: #0f3739;
+}
+.playbar,
+.movie-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.cinema button {
+  padding: 7px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  min-height: 39px;
+}
+.cinema input[type='range'] {
+  accent-color: #b84528;
+  flex: 1;
+  padding: 0;
+}
+.playbar .elapsed {
+  font: 600 14px monospace;
+  white-space: nowrap;
+}
+.movie-actions button {
+  flex: 1;
+}
+#play,
+#save-film {
+  background: #0b413f;
+  color: #fff3d3;
+  border-color: #0b413f;
+}
+.cinema progress,
+#link-film {
+  width: 100%;
+  accent-color: #a43e22;
+}
+.movie-note {
+  color: #764b2d;
+  font-size: 13px;
+  text-align: center;
+}
+@media (max-width: 580px), (max-height: 520px) {
+  dialog:has(.cinema) {
+    padding: 10px;
+  }
+  .playbar,
+  .movie-actions {
+    gap: 4px;
+    margin: 7px 0;
+  }
+  .cinema button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .playbar .elapsed {
+    font-size: 12px;
+  }
+  .movie-note {
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) and (min-width: 550px) {
+  dialog:has(.cinema) {
+    width: min(96vw, calc(168dvh + 148px));
+  }
+  .cinema {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 127px;
+    gap: 2px 10px;
+  }
+  .cinema canvas {
+    grid-row: 1/4;
+    align-self: center;
+    max-height: calc(94dvh - 78px);
+    object-fit: contain;
+  }
+  .playbar {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  .movie-actions {
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    margin: 0;
+  }
+  .cinema button {
+    min-height: 31px;
+  }
+  #sheet:has(.cinema) h2 {
+    display: none;
+  }
+  #sheet:has(.cinema) .x {
+    top: 1px;
+    right: 5px;
+  }
+  .cinema {
+    padding-top: 25px;
+  }
+  .cinema progress,
+  .movie-note,
+  #link-film {
+    grid-column: 2;
+  }
+}

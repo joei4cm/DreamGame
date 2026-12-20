@@ -792,20 +792,8 @@ dialog.album #close {
   border: 2px solid #192630;
   box-shadow: 0 2px 4px #06142988;
   background:
-    radial-gradient(
-      circle at 29% 41%,
-      #1e2531 10%,
-      #cbb788 11% 16%,
-      #1e2531 17% 22%,
-      transparent 23%
-    ),
-    radial-gradient(
-      circle at 71% 41%,
-      #1e2531 10%,
-      #e5d5af 11% 16%,
-      #1e2531 17% 21%,
-      transparent 22%
-    ),
+    radial-gradient(circle at 29% 41%, #1e2531 10%, #cbb788 11% 16%, #1e2531 17% 22%, transparent 23%),
+    radial-gradient(circle at 71% 41%, #1e2531 10%, #e5d5af 11% 16%, #1e2531 17% 21%, transparent 22%),
     linear-gradient(#ffe6af 15%, #e2d0af 16% 59%, #b54a2d 60% 73%, #1b2733 74%);
 }
 dialog.album-home div button:nth-child(-n + 5) {
@@ -1302,5 +1290,316 @@ canvas.court {
       transform: translateY(7px) rotate(2deg);
       opacity: 0.4;
     }
+  }
+}
+
+/* The car cluster sits above the keys. A red band shows arrest progress. */
+body:has(section:not([hidden])) #bag {
+  display: none;
+}
+#roam {
+  display: block;
+  width: 100%;
+  font-size: 1.17em;
+  margin-bottom: 0.6em;
+  color: #fff5d6;
+  background: linear-gradient(108deg, #822c1b, #ba4c28 80%, #d98842);
+  border-color: #ffc56f;
+  box-shadow: 0 6px 22px #220b0560;
+}
+#roam i {
+  font-size: 0.74em;
+}
+#dash,
+#hub,
+#wanted {
+  position: fixed;
+  right: 22px;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px #06151d55;
+}
+#dash {
+  bottom: 96px;
+  background: #101e24eb;
+  border-bottom: 3px solid #db7e42;
+  color: #adc0cb;
+  padding-left: 12px;
+  font: 13px monospace;
+}
+#gear {
+  color: #fac66c;
+  font-weight: bold;
+}
+#speed {
+  color: #fff;
+  font: italic bold 23px monospace;
+  margin-left: 0.4em;
+}
+#brake {
+  margin-left: 4px;
+  touch-action: none;
+  background: #893329;
+}
+#hub {
+  right: 12px;
+  top: 249px;
+  color: #132332;
+  background: #f4b453;
+  font-weight: 800;
+}
+#wanted {
+  background: linear-gradient(to right, #cf4133 var(--hold), #420f14e8 var(--hold));
+  top: 85px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6em 1em;
+  width: max-content;
+  color: #ffdf91;
+  border: 1px solid #df765e;
+  font-weight: bold;
+}
+aside:has(#counter:not([hidden])) {
+  flex-wrap: wrap;
+}
+#counter {
+  background: #873729;
+  color: #ffe3a6;
+}
+body:has(#dash:not([hidden])) aside {
+  bottom: 156px;
+}
+body:not(.flat) #duty {
+  bottom: 22px;
+  left: 164px;
+}
+body:not(.flat) #tail {
+  bottom: 155px;
+}
+.inventory {
+  width: min(550px, 96vw);
+  background: linear-gradient(145deg, #233942, #111e27);
+  color: #fff3db;
+  padding: 1.2em;
+}
+.inventory div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.52em;
+}
+.inventory div button {
+  margin: 0;
+  grid-column: 1/-1;
+}
+.inventory div button.thing {
+  grid-column: auto;
+  display: grid;
+  position: relative;
+  background: #32454d;
+  color: #ffe1a6;
+  place-items: center;
+  border-radius: 6px;
+  padding: 0.65em 0.2em;
+}
+.inventory div button.thing:hover {
+  background: #485d65;
+}
+.inventory div button.worn {
+  border-color: #ffc672;
+  background: #67442a;
+}
+.thing svg {
+  width: 37px;
+  fill: #e0b47830;
+  stroke: #f6dfab;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  margin: 0.5em;
+}
+.thing span {
+  font-size: 0.8em;
+  color: #dae4e5;
+}
+.thing em {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  color: #aad9c9;
+  font-size: 0.8em;
+  font-style: normal;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  #dash {
+    bottom: 76px;
+    right: 7px;
+    font-size: 11px;
+  }
+  #brake {
+    padding: 0.85em;
+  }
+  #hub {
+    top: 196px;
+    right: 6px;
+  }
+  body:has(#dash:not([hidden])) aside {
+    bottom: 126px;
+  }
+  body:not(.flat) #duty {
+    bottom: 81px;
+    left: 112px;
+    padding: 0.5em;
+  }
+  body:not(.flat):has(#dash:not([hidden])) #duty {
+    bottom: 122px;
+    left: auto;
+    right: 6px;
+  }
+  body:not(.flat) #tail {
+    bottom: 122px;
+    right: 139px;
+  }
+  #wanted {
+    top: 202px;
+    left: 8px;
+    transform: none;
+  }
+  body:has(#dash:not([hidden])) output {
+    bottom: 173px;
+    max-width: 90vw;
+    pointer-events: none;
+  }
+  article,
+  .flat article {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 85px);
+  }
+  .flat article {
+    max-width: calc(100vw - 155px);
+  }
+  header button,
+  header a {
+    padding: 0.65em 0.5em;
+  }
+}
+@media (max-height: 480px) {
+  #hub {
+    top: 110px;
+    right: 200px;
+  }
+  #wanted {
+    top: 164px;
+  }
+  #roam {
+    padding: 0.32em;
+  }
+  section p {
+    display: none;
+  }
+}
+/* Reserve a clear lane for pursuit and speed controls on a small map. */
+.flat #tail {
+  bottom: 153px;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  header b {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    min-width: 0;
+    font-size: 11px;
+  }
+  .flat #tail {
+    bottom: 124px;
+  }
+  .flat:not(.indoors):has(#dash:not([hidden])) output {
+    top: auto;
+    bottom: 173px;
+    max-width: 85vw;
+  }
+  .flat article {
+    max-width: calc(100vw - 158px);
+  }
+  body:not(.flat) #almanac {
+    max-width: calc(100vw - 84px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 370px) {
+  body #vitals {
+    font-size: 9px;
+  }
+  header {
+    gap: 2px;
+  }
+  header button,
+  header a {
+    padding: 0.6em 0.4em;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body #wanted {
+    top: 111px;
+    right: 6px;
+    left: auto;
+    padding: 0.5em;
+  }
+  body:not(.flat):not(.indoors) output,
+  .flat:not(.indoors) output,
+  .flat:not(.indoors):has(#dash:not([hidden])) output,
+  body:not(.flat):has(#dash:not([hidden])) output {
+    right: 6px;
+    left: auto;
+    bottom: auto;
+    top: 154px;
+    max-width: 24vw;
+    transform: none;
+    max-height: 60px;
+    overflow: hidden;
+    font-size: 11px;
+  }
+  .flat article {
+    max-width: calc(100vw - 345px);
+  }
+  body:not(.flat) article {
+    max-width: calc(100vw - 280px);
+  }
+}
+/* Keep the railway station clickable below the calendar. */
+@media (max-height: 480px) {
+  .flat #hub {
+    right: 6px;
+    top: 110px;
+    z-index: 1;
+  }
+}
+@media (max-width: 620px) and (min-height: 481px) {
+  .flat #hub {
+    right: 6px;
+    top: 154px;
+  }
+}
+@media (max-width: 370px) and (min-height: 481px) {
+  .flat #hub {
+    left: 6px;
+    right: auto;
+    top: 155px;
+    padding: 0.5em 0.85em;
+  }
+}
+@media (min-width: 621px) and (min-height: 481px) {
+  .flat #almanac {
+    top: 137px;
+  }
+  .flat #hub {
+    top: 188px;
+    right: 12px;
+  }
+  .flat:has(#dash:not([hidden])) output {
+    bottom: 88px;
+    max-width: calc(100vw - 425px);
   }
 }
