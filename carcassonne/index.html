@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>卡卡颂 · 晨雾城垣</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="world"></canvas
+    ><canvas id="fx" aria-label="城堡棋盘，点击金色空格选址，拖动平移"></canvas>
+    <header>
+      <a href="../">‹ 游戏大厅</a><button id="menu" hidden>本局</button><span></span
+      ><button id="sound">♫ 音乐</button><button id="help">规则书</button>
+    </header>
+    <section id="setup">
+      <div class="crest">✦</div>
+      <small>LE PAYS CATHARE</small>
+      <h1>卡卡颂</h1>
+      <h2>晨 雾 城 垣</h2>
+      <p>从一片草场开始，筑起你的南法城邦。</p>
+      <div class="option">
+        <label>入席人数</label>
+        <div id="seats"></div>
+      </div>
+      <div class="option">
+        <label>同机玩家</label>
+        <div id="humans"></div>
+      </div>
+      <div class="option">
+        <label>开局方式</label>
+        <div id="modes"></div>
+      </div>
+      <button id="start" class="gold">铺下第一块领土</button>
+      <button id="resume" hidden></button>
+    </section>
+    <main hidden>
+      <div id="scores"></div>
+      <div id="tools">
+        <button id="plus" aria-label="放大">＋</button><button id="fit">全景</button
+        ><button id="minus" aria-label="缩小">−</button><button id="tilt">视角</button
+        ><button id="log">战报</button>
+      </div>
+      <output></output>
+      <footer>
+        <button id="rotate" title="旋转地块 R">
+          <canvas width="320" height="320"></canvas><span>旋转 ↻</span>
+        </button>
+        <div id="decision">
+          <div id="prompt"></div>
+          <div id="options"></div>
+        </div>
+        <button id="play" class="gold"></button>
+      </footer>
+    </main>
+    <dialog>
+      <h2></h2>
+      <div></div>
+      <button id="close">返回</button>
+    </dialog>
+    <script src="game.js"></script>
+  </body>
+</html>
