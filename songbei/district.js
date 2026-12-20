@@ -46,16 +46,7 @@ export function district(scene, { materials, sign }) {
       p('ball', u, y, v, 0.758, 0.735, 0.758, 0xb70b0b)
       for (let i = 0; i < 10; i++) {
         const a = (i * pi) / 5
-        p(
-          'ball',
-          u + 0.173 * Math.sin(a),
-          y,
-          v + 0.173 * Math.cos(a),
-          0.469,
-          0.669,
-          0.469,
-          0xff3014,
-        )
+        p('ball', u + 0.173 * Math.sin(a), y, v + 0.173 * Math.cos(a), 0.469, 0.669, 0.469, 0xff3014)
       }
       for (const s of [-1, 1]) p('pole', u, y + 0.346 * s, v, 0.342, 0.106, 0.342, 0xffab1b)
       p('pole', u, y - 0.528, v, 0.112, 0.283, 0.112, red)
@@ -67,6 +58,9 @@ export function district(scene, { materials, sign }) {
       p(lit ? 'warm' : 'cold', u, y, v + 0.005, W, H, 1, white)
       box(u, y - H / 2 - 0.07, v, W + 0.367, 0.123, 0.328, stone)
       box(u, y - H / 2 + 0.012, v + 0.143, W + 0.31, 0.062, 0.155, white)
+      if (y > 4) {
+        p('rust', u, y - H / 2 - 0.45, 0.086, W + 0.26, 0.72, 1, 0xffffff)
+      }
       if (lit && y < 4) p('pool', u, 0.013, 1, W * 2.4, 6.9, 1, 0xff9a39, 0, 0, -pi / 2)
     }
     const door = (u, v = 0.026) => {
@@ -102,6 +96,29 @@ export function district(scene, { materials, sign }) {
           sideWall(rand() < 0.38 ? 'warm' : 'cold', u, y, 0.04, 1.285, 1.793, 1, white)
           sideWall('box', u, y - 0.942, 0.102, 1.548, 0.151, 0.245, white)
         }
+      }
+      if (stories > 1 && side === 1 && id !== 7) {
+        // Steel fire escape, rain downpipes and ceramic fuse boxes.
+        const u = d * 0.32
+        sideWall('box', u, 1.696, 0.11, 0.411, 0.598, 0.249, 0x767973)
+        sideWall('box', u, 1.696, 0.24, 0.376, 0.532, 0.021, 0x4b5659)
+        for (const t of [-1, 1]) sideWall('pole', u + t * 0.082, 0.741, 0.051, 0.032, 1.41, 0.032, iron)
+        for (const t of [-1, 1])
+          sideWall(
+            'pole',
+            u + 0.795 + t * 0.268,
+            1.23 + height / 2,
+            0.315,
+            0.048,
+            height - 1,
+            0.048,
+            iron,
+          )
+        for (let j = 2.55; j < height + 0.711; j += 0.473)
+          sideWall('box', u + 0.795, j, 0.315, 0.588, 0.037, 0.047, iron)
+        for (let j = 2.4; j < height; j += 2.848)
+          for (const t of [-1, 1])
+            sideWall('box', u + 0.795 + t * 0.267, j, 0.157, 0.059, 0.044, 0.304, iron)
       }
       p('pole', side * (w / 2 - 0.19), height / 2, 0.12, 0.135, height, 0.135, 0x633731)
       for (let j = 0; j < stories; j++)
@@ -143,20 +160,10 @@ export function district(scene, { materials, sign }) {
       if (id === 4) {
         board('值 班', -2.54, 1.87, 0.29, 1.12, 0.48, '#234062', '#fffbe7')
         for (let i = 0; i < 12; i++)
-          p(
-            'glow',
-            -3.13 + i * 0.569,
-            3.034,
-            0.46,
-            0.085,
-            0.085,
-            0.117,
-            i % 2 ? 0x7cbdef : 0xffb17d,
-          )
+          p('glow', -3.13 + i * 0.569, 3.034, 0.46, 0.085, 0.085, 0.117, i % 2 ? 0x7cbdef : 0xffb17d)
       }
       if (id === 1) {
-        for (let i = 0; i < 15; i++)
-          p('ball', -3.2 + i * 0.457, 2.637, 1.37, 0.095, 0.112, 0.088, cream)
+        for (let i = 0; i < 15; i++) p('ball', -3.2 + i * 0.457, 2.637, 1.37, 0.095, 0.112, 0.088, cream)
         for (let i = 0; i < 2; i++) {
           const u = i ? 2.48 : -2.48
           board(i ? '今日加映' : '午夜专场', u, 2.027, 0.27, 1.55, 0.481, '#542627', '#ffc679')
@@ -212,8 +219,7 @@ export function district(scene, { materials, sign }) {
           window(u, y, 1.46, 1.971)
           if ((id === 11 || id === -1) && k % 3 === 0) {
             box(u, y - 0.916, 0.481, 2.058, 0.279, 1.052, stone)
-            for (let l = -4; l <= 4; l++)
-              box(u + l * 0.22, y - 0.481, 0.963, 0.043, 0.8, 0.043, iron)
+            for (let l = -4; l <= 4; l++) box(u + l * 0.22, y - 0.481, 0.963, 0.043, 0.8, 0.043, iron)
             box(u, y - 0.068, 0.963, 2.09, 0.093, 0.137, white)
           }
         }
@@ -237,17 +243,7 @@ export function district(scene, { materials, sign }) {
       for (let j = 0; j < 18; j++) box(0, 8 + j * 0.105, 0.682, w * (1 - j / 18), 0.111, 1.549, red)
       for (const s of [-1, 1]) {
         const a = Math.atan2(1.975, w / 2)
-        box(
-          (s * w) / 4,
-          8.973,
-          0.713,
-          Math.hypot(w / 2, 1.975) + 0.393,
-          0.245,
-          1.993,
-          white,
-          0,
-          -s * a,
-        )
+        box((s * w) / 4, 8.973, 0.713, Math.hypot(w / 2, 1.975) + 0.393, 0.245, 1.993, white, 0, -s * a)
       }
       if (id === 0) {
         p('star', 0, 8.688, 1.494, 1.26, 1.26, 0.177, 0xffcf4d)
@@ -258,14 +254,12 @@ export function district(scene, { materials, sign }) {
         p('clock', 0, 10.063, 1.583, 2.571, 2.571, 1, white)
       }
       board(pins[id].sign, 0, 4.083, 1.21, Math.min(8, w - 0.202), 1.287)
-      for (let i = -8; i <= 8; i++)
-        p('glow', i * 0.421, 3.359, 1.209, 0.086, 0.089, 0.103, 0xffda7a)
+      for (let i = -8; i <= 8; i++) p('glow', i * 0.421, 3.359, 1.209, 0.086, 0.089, 0.103, 0xffda7a)
     } else if (id === 7) {
       for (let j = -2; j <= 2; j++) window(j * 3.13, 6.335, 2.289, 3.179, true)
       for (const s of [-1, 1]) {
         box(s * 1.724, 2.107, 0.107, 3.415, 4.211, 0.187, blue)
-        for (let j = 0; j < 6; j++)
-          box(s * (0.333 + 0.55 * j), 2.107, 0.228, 0.074, 4.151, 0.06, iron)
+        for (let j = 0; j < 6; j++) box(s * (0.333 + 0.55 * j), 2.107, 0.228, 0.074, 4.151, 0.06, iron)
         window(s * 6.15, 2.1, 2.986, 2.613, true)
       }
       board(pins[id].sign, 0, 8.834, 0.167, 9, 1.45)
@@ -307,12 +301,10 @@ export function district(scene, { materials, sign }) {
       front(0, 1.523, 0.114, 5.442, 3.044, iron)
       for (let j = 0; j < 15; j++) box(0, 0.178 + j * 0.19, 0.231, 5.201, 0.17, 0.171, 0x58626b)
       board(pins[id].sign, 0, 3.654, 0.264, 6.736, 1.018, '#cfbc8b', '#8a190d')
-      for (let j = 0; j < 4; j++)
-        p('tyre', -2.486, 0.169 + j * 0.291, 1, 0.953, 0.287, 0.953, black)
+      for (let j = 0; j < 4; j++) p('tyre', -2.486, 0.169 + j * 0.291, 1, 0.953, 0.287, 0.953, black)
     } else {
       door(0, 0.078)
-      for (const s of [-1, 1])
-        window(s * w * 0.316, 1.832, w * 0.235, 1.939, id >= 0 || rand() > 0.42)
+      for (const s of [-1, 1]) window(s * w * 0.316, 1.832, w * 0.235, 1.939, id >= 0 || rand() > 0.42)
       if (id >= 0) {
         const cool = [4, 6, 11, 13, 14, 17, 18, 19, 21].includes(id)
         board(
@@ -405,17 +397,7 @@ export function district(scene, { materials, sign }) {
             for (const side of [-1, 1])
               p('box', side * 1.102, 2.491, 0.642, 0.081, 0.085, 1.264, iron, 0, 0, -0.61)
           }
-          sign(
-            p,
-            b.name,
-            0,
-            3.414,
-            0.375,
-            4.721,
-            0.799,
-            b.key % 2 ? '#285859' : '#893428',
-            '#ffe6a2',
-          )
+          sign(p, b.name, 0, 3.414, 0.375, 4.721, 0.799, b.key % 2 ? '#285859' : '#893428', '#ffe6a2')
           sign(p, b.address, 1.177, 1.977, 0.11, 0.623, 0.294, '#153a64', '#fcffff')
           p('glow', 0, 2.802, 0.291, 0.648, 0.073, 0.231, 0xffdb93)
         }
@@ -443,17 +425,7 @@ export function district(scene, { materials, sign }) {
         p('halo', s * 2.35, 2.5, 1.04, 2.2, 2.2, 1, 0xff420c)
       }
       if (b.id === 15)
-        sign(
-          p,
-          s === 1 ? '天天向上' : '好好学习',
-          s * 5.8,
-          3.68,
-          0.4,
-          3,
-          0.85,
-          '#902419',
-          '#ffdea0',
-        )
+        sign(p, s === 1 ? '天天向上' : '好好学习', s * 5.8, 3.68, 0.4, 3, 0.85, '#902419', '#ffdea0')
       p('pole', s * 7.3, 2.5, 1, 0.1, 5, 0.1, iron)
       p('glow', s * 7.3, 5, 1, 0.44, 0.39, 0.44, 0xffdb86)
       p('halo', s * 7.3, 5, 1, 4, 4, 1, 0xffa656)
@@ -493,12 +465,19 @@ function furnishings(put, x, z, rand) {
     const u = streetLamp(x, z, i)
     p('pole', u, 3.156, 0, 0.159, 6.375, 0.159, iron)
     p('pole', u, 0.558, 0, 0.281, 1.21, 0.281, iron)
+    if (i % 2 === 1) {
+      // Enamel utility pole numbers with taped paper notices.
+      p('box', u, 1.68, 0.093, 0.206, 0.242, 0.013, 0xd5c4a4)
+      p('box', u, 1.719, 0.105, 0.174, 0.037, 0.011, 0x8d3328)
+      p('box', u, 1.648, 0.104, 0.156, 0.014, 0.012, 0x3a3330)
+      p('box', u, 1.609, 0.104, 0.144, 0.016, 0.012, 0x3a3330)
+    }
     p('pole', u, 6.203, 0.863, 0.101, 2.044, 0.101, iron, 0, 0, 1.295)
     p('box', u, 6.421, 1.932, 0.489, 0.214, 0.946, iron)
     p('glow', u, 6.302, 1.932, 0.437, 0.112, 0.857, 0xffecab)
-    for (const r of [0, pi / 2, pi, pi * 1.5])
-      p('halo', u, 6.225, 1.932, 4.28, 4.28, 1, 0xffa745, r)
+    for (const r of [0, pi / 2, pi, pi * 1.5]) p('halo', u, 6.225, 1.932, 4.28, 4.28, 1, 0xffa745, r)
     p('pool', u, 0.009, 1.4, 10.3, 12.1, 1, 0xf79330, 0, 0, -pi / 2)
+    p('reflection', u, 0.026, 3.544, 1.355, 8.6, 1, 0xffb868, 0, 0, -pi / 2)
     // Sagging utility wires.
     if (i % 2 === 0) {
       p('pole', 0, 4.105, 0, 0.227, 8.309, 0.227, 0x61463b)
@@ -533,6 +512,34 @@ function furnishings(put, x, z, rand) {
       branch('pole', 0.571, y, 0, 0.108, 2.298, 0.108, 0x483039, 0, -0.536)
       branch('pole', 1.518, y + 0.943, 0, 0.059, 1.662, 0.059, 0x483039, 0, -0.983)
       branch('pole', 1.237, y + 1.539, 0, 0.069, 1.547, 0.069, 0x483039, 0, -0.196)
+      for (const tip of [-1, 1]) {
+        branch(
+          'pole',
+          1.969 + tip * 0.153,
+          y + 1.735,
+          tip * 0.168,
+          0.031,
+          1.287,
+          0.031,
+          0x3e3331,
+          0,
+          -0.37 * tip,
+          0.29 * tip,
+        )
+        branch(
+          'pole',
+          1.417 + tip * 0.124,
+          y + 2.467,
+          tip * 0.121,
+          0.027,
+          0.769,
+          0.027,
+          0x382b29,
+          0,
+          -0.406 * tip,
+          0.25 * tip,
+        )
+      }
       branch('leaf', 1.33, y + 1.28, 0, 2.82, 2.87, 2.62, k % 2 ? 0xffffff : 0xddd9c6)
       branch('frost', 1.533, y + 1.068, 0, 0.88, 0.143, 0.196, white, 0, 0.562)
     }

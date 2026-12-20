@@ -1,3 +1,4 @@
+import { topSpeed, wheel } from './garage.js'
 import { followUp } from './family.js'
 import { cityTalk } from './residents.js'
 import { checkRiver, frozen, moor, sail, weather } from './seasons.js'
@@ -48,23 +49,13 @@ export const stories = [
     ],
   ],
   [
-    [
-      5,
-      '末班车以后',
-      '南边来的旅客提着一兜冻梨，想去职工医院陪护。路滑，师傅慢点开。',
-      '让乘客上车',
-    ],
+    [5, '末班车以后', '南边来的旅客提着一兜冻梨，想去职工医院陪护。路滑，师傅慢点开。', '让乘客上车'],
     [6, '一碗热汤', '到医院了。护士说夜班的同事都没顾上吃饭，能再跑一趟吗？', '接下夜班订单'],
     [8, '韭菜鸡蛋馅', '老王把饭盒摞成一摞，用棉被仔细裹好。', '装车送往医院'],
     [6, '雪夜的灯', '白大褂们站在雪里等你。有人掏出两张十块钱，塞进了副驾驶的手套箱。', '交付热饭'],
   ],
   [
-    [
-      7,
-      '车间停电',
-      '老师傅拍了拍一台老电机。家属院锅炉的水泵停了，去顺发领一套轴承。',
-      '接下检修单',
-    ],
+    [7, '车间停电', '老师傅拍了拍一台老电机。家属院锅炉的水泵停了，去顺发领一套轴承。', '接下检修单'],
     [3, '旧件换新', '师傅从油纸里找出轴承，又借你一把扳手。', '领走工具'],
     [11, '暖气回来了', '地下室的灯亮了，铁管里又有了水声。快回厂报平安。', '装好水泵'],
     [7, '交班', '夜班师傅往你手里塞了杯热茶。再过五分钟，交班的汽笛就响了。', '签字交班'],
@@ -134,6 +125,7 @@ export function parkAtCurb(point) {
 // Preserve the direction of the parked car, and step out onto the open side.
 export function changeSeat(g) {
   if (g.inside || g.block.boat) return false
+  g.speed = 0
   g.runup = 0
   if (!g.drive) {
     if (dist(g, g.car) > 4) return false
@@ -147,8 +139,7 @@ export function changeSeat(g) {
       const x = g.x + Math.cos(g.angle) * side * 1.76 + Math.sin(g.angle) * along
       const z = g.z - Math.sin(g.angle) * side * 1.76 + Math.cos(g.angle) * along
       if (walkable(x, z) && !blocked(g, walker({ x, z }))) {
-        const distance =
-          Math.min(...buildings.map((b) => dist(b, { x, z }))) + Math.abs(along) * 0.31
+        const distance = Math.min(...buildings.map((b) => dist(b, { x, z }))) + Math.abs(along) * 0.31
         exits.push({ x, z, distance })
       }
     }
@@ -160,12 +151,12 @@ export function changeSeat(g) {
   return false
 }
 // Swept in short substeps so even a slow render frame cannot skip a pedestrian.
-export function update(g, dx, dz, dt, assist = false) {
+export function update(g, dx, dz, dt, assist = false, input = null) {
   if (g.inside) return
   let result
   while (dt > 1e-8) {
     const h = Math.min(dt, 0.025)
-    result = advance(g, dx, dz, h, assist)
+    result = advance(g, dx, dz, h, assist, input)
     if (result) return result
     dt -= h
   }
@@ -196,7 +187,7 @@ export function surrender(g) {
   restoreStreet(g)
   return msg
 }
-function advance(g, dx, dz, dt, assist) {
+function advance(g, dx, dz, dt, assist, input) {
   g.time += dt
   g.minutes += dt * 2
   const warning = checkRiver(g)
@@ -212,6 +203,10 @@ function advance(g, dx, dz, dt, assist) {
     return
   }
   encounter(g)
+  const limit = g.drive ? topSpeed(g, weather(g) === '雷雨', cars[g.block.car].speed) : 0
+  const steering = input && g.drive ? wheel(g, input, dt, limit) : null
+  if (steering) ({ dx, dz } = steering)
+  else if (g.gear) g.speed = 0
   const n = Math.hypot(dx, dz)
   g.contact = ''
   if (n <= 0.01 || assist) g.runup = 0
@@ -221,21 +216,17 @@ function advance(g, dx, dz, dt, assist) {
       len =
         dt *
         (g.drive
-          ? g.condition === 0
-            ? 4
-            : g.condition < 40
-              ? 9
-              : g.condition < 70
-                ? 13
-                : cars[g.block.car].speed * (weather(g) === '雷雨' ? 0.74 : 1)
+          ? steering
+            ? n
+            : limit
           : g.hp < 40
             ? 4
             : g.hp < 70
               ? 6
               : g.z >= 128
                 ? 11.6
-                : 7.6)
-    const angle = Math.atan2(dx, dz)
+                : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1))
+    const angle = steering?.yaw ?? Math.atan2(dx, dz)
     const tryMove = (u, v) => {
       if (v >= 128 && !frozen(g)) {
         g.contact = '江岸 · 生活簿可坐船'
@@ -258,7 +249,10 @@ function advance(g, dx, dz, dt, assist) {
     }
     const u = x + (dx * len) / n,
       v = z + (dz * len) / n
-    if (!tryMove(u, v) && dx && dz && !tryMove(u, z)) tryMove(x, v)
+    if (!tryMove(u, v)) {
+      if (steering) g.speed = 0
+      else if (dx && dz && !tryMove(u, z)) tryMove(x, v)
+    }
     if (!g.drive) g.angle = angle
     const moved = Math.hypot(g.x - x, g.z - z)
     g.walk += moved
@@ -297,8 +291,7 @@ export function choices(g, id) {
     out.push([task[3], 'solve'])
     if (task[4]) out.push([task[4], 'wrong'])
   }
-  if (g.job !== null && sideJobs[g.job][1] === id)
-    out.push(['交付 · ' + sideJobs[g.job][2], 'deliver'])
+  if (g.job !== null && sideJobs[g.job][1] === id) out.push(['交付 · ' + sideJobs[g.job][2], 'deliver'])
   const store = business(g, venues[id])
   if (!store.open) {
     if (!g.inside) out.push(['等到 ' + store.start + ' 时开门', 'wait'])
@@ -306,11 +299,7 @@ export function choices(g, id) {
   }
   if (id === 3 && g.condition < 100 && dist(g.car, pins[id]) < 7)
     out.push([
-      garage(g)
-        ? '长明灯 · 免费检修'
-        : g.role === 2
-          ? '自己修车 · 免费'
-          : '钣金检修 · 12 元，可减免',
+      garage(g) ? '长明灯 · 免费检修' : g.role === 2 ? '自己修车 · 免费' : '钣金检修 · 12 元，可减免',
       'repair',
     ])
   if (id === 6 && (g.hp < 100 || !g.kits)) out.push(['治疗并补充绷带 · 6 元，可减免', 'heal'])
@@ -407,11 +396,7 @@ export function route(from, to, detour = false) {
     for (const actor of [...from.people, ...from.traffic]) {
       if (actor.hidden) continue
       const reach = (actor.r || 2.55) + (drive ? 2.58 : 0.68)
-      for (
-        let x = Math.max(-76, Math.ceil(actor.x - reach));
-        x <= Math.min(76, actor.x + reach);
-        x++
-      )
+      for (let x = Math.max(-76, Math.ceil(actor.x - reach)); x <= Math.min(76, actor.x + reach); x++)
         for (
           let z = Math.max(-76, Math.ceil(actor.z - reach));
           z <= Math.min(154, actor.z + reach);
@@ -472,13 +457,7 @@ export function follow(g, path, destination, dt) {
     }
     return msg
   }
-  const msg = update(
-    g,
-    p ? p.x - g.x : 0,
-    p ? p.z - g.z : 0,
-    dt,
-    destination.activity ? 'outing' : true,
-  )
+  const msg = update(g, p ? p.x - g.x : 0, p ? p.z - g.z : 0, dt, destination.activity ? 'outing' : true)
   if (!p || msg) return msg
   if (g.walk - before > 0.05 && path.wait === 0) path.attempts = 0
   // A slower person ahead can allow tiny steps each frame. Accumulate

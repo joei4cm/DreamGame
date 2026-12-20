@@ -136,8 +136,7 @@ for (const b of buildings) {
       for (const offset of [0.223, 0.45])
         obstacle({ x: b.x + s * offset * (b.big ? 16 : 8.097), z: b.z + 0.656, r: 0.32 })
   if (b.id === 9)
-    for (const s of [-1, 1])
-      obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
+    for (const s of [-1, 1]) obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
   if (b.id === 3) obstacle({ x: b.x - 2.486, z: b.z + 1, r: 0.5 })
 }
 export function solid(body) {
@@ -265,6 +264,33 @@ export function tickStreet(g, dt, route, assist = false) {
   for (const n of g.people) {
     n.moving = false
     if (n.hurtUntil > g.minutes) continue
+    // A pedestrian who sees a moving car coming has time to step aside.
+    // A sudden turn, blocked pavement or an injured pedestrian can still cause an impact.
+    if (g.drive && !n.hidden && Math.abs(g.speed) > 4) {
+      const sx = Math.sin(g.angle),
+        sz = Math.cos(g.angle)
+      const dx = n.x - g.x,
+        dz = n.z - g.z
+      const ahead = (dx * sx + dz * sz) * Math.sign(g.speed)
+      const side = dx * sz - dz * sx
+      if (ahead > 0 && ahead < Math.min(14, 3 + Math.abs(g.speed) * 0.65) && Math.abs(side) < 1.88) {
+        const offset = Math.sign(side || 1) * dt * 3.95
+        const next = walker({ x: n.x + offset * sz, z: n.z - offset * sx })
+        const edge = (v) => Math.abs(v - Math.round(v / 40) * 40)
+        if (Math.min(edge(next.x), edge(next.z)) <= 11.4 && free(g, next, n)) {
+          Object.assign(n, {
+            x: next.x,
+            z: next.z,
+            moving: true,
+            angle: Math.atan2(offset * sz, -offset * sx),
+            path: null,
+            step: n.step + Math.abs(offset),
+            rest: 0.8,
+          })
+          continue
+        }
+      }
+    }
     // Yield to sirens and leave room for auto-navigation on crowded market days.
     if (
       !n.hidden &&
@@ -272,9 +298,7 @@ export function tickStreet(g, dt, route, assist = false) {
       Math.hypot(n.x - g.x, n.z - g.z) < (g.drive ? 5.4 : 1.65)
     ) {
       const yaw = Math.atan2(n.x - g.x, n.z - g.z)
-      for (const turn of g.duty?.signal
-        ? [0, 0.81, -0.81, 1.4, -1.4]
-        : [1.21, -1.21, 0.81, -0.81, 0]) {
+      for (const turn of g.duty?.signal ? [0, 0.81, -0.81, 1.4, -1.4] : [1.21, -1.21, 0.81, -0.81, 0]) {
         const angle = yaw + turn
         const next = walker({
           x: n.x + Math.sin(angle) * dt * 3.5,

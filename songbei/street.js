@@ -20,8 +20,7 @@ export function street(canvas) {
   const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
-  const software =
-    debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   r.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, 1.65))
   const sky = new T.Mesh(
     new T.SphereGeometry(119, 32, 16),
@@ -38,8 +37,8 @@ export function street(canvas) {
     uniform float day;
     uniform float sunset;
     void main(){
-      vec3 sky=mix(vec3(.122,.184,.332),vec3(.016,.035,.11),smoothstep(.0,.52,elevation));
-      sky=mix(sky,mix(vec3(.90,.92,.95),vec3(.13,.43,.84),smoothstep(.0,.56,elevation)),day);
+      vec3 sky=mix(vec3(.04,.084,.12),vec3(.008,.026,.041),smoothstep(.0,.52,elevation));
+      sky=mix(sky,mix(vec3(.69,.77,.81),vec3(.09,.28,.52),smoothstep(.0,.56,elevation)),day);
       sky=mix(sky,vec3(1.,.42,.19),sunset*(1.-smoothstep(-.1,.28,elevation)));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
@@ -53,7 +52,7 @@ export function street(canvas) {
     rim = new T.DirectionalLight('#a7d9ff', 1.75)
   sun.position.set(-38, 39, 28)
   rim.position.set(39, 24, -38)
-  scene.add(sun, rim, new T.HemisphereLight('#b3ccff', '#9e8492', 1.48))
+  scene.add(sun, rim, new T.HemisphereLight('#bfd3ef', '#867769', 1.16))
   // Keep the shadow volume around the current block. Software WebGL uses
   // the baked contact patches and the same moving practical lights.
   const beacon = new T.PointLight(0xff5732, 0, 13, 1.6)
@@ -91,8 +90,8 @@ export function street(canvas) {
   })
   const drawRoom = interior(art)
   const road = pavement(scene)
-  const nightFog = new T.Color('#62779c'),
-    dayFog = new T.Color('#d3e4f4'),
+  const nightFog = new T.Color('#375465'),
+    dayFog = new T.Color('#c3cbd2'),
     orange = new T.Color('#eda07f')
   const nightSun = new T.Color('#ffd1a7'),
     daySun = new T.Color('#fff6e3')
@@ -119,7 +118,9 @@ export function street(canvas) {
   scene.add(snow)
   let previous = 0,
     walking = 0,
-    footprints = []
+    footprints = [],
+    wheels = null,
+    skid = []
   function draw(g, menu, t, yaw, high, zoom, preview) {
     if (!menu && g.inside) return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
     const x = menu ? 0 : g.x,
@@ -131,19 +132,19 @@ export function street(canvas) {
     const day = menu ? 0 : daylight(g) * (rain ? 0.56 : skyNow === '阴' ? 0.78 : 1),
       twilight = 4 * day * (1 - day)
     const event = menu ? '' : effect(g)
+    art.daylight.value = day
+    road.specular.setScalar(rain ? 0.39 : month === 0 ? 0.081 : 0.017)
     sky.material.uniforms.day.value = day
     sky.material.uniforms.sunset.value = twilight
     scene.fog.color
       .copy(nightFog)
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
-    scene.fog.density =
-      skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.028 : 0.021 - day * 0.008
+    scene.fog.density = skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.028 : 0.021 - day * 0.005
     if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.set(
-      (menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51) +
-        sun.target.position.x,
+      (menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51) + sun.target.position.x,
       39,
       28 + sun.target.position.z,
     )
@@ -156,7 +157,7 @@ export function street(canvas) {
       .copy(nightSun)
       .lerp(daySun, day)
       .lerp(orange, twilight * 0.65)
-    sun.intensity = 1.58 + day * 1.16
+    sun.intensity = 1.95 + day * 1.08
     rim.intensity = 1.23 + 0.58 * day
     road.color
       .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
@@ -167,20 +168,26 @@ export function street(canvas) {
     land.color.set([0xffffff, 0x86b64c, 0x40813a, 0xda7534][month])
     snow.visible = skyNow === '雪' || (!rain && month % 2 === 1)
     snow.material.color.set([0xffffff, 0xffb1c4, 0xffffff, 0xffb246][month])
-    art.materials.pool[1].opacity = 0.94 - 0.87 * day
+    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.251 : 0.112) * (1 - day * 0.84)
+    art.materials.pool[1].opacity = 0.85 - 0.79 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
     snow.material.opacity = !month ? 0.91 : 0.68
     snow.material.size = !month ? 0.16 : 0.22
+    const fov = !menu && !high && g.drive ? 48 + Math.min(14, Math.abs(g.speed || 0) * 0.72) : 48
+    if (Math.abs(fov - camera.fov) > 0.06) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
     if (menu) {
       camera.up.set(0, 1, 0)
-      camera.position.set(-1.5, 1.83, portrait ? 8.54 : 5.85)
-      camera.lookAt(portrait ? 1.03 : 0.393, portrait ? 0.53 : 1.85, 0)
+      camera.position.set(-1.635, 1.25, portrait ? 6.22 : 4.17)
+      camera.lookAt(portrait ? 1.03 : 0.523, portrait ? 0.53 : 1.226, 0)
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
-      let distance = (high ? 10 : g.drive ? (portrait ? 13.5 : 10) : portrait ? 9.62 : 7.63) * zoom
-      let height = (high ? 21 : g.drive ? 5.9 : onSite(g) ? 6.2 : 3.84) * zoom
+      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 8.23 : 5.97) * zoom
+      let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.38) * zoom
       const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
       if (panorama) {
         distance = T.MathUtils.lerp(distance, 10.2 * zoom, panorama)
@@ -201,7 +208,7 @@ export function street(canvas) {
         high
           ? 0.3
           : T.MathUtils.lerp(
-              Math.min(2.23, zoom * 2.22) * (portrait ? 0.937 : 1),
+              Math.min(1.795, zoom * (g.drive ? 1.361 : 1.637)) * (portrait ? 0.937 : 1),
               3.05 * zoom,
               panorama,
             ),
@@ -214,19 +221,9 @@ export function street(canvas) {
       for (let i = 0; i < 9; i++) {
         const a = (t * 0.991 + i) % 9,
           size = 3 + a * 0.722
-        put(
-          'mist',
-          v.x + a * 0.763,
-          v.h + a,
-          v.z,
-          size * 1.87,
-          size,
-          1,
-          0xa194a7,
-          menu ? -0.48 : yaw,
-        )
+        put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
-    const car = menu ? { x: 3.15, z: -1.272, angle: -1.112 } : g.car
+    const car = menu ? { x: 2.985, z: -1.23, angle: -1.112 } : g.car
     if (!menu) {
       for (const b of buildings) {
         if (Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
@@ -317,18 +314,21 @@ export function street(canvas) {
         false,
         b.braking,
         b.crashed > g.time ? 45 : 100,
+        (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332,
       )
     }
-    if (!menu && g.patrol) {
-      const p = g.patrol,
-        next = p.path[0] || g,
-        heading = Math.atan2(next.x - p.x, next.z - p.z)
-      const light = Math.sin(9 * t) > 0 ? 0x3989ff : 0xfe2719
-      if (p.cruiser) cruiser(put, art.sign, p, t)
-      else person(put, p.x, p.z, heading, 0, t * 9, t, true, p.path.length ? 1 : 0)
-      put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
-      put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
-    }
+    if (!menu && g.patrol)
+      for (const p of [g.patrol, ...(g.patrol.backup || [])]) {
+        if (p.arrival > g.time) continue
+        if (p.parked) cruiser(put, art.sign, p.parked, t, false)
+        const next = p.path[0] || g,
+          heading = Math.atan2(next.x - p.x, next.z - p.z)
+        const light = Math.sin(9 * t) > 0 ? 0x3989ff : 0xfe2719
+        if (p.cruiser) cruiser(put, art.sign, p, t)
+        else person(put, p.x, p.z, heading, 0, t * 9, t, true, p.path.length ? 1 : 0)
+        put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
+        put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
+      }
     const actor = menu ? preview : g.role,
       heading = menu ? -0.388 : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
@@ -367,7 +367,21 @@ export function street(canvas) {
             -Math.PI / 2,
           )
         }
-      person(put, x, z, heading, actor, phase, t, true, walking, !menu && g.hp < 70)
+      person(
+        put,
+        x,
+        z,
+        heading,
+        actor,
+        phase,
+        t,
+        true,
+        walking,
+        !menu && g.hp < 70,
+        0,
+        !menu && g.gear?.wear?.coat,
+        !menu && g.patrol?.loot > 0,
+      )
       if (!month && t > 0)
         for (let j = 0; j < 3; j++) {
           const a = (t * 0.61 - j * 0.068 + 1) % 1
@@ -414,16 +428,71 @@ export function street(canvas) {
       beacon.color.setHex(Math.sin(7 * t) > 0 ? 0xff2919 : 0x226cff)
     }
     const ownCar = !menu && cars[g.block.car].color
-    if (police && !ownCar)
-      cruiser(
-        put,
-        art.sign,
-        car,
-        t,
-        flash,
-        menu ? 100 : g.condition,
-        !menu && g.drive && !!g.contact,
+    const v = !menu && g.drive ? g.speed || 0 : 0
+    if (
+      !wheels ||
+      menu ||
+      !g.drive ||
+      Math.hypot(wheels.x - car.x, wheels.z - car.z) > 4 ||
+      t < wheels.t
+    ) {
+      wheels = { x: car.x, z: car.z, t, v, spin: 0, angle: car.angle }
+      skid = []
+    }
+    const dx = car.x - wheels.x,
+      dz = car.z - wheels.z,
+      dist = Math.hypot(dx, dz)
+    const braking = !menu && g.drive && (!!g.contact || Math.abs(v) < Math.abs(wheels.v) - 0.03)
+    const turn = Math.abs(Math.sin(car.angle - wheels.angle))
+    const spin = wheels.spin + (dx * Math.sin(car.angle) + dz * Math.cos(car.angle)) / 0.332
+    if (dist > 0.025 && Math.abs(wheels.v) > 6 && (braking || turn > 0.9 * (t - wheels.t))) {
+      for (const s of [-1, 1]) {
+        const point = (p) => [
+          p.x - Math.sin(p.angle) * 1.401 + s * Math.cos(p.angle) * 0.835,
+          p.z - Math.cos(p.angle) * 1.401 - s * Math.sin(p.angle) * 0.835,
+        ]
+        const [a, b] = point(car),
+          [lastX, lastZ] = point(wheels)
+        skid.push({
+          x: (a + lastX) * 0.5,
+          z: (b + lastZ) * 0.5,
+          t,
+          angle: Math.atan2(a - lastX, b - lastZ),
+          size: Math.hypot(a - lastX, b - lastZ),
+        })
+      }
+    }
+    wheels = { x: car.x, z: car.z, t, v, spin, angle: car.angle }
+    skid = skid.filter((m) => t - m.t < 7).slice(-108)
+    for (const m of skid) {
+      put(
+        'shade',
+        m.x,
+        0.031,
+        m.z,
+        0.27 * (1 - (t - m.t) / 8),
+        m.size * 1.84,
+        1,
+        0x111519,
+        m.angle,
+        0,
+        -Math.PI / 2,
       )
+      if (t - m.t < 0.41) {
+        const age = t - m.t
+        put('mist', m.x, 0.14 + age, m.z, 0.57 + age, age + 0.38, 1, rain ? 0x90a5ad : 0xbfbcb5, yaw)
+      }
+    }
+    const alloy = !menu && g.gear?.wear?.tires === 'slick'
+    if (!menu && g.gear?.wear?.motor === 'guard') {
+      const p = local(put, car.x, car.z, car.angle)
+      for (const s of [-1, 1]) {
+        p('box', s * 0.526, 0.552, 2.34, 0.082, 0.36, 0.089, 0x24262b)
+        p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
+      }
+    }
+    if (police && !ownCar)
+      cruiser(put, art.sign, car, t, flash, menu ? 100 : g.condition, braking, spin, alloy, v < 0)
     else
       sedan(
         put,
@@ -433,8 +502,11 @@ export function street(canvas) {
         car.angle ?? 0,
         ownCar || 0xffb619,
         !ownCar,
-        !menu && g.drive && !!g.contact,
+        braking,
         menu ? 100 : g.condition,
+        spin,
+        alloy,
+        v < 0,
       )
     if (!menu && g.block.car === 1) {
       const p = local(put, car.x, car.z, car.angle)
@@ -442,6 +514,23 @@ export function street(canvas) {
       for (const s of [-1, 1]) p('box', 0, 1.61, 0.82 * s, 1.39, 0.066, 0.096, 0x22232e)
       p('round', 0, 1.87, 0, 1.09, 0.57, 1.36, 0x9f6238)
       for (const s of [-1, 1]) p('box', 0, 1.89, s * 0.42, 1.11, 0.6, 0.057, 0x42272a)
+    }
+    if (!menu && g.drive && month === 0) {
+      const p = local(put, car.x, car.z, car.angle)
+      for (let i = 0; i < 6; i++) {
+        const a = (t * 0.965 + i / 6) % 1
+        p(
+          'mist',
+          0.507 + 0.203 * a,
+          0.279 + a * 0.518,
+          -2.349 - a * (1.54 + Math.max(0, v) * 0.28),
+          0.34 + 1.13 * a,
+          0.101 + 0.767 * a,
+          1,
+          0xcad3d9,
+          yaw - car.angle,
+        )
+      }
     }
     if (!menu && g.condition < 70) {
       for (let i = 0; i < 8; i++) {

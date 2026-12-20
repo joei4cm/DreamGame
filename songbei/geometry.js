@@ -1,3 +1,4 @@
+import { profiles } from './profiles.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -36,6 +37,7 @@ for (let i = 0; i < 10; i++) {
 star.closePath()
 const box = new T.BoxGeometry()
 const shapes = {
+  ...profiles,
   box,
   glow: box,
   star: new T.ExtrudeGeometry(star, { depth: 1, bevelEnabled: false }),
@@ -91,8 +93,18 @@ export function batch(scene, materials, dynamic = false) {
         ]
         const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
         mesh = g.mesh = new T.InstancedMesh(shapes[shape], material, cap)
-        if (material.isMeshLambertMaterial) {
-          mesh.castShadow = ['brick', 'box', 'round', 'pole'].includes(type)
+        if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
+          mesh.castShadow = [
+            'brick',
+            'box',
+            'round',
+            'pole',
+            'limb',
+            'coat',
+            'shell',
+            'head',
+            'roof',
+          ].includes(type)
           mesh.receiveShadow = true
         }
         mesh.setColorAt(0, color)

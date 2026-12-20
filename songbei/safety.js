@@ -1,76 +1,168 @@
 import { hurt as upset, note } from './residents.js'
 import { overlap, taxi, blocked } from './life.js'
+import { buildings } from './addresses.js'
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const street = (v) => Math.round(v / 40) * 40
+const point = (a) => ({ x: a.x, z: a.z })
+
+// Dispatch from a valid lane. A second unit approaches from the other end
+// when possible, never appearing at the player's current position.
+function dispatch(g, slot, delay, wantCar) {
+  const row = Math.abs(street(g.z) - g.z)
+  const col = Math.abs(street(g.x) - g.x)
+  const along = col >= 11.5 || (row < 11.5 && Math.abs(Math.sin(g.angle)) > 0.707)
+  const axis = along ? g.x : g.z
+  const side = along ? g.z : g.x
+  const dir = along ? Math.sin(g.angle) : Math.cos(g.angle)
+  const sign = Math.abs(dir) > 0.4 ? -Math.sign(dir) : axis > 0 ? -1 : 1
+  const aim = point(g)
+  const unit = { arrival: g.time + delay, path: [aim], cruiser: false }
+  for (const turn of [1, -1]) {
+    const offset = (20 + 7 * slot) * sign * (slot === 1 ? -1 : 1) * turn
+    for (const lane of [0, 4, -4, 2, -2, 6, -6]) {
+      const u = axis + offset,
+        v = Math.min(120, Math.max(-76, street(side))) + lane
+      const x = along ? u : v,
+        z = along ? v : u
+      if (Math.abs(x) >= 76 || z <= -76 || z >= 125) continue
+      const angle = Math.atan2(g.x - x, g.z - z)
+      Object.assign(unit, { x, z, angle })
+      if (!wantCar) return unit
+      if (!blocked(g, taxi(unit))) {
+        unit.cruiser = true
+        return unit
+      }
+    }
+  }
+  return unit
+}
+
+function reinforcements(g) {
+  const p = g.patrol
+  p.backup ??= []
+  if (p.backup.length >= g.heat) p.backup.length = g.heat - 1
+  while (p.backup.length < g.heat - 1) {
+    const slot = p.backup.length + 1
+    const delay = Math.max(0, p.arrival - g.time) + (slot === 1 ? 1.1 : 2.4)
+    p.backup.push(dispatch(g, slot, delay, true))
+  }
+}
 
 export function alarm(g, level, reason) {
   g.heat = Math.min(3, g.heat + level)
   g.crime = g.time
-  const row = Math.abs(Math.round(g.z / 40) * 40 - g.z)
-  const col = Math.abs(Math.round(g.x / 40) * 40 - g.x)
-  const along = col >= 11.5 || (row < 11.5 && Math.abs(Math.sin(g.angle)) > 0.707)
-  const v = along ? g.x : g.z
-  // Start behind a moving car where possible, inside the street bounds.
-  const dir = along ? Math.sin(g.angle) : Math.cos(g.angle)
-  const sign =
-    Math.abs(dir) > 0.4 && Math.abs(v - 20 * Math.sign(dir)) < 76 ? -Math.sign(dir) : v > 0 ? -1 : 1
-  g.patrol ??= {
-    x: g.x + (along ? 20 * sign : 0),
-    z: g.z + (along ? 0 : 20 * sign),
-    path: [{ x: g.x, z: g.z }],
-  }
+  const robbery = reason.endsWith('抢劫案')
+  const delay = reason === '撞伤行人' ? 5 : reason === '交通事故' ? 1.6 : robbery ? 2.5 : 0
+  g.patrol ??= dispatch(g, 0, delay, g.drive || robbery)
   const p = g.patrol
-  Object.assign(p, { lost: 0, reason })
-  if (!p.dispatched) {
-    p.dispatched = true
-    p.arrival = g.time + (reason === '撞伤行人' ? 5 : reason === '交通事故' ? 1.6 : 0)
-    p.angle = Math.atan2(g.x - p.x, g.z - p.z)
-    p.cruiser = g.drive && !blocked(g, taxi(p))
-  }
+  p.dispatched = true
+  p.hold ??= 0
+  p.lost = 0
+  p.reason = reason
+  reinforcements(g)
 }
+
 export const fine = (g) => 24 + 12 * g.heat
 export function endChase(g, caught) {
+  if (!g.patrol) return
+  const { store, loot, witness } = g.patrol
   const price = Math.min(fine(g), g.cash)
   if (caught) {
     g.cash -= price
     Object.assign(g, { x: 26, z: -6, drive: false, runup: 0 })
+  } else if (loot) g.cash += loot
+  if (store != null) {
+    const b = buildings[store]
+    const result = caught ? '嫌疑人已归案。' : '搜寻结束，' + b.host + '仍心有余悸。'
+    g.clippings.unshift(
+      '第' +
+        (Math.floor(g.minutes / 1440) + 1) +
+        '天 · ' +
+        b.name +
+        '被抢\n' +
+        b.address +
+        '，' +
+        (witness == null ? '店主报案。' : '有街坊目击。') +
+        (caught || !loot ? '赃款全部追回。' : '损失 ' + loot + ' 元。') +
+        result,
+    )
+    g.clippings.length = Math.min(10, g.clippings.length)
   }
   g.heat = 0
   g.patrol = null
-  return caught ? '带回派出所，实缴 ' + price + ' 元。' : '摆脱追捕。街坊还记得这件事。'
+  if (caught) return (loot ? '赃款被追回。' : '') + '带回派出所，实缴 ' + price + ' 元。'
+  return '摆脱追捕。' + (loot ? '赃款 +' + loot + ' 元。' : '') + '街坊还记得这件事。'
 }
 export const searchTime = (g) => 4 + g.heat * 1.5
+
+function clearLine(a, b, walkable) {
+  const n = Math.ceil(distance(a, b))
+  for (let i = 1; i < n; i++)
+    if (!walkable(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false
+  return true
+}
+
+function dismount(p) {
+  p.cruiser = false
+  p.parked = { ...point(p), angle: p.angle }
+}
+
+function chaseUnit(g, p, dt, walkable) {
+  if (g.time < p.arrival) return { visible: false, close: false }
+  const d = distance(g, p)
+  const visible = d < 24 + g.heat * 2 && clearLine(p, g, walkable)
+  if (visible) {
+    // At low heat a following car tracks turns instead of cutting corners.
+    // Losing sight leaves a finite trail rather than live GPS through walls.
+    if (p.cruiser && g.heat < 3 && d >= 12 && p.path.length < 55) {
+      if (distance(g, p.path.at(-1) || p) > 0.65) p.path.push(point(g))
+    } else {
+      const target = p.path[0] ?? (p.path[0] = {})
+      Object.assign(target, point(g))
+      p.path.length = 1
+    }
+  }
+  const next = p.path[0]
+  if (!next) return { visible, close: false }
+  const length = distance(p, next)
+  p.angle = Math.atan2(next.x - p.x, next.z - p.z)
+  if (p.cruiser && !g.drive && length < 8) dismount(p)
+  const radius = p.cruiser ? 5.2 : g.drive ? 2.95 : 1.75
+  const close = visible && d < radius
+  if (close && d < radius * 0.87) return { visible, close }
+  const speed = (p.cruiser ? 10.5 : 5.75) + g.heat * 1.05
+  const a = Math.min(1, (dt * speed) / Math.max(length, 0.001))
+  const x = p.x + (next.x - p.x) * a,
+    z = p.z + (next.z - p.z) * a
+  if (!walkable(x, z)) {
+    p.path.length = 0
+    return { visible, close }
+  }
+  if (p.cruiser && (!walkable(x, z, true) || blocked(g, taxi({ x, z }, p.angle)))) dismount(p)
+  Object.assign(p, { x, z })
+  if (a === 1) p.path.shift()
+  return { visible, close }
+}
+
 export function pursue(g, dt, walkable) {
   const p = g.patrol
+  // Saves from before the dispatcher used a single police unit.
+  p.arrival ??= g.time
+  p.path ??= [point(g)]
+  reinforcements(g)
   if (g.time < p.arrival) return
-  const dx = g.x - p.x,
-    dz = g.z - p.z,
-    d = Math.hypot(dx, dz)
-  if (d < (g.drive ? (p.cruiser ? 4.7 : 2.65) : 1.7)) return endChase(g, true)
-  let visible = d < 24 + g.heat * 2
-  for (let i = 1; visible && i < d; i++) visible = walkable(p.x + (dx * i) / d, p.z + (dz * i) / d)
-  if (!visible) {
-    p.lost = (p.lost || 0) + dt
-    if (p.lost >= searchTime(g)) return endChase(g, false)
-  } else {
-    p.lost = 0
-    const last = p.path.at(-1) || p
-    if (Math.hypot(g.x - last.x, g.z - last.z) > 0.65) p.path.push({ x: g.x, z: g.z })
-    // Cut across open intersections, but do not continue tracking through walls.
-    if (d < 12 || p.path.length > 55) p.path = [{ x: g.x, z: g.z }]
+  let { visible, close } = chaseUnit(g, p, dt, walkable)
+  for (const unit of p.backup) {
+    const status = chaseUnit(g, unit, dt, walkable)
+    visible ||= status.visible
+    close ||= status.close
   }
-  if (p.cruiser && !g.drive && d < 10) p.cruiser = false
-  const next = p.path[0]
-  if (!next) return
-  const l = Math.hypot(next.x - p.x, next.z - p.z)
-  const speed = (p.cruiser ? 10.5 : 5.75) + g.heat * 1.05
-  const a = Math.min(1, (dt * speed) / Math.max(l, 0.001))
-  p.angle = Math.atan2(next.x - p.x, next.z - p.z)
-  if (p.cruiser) {
-    const body = taxi({ x: p.x + (next.x - p.x) * a, z: p.z + (next.z - p.z) * a }, p.angle)
-    if (!walkable(body.x, body.z, true) || blocked(g, body)) p.cruiser = false
-  }
-  p.x += (next.x - p.x) * a
-  p.z += (next.z - p.z) * a
-  if (a === 1) p.path.shift()
+  // A passing encounter is survivable. Being boxed in for over a second is not.
+  p.hold = Math.max(0, (p.hold || 0) + (close ? dt / (g.drive ? 1.35 : 1.1) : -dt * 1.65))
+  if (p.hold >= 1) return endChase(g, true)
+  p.lost = visible ? 0 : (p.lost || 0) + dt
+  if (p.lost >= searchTime(g)) return endChase(g, false)
 }
 export function impact(g, body) {
   if (g.contact === '涉案车辆') return
@@ -82,8 +174,10 @@ export function impact(g, body) {
   const hard = g.runup > 5
   g.hit = g.time
   g.safeUntil = g.time + 1.1
-  const damage = g.drive ? (human ? 9 : other ? 29 : 22) + (hard ? 9 : 0) : 0
-  const hurt = g.drive ? (human ? 0 : hard ? 18 : 8) : 24
+  let damage = g.drive ? (human ? 9 : other ? 29 : 22) + (hard ? 9 : 0) : 0
+  let hurt = g.drive ? (human ? 0 : hard ? 18 : 8) : 24
+  if (g.gear?.wear?.motor === 'guard') damage = Math.ceil(damage / 2)
+  if (g.gear?.wear?.coat === 'jacket') hurt = Math.ceil(hurt / 2)
   g.condition = Math.max(0, g.condition - damage)
   g.hp = Math.max(0, g.hp - hurt)
   if (human) {
@@ -115,13 +209,7 @@ export function impact(g, body) {
   )
 }
 export function aid(g, n) {
-  if (
-    !n ||
-    g.drive ||
-    n.hidden ||
-    !(n.hurtUntil > g.minutes) ||
-    Math.hypot(n.x - g.x, n.z - g.z) > 3.5
-  )
+  if (!n || g.drive || n.hidden || !(n.hurtUntil > g.minutes) || Math.hypot(n.x - g.x, n.z - g.z) > 3.5)
     return
   note(g, n.id, '救助', '你下车扶我去了路边，还打了急救电话。')
   n.hurtUntil = 0

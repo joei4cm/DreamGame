@@ -92,16 +92,7 @@ function furnish(put, sign, obj, b, t, on) {
         p('ball', x, y, 0.23, 0.31, 0.17, 0.15, i ? 0xff7729 : 0xffb81c)
         p('tip', x - 0.16 * Math.cos(a), y, 0.23, 0.19, 0.22, 0.12, red, 0, pi / 2)
         for (let j = 0; j < 4; j++)
-          p(
-            'ball',
-            i ? 0.45 : -0.45,
-            1 + ((t * 0.36 + j / 4) % 1) * 0.55,
-            0.18,
-            0.04,
-            0.04,
-            0.04,
-            paper,
-          )
+          p('ball', i ? 0.45 : -0.45, 1 + ((t * 0.36 + j / 4) % 1) * 0.55, 0.18, 0.04, 0.04, 0.04, paper)
       }
       break
     case '小电视':
@@ -304,8 +295,7 @@ function furnish(put, sign, obj, b, t, on) {
         if (type === '药箱')
           for (const w of [0.172, 0.54]) block(0, 1.382, 0.343, w, 0.712 - w, 0.072, red)
         if (['电话', '收音机'].includes(type)) {
-          for (let j = 0; j < 7; j++)
-            block(-0.485 + j * 0.087, 1.401, 0.334, 0.048, 0.512, 0.066, ink)
+          for (let j = 0; j < 7; j++) block(-0.485 + j * 0.087, 1.401, 0.334, 0.048, 0.512, 0.066, ink)
           p('glow', 0.313, 1.441, 0.334, 0.314, 0.172, 0.087, on ? 0xffd347 : 0x574334)
         }
       }
@@ -445,7 +435,21 @@ export function interior(art) {
       )
       sign(k.name, k.x, 2.38 * size, k.z, 1.48 * size, 0.44 * size)
     }
-    person(put, room.x, room.z, room.angle, g.role, room.walk * 3.16, t, true, room.moving ? 1 : 0)
+    person(
+      put,
+      room.x,
+      room.z,
+      room.angle,
+      g.role,
+      room.walk * 3.16,
+      t,
+      true,
+      room.moving ? 1 : 0,
+      g.hp < 70,
+      0,
+      g.gear?.wear?.coat,
+      g.patrol?.loot > 0,
+    )
     flush()
     renderer.render(scene, camera)
   }

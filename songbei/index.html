@@ -7,12 +7,13 @@
     <canvas id="street"></canvas><canvas id="hud"></canvas>
     <header>
       <a href="../">‹ 大厅</a><span>松北　1996</span><b></b><button id="view">2D 地图</button
-      ><button id="menu">角色</button>
+      ><button id="bag" title="I 打开背包">背包</button><button id="menu">角色</button>
     </header>
     <section>
       <small>一九九六年　·　四季　·　松北市</small>
       <h1>松北往事</h1>
-      <p>春看开江，夏夜行船，秋赏月，冬过年。</p>
+      <p>车钥匙在手。今晚走哪条道，你说了算。</p>
+      <button id="roam">自由驾驶　↗<i>街头竞速　·　装备改装　·　抢店追捕</i></button>
       <div>
         <button data-role="0">民警<i>巡警 · 六宗疑案</i></button
         ><button data-role="1">出租车司机<i>末班车以后</i></button
@@ -27,9 +28,20 @@
       <button id="camera" title="C 切换视角">俯视</button>
       <button id="almanac" title="Y 节气簿"></button>
       <div id="pad"><i></i></div>
+      <button id="hub">街头</button>
+      <div id="dash" hidden>
+        <span id="gear"></span><strong id="speed"></strong> km/h <button id="brake">手刹</button>
+      </div>
+      <div id="wanted" hidden></div>
       <output></output>
-      <nav><button id="living">生活</button><button id="night">夜话</button><button id="places">街区</button></nav>
-      <aside><button id="talk" hidden></button><button id="enter" hidden></button></aside>
+      <nav>
+        <button id="living">生活</button><button id="night">夜话</button
+        ><button id="places">街区</button>
+      </nav>
+      <aside>
+        <button id="counter" hidden>收银台</button><button id="talk" hidden></button
+        ><button id="enter" hidden></button>
+      </aside>
       <footer>
         <button id="book">手记</button><button id="car">上车</button><button id="act">互动</button>
       </footer>

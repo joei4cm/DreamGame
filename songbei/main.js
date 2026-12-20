@@ -1,3 +1,8 @@
+import { atlas, drawMap, radar, mapTap, bindAtlas, hitRadar } from './atlas.js'
+import { dashboard, storefront } from './dashboard.js'
+import { startRoam, initGear, checkpoint, raceTick, circuits } from './garage.js'
+import { dropLoot } from './heist.js'
+import { motor, ignite } from './motor.js'
 import { residents, history, gathering, appointments, exchange } from './residents.js'
 import { almanac } from './almanac.js'
 import { invite, moor, frozen, dayTitle, weather, season, festival } from './seasons.js'
@@ -57,9 +62,7 @@ const $ = (q) => document.querySelector(q),
   canvas = $('#hud'),
   ctx = canvas.getContext('2d'),
   dlg = $('dialog')
-let world,
-  markers = [],
-  mapHouses = []
+let world
 try {
   world = street($('#street'))
 } catch (e) {
@@ -81,7 +84,7 @@ try {
 } catch {}
 function persist() {
   if (role < 0) return
-  save[role] = g
+  save[g.free ? 'roam' : role] = g
   try {
     localStorage.setItem(store, JSON.stringify(save))
   } catch {}
@@ -93,7 +96,6 @@ function resize() {
   canvas.style.width = innerWidth + 'px'
   canvas.style.height = innerHeight + 'px'
   ctx.setTransform(2, 0, 0, 2, 0, 0)
-  markers = []
   dirty = true
 }
 window.onresize = resize
@@ -147,7 +149,12 @@ canvas.onwheel = (e) => {
   zoom = clamp(zoom + e.deltaY * 0.001, 0.63, 1.57)
   dirty = true
 }
-function choose(i, reset = false) {
+const touch = matchMedia('(pointer: coarse)')
+const driveHint = () =>
+  touch.matches
+    ? '摇杆向上加速，向下倒车 · 下车可进店'
+    : 'W 前进 / S 倒车 · A D 转向 · F 下车 · X 收银台，I 背包'
+function choose(i, reset = false, free = false) {
   persist()
   path = []
   goal = null
@@ -156,10 +163,20 @@ function choose(i, reset = false) {
   zoom = 1
   role = i
   fieldLabels = []
-  g = (!reset && save[i]) || begin(i)
+  const prior = !reset && save[free ? 'roam' : i]
+  g = prior || begin(i)
+  if (free && !prior) startRoam(g)
+  initGear(g)
+  if (g.drive) yaw = g.angle + Math.PI
+  high = false
+  $('#camera').textContent = '俯视'
+  ignite()
+  startSiren()
+  setAudible(!!g.heat)
   restoreStreet(g)
   refreshRoom()
   lastImpact = -10
+  resetStick()
   $('main').hidden = false
   $('section').hidden = true
   keys.clear()
@@ -169,12 +186,20 @@ function choose(i, reset = false) {
       ? homeRoom(g)
         ? '到家了 · 点生活簿安排今天'
         : '走近屋主或查看金色标记'
-      : i === 0
-        ? '点「警情」出警 · P 键打开值班簿'
-        : '新街区开放 · 点「生活」或按 G 去江边',
+      : g.heat
+        ? '正在被追捕 · 拉开距离，避开视线'
+        : g.drive
+          ? driveHint()
+          : g.free
+            ? '街头可选竞速、商铺和装备 · 点找车返回停车处'
+            : i === 0
+              ? '点「警情」出警 · P 键打开值班簿'
+              : '新街区开放 · 点「生活」或按 G 去江边',
   )
   persist()
 }
+$('#roam').onclick = () => choose(1, false, true)
+if (save.roam) $('#roam').firstChild.textContent = '继续自由驾驶　↗'
 for (const b of document.querySelectorAll('[data-role]')) {
   b.onfocus = b.onpointerenter = () => {
     preview = +b.dataset.role
@@ -185,6 +210,8 @@ for (const b of document.querySelectorAll('[data-role]')) {
 $('#menu').onclick = () => {
   persist()
   role = -1
+  motor(false)
+  $('#roam').firstChild.textContent = save.roam ? '继续自由驾驶　↗' : '自由驾驶　↗'
   document.body.classList.remove('indoors')
   $('main').hidden = true
   $('section').hidden = false
@@ -292,11 +319,17 @@ function listen() {
 }
 $('#night').onclick = listen
 const destination = () =>
-  focus()
-    ? pins[venueFor(g, focus())]
-    : g.bulletin.taken
-      ? pins[stopAt(g)[0]]
-      : (parcel()?.approach ?? pins[target(g)])
+  g.circuit
+    ? checkpoint(g)
+    : g.heat
+      ? null
+      : g.free && !focus() && !g.bulletin.taken && !parcel() && g.job === null
+        ? null
+        : focus()
+          ? pins[venueFor(g, focus())]
+          : g.bulletin.taken
+            ? pins[stopAt(g)[0]]
+            : (parcel()?.approach ?? pins[target(g)])
 const venue = pins.map((_, i) => buildings.find((b) => b.id === i))
 function waitFor(b) {
   const shop = business(g, b)
@@ -318,7 +351,12 @@ function radio() {
     popup(
       '巡警通报 · ' + '★'.repeat(g.heat),
       g.patrol.reason + '。拉开距离或绕过楼角躲开视线，等搜寻结束。追捕期间无法进屋或自动带路。',
-      [['主动接受处理 · 罚款至多 ' + fine(g) + ' 元', () => message(surrender(g))]],
+      [
+        ...(g.patrol.loot
+          ? [['交回赃款 ¥' + g.patrol.loot + ' · 减轻警情', () => message(dropLoot(g))]]
+          : []),
+        ['主动接受处理 · 罚款至多 ' + fine(g) + ' 元', () => message(surrender(g))],
+      ],
     )
     return
   }
@@ -360,10 +398,7 @@ function radio() {
   if (!g.inside) {
     if (g.hp < 100 || !g.kits) options.push(['去职工医院 · 治疗补给', () => guide(6)])
     if (!g.drive)
-      options.push([
-        '找' + carName(),
-        () => navigate({ ...g.car, name: carName(), frontX: g.car.x }),
-      ])
+      options.push(['找' + carName(), () => navigate({ ...g.car, name: carName(), frontX: g.car.x })])
     if (g.condition < 100) options.push(['去修车铺 · 需把车开到门口', () => guide(3)])
     options.push([
       '等到其他时段',
@@ -372,12 +407,7 @@ function radio() {
           '松北街钟 · ' + clock(g),
           '等候会改变人流和店铺营业状态。已接的任务会保留。',
           [6, 12, 19, 1].map((h, i) => [
-            [
-              '清晨 06:00 · 赶早市',
-              '中午 12:00 · 午休',
-              '傍晚 19:00 · 看夜场',
-              '凌晨 01:00 · 夜班',
-            ][i],
+            ['清晨 06:00 · 赶早市', '中午 12:00 · 午休', '傍晚 19:00 · 看夜场', '凌晨 01:00 · 夜班'][i],
             () => {
               message(waitUntil(g, h))
               persist()
@@ -420,8 +450,7 @@ $('#radio').onclick = radio
 function caption(id) {
   const status = business(g, venue[id])
   const lines = [status.text]
-  if (g.bulletin.taken && stopAt(g)[0] === id)
-    lines.push('【' + story(g).title + '】' + stopAt(g)[1])
+  if (g.bulletin.taken && stopAt(g)[0] === id) lines.push('【' + story(g).title + '】' + stopAt(g)[1])
   if (current(g)?.[0] === id) lines.push(current(g)[2])
   if (!status.open) lines.push('仅限已约好的任务在门口交接。')
   if (id === 3 && dist(g.car, pins[id]) >= 7) lines.push('修车请先把车开到门口。')
@@ -490,8 +519,7 @@ function chat() {
     ])
   }
   const plan = routine(n, g)
-  if (!g.met.includes(n.id))
-    options.push(['打个招呼 · 人缘 +1', () => message(converse(g, n, 'greet'))])
+  if (!g.met.includes(n.id)) options.push(['打个招呼 · 人缘 +1', () => message(converse(g, n, 'greet'))])
   if (!g.sent.includes(n.id) && !parcel())
     options.push(['帮送' + item + ' · 报酬 8 元', () => message(converse(g, n, 'accept'))])
   const place = pins[target(g)]
@@ -534,8 +562,7 @@ function roomAction() {
   if (parcel() === b)
     options.push(['交付' + trade({ id: g.delivery })[2] + ' · +8 元', () => message(deliver(g))])
   if (b.id >= 0)
-    for (const [title, op] of choices(g, b.id))
-      options.push([title, () => message(action(g, b.id, op))])
+    for (const [title, op] of choices(g, b.id)) options.push([title, () => message(action(g, b.id, op))])
   options.push([
     '聊聊这间屋子',
     () => popup(b.host, b.line + '\n\n走到' + room.focus.kind + '旁边试试。', []),
@@ -641,6 +668,7 @@ function interact() {
     if (kin) return lifeBook().social().greetFamily(kin)
     return homeRoom(g) && g.inside.guest == null ? lifeBook().visit(g.block.home) : roomAction()
   }
+  if (storefront(g) && nearest(g) < 0) return panel().counter()
   if (doorway(g) && nearest(g) < 0) return enterDoor()
   if (nearby(g) && nearest(g) < 0) return chat()
   path = []
@@ -649,6 +677,7 @@ function interact() {
   if (i < 0) return message('靠近街边的地点标记，再按互动。M 可切换街区地图。')
   const list = choices(g, i)
   popup(pins[i].name, caption(i), [
+    ...(storefront(g) ? [['收银台 · 补给或抢店', () => panel().counter()]] : []),
     ...(i >= 14 ? [['生活 · ' + pins[i].name, () => lifeBook().visit(i)]] : []),
     ...list.map(([title, op]) => [title, () => message(action(g, i, op))]),
     ...tracks
@@ -726,7 +755,7 @@ $('#book').onclick = () => {
         '重新开始本角色',
         () =>
           popup('重回除夕夜？', '本角色的任务与金额将重置。', [
-            ['确认重开', () => choose(role, true)],
+            ['确认重开', () => choose(role, true, g.free)],
           ]),
       ],
     ],
@@ -735,6 +764,8 @@ $('#book').onclick = () => {
 $('#car').onclick = () => {
   if (g.block.boat) return year().land()
   if (g.inside) return leaveDoor()
+  if (!g.drive && dist(g, g.car) > 4 && !g.heat)
+    return navigate({ ...g.car, name: carName(), frontX: g.car.x })
   if (!changeSeat(g))
     return message(
       g.drive
@@ -743,6 +774,20 @@ $('#car').onclick = () => {
     )
   path = []
   goal = null
+  g.speed = 0
+  if (g.drive) {
+    yaw = g.angle + Math.PI
+    turnTo = null
+    zoom = 1
+  }
+  if (!g.heat && !chasing(g)) {
+    if (g.drive) message(driveHint())
+    else {
+      const store = storefront(g)
+      if (store) message(store.name + ' · 点收银台买装备或抢店')
+      else message('已停好车 · 在车旁可重新上车')
+    }
+  }
   if (onSite(g) && !flat && !orbit) turnTo = Math.atan2(g.x - scene(g).x, g.z - scene(g).z)
   if (g.drive && role === 2 && !g.block.car) {
     g.rep--
@@ -774,10 +819,17 @@ pad.onpointermove = (e) => {
 pad.onlostpointercapture = resetStick
 window.onkeydown = (e) => {
   if (role < 0 || dlg.open) return
+  if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(e.key)) e.preventDefault()
   const k = e.key.toLowerCase()
   keys.add(k)
   if (!e.repeat)
     ({
+      i: () => panel().bag(),
+      x: () => panel().counter(),
+      v: () => panel().hub(),
+      1: () => message(panel().use('kits')),
+      2: () => message(panel().use('wrench')),
+      3: () => message(panel().use('brew')),
       y: $('#almanac').onclick,
       g: $('#living').onclick,
       b: listen,
@@ -802,7 +854,10 @@ window.onblur = () => {
 }
 window.onpagehide = persist
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) setAudible(false)
+  if (document.hidden) {
+    setAudible(false)
+    motor(false)
+  }
 })
 const button = (k, b) => +(keys.has(k) || keys.has(b))
 function label(x, y, name, on = false) {
@@ -820,51 +875,6 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const mapFont = () =>
   flat && (innerWidth < 440 || innerHeight < 480) ? 'bold 11px sans-serif' : 'bold 12px sans-serif'
 
-// Group addresses on the same street. Pack left to right, then back from the
-// right edge so that adjacent hit boxes do not overlap on narrow phones.
-function atlas() {
-  const W = innerWidth,
-    H = innerHeight
-  const k = Math.min((W - 16) / 157, (H - 132) / 234)
-  const sx = Math.min((W - 16) / 157, Math.max(k, Math.min(3.1, W / 240)))
-  const mid = H * 0.5 + (H > 500 ? 8 : 10)
-  return { X: (x) => W / 2 + x * sx, Y: (z) => mid + (z - 36) * k, k, sx }
-}
-function markerLayout(X, Y) {
-  ctx.font = mapFont()
-  const rows = new Map()
-  for (const [i, p] of pins.entries()) {
-    const street = Math.round(p.z / 10)
-    if (!rows.has(street)) rows.set(street, [])
-    const x = X(p.x),
-      y = Y(p.z)
-    rows.get(street).push({
-      i,
-      x,
-      y,
-      w: ctx.measureText(p.name).width + 14,
-      b: clamp(
-        y + (p.z === 89 || p.z < 0 ? -1 : 1) * Math.min(18, innerHeight * 0.029),
-        70,
-        innerHeight - 20,
-      ),
-    })
-  }
-  for (const row of rows.values()) {
-    row.sort((a, b) => a.x - b.x)
-    let edge = 3
-    for (const m of row) {
-      m.a = Math.max(m.x, edge + m.w / 2)
-      edge = m.a + m.w / 2 + 3
-    }
-    edge = innerWidth - 3
-    for (const m of row.reverse()) {
-      m.a = Math.min(m.a, edge - m.w / 2)
-      edge = m.a - m.w / 2 - 3
-    }
-  }
-  return [...rows.values()].flat()
-}
 function guide(i) {
   if (role < 0 || i == null) return
   if (i >= 14) return lifeBook().go(i)
@@ -875,6 +885,7 @@ function navigate(place) {
     moor(g)
     restoreStreet(g)
   }
+  if (g.circuit) return message('计时赛须手动驾驶 · 点街头可放弃')
   if (!place || g.inside) return
   if (g.heat) return message('追捕中，请手动移动。')
   if (chasing(g)) g.duty.follow = false
@@ -892,6 +903,8 @@ function navigate(place) {
   message('前往' + goal.name + ' · 移动可取消')
 }
 $('article').onclick = () => {
+  if (g.heat) return radio()
+  if (g.circuit || (!goal && g.free && !destination())) return panel().hub()
   if (chasing(g)) return openDesk()
   if (parkedAtScene()) return openDesk()
   if (g.block.race) return navigate({ ...gates[g.block.race.next], gate: true })
@@ -899,7 +912,15 @@ $('article').onclick = () => {
   if (onSite(g)) return caseUI().survey()
   navigate(destination())
 }
+bindAtlas(
+  canvas,
+  () => flat && role >= 0 && !g.inside,
+  () => {
+    dirty = true
+  },
+)
 canvas.onclick = (e) => {
+  if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
   if (role === 0 && !flat && onSite(g) && !chasing(g)) {
     const mark = fieldLabels.find(
       (m) => Math.abs(m.x - e.clientX) < m.w && Math.abs(m.y - e.clientY) < 20,
@@ -912,31 +933,7 @@ canvas.onclick = (e) => {
     }
   }
   if (!flat || role < 0 || g.inside) return
-  const x = e.clientX,
-    y = e.clientY
-  if (available(g)) {
-    const { X, Y } = atlas()
-    const found = tracks.find((t) => {
-      const pin = pins[venueFor(g, t.id)]
-      if (ending(g, t.id) != null && t.id !== focus()) return false
-      return Math.hypot(x - (X(pin.x) - 8), y - Y(pin.z)) < 8
-    })
-    if (found) return playerAlbum().visit(found.id)
-  }
-  if (g.meeting) {
-    const npc = witness(g)
-    const { X, Y } = atlas()
-    if (Math.hypot(x - X(npc.x), y - Y(npc.z)) < 12)
-      return navigate({ ...npc, name: identity(npc), frontX: npc.x, person: true })
-  }
-  const tag = markers.find((m) => Math.abs(m.a - x) < m.w / 2 + 1 && Math.abs(m.b - y) <= 13)
-  if (tag) return guide(tag.i)
-  const nearest = markers
-    .map((m) => ({ i: m.i, d: Math.hypot(m.x - x, m.y - y) }))
-    .sort((a, b) => a.d - b.d)[0]
-  const house = mapHouses.find((b) => Math.hypot(b.mx - x, b.my - y) < 9)
-  if (house) return navigate(house.approach)
-  if (nearest?.d < 30) guide(nearest.i)
+  mapTap(e, g, { guide, navigate, visit: (id) => playerAlbum().visit(id), focus: focus() })
 }
 function parkedAtScene() {
   return (
@@ -948,263 +945,11 @@ function parkedAtScene() {
     range(scene(g), g) < 8.5
   )
 }
-function drawMap() {
-  const W = innerWidth,
-    H = innerHeight,
-    t = reduce.matches ? 0 : performance.now() / 1000
-  const { X, Y, k, sx } = atlas()
-  const day = daylight(g) > 0.45
-  ctx.fillStyle = day
-    ? ['#5e8194', '#678874', '#397b6a', '#946342'][season(g)]
-    : ['#233542', '#223837', '#163639', '#493531'][season(g)]
-  ctx.fillRect(0, 0, W, H)
-  for (const x of [-80, -40, 0, 40, 80])
-    for (const z of [-80, -40, 0, 40, 80, 120]) {
-      ctx.fillStyle = day ? '#849eac' : '#49606c'
-      ctx.fillRect(X(x - 7), 0, 14 * sx, H)
-      ctx.fillRect(0, Y(z - 7), W, 14 * k)
-    }
-  for (let x = -60; x <= 60; x += 40)
-    for (let z = -60; z <= 100; z += 40) {
-      ctx.fillStyle = '#162832'
-      ctx.fillRect(X(x - 10), Y(z - 10), sx * 20, k * 20)
-      for (let a of [-1, 1])
-        for (let b of [-1, 1]) {
-          ctx.fillStyle = '#997867'
-          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), sx * 8, k * 8)
-          ctx.fillStyle = '#d0d6d6'
-          ctx.fillRect(X(x + 5 * a - 4), Y(z + b * 5 - 4), sx * 8, k * 6)
-        }
-    }
-  ctx.save()
-  ctx.strokeStyle = '#f3f2d950'
-  ctx.lineWidth = 1
-  ctx.setLineDash([5, 5])
-  for (const n of [-40, 0, 40]) {
-    ctx.beginPath()
-    ctx.moveTo(0, Y(n))
-    ctx.lineTo(W, Y(n))
-    ctx.moveTo(X(n), 0)
-    ctx.lineTo(X(n), H)
-    ctx.stroke()
-  }
-  ctx.restore()
-  const ice = ctx.createLinearGradient(0, Y(127), 0, Y(179))
-  ice.addColorStop(0, frozen(g) ? (day ? '#7dcbdc' : '#286795') : day ? '#20a6a3' : '#0b6275')
-  ice.addColorStop(1, '#122e49')
-  ctx.fillStyle = ice
-  ctx.fillRect(0, Y(127), W, H)
-  ctx.fillStyle = '#aedce9'
-  ctx.fillRect(0, Y(127), W, 2)
-  ctx.fillStyle = '#d9f8ff90'
-  ctx.font = 'bold 12px serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('松　花　江', X(30), Y(147))
-  for (let i = 0; i < 52; i++)
-    ctx.fillRect(X(((i * 37) % 156) - 78), Y(130 + ((i * 19) % 41)), 10 + (i % 13), 0.7)
-  if (frozen(g)) {
-    ctx.strokeStyle = '#c7e8fa'
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    ctx.ellipse(X(-14), Y(140), 20 * sx, 10 * k, 0, 0, 2 * Math.PI)
-    ctx.stroke()
-    for (const [i, p] of gates.entries()) {
-      const active = g.block.race?.next === i
-      if (i === 6 && !active) continue
-      ctx.fillStyle = active ? '#ffe543' : '#fc8b72'
-      ctx.beginPath()
-      ctx.arc(X(p.x), Y(p.z), active ? 7 : 2.7, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  } else {
-    ctx.fillStyle = '#ffedbf'
-    ctx.fillText('⚓ 松北码头', X(56), Y(136))
-    if (g.block.boat) {
-      ctx.fillStyle = '#fff'
-      ctx.font = 'bold 16px sans-serif'
-      ctx.fillText('船', X(g.x), Y(g.z) - 12)
-    }
-  }
-  if (path.length) {
-    ctx.save()
-    ctx.strokeStyle = '#15212a'
-    ctx.lineWidth = 7
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(X(g.x), Y(g.z))
-    for (const p of path) ctx.lineTo(X(p.x), Y(p.z))
-    ctx.stroke()
-    ctx.strokeStyle = '#ffb440'
-    ctx.lineWidth = 4
-    ctx.stroke()
-    ctx.setLineDash([4, 12])
-    ctx.lineDashOffset = -t * 32
-    ctx.strokeStyle = '#fff7ce'
-    ctx.lineWidth = 2
-    ctx.stroke()
-    ctx.restore()
-  }
-  mapHouses = []
-  for (const b of buildings) {
-    const u = X(b.approach.x),
-      v = Y(b.approach.z)
-    mapHouses.push({ mx: X(b.x), my: Y(b.z - b.face * 3.9), approach: b.approach })
-    ctx.fillStyle =
-      b.approach === goal || b === parcel()
-        ? '#ffd267'
-        : !business(g, b).open
-          ? '#543e44'
-          : g.visited.includes(b.key)
-            ? '#8de0bd'
-            : '#f1dec0'
-    ctx.fillRect(u - 2.4, v - 2.4, 4.8, 4.8)
-  }
-  if (role >= 0) {
-    for (const n of g.people) {
-      if (n.hidden) continue
-      ctx.fillStyle = n.hurtUntil > g.minutes ? '#ff8063' : '#8de8bf'
-      ctx.beginPath()
-      ctx.arc(X(n.x), Y(n.z), 2.14, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    for (const b of g.traffic) {
-      ctx.fillStyle = b.braking ? '#e56940' : '#9eabbd'
-      const w = b.horizontal ? 8 : 4,
-        h = b.horizontal ? 4 : 8
-      ctx.fillRect(X(b.x) - w / 2, Y(b.z) - h / 2, w, h)
-    }
-  }
-  if (!markers.length) markers = markerLayout(X, Y)
-  const pursuit = chasing(g)
-  const selectedPlace = g.block.race
-    ? null
-    : pursuit
-      ? null
-      : goal?.dispatch || goal?.field || (onSite(g) && !goal)
-        ? scene(g)
-        : goal?.life != null
-          ? pins[goal.life]
-          : (goal ?? destination())
-  for (const { i, x, y, a, b } of markers) {
-    const on = pins[i] === selectedPlace
-    ctx.strokeStyle = on ? '#ffbb4d' : '#d3edfbad'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(a, b)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.arc(x, y, on ? 5 : 3.5, 0, 2 * Math.PI)
-    ctx.fillStyle = on ? '#ffd57c' : '#fff'
-    ctx.fill()
-    if (on) {
-      ctx.beginPath()
-      ctx.arc(x, y, 9 + 3 * Math.sin(t * 4), 0, 2 * Math.PI)
-      ctx.stroke()
-    }
-  }
-  for (const { i, a, b } of markers)
-    label(
-      a,
-      b + 6,
-      pins[i].name,
-      pins[i] === selectedPlace || buildings[selectedPlace?.key]?.id === i,
-    )
-  if (selectedPlace?.key != null) {
-    ctx.strokeStyle = '#ffab3a'
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.arc(X(selectedPlace.x), Y(selectedPlace.z), 8, 0, 2 * Math.PI)
-    ctx.stroke()
-  }
-  if (pursuit && g.drive) {
-    const suspect = g.duty.fugitive
-    ctx.save()
-    ctx.translate(X(g.x), Y(g.z))
-    ctx.beginPath()
-    ctx.arc(0, 0, k * stopRange, 0, Math.PI * 2)
-    ctx.fillStyle = '#71bfff20'
-    ctx.fill()
-    ctx.setLineDash([4, 3])
-    ctx.strokeStyle = range(g, suspect) <= stopRange ? '#61f6bc' : '#acdfff'
-    ctx.stroke()
-    ctx.setLineDash([])
-    ctx.rotate(-Math.atan2(suspect.x - g.x, suspect.z - g.z))
-    ctx.fillStyle = '#fff'
-    ctx.beginPath()
-    ctx.moveTo(-4, 10)
-    ctx.lineTo(4, 10)
-    ctx.lineTo(0, 16)
-    ctx.fill()
-    ctx.restore()
-  }
-  ctx.fillStyle = '#59cbfc'
-  ctx.fillRect(X(g.car.x) - 6, Y(g.car.z) - 6, 12, 12)
-  ctx.fillStyle = '#fff'
-  ctx.strokeStyle =
-    pursuit && g.drive ? (g.duty.signal && t % 0.6 > 0.3 ? '#ff5757' : '#278dff') : '#ff802e'
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.arc(X(g.x), Y(g.z), 6, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-  if (active(g)) {
-    const p = scene(g)
-    ctx.strokeStyle = '#ffe8ae'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    if (!pursuit) ctx.arc(X(p.x), Y(p.z), 9, 0, Math.PI * 2)
-    ctx.stroke()
-    if (!pursuit && g.duty.phase !== 'call') {
-      for (const point of points(g)) {
-        ctx.fillStyle = g.duty.seen.includes(point.slot) ? '#91e6dc' : '#ffb84b'
-        ctx.fillRect(X(point.x) - 2.2, Y(point.z) - 2.2, 4.4, 4.4)
-      }
-    }
-    const car = g.duty.fugitive
-    if (car) {
-      ctx.save()
-      ctx.translate(X(car.x), Y(car.z))
-      ctx.rotate(-car.angle)
-      ctx.fillStyle = '#fe602e'
-      ctx.fillRect(-4, -7, 8, 14)
-      ctx.strokeStyle = '#ff744d'
-      ctx.beginPath()
-      ctx.arc(0, 0, 11 + Math.sin(t * 5) * 2, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-    }
-  }
-  if (!pursuit && role >= 0 && available(g)) {
-    for (const t of tracks) {
-      const p = pins[venueFor(g, t.id)]
-      if (!p || (ending(g, t.id) != null && t.id !== focus())) continue
-      ctx.save()
-      ctx.translate(X(p.x) - 8, Y(p.z))
-      ctx.fillStyle = page(g, t.id) ? '#ffbf57' : '#f05a39'
-      ctx.strokeStyle = '#fbd692'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.roundRect(-4, -5, 8, 10, 3)
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillRect(-1, 5, 2, 4)
-      ctx.restore()
-    }
-  }
-  if (g.patrol) {
-    ctx.fillStyle = t % 1 > 0.5 ? '#67baff' : '#ff4642'
-    ctx.strokeStyle = ctx.fillStyle
-    ctx.beginPath()
-    ctx.arc(X(g.patrol.x), Y(g.patrol.z), 10 + 3 * Math.sin(t * 4), 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.fillRect(X(g.patrol.x) - 5, Y(g.patrol.z) - 5, 10, 10)
-  }
-}
 function draw() {
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   if (flat && g.inside && role >= 0) floor(ctx, g)
-  else if (flat) drawMap()
+  else if (flat)
+    drawMap(ctx, g, { goal, path, destination: destination(), parcel: parcel(), role, focus: focus() })
   else
     world.draw(
       g,
@@ -1217,6 +962,8 @@ function draw() {
     )
   if (role < 0) return
   if (!g.inside && !reduce.matches) skyEffects()
+  if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
+  driverHUD()
   const badge = $('#almanac')
   const call = g.block.invite
   badge.textContent =
@@ -1261,8 +1008,7 @@ function draw() {
     ctx.fillRect(0, 0, innerWidth, innerHeight)
   }
   radioButton.classList.toggle('alert', !!g.heat)
-  $('#vitals').textContent =
-    clock(g) + ' · ' + period(g) + '　健康 ' + g.hp + '　车况 ' + g.condition
+  $('#vitals').textContent = clock(g) + ' · ' + period(g) + '　健康 ' + g.hp + '　车况 ' + g.condition
   $('#vitals').classList.toggle('low', g.hp < 70 || g.condition < 70)
   const dispatch = g.patrol
     ? (g.patrol.arrival > g.time
@@ -1291,13 +1037,7 @@ function draw() {
       if (d > 0 && d < 1 && y > 105 && y < innerHeight - 90)
         label(x, y, g.patrol.lost ? '搜寻中' : g.patrol.cruiser ? '警车' : '巡警')
     }
-    if (
-      role === 0 &&
-      !g.duty.closed &&
-      g.duty.phase !== 'call' &&
-      !running &&
-      dist(g, scene(g)) < 20
-    ) {
+    if (role === 0 && !g.duty.closed && g.duty.phase !== 'call' && !running && dist(g, scene(g)) < 20) {
       for (const pt of points(g)) {
         const [u, v, d] = world.project(pt, pt.slot < 3 ? 0.7 : 2.42)
         const w = pt.slot < 3 ? 16 : 44
@@ -1409,7 +1149,12 @@ function draw() {
     }
   }
   const status =
-    roles[role] + '　¥' + g.cash + '　人缘 ' + g.rep + (g.heat ? '　' + '★'.repeat(g.heat) : '')
+    (g.free ? '车手' : roles[role]) +
+    '　¥' +
+    g.cash +
+    '　人缘 ' +
+    g.rep +
+    (g.heat ? '　' + '★'.repeat(g.heat) : '')
   if ($('b').textContent !== status) $('b').textContent = status
   const talk = $('#talk'),
     door = $('#enter')
@@ -1419,14 +1164,7 @@ function draw() {
       (n.hurtUntil > g.minutes ? '施救 · ' : witness(g) === n ? '求助 · ' : '交谈 · ') + identity(n)
     if (!flat && !talk.hidden) {
       const [x, y, depth] = world.project(n, 2.29)
-      if (
-        depth > 0 &&
-        depth < 1 &&
-        x > 32 &&
-        x < innerWidth - 32 &&
-        y > 135 &&
-        y < innerHeight - 111
-      )
+      if (depth > 0 && depth < 1 && x > 32 && x < innerWidth - 32 && y > 135 && y < innerHeight - 111)
         label(x, y, identity(n))
     }
   }
@@ -1481,11 +1219,7 @@ function draw() {
       : task) +
     '</strong>　' +
     (dst
-      ? dst.name +
-        ' · ' +
-        Math.round(dist(dst, g)) +
-        ' 米 · ' +
-        (path.length ? '行进中' : '带路 ↗')
+      ? dst.name + ' · ' + Math.round(dist(dst, g)) + ' 米 · ' + (path.length ? '行进中' : '带路 ↗')
       : '街坊委托全部完成')
   if ($('article').innerHTML !== line) $('article').innerHTML = line
   const near = nearest(g)
@@ -1497,7 +1231,13 @@ function draw() {
     : near === -1
       ? '互动'
       : pins[near].name
-  $('#car').textContent = g.drive ? '下车' : role === 0 && !g.block.car ? '上警车' : '上车'
+  $('#car').textContent = g.drive
+    ? '下车'
+    : dist(g, g.car) > 4 && !g.heat
+      ? '找车'
+      : role === 0 && !g.block.car
+        ? '上警车'
+        : '上车'
   if (running) {
     const d = g.duty
     const gap = Math.ceil(range(g, d.fugitive))
@@ -1541,16 +1281,78 @@ function draw() {
     $('#car').textContent = '靠岸'
     $('article').textContent = '松花江 · 驾船中'
   }
+  if (g.heat)
+    $('article').textContent =
+      g.patrol.reason + ' · ' + (g.patrol.arrival > g.time ? '已报警' : '巡警追捕中')
+  else if (g.circuit) {
+    const { track, next, start } = g.circuit,
+      [name, limit, , points] = circuits[track]
+    $('article').textContent =
+      name +
+      ' · ' +
+      (next
+        ? next +
+          '/' +
+          (points.length - 1) +
+          '　剩 ' +
+          Math.max(0, limit - (g.time - start)).toFixed(1) +
+          ' 秒'
+        : '前往起点') +
+      ' · ' +
+      Math.round(dist(g, checkpoint(g))) +
+      ' 米'
+  } else if (g.free && !goal && !dst) $('article').textContent = '自由街头　·　竞速与抢店 ↗'
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
     message(g.drive ? '刹车 · ' + g.contact : '前面有' + g.contact + '，绕一下')
+  }
+}
+function engine() {
+  startSiren()
+  setAudible(!!g.patrol)
+}
+function panel() {
+  return dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine })
+}
+$('#bag').onclick = () => panel().bag()
+$('#counter').onclick = () => panel().counter()
+$('#hub').onclick = () => panel().hub()
+$('#brake').onpointerdown = (e) => {
+  e.currentTarget.setPointerCapture(e.pointerId)
+  keys.add(' ')
+}
+$('#brake').onlostpointercapture = () => keys.delete(' ')
+function driverHUD() {
+  $('#counter').hidden = !!g.heat || !!g.drive || !!goal || !storefront(g)
+  $('#dash').hidden = !g.drive
+  $('#gear').textContent = goal ? '导航' : g.speed < -0.1 ? 'R' : g.speed > 0.1 ? 'D' : 'N'
+  $('#speed').textContent = String(Math.round(Math.abs(g.speed || 0) * 3.6)).padStart(2, '0')
+  $('#hub').hidden = !!g.inside || !!g.block.boat || !!g.heat
+  const alert = $('#wanted')
+  alert.hidden = !g.patrol
+  if (g.patrol) {
+    const p = g.patrol
+    alert.style.setProperty('--hold', (p.hold || 0) * 100 + '%')
+    alert.textContent =
+      '★'.repeat(g.heat) +
+      '　' +
+      (p.arrival > g.time
+        ? '出警中 ' + Math.ceil(p.arrival - g.time) + '秒'
+        : p.hold > 0
+          ? '抓捕 ' + Math.floor(p.hold * 100) + '%'
+          : p.lost > 0
+            ? '脱离视线 · ' + Math.ceil(searchTime(g) - p.lost) + '秒'
+            : '被追捕') +
+      (p.loot ? '　赃款 ¥' + p.loot : '')
   }
 }
 let lastImpact = -10
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
-  setAudible(role === 0 && !document.hidden && !dlg.open && !!g.duty?.signal)
+  const sound = role >= 0 && !document.hidden && !dlg.open
+  setAudible(sound && (!!g.patrol || !!g.duty?.signal))
+  motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0)
   if (dlg.open && dirty && !document.hidden) {
     draw()
     dirty = false
@@ -1570,22 +1372,21 @@ function frame(now) {
   if (role >= 0) {
     const x = stick[0] + button('d', 'arrowright') - button('a', 'arrowleft'),
       z = stick[1] + button('s', 'arrowdown') - button('w', 'arrowup')
-    if (x || z) {
+    if (x || z || keys.has(' ')) {
       turnTo = null
       if (chasing(g)) g.duty.follow = false
     }
     if (!flat && turnTo !== null) {
       if (arrivalZoom) zoom += (1.23 - zoom) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
       const diff = turnTo - yaw
-      yaw +=
-        Math.atan2(Math.sin(diff), Math.cos(diff)) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
+      yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
     }
     const c = flat ? 1 : Math.cos(yaw),
       s = flat ? 0 : Math.sin(yaw)
     if (g.inside) moveRoom(g, x, z, dt)
     while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)
-      if (x || z) {
+      if (x || z || keys.has(' ')) {
         path = []
         goal = null
       }
@@ -1596,7 +1397,23 @@ function frame(now) {
           ? tailSuspect(g, step)
           : goal
             ? follow(g, path, goal, step)
-            : update(g, c * x + s * z, c * z - s * x, step)
+            : update(
+                g,
+                c * x + s * z,
+                c * z - s * x,
+                step,
+                false,
+                g.drive ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), brake: keys.has(' ') } : null,
+              )
+      const raceMessage = raceTick(g)
+      if (raceMessage) {
+        message(raceMessage)
+        persist()
+      }
+      if (g.drive && !flat && !orbit && !goal && !high && (x || z || Math.abs(g.speed) > 1)) {
+        const diff = g.angle + Math.PI - yaw
+        yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-10 * step))
+      }
       if (g.duty && phase !== g.duty.phase) {
         const d = g.duty
         if (d.phase === 'act') {
@@ -1639,10 +1456,7 @@ function frame(now) {
         message(msg)
         path = []
       }
-      if (
-        goal?.activity &&
-        dist(g, goal) < (g.drive ? 4.6 : goal.activity === 'visit' ? 2.2 : 4.1)
-      ) {
+      if (goal?.activity && dist(g, goal) < (g.drive ? 4.6 : goal.activity === 'visit' ? 2.2 : 4.1)) {
         const picked = goal
         stop()
         message('')
@@ -1718,9 +1532,11 @@ function frame(now) {
       if (goal && !path.length) {
         if (!msg && dist(goal, g) < 4.9) {
           message(
-            '已到达' +
-              goal.name +
-              (goal.name === carName() ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
+            goal.counter != null
+              ? '到达' + goal.name + ' · ' + (g.drive ? '先下车，再点收银台' : '点收银台或 X')
+              : '已到达' +
+                  goal.name +
+                  (goal.name === carName() ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
           )
           if (!flat && !orbit && !high && !goal.person && goal.name !== carName()) {
             const north =
@@ -1737,7 +1553,8 @@ function frame(now) {
     if (!dlg.open) {
       const call = invite(g)
       if (call) {
-        message(identity(call) + '来电 · 点右侧节气簿接听')
+        if (!g.heat && !g.circuit && !$('output').textContent)
+          message(identity(call) + '来电 · 点右侧节气簿接听')
         persist()
       }
     }

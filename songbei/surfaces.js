@@ -33,23 +33,16 @@ function text(ctx, s, x, y, size, color, width) {
 export function pavement(scene) {
   const rand = randomSequence(12)
   const map = paint(2048, 2048, (c, w, h) => {
-    rect(c, '#35425b', 0, 0, w, h)
+    rect(c, '#404448', 0, 0, w, h)
     for (let i = 0; i < 11500; i++) {
-      rect(
-        c,
-        rand() < 0.5 ? '#17172f26' : '#a1bfd315',
-        rand() * w,
-        rand() * h,
-        rand() * 60,
-        rand() * 12,
-      )
+      rect(c, rand() < 0.5 ? '#17172f26' : '#a1bfd315', rand() * w, rand() * h, rand() * 22, rand() * 5)
     }
     c.translate(w / 2, h / 2)
     c.scale(w / 40, h / 40)
     for (let j = 0; j < 4; j++) {
       c.rotate(Math.PI / 2)
       rect(c, '#ce9759', -0.065, 11, 0.13, 10)
-      for (let i = 0; i < 9; i++) rect(c, '#abb8c5', -6 + i * 1.4, 8, 0.69, 1.95)
+      for (let i = 0; i < 9; i++) rect(c, '#c1bfb7', -6 + i * 1.4, 8, 0.69, 1.95)
       rect(c, '#a9b4c4', -6.8, 10.65, 13.6, 0.11)
       rect(c, '#93a7bc', 7.04, 7, 0.12, 14)
       for (const x of [2.55, 4.04, 5.46, 6.98]) {
@@ -65,16 +58,8 @@ export function pavement(scene) {
           )
       }
       for (let i = 0; i < 6000; i++)
-        rect(
-          c,
-          '#bfdbed28',
-          7.6 - Math.pow(rand(), 3) * 1.42,
-          7.4 + rand() * 13,
-          rand() * 0.28,
-          0.07,
-        )
-      for (let i = 0; i < 4900; i++)
-        rect(c, '#17162728', rand() * 20, rand() * 20, rand() * 0.3, 0.05)
+        rect(c, '#bfdbed28', 7.6 - Math.pow(rand(), 3) * 1.42, 7.4 + rand() * 13, rand() * 0.28, 0.07)
+      for (let i = 0; i < 4900; i++) rect(c, '#17162728', rand() * 20, rand() * 20, rand() * 0.3, 0.05)
       for (let i = 0; i < 14; i++) {
         let x = rand() * 7,
           y = rand() * 18
@@ -85,14 +70,62 @@ export function pavement(scene) {
         c.strokeStyle = '#161f3577'
         c.stroke()
       }
-      rect(c, gradient(c, 19, '#8ea1bf', '#dae4ed'), 7.48, 7.48, 13, 13)
+      // Worn paint and sand laid down by the plough, then concrete slabs at the kerb.
+      for (let k = 0; k < 1300; k++)
+        rect(c, '#28282457', rand() * 14 - 7, 7.88 + rand() * 2.88, rand() * 0.132, rand() * 0.077)
+      rect(c, gradient(c, 19, '#778792', '#c6d2d7'), 7.48, 7.48, 13, 13)
+      for (let k = 0; k < 15; k++)
+        for (let l = 0; l < 7; l++) {
+          rect(
+            c,
+            rand() > 0.49 ? '#50473436' : '#73777852',
+            7.48 + k * 0.846,
+            7.48 + l * 0.621,
+            0.825,
+            0.608,
+          )
+        }
+      for (let k = 0; k < 9; k++) {
+        rect(c, '#121924', 6.64 + 0.007 * k, 12 + 0.085 * k, 0.44, 0.051)
+      }
+      c.save()
+      c.translate(1.417, 6.371)
+      for (const r of [0.407, 0.361, 0.29, 0.246, 0.19, 0.133, 0.082]) {
+        c.beginPath()
+        c.arc(0, 0, r, 0, Math.PI * 2)
+        c.strokeStyle = '#191d22'
+        c.lineWidth = 0.038
+        c.stroke()
+      }
+      c.restore()
       for (let i = 0; i < 2000; i++)
         rect(c, '#646a8730', 7.5 + rand() * 12.5, 7.5 + rand() * 12.5, rand() * 0.31, 0.055)
     }
+    const pixels = c.getImageData(0, 0, w, h)
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const n = (rand() - 0.51) * 31
+      pixels.data[i] += n
+      pixels.data[i + 1] += n
+      pixels.data[i + 2] += n
+    }
+    c.putImageData(pixels, 0, 0)
   })
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(5, 7)
-  const street = new T.Mesh(new T.PlaneGeometry(200, 280), new T.MeshLambertMaterial({ map }))
+  const asphalt = new T.MeshPhongMaterial({ map, specular: 0x273443, shininess: 13 })
+  asphalt.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <specularmap_fragment>',
+      `
+      #include <specularmap_fragment>
+      vec2 edge=abs(fract(vMapUv)-.5);
+      float road=1.-smoothstep(.178,.194,min(edge.x,edge.y));
+      float rough=texture2D(map,vMapUv*3.).r;
+      specularStrength *= road*(.4+1.3*rough);
+    `,
+    )
+  }
+  const street = new T.Mesh(new T.PlaneGeometry(200, 280), asphalt)
   street.position.z = 40
   street.receiveShadow = true
   street.rotation.x = -Math.PI / 2
@@ -104,21 +137,74 @@ export function surfaces() {
   const materials = {},
     rand = randomSequence(121)
   const pane = (map, extra = {}) => ['pane', new T.MeshBasicMaterial({ map, ...extra })]
-  const glass = paint(256, 128, (c, w, h) => {
-    rect(c, gradient(c, h, '#7592ae', '#3b5876', '#1d304b', '#162032'), 0, 0, w, h)
-    for (const x of [0, 118, 143, 161, 229]) {
-      c.beginPath()
-      c.moveTo(x, 0)
-      c.lineTo(x + 76, 128)
-      c.lineTo(x + 112, 128)
-      c.lineTo(x + 24, 0)
-      c.fillStyle = '#adddff18'
-      c.fill()
+  // Cylindrical reflection atlas. The body and glass see the same horizon as the camera orbits.
+  const skyline = paint(1024, 256, (c, w, h) => {
+    rect(c, gradient(c, h, '#607184', '#c3d8ed', '#f0f7ff', '#8ba5c7', '#343c43', '#101722'), 0, 0, w, h)
+    for (let x = 0; x < w; ) {
+      const y = 65 + rand() * 59,
+        dx = 14 + Math.floor(rand() * 54)
+      rect(c, rand() < 0.5 ? '#2a3847' : '#364450', x, y, dx, 166 - y)
+      for (let i = 3; i < dx - 4; i += 9)
+        for (let j = 4; j < 144 - y; j += 11) {
+          rect(c, rand() < 0.12 ? '#f3bc76' : '#152436', x + i, y + j, 5, 7)
+        }
+      x += dx + rand() * 32
     }
-    for (let j = 0; j < 6; j++)
-      rect(c, '#ffd38546', j * 44, 39 + rand() * 25, rand() * 7, rand() * 8)
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * w
+      rect(c, '#10161d', x, 85, 1, 88)
+      rect(c, '#ebd9b7', x - 1, 85, 5, 2)
+    }
+    rect(c, '#0f1621', 0, 159, w, 2)
   })
-  materials.glass = ['cab', new T.MeshBasicMaterial({ map: glass })]
+  skyline.wrapS = T.RepeatWrapping
+  const daylight = { value: 0 }
+  const windshield = paint(512, 256, (c, w, h) => {
+    rect(c, gradient(c, h, '#6f8a9f', '#375264', '#202731', '#161b24'), 0, 0, w, h)
+    for (const x of [74, 324]) {
+      rect(c, '#0b101c', x, 129, 106, 72)
+      rect(c, '#0e1623', x - 33, 183, 175, 92)
+    }
+    rect(c, '#181a1b', 248, 0, 12, 36)
+    rect(c, '#141921', 219, 28, 71, 28)
+    for (let i = 0; i < 7; i++) rect(c, '#8d7f642d', 0, 64 + i * 28, w, 2)
+    c.transform(1, 0, -0.51, 1, 96, 0)
+    for (const x of [74, 310, 324]) rect(c, '#c1e8ff10', x, 0, rand() * 53, h)
+    for (let k = 0; k < 24; k++) rect(c, '#8cd0ee0b', rand() * w, 0, rand() * 5, h)
+  })
+  const lacquer = (glass) => {
+    const m = new T.MeshPhongMaterial({
+      map: glass ? windshield : null,
+      color: 0xffffff,
+      specular: glass ? 0x627988 : 0x68788a,
+      shininess: glass ? 42 : 28,
+    })
+    m.customProgramCacheKey = () => (glass ? 'window' : 'enamel')
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.horizon = { value: skyline }
+      shader.uniforms.dayLight = daylight
+      shader.fragmentShader =
+        'uniform sampler2D horizon; uniform float dayLight;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        vec3 eye=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        vec3 world=cameraPosition-inverseTransformDirection(eye,viewMatrix)*length(vViewPosition);
+        float az=atan(ray.z,ray.x)*.159155+.5+.017*(world.z+world.x);
+        vec3 image=texture2D(horizon,vec2(az,ray.y*.4+.421)).rgb;
+        float facing=1.-max(0.,dot(eye,normal));
+        outgoingLight*= ${glass ? '0.48' : '1.'}; outgoingLight+=image*(.085+.238*dayLight)*(${glass ? '1.15' : '.23'}+facing*facing*.87);
+        #include <opaque_fragment>
+      `,
+        )
+    }
+    return m
+  }
+  const enamel = lacquer(false)
+  materials.shell = ['shell', enamel]
+  materials.roof = ['roof', enamel]
+  materials.glass = ['cab', lacquer(true)]
   const brick = paint(512, 512, (c, w, h) => {
     rect(c, '#aa9b98', 0, 0, w, h)
     for (let j = 0; j < 32; j++)
@@ -129,6 +215,14 @@ export function surfaces() {
         rect(c, 'rgb(' + v + ',' + (v - 7) + ',' + (v - 9) + ')', x, y, 62, 14)
         rect(c, '#653d372e', x, y, 62, 2)
       }
+    for (let i = 0; i < 300; i++) {
+      const x = rand() * 512,
+        y = rand() * 512
+      const g = c.createLinearGradient(0, y, 0, y + 114)
+      g.addColorStop(0, '#291b1931')
+      g.addColorStop(1, '#60483600')
+      rect(c, g, x, y, rand() * 11, rand() * 202)
+    }
     for (let i = 0; i < 9000; i++)
       rect(c, '#42281b16', rand() * 512, rand() * 512, rand() * 7, rand() * 4)
   })
@@ -140,10 +234,37 @@ export function surfaces() {
       '#include <uv_vertex>',
       `#include <uv_vertex>
     vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
-    vMapUv=vec2(p.x+p.z,p.y)/4.;`,
+    vMapUv=vec2(p.x+p.z,p.y)/3.1;`,
     )
   }
   materials.brick = ['box', wall]
+  materials.reflection = pane(
+    paint(96, 384, (c, w, h) => {
+      for (let i = 0; i < 890; i++) {
+        const y = rand() * h,
+          t = Math.sin((Math.PI * y) / h)
+        const width = (0.04 + rand() * 0.44) * t * w
+        rect(
+          c,
+          'rgba(255,255,255,' + rand() * 0.435 * t + ')',
+          (w - width) * 0.5 + (rand() - 0.5) * 39,
+          y,
+          width,
+          rand() * 4,
+        )
+      }
+    }),
+    { transparent: true, depthWrite: false, blending: T.AdditiveBlending },
+  )
+  materials.rust = pane(
+    paint(128, 196, (c, w, h) => {
+      for (let k = 0; k < 184; k++) {
+        const x = rand() * w
+        rect(c, '#21191624', x, 0, 1 + rand() * 3, rand() * rand() * h)
+      }
+    }),
+    { transparent: true, depthWrite: false },
+  )
   for (const lit of [false, true]) {
     materials[lit ? 'warm' : 'cold'] = pane(
       paint(192, 224, (c, w, h) => {
@@ -152,9 +273,7 @@ export function surfaces() {
           gradient(
             c,
             h,
-            ...(lit
-              ? ['#ffd17b', '#ffeaac', '#d17943', '#87392c']
-              : ['#7796bc', '#303f5c', '#152238']),
+            ...(lit ? ['#ffd17b', '#ffeaac', '#d17943', '#87392c'] : ['#7796bc', '#303f5c', '#152238']),
           ),
           0,
           0,
@@ -164,7 +283,7 @@ export function surfaces() {
         if (lit) {
           for (let i = 0; i < 15; i++) rect(c, '#92392024', rand() * w, 0, rand() * 20, 224)
           for (let i = 0; i < 12; i++)
-            rect(c, '#4120357a', rand() * w, 150 + rand() * 60, rand() * 22, 96)
+            rect(c, '#4120357a', rand() * w, 150 + rand() * 22, rand() * 22, 96)
           rect(c, '#fffbda', 56, 64, 80, 9)
         } else {
           c.fillStyle = '#d3f5ff19'
@@ -174,6 +293,20 @@ export function surfaces() {
           c.lineTo(163, 0)
           c.lineTo(10, 224)
           c.fill()
+        }
+        // Pressed curtains, a plant on the sill and frosted lower corners.
+        for (const side of [0, w - 23]) {
+          rect(c, '#1009166b', side, 7, 25, 208)
+          for (let k = 0; k < 5; k++) rect(c, '#170e0d48', side + k * 5, 5, 2, 209)
+        }
+        if (lit) {
+          rect(c, '#352829', 128, 189, 28, 30)
+          for (let k = 0; k < 7; k++) {
+            c.fillStyle = '#30201f'
+            c.beginPath()
+            c.ellipse(140 + (k - 3) * 4, 178, 5, 19, (k - 3) * 0.33, 0, Math.PI * 2)
+            c.fill()
+          }
         }
         for (const x of [0, 91, 183]) rect(c, '#282635', x, 0, 9, h)
         for (const y of [0, 49, 215]) rect(c, '#2b2937', 0, y, w, 9)
@@ -280,5 +413,5 @@ export function surfaces() {
       rect(c, '#321e28', -8, -67, 16, 74)
     }),
   )
-  return { materials, sign }
+  return { materials, sign, daylight }
 }
