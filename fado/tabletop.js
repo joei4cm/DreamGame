@@ -152,7 +152,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
         present.forEach((worker, j) => {
           const x = t.x + (j - (present.length - 1) / 2) * 0.53
           const obj = at(
-            art.person(surface, coats[worker.owner], 'worker'),
+            art.person(surface, coats[g.ps[worker.owner].color ?? worker.owner], 'worker'),
             x,
             t.d + 0.341,
             worker.role === 'assistant' ? 0.37 : 0.54,
@@ -201,7 +201,7 @@ export function tabletop(canvas, portrait, commit, notify, wake, slow) {
       piece.width = 11.54 / count
       let text = piece.label
       if (town) {
-        piece.model = art.person(surface, coats[p.id], 'worker')
+        piece.model = art.person(surface, coats[p.color ?? p.id], 'worker')
         piece.scale = 0.825
         if (!piece.enabled && piece.from >= 0 && g.phase === 'place') text += ' · 在岗'
       } else if (market) {

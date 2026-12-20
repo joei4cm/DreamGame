@@ -13,5 +13,17 @@ await build({
       ' */',
   },
 })
-for (const name of ['guitars.mp3', 'MUSIC.md', 'index.html', 'style.css', 'tabletop.css', 'cover.jpg'])
+for (const name of [
+  'fado1919.mp3',
+  'hilario1916.mp3',
+  'fado1919.bin',
+  'hilario1916.bin',
+  'guitars.mp3',
+  'MUSIC.md',
+  'RULES.md',
+  'index.html',
+  'style.css',
+  'tabletop.css',
+  'cover.jpg',
+])
   copyFileSync(name, 'dist/' + name)

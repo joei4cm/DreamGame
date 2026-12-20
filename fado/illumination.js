@@ -123,7 +123,7 @@ function tools(c) {
       if (i === 3) label(3, 1, -16, 11, ink)
     })
   }
-  function portrait(type, variant, x, y, size, beat = 0) {
+  function portrait(type, variant, x, y, size, beat = 0, voice = 0.38) {
     place(x, y, size, () => {
       const singer = type === 1,
         suit = ['#221824', '#213937', '#612337', '#172030', '#331427', '#453029'][variant % 6]
@@ -147,7 +147,7 @@ function tools(c) {
             if (!jacket) for (let i = 0; i < 4; i++) dot(-15 + i, -6 + i * 7, 6 - i * 0.65, 6, hair)
             path('M-7 -8Q3 -19 9 -9L15 -3L11 -3Q11 8 2 6L-8 0Z', face)
             path('M-6 -9Q4 -10 11 -14Q8 -23 -8 -18Q-18 -10 -9 1Z', hair)
-            dot(9, 1, 2.3, 2.1, '#9c1630')
+            dot(9, 1, 2.3, 0.6 + voice * 3.4, '#9c1630')
             path('M3 -6Q6 -4 9 -7', null, black, 1.4)
             if (!jacket) {
               for (let i = 0; i < 5; i++)
@@ -293,6 +293,7 @@ function streets(c, g) {
   for (let i = 0; i < 4; i++) {
     rect(20 + 57 * i, 698, 51, 53, cream, 5, brass)
     notation(i, 45 + 57 * i, 725, 1.21)
+    if (g.stock) label(g.stock[i], 45 + 57 * i, 769, 20, cream)
   }
   for (let i = 0; i < 3; i++) {
     const x = 420 + i * 180
@@ -304,6 +305,12 @@ function streets(c, g) {
         dot(x + 66 * d, 460 + j * 12, 3, 3, cream)
         if (j < 11) dot(x - 60 + j * 12, 455, 3, 3, cream)
       }
+    const chips = g.ads[i].flatMap((n, id) => Array(n).fill(dyes[g.ps[id].color ?? id]))
+    for (let j = 0; j < tuning.billboardSlots; j++) {
+      const u = x + (j < 5 ? -49 : 49),
+        v = 480 + 18 * (j % 5)
+      rect(u - 8, v - 7, 15, 15, chips[j] || '#130f2866', 2, chips[j] ? cream : '#fff3', 1.3)
+    }
     glow(x, 520, 107)
     rect(x - 35, 473, 70, 98, '#15222f', 24, cream, 4)
     if (g.bill[i]) portrait(i, likeness(i, g.bill[i].name), x, 518, 1)
@@ -328,7 +335,7 @@ function streets(c, g) {
   }
   g.milestones.forEach((owner, i) => {
     const x = 941 + i * 54
-    star(x, 507, 24, owner == null ? '#ffbf23' : dyes[owner])
+    star(x, 507, 24, owner == null ? '#ffbf23' : dyes[g.ps[owner].color ?? owner])
   })
   // Each main space has a clover silhouette on the shared board.
   for (const [x, y] of stations) {
@@ -347,7 +354,7 @@ function streets(c, g) {
     lamp(x, y, 1.1, i + 1)
     const occupants = g.ps.filter((p) => p.points > 0 && (p.points - 1) % 50 === i)
     occupants.forEach((p, n) =>
-      dot(x + (n - (occupants.length - 1) / 2) * 13, y - 1, 11, 11, dyes[p.id], 0, cream, 2),
+      dot(x + (n - (occupants.length - 1) / 2) * 13, y - 1, 11, 11, dyes[p.color ?? p.id], 0, cream, 2),
     )
   }
   rect(4, 4, 1192, 832, null, 22, '#ca9055', 5)
@@ -394,14 +401,14 @@ export function windowMural(canvas) {
 
 // The private restaurant mat. Static print is cached between frames. Only
 // the performers and the notes are repainted during play.
-export function restaurant(canvas, p, clock, active) {
+export function restaurant(canvas, p, clock, active, resident) {
   const back = document.createElement('canvas')
   back.width = canvas.width = 820
   back.height = canvas.height = 478
   const { rect, dot, label, shade, glow, place, path, star, lamp, meeple, notation } = tools(
     back.getContext('2d'),
   )
-  const suit = dyes[p.id]
+  const suit = dyes[p.color ?? p.id]
   rect(0, 0, 820, 478, shade(5, 430, '#85411f', '#3c1922'))
   for (let i = 0; i < 45; i++)
     for (let j = 0; j < 4; j++) {
@@ -490,7 +497,7 @@ export function restaurant(canvas, p, clock, active) {
   const c = canvas.getContext('2d')
   const ink = tools(c),
     motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const lastVariants = p.band.map((m, i) => likeness(i, m?.name))
+  const lastVariants = p.band.map((m, i) => likeness(i, m?.name ?? (i === 1 ? resident : undefined)))
   let last = -1000,
     still = false
   function draw(ms) {
@@ -502,16 +509,17 @@ export function restaurant(canvas, p, clock, active) {
     still = !singing
     last = ms
     c.drawImage(back, 0, 0)
-    const phase = singing ? clock(ms / 1000).count : 0
+    const frame = singing ? clock(ms / 1000) : { count: 0, voice: 0 },
+      phase = frame.count
     for (let i = 0; i < 3; i++) {
       const x = 205 + i * 155,
         m = p.band[i]
-      ink.portrait(i, lastVariants[i], x, 100, 1.98, Math.sin((phase * Math.PI) / (i + 1)))
+      ink.portrait(i, lastVariants[i], x, 100, 1.98, Math.sin((phase * Math.PI) / (i + 1)), frame.voice)
       if (m) {
         ink.rect(x + 28, 15, 38, 38, cream, 6)
         ink.label(fame(m), x + 47, 34, 28, black)
       }
-      if (singing) {
+      if (singing && (i !== 1 || frame.melody)) {
         const age = ((phase + i * 1.5) % 4) / 4
         c.globalAlpha = Math.sin(Math.PI * age)
         ink.notation(i + 1, x - 42 - 12 * Math.sin(age * 3), 94 - age * 70, 0.89, '#ffdb79')

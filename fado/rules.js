@@ -1,3 +1,4 @@
+import { setupAlfama, alfamaAction, alfamaMove } from './alfama.js'
 import { assistantsFor, resolveMove } from './assistants.mjs'
 import { artists, promo, selectReplacements, recruit, closingBonus, release } from './promos.mjs'
 import {
@@ -8,7 +9,7 @@ import {
   names,
   symbols,
   scores,
-  venue,
+  house,
   areas,
   rewards,
 } from './balance.js'
@@ -27,7 +28,7 @@ export const capacity = (p) => (p.track >= 5 ? 3 : 2)
 export const totalGuests = (p) => sum(p.tables.map((a) => a.people.length))
 export const title = (i) => areas[Math.min(7, i)]
 const mark = (g, id, m) => {
-  g.log.unshift(venue[id] + ' · ' + m)
+  g.log.unshift(house(g, id) + ' · ' + m)
   g.log.length = Math.min(g.log.length, 36)
 }
 const station = (k) => (k === 0 ? '西侧' : k === 1 ? '中央' : '东侧')
@@ -51,7 +52,7 @@ const hasSpecial = (p) => p.band.some((m) => m?.id)
 function songDeck(n) {
   return shuffle(
     scores
-      .slice(0, n === 2 ? 12 : 24)
+      .slice(0, n === 2 ? 12 : scores.length)
       .map(([name, points, ...need]) => ({ name, points, need: [0, ...need] })),
   )
 }
@@ -61,10 +62,9 @@ function musicians(n, special) {
   )
   const removed = special ? selectReplacements(pool).removed : []
   return trio.map((t) => {
-    const market = shuffle(pool.filter((m) => m.type === t && !removed.includes(m))).slice(
-      0,
-      cfg.marketSize[n] - (special ? 1 : 0),
-    )
+    const market = pool
+      .filter((m) => m.type === t && !removed.includes(m))
+      .slice(0, cfg.marketSize[n] - (special ? 1 : 0))
     if (special) {
       const id = cfg.promoByType[t]
       market.push({ ...promo(id), type: t, name: artists[id].name })
@@ -82,10 +82,15 @@ function refill(g) {
       }
     }
 }
-export function create(n = 2, { duo = false, special = false, lesson = false, first = 0 } = {}) {
+export function create(
+  n = 2,
+  { duo = false, special = false, lesson = false, first = 0, solo = false } = {},
+) {
   if (![2, 3, 4].includes(n)) throw Error('需要 2 至 4 家餐厅')
+  if (solo && (n !== 2 || first || duo || special)) throw Error('Alfama 使用基础双人配置，玩家先手')
   const deck = songDeck(n)
   const g = {
+    stock: cfg.noteCopies.map((v, i) => (i === 0 ? v - n : v)),
     ps: Array.from({ length: n }, (_, i) => basePlayer(i)),
     first,
     turn: first,
@@ -106,14 +111,13 @@ export function create(n = 2, { duo = false, special = false, lesson = false, fi
     songs: deck.splice(0, 4),
     bill: [null, null, null],
     ads: trio.map(() => Array(n).fill(0)),
-    awards: shuffle([...cfg.awards])
-      .slice(0, 3)
-      .map((a) => a.slice(0, n === 2 ? 2 : 3)),
+    awards: shuffle((n === 2 ? cfg.twoAwards : cfg.awards).map((a) => [...a])),
     milestones: [null, null, null, null, null],
     retired: [],
     log: ['里斯本入夜，餐厅开门了。'],
   }
   refill(g)
+  if (solo) setupAlfama(g)
   return g
 }
 export function fame(m) {
@@ -128,7 +132,12 @@ export function canHire(p, m, advert = false) {
   )
 }
 function canPost(g, p, t) {
-  return p.track < 8 && fame(p.band[t]) >= 2 && fame(p.band[t]) > fame(g.bill[t])
+  return (
+    p.track < 8 &&
+    sum(g.ads[t]) < cfg.billboardSlots &&
+    fame(p.band[t]) >= 2 &&
+    fame(p.band[t]) > fame(g.bill[t])
+  )
 }
 const sides = (i) => [i % 2, 1 + (i % 2)]
 const canSeat = (p) => p.tables.length + Number(p.critic) < capacity(p)
@@ -149,6 +158,10 @@ function progress(g, p, n) {
 }
 function finish(g) {
   const p = g.ps[g.turn]
+  if (g.alfama && p.id === 0) {
+    g.alfama.mirror = g.event.k === 'close' || !!g.applause
+    if (g.destination < 7) g.alfama.anchor = g.destination
+  }
   p.turns++
   refill(g)
   for (const key of [
@@ -163,6 +176,7 @@ function finish(g) {
     'paidRate',
     'wild',
     'kept',
+    'peaks',
     'decision',
   ])
     delete g[key]
@@ -215,7 +229,7 @@ function optionsAt(g, p, r, add) {
           ? { joao: '有评论家时可多移一枚方块', marina: '付费后得 2 元', vital: '关店时可多用两个掌声' }[
               m.id
             ]
-          : '获得 ' + notes[m.notation]
+          : (g.stock?.[m.notation] === 0 ? '供应已空 · 无法附送 ' : '获得 ') + notes[m.notation]
         add(
           ['hire', t, j],
           m.name + '　' + price(m) + ' 元',
@@ -257,7 +271,8 @@ function optionsAt(g, p, r, add) {
       if (writable(p, s))
         add(['compose', i], s.name + '　+' + s.points + ' 分', s.need.map((n) => notes[n]).join(' '), 17)
     for (const i of signs)
-      add(['note', i], notes[i] + '　取音符', '现有 ' + p.notes[i] + ' 枚', needValue(p, g, i) + 2)
+      if (!g.stock || g.stock[i])
+        add(['note', i], notes[i] + '　取音符', '现有 ' + p.notes[i] + ' 枚', needValue(p, g, i) + 2)
   } else if (r < 7) {
     for (const t of sides(r - 5)) {
       const m = g.bill[t]
@@ -290,7 +305,7 @@ function bonuses(g, p, add) {
   else if (r < 2 || (r >= 5 && s === 3)) {
     const fee = r < 2 ? s - 2 : 0
     if (p.money >= fee && p.bar.length < 2)
-      for (const i of r < 2 ? sides(r) : [1]) {
+      for (const i of r < 2 ? sides(r) : sides(r - 5)) {
         for (const c of new Set(g.street[i].people))
           add(
             ['bar', i, c, fee],
@@ -308,12 +323,13 @@ function bonuses(g, p, add) {
     const fee = r >= 5 ? 0 : s - 1
     if (p.money >= fee)
       for (const i of signs)
-        add(
-          ['bonusNote', i, fee],
-          notes[i] + '　取音符',
-          fee ? '支付 ' + fee + ' 元' : '免费',
-          5 + needValue(p, g, i),
-        )
+        if (!g.stock || g.stock[i])
+          add(
+            ['bonusNote', i, fee],
+            notes[i] + '　取音符',
+            fee ? '支付 ' + fee + ' 元' : '免费',
+            5 + needValue(p, g, i),
+          )
   }
   add(['skip'], '放弃奖励', '不支付费用', -1)
 }
@@ -323,6 +339,13 @@ export function choices(g) {
     id = p.id,
     a = []
   const add = (action, label, detail = '', weight = 0) => a.push({ action, label, detail, weight })
+  if (g.alfama && id === 1) {
+    if (g.phase === 'place') return [alfamaMove(g)]
+    if (g.phase === 'action')
+      return [
+        alfamaAction(g, g.destination) ?? { action: ['end'], label: '没有可执行的行动', weight: 0 },
+      ]
+  }
   switch (g.phase) {
     case 'place': {
       const workers = indicesOfWorkers(g, id)
@@ -331,10 +354,10 @@ export function choices(g) {
         if (workers.some((w) => w.r === r)) continue
         const opts = []
         optionsAt(g, p, r, (_a, _b, _c, w) => opts.push(w))
-        if (!opts.length) continue
+
         const occupant = g.board[r][0]
         const info = occupant
-          ? '挤出 ' + venue[occupant.owner] + (occupant.role === 'assistant' ? '的助手' : '的员工')
+          ? '挤出 ' + house(g, occupant.owner) + (occupant.role === 'assistant' ? '的助手' : '的员工')
           : [
               '聘葡琴手或歌手',
               '聘歌手或古琴手',
@@ -345,11 +368,13 @@ export function choices(g) {
               '歌手或古琴手',
               '收 ' + dinner(g, p).due + ' 元 · 分配掌声',
             ][i]
-        add(['place', r], title(r), info, Math.max(...opts) + (i < 2 && !p.band.some(Boolean) ? 5 : 0))
+        add(
+          ['place', r],
+          title(r),
+          opts.length ? info : '仅派遣 · 可放弃行动',
+          Math.max(-8, ...opts) + (i < 2 && !p.band.some(Boolean) ? 5 : 0),
+        )
       }
-      if (!a.length)
-        for (const r of [0, 1, 2, 3])
-          if (!workers.some((w) => w.r === r)) add(['place', r], title(r), '无可执行的行动 · 仅调动员工')
       break
     }
     case 'source':
@@ -382,7 +407,7 @@ export function choices(g) {
         add(
           ['resolve', i],
           clear
-            ? '撤回 ' + venue[g.board[g.destination][i].owner] + '的助手'
+            ? '撤回 ' + house(g, g.board[g.destination][i].owner) + '的助手'
             : rewards[g.destination][i - 1],
           title(g.destination) + ' · 挤出位 ' + i,
           i === 1 ? 3 : 1,
@@ -394,8 +419,12 @@ export function choices(g) {
       break
     case 'action':
       optionsAt(g, p, g.destination, add)
-      if (g.hired || !a.length)
-        add(['end'], '完成本次行动', g.hired ? '结束雇用' : '没有可执行的选项', 0)
+      add(
+        ['end'],
+        g.hired ? '结束雇用' : '仅派遣，结束回合',
+        g.hired ? '保留本次雇用' : '不执行地点行动',
+        -5,
+      )
       break
     case 'applause': {
       const vital = p.band.find((m) => m?.id === 'vital' && !m.spent)
@@ -423,7 +452,7 @@ export function choices(g) {
       if (p.critic && p.track < 8 && p.band.some((m) => m?.id === 'joao' && !m.spent))
         add(['joao'], '使用 João 的能力', '评论家额外移除 1 枚方块', 9)
       p.band.forEach((m, i) => {
-        if (m && !g.kept.includes(i))
+        if (m)
           add(
             ['dismiss', i],
             '解聘 ' + m.name,
@@ -451,6 +480,9 @@ function beginMove(g, man) {
   else completeMove(g)
 }
 function completeMove(g) {
+  // A displaced Alfama moves aside without taking a benefit (p.15).
+  if (g.alfama && g.turn === 0 && g.board[g.destination][0]?.owner === 1)
+    g.move.seat = g.board[g.destination].findIndex((m, i) => i > 0 && !m)
   const next = resolveMove(g.board, g.move.man, g.destination, g.move)
   if (next.decision) {
     if (next.owner !== g.turn) delete g.before
@@ -461,7 +493,7 @@ function completeMove(g) {
   }
   g.board = next.rows
   mark(g, g.turn, '派员工前往' + title(g.destination))
-  if (next.benefit) {
+  if (next.benefit && !(g.alfama && next.benefit.owner === 1)) {
     delete g.before
     g.actor = next.benefit.owner
     g.benefit = next.benefit
@@ -481,6 +513,7 @@ export function dinner(g, p) {
 }
 export function quote(g, [k, x, y, z]) {
   const p = active(g)
+  if (g.alfama && p.id === 1) return null
   let title,
     lines = [],
     slot
@@ -565,11 +598,35 @@ function postReceipt(g, p, deal) {
       ' 元',
   )
 }
+// Track the actual face even under a wild tile, so it can return to
+// the right pile. Old saves without stock retain their existing supply.
+function acquire(g, p, i) {
+  if (g.alfama && p.id === 1) i = g.stock.indexOf(Math.max(...g.stock))
+  if (g.stock) {
+    if (!g.stock[i]) {
+      mark(g, p.id, '该音符已取完')
+      return
+    }
+    g.stock[i]--
+  }
+  p.notes[i]++
+}
+function write(g, p, s) {
+  for (const face of s.need) {
+    const i = g.alfama && p.id === 1 ? p.notes.findIndex((n) => n) : face
+    p.notes[i]--
+    if (g.stock) g.stock[i]++
+  }
+  p.sheets.push(s)
+  p.points += s.points
+  mark(g, p.id, '谱写《' + s.name + '》 · +' + s.points + ' 分')
+  if (p.sheets.length === 3) award(g, p, 3)
+}
 function recruitOne(g, p, m, advert, slot) {
   if (m.id) p.band[m.type] = slot
   else {
     p.band[m.type] = m
-    p.notes[m.notation]++
+    acquire(g, p, m.notation)
   }
   mark(g, p.id, (advert ? '签约 ' : '聘请 ') + m.name + ' · 名气 ' + fame(m))
 }
@@ -586,9 +643,24 @@ function peak(g, p, t, closing) {
     mark(g, p.id, m.name + ' 登顶 · +6 分')
     return
   }
+  if (closing) {
+    // Defer optional retirements until every guest has had a chance
+    // to applaud. A kick-out raise instead interrupts the main action.
+    ;(g.peaks ??= []).push(t)
+  } else {
+    g.phase = 'peak'
+    g.pending = t
+    g.afterPeak = 'action'
+  }
+}
+function nextPeak(g) {
+  if (!g.peaks?.length) {
+    g.phase = 'renew'
+    return
+  }
+  g.pending = g.peaks.shift()
   g.phase = 'peak'
-  g.pending = t
-  g.afterPeak = closing ? 'applause' : 'action'
+  g.afterPeak = 'renew'
 }
 function depart(g, p) {
   for (const a of p.tables) g.discard.push(...a.people)
@@ -601,7 +673,7 @@ function settle(g, p) {
   g.paidRate = cfg.dinner[p.track]
   g.applause = [...p.tables.flatMap((a) => a.people), ...p.bar]
   g.wild = 0
-  g.kept = []
+  g.peaks = []
   g.phase = 'applause'
 }
 export function act(g, packet) {
@@ -611,6 +683,7 @@ export function act(g, packet) {
   const direct = packet[0] === 'place' && packet.length === 3
   const deployed = packet[0] === 'place' ? indicesOfWorkers(g, g.actor).map((w) => w.man.id) : []
   if (direct) {
+    if (g.alfama && g.actor === 1) return false
     const movingWorker = active(g).turns >= 3
     if (![0, 1, 2].includes(packet[2]) || deployed.includes(packet[2]) !== movingWorker) return false
   }
@@ -661,7 +734,11 @@ export function act(g, packet) {
     // or an opponent's decision has been exposed.
     g.before = { board: g.board, log: [...g.log] }
     g.destination = x
-    if (direct) beginMove(g, { owner: id, id: y, role: 'worker' })
+    if (opt.worker) {
+      delete g.before
+      g.event.action.push(opt.worker.id)
+      beginMove(g, opt.worker)
+    } else if (direct) beginMove(g, { owner: id, id: y, role: 'worker' })
     else if (p.turns < 3)
       beginMove(g, { owner: id, id: [0, 1, 2].find((i) => !deployed.includes(i)), role: 'worker' })
     else g.phase = 'source'
@@ -686,7 +763,7 @@ export function act(g, packet) {
   if (deal) postReceipt(g, p, deal)
   if (g.phase === 'reward') {
     if (k === 'bonusNote') {
-      p.notes[x]++
+      acquire(g, p, x)
     }
     if (k === 'bar') {
       take(g.street[x].people, y)
@@ -707,13 +784,14 @@ export function act(g, packet) {
   switch (k) {
     case 'hire': {
       const m = g.market[x].splice(y, 1)[0]
-      recruitOne(g, p, m, false, deal.slot)
+      recruitOne(g, p, m, false, deal?.slot)
+      if (g.alfama && id === 1) break
       g.hired = true
       if (choices(g).some((o) => o.action[0] === 'hire')) return true
       break
     }
     case 'sign':
-      recruitOne(g, p, g.bill[x], true, deal.slot)
+      recruitOne(g, p, g.bill[x], true, deal?.slot)
       g.bill[x] = null
       break
     case 'post': {
@@ -739,18 +817,32 @@ export function act(g, packet) {
       mark(g, id, '邀请评论家')
       break
     case 'note':
-      p.notes[x]++
+      acquire(g, p, x)
       mark(g, id, '收集 ' + notes[x])
       break
-    case 'compose': {
-      const s = g.songs[x]
-      for (const i of s.need) p.notes[i]--
-      p.sheets.push(s)
-      p.points += s.points
-      g.songs[x] = g.deck.shift() ?? null
-      mark(g, id, '谱写《' + s.name + '》 · +' + s.points + ' 分')
-      if (p.sheets.length === 3) award(g, p, 3)
+    case 'wild':
+      acquire(g, p)
       break
+    case 'write':
+      write(g, p, g.deck.shift())
+      break
+    case 'compose':
+      write(g, p, g.songs[x])
+      g.songs[x] = g.deck.shift() ?? null
+      break
+    case 'autoClose': {
+      const pts = totalGuests(p) * cfg.dinner[p.track]
+      p.points += pts
+      mark(g, id, '关店 · 餐费 +' + pts + ' 分')
+      if (!p.tables.length || !p.band.some(Boolean)) progress(g, p, 1)
+      else
+        p.band.forEach((m, i) => {
+          if (!m) return
+          m.fame = Math.min(6, m.fame + p.tables.length)
+          if (m.fame === 6 && g.milestones[i] === null) peak(g, p, i, true)
+        })
+      depart(g, p)
+      return true
     }
     case 'close':
       settle(g, p)
@@ -772,7 +864,7 @@ export function act(g, packet) {
       if (p.band[x].fame === 6) peak(g, p, x, true)
       return true
     case 'done':
-      g.phase = 'renew'
+      nextPeak(g)
       return true
     case 'retain':
     case 'retire':
@@ -780,9 +872,10 @@ export function act(g, packet) {
         g.retired.push(p.band[g.pending])
         p.band[g.pending] = null
         p.points += 6
-      } else if (g.afterPeak === 'applause') g.kept.push(g.pending)
+      }
       g.phase = g.afterPeak
       delete g.afterPeak
+      if (g.phase === 'renew') nextPeak(g)
       if (g.phase === 'action') g.actor = g.turn
       return true
     case 'joao': {
@@ -830,7 +923,11 @@ export function results(g) {
       p.points,
       sum(p.band.map(fame)),
       cfg.starTotals[p.stars.length],
-      sum(g.ads.map((a, i) => adScore(a, g.awards[i], p.id))),
+      sum(
+        g.ads.map((a, i) =>
+          g.alfama && a[0] && a[0] === a[1] ? g.awards[i][1 - p.id] : adScore(a, g.awards[i], p.id),
+        ),
+      ),
       cfg.sheetTotals[Math.min(4, p.sheets.length)],
       Math.floor(p.money / 5),
     ]

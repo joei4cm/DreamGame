@@ -1,3 +1,4 @@
+import { records, recordingFrame } from './recordings.js'
 import { studio } from './acoustics.js'
 // Original 16-bar pieces. Nylon alternating bass and a paired steel course
 // play independent voices, passing a phrase back and forth every two bars.
@@ -133,8 +134,9 @@ export function setNight(n, mode = 'live', guests = 0) {
 }
 const beats = []
 // Map scheduled beats (including the slight swing and phrase pauses) to
-// a continuous visual clock. Local recordings only have a tempo estimate.
+// a continuous visual clock. Historical transfers use their own synchronized cue sheets.
 export function phrase(t) {
+  if (manual) return recordingFrame(manual)
   const now = ctx?.currentTime
   let b
   if (!manual && enabled) {
@@ -222,7 +224,7 @@ export function music(on) {
           manual?.player.pause()
         } else {
           ctx.resume()
-          manual?.player.play().catch(() => record(null))
+          resumePlayer()
         }
       }
     })
@@ -231,7 +233,7 @@ export function music(on) {
   enabled = on
   if (on) {
     ctx.resume()
-    manual?.player.play().catch(() => record(null))
+    resumePlayer()
     next = ctx.currentTime + 0.05
     ambientAt = 0
     schedule()
@@ -245,27 +247,64 @@ export function cue(kind) {
   if (ctx && enabled) mix.cue(kind, ctx.currentTime + 0.015)
 }
 
-// User-selected recordings remain in the browser and never enter room state.
+// A local file never enters the room state. Ignore late errors from a
+// previous player when the listener switches records during loading.
 let manual = null
+function resumePlayer() {
+  const current = manual
+  current?.player.play().catch(() => {
+    if (current === manual) record(null)
+  })
+}
 export const recordName = () => manual?.name
+export const currentRecord = () => manual?.track
 export async function record(file) {
   if (manual) {
     manual.player.pause()
-    URL.revokeObjectURL(manual.player.src)
+    if (!manual.track) URL.revokeObjectURL(manual.player.src)
     manual.source.disconnect()
+    manual.meter.disconnect()
     manual = null
   }
-  if (file) {
-    const player = new Audio(URL.createObjectURL(file))
-    player.loop = true
-    const source = ctx.createMediaElementSource(player)
-    source.connect(mix.music)
-    manual = { player, source, name: file.name }
-    try {
-      await player.play()
-    } catch (err) {
-      record(null)
-      throw err
-    }
-  } else next = ctx.currentTime + 0.05
+  beats.length = 0
+  if (!ctx) return
+  if (file == null) {
+    next = ctx.currentTime + 0.05
+    return
+  }
+  const track = typeof file === 'number' ? records[file] : null
+  const player = new Audio(track ? track.stem + '.mp3' : URL.createObjectURL(file))
+  player.loop = true
+  const source = ctx.createMediaElementSource(player),
+    meter = ctx.createAnalyser()
+  meter.fftSize = 1024
+  meter.smoothingTimeConstant = 0.48
+  source.connect(meter).connect(mix.music)
+  const current = {
+    player,
+    source,
+    meter,
+    track,
+    spectrum: new Uint8Array(meter.frequencyBinCount),
+    name: track?.title ?? file.name,
+  }
+  manual = current
+  if (track)
+    fetch(track.stem + '.bin')
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((bytes) => {
+        if (bytes) current.data = new Uint8Array(bytes)
+      })
+      .catch(() => {})
+  try {
+    await player.play()
+  } catch (err) {
+    if (current !== manual || !enabled || document.hidden) return
+    record(null)
+    throw err
+  }
+}
+
+export function skipIntro() {
+  if (manual?.track) manual.player.currentTime = manual.track.entry - 1
 }

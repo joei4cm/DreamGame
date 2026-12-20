@@ -5,7 +5,7 @@ import * as T from 'three'
 export function pieces(amount) {
   if (!Number.isSafeInteger(amount) || amount < 0) return []
   const values = []
-  for (const d of amount <= 5 ? [1] : [100, 50, 10, 5, 1]) {
+  for (const d of amount <= 5 ? [1] : [10, 5, 1]) {
     while (amount >= d) {
       values.push(d)
       amount -= d
@@ -21,14 +21,20 @@ function face(value) {
   c.rotate(-Math.PI / 2)
   const dark = value === 1 ? '#693209' : value === 5 ? '#194940' : '#671f2a'
   const gold = c.createLinearGradient(-96, -100, 66, 122)
-  for (const [t, color] of [
+  const glints =
+    value === 1
+      ? ['#ffd6a1', '#b35c31', '#ffd398', '#ce8650', '#6c361b']
+      : value === 5
+        ? ['#f6faff', '#99abb6', '#fffeee', '#a7b3c4', '#516371']
+        : null
+  for (const [i, [t, color]] of [
     [0, '#ffec9c'],
     [0.27, '#daa13c'],
     [0.53, '#fff1a5'],
     [0.73, '#efb447'],
     [1, '#a25516'],
-  ])
-    gold.addColorStop(t, color)
+  ].entries())
+    gold.addColorStop(t, glints?.[i] ?? color)
   function disk(r, color, x = 0, y = 0) {
     c.fillStyle = color
     c.beginPath()
@@ -44,13 +50,13 @@ function face(value) {
     disk(4, '#fff4ad', -1, -105)
   }
   disk(95, '#92430b')
-  disk(90, value === 1 ? gold : dark)
+  disk(90, gold)
   const size = value < 10 ? 156 : value < 100 ? 119 : 85
   c.font = 'bold ' + size + 'px Georgia,serif'
   c.textAlign = 'center'
   c.fillStyle = '#fff2a4'
   c.fillText(value, 2, 4 + size * 0.34)
-  c.fillStyle = value === 1 ? dark : gold
+  c.fillStyle = dark
   c.fillText(value, 0, size * 0.34)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace

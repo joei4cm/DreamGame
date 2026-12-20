@@ -1,6 +1,6 @@
 import { printed, patrons, destination } from './pieces.js'
 import { dinner, quote, price, fame } from './rules.js'
-import { venue } from './balance.js'
+import { house } from './balance.js'
 const signed = (n) => (n > 0 ? '+' + n : String(n).replace('-', '−'))
 const line = (s, n) =>
   '<div class="charge"><span>' +
@@ -62,7 +62,7 @@ export function statement(g, id, me, fast) {
           '" class="' +
           (q.id === id ? 'sel' : '') +
           '">' +
-          venue[q.id] +
+          house(g, q.id) +
           (q.id === me ? ' · 我' : '') +
           '</button>',
       )
@@ -193,7 +193,7 @@ export function optionFace(g, action, label, detail) {
   if (k === 'place') {
     const sign = destination(r)
     const who = g.board[r][0]
-    const mark = who ? '<i class="worker owner' + who.owner + '"></i>' : ''
+    const mark = who ? '<i class="worker owner' + (g.ps[who.owner].color ?? who.owner) + '"></i>' : ''
     return (
       '<span class="medal">' +
       sign +

@@ -1,4 +1,4 @@
-import { venue } from './balance.js'
+import { house } from './balance.js'
 import { starCount, title } from './rules.js'
 import { printed } from './pieces.js'
 
@@ -11,7 +11,7 @@ export function order(g) {
 }
 export function currentStep(g) {
   if (g.over) return '终局计分'
-  const name = venue[g.actor]
+  const name = house(g, g.actor)
   const step = {
     place: '选地点',
     source: '调员工',
@@ -28,9 +28,9 @@ export function currentStep(g) {
 }
 export function banner(g) {
   const { position, final, next } = order(g)
-  const owner = venue[g.turn],
+  const owner = house(g, g.turn),
     interrupt = g.turn !== g.actor
-  const after = next === null ? '结束计分' : (next === g.first ? '下轮 ' : '下一位 ') + venue[next]
+  const after = next === null ? '结束计分' : (next === g.first ? '下轮 ' : '下一位 ') + house(g, next)
   return (
     '<button class="round-tab" data-do="log" aria-live="polite"><b>第 ' +
     g.round +
@@ -56,11 +56,16 @@ export function timeline(g, name) {
   const intro = g.over
     ? '本轮已完成，进入终局计分。'
     : (interrupt
-        ? venue[g.turn] + '的回合中，' + venue[g.actor] + '先处理挤出，随后由' + venue[g.turn] + '继续。'
+        ? house(g, g.turn) +
+          '的回合中，' +
+          house(g, g.actor) +
+          '先处理挤出，随后由' +
+          house(g, g.turn) +
+          '继续。'
         : currentStep(g) + '。') +
       (next === null
         ? '本回合结束后计分。'
-        : '下一位是' + (next === g.first ? '下轮先手' : '') + venue[next] + '。')
+        : '下一位是' + (next === g.first ? '下轮先手' : '') + house(g, next) + '。')
   const rows = ids
     .map(
       (id, i) =>
@@ -89,7 +94,7 @@ export function timeline(g, name) {
       turn.steps
         .map(
           ([id, what]) =>
-            '<p>' + (id === turn.id ? '' : '挤出 · ' + venue[id] + ' · ') + printed(what) + '</p>',
+            '<p>' + (id === turn.id ? '' : '挤出 · ' + house(g, id) + ' · ') + printed(what) + '</p>',
         )
         .join('')
   }

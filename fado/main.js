@@ -1,3 +1,5 @@
+import { records } from './recordings.js'
+import { currentRecord, skipIntro } from './audio.js'
 import { note, notation, printed, patrons } from './pieces.js'
 import { banner, order, timeline } from './turns.js'
 import { cashMotion } from './coins.js'
@@ -16,7 +18,7 @@ import {
   price,
   results,
 } from './rules.js'
-import { instruments, venue, notes, shades, tuning } from './balance.js'
+import { instruments, house, notes, shades, tuning } from './balance.js'
 import { connect, resume, invited } from './network.js'
 import { nights, festivalFor } from './festival.js'
 import { restaurant } from './illumination.js'
@@ -60,24 +62,33 @@ const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></
 const group = patrons
 const localSeat = (id) => !net && id < (g?.humans || 1)
 const name = (id) =>
-  venue[id] +
-  ' · ' +
-  (room
-    ? id === me
-      ? '你'
-      : room.seats[id].ai
-        ? 'AI'
-        : room.seats[id].name
-    : localSeat(id)
-      ? g.humans
-        ? '玩家' + (id + 1)
-        : '你'
-      : 'AI')
+  g?.alfama && id === 1
+    ? 'Alfama · 对手'
+    : house(g, id) +
+      ' · ' +
+      (room
+        ? id === me
+          ? '你'
+          : room.seats[id].ai
+            ? 'AI'
+            : room.seats[id].name
+        : localSeat(id)
+          ? g.humans
+            ? '玩家' + (id + 1)
+            : '你'
+          : 'AI')
 const soundBtn = () => btn('mixer', sound ? '♫ 声音' : '已静音', 'sound')
+function playingTitle(f) {
+  return currentRecord()?.title ?? (recordName() ? '本机录音' : f.song)
+}
 function mixer() {
   dialog(
     '阿尔法玛 · 声音',
-    '<p>左侧是复弦主旋律，右侧是尼龙弦伴奏。三首原创器乐曲使用 <a class="credits" href="MUSIC.md" target="_blank" rel="noopener">CC BY 吉他采样</a>。</p>' +
+    '<h3>葡语原唱 · 78 转唱片</h3><div class="pair">' +
+      records.map((a, i) => btn('vinyl:' + i, a.title, currentRecord() === a ? 'sel' : '')).join('') +
+      '</div>' +
+      (currentRecord() ? btn('sing', '从开唱前一秒听起　›', 'wide') : '') +
+      '<p>历史录音保留了少许唱片底噪。<a class="credits" href="MUSIC.md" target="_blank" rel="noopener">曲目来源与许可</a></p><h3>原创吉他器乐</h3>' +
       '<div class="playlist">' +
       nights
         .map((f, i) =>
@@ -122,12 +133,19 @@ function mixer() {
   $('#track').textContent = recordName() || '仅在本机播放，不上传录音。'
 }
 document.addEventListener('change', async (e) => {
+  if (['humanColor', 'rivalColor'].includes(e.target.id)) {
+    const other = $(e.target.id === 'humanColor' ? '#rivalColor' : '#humanColor')
+    if (other.value === e.target.value) other.value = String((Number(other.value) + 1) % 4)
+    return
+  }
   if (e.target.id !== 'disc') return
   const file = e.target.files?.[0]
   if (!file) return
   if (!sound) $('[data-do="music"]').click()
   try {
     await record(file)
+    if (g) draw()
+    else scene?.show(null, sound)
     mixer()
   } catch {
     if ($('#track')) $('#track').textContent = '无法播放该录音，请选择浏览器支持的音频文件。'
@@ -183,7 +201,10 @@ function home() {
     (n === 2 ? btn('duo', (duo ? '◆' : '◇') + ' 双人助手', duo ? 'lit' : '') : '') +
     '</div>' +
     (saved() ? btn('resume', '继续上次经营', 'wide primary') : '') +
-    btn('local', '单人对战 · ' + (n - 1) + ' 位电脑　›', 'wide ' + (saved() ? '' : 'primary')) +
+    '<div class="pair">' +
+    btn('solo', '单人 · Alfama', saved() ? '' : 'primary') +
+    btn('local', '对战 ' + (n - 1) + ' 位电脑') +
+    '</div>' +
     '<div class="pair modes">' +
     btn('shared', '同屏轮玩') +
     btn('lesson', '教学局') +
@@ -197,14 +218,14 @@ function rules() {
     '经营指南',
     `<h3>在棋盘上玩</h3>拖动员工进店，市集里的乐手拖到舞台，街头的客人拖到餐桌。可以先点同一排的多位客人，再拖动其中一位。金色牌子指示可放的位置。也可以先点棋子再点落点，落下即按标价付款。想逐笔核对可展开行动列表。<h3>轮次和回合</h3>每轮从先手顺时针，每人行动一次。顶部显示轮次和当前座次，点它可以看整轮记录。派员工到一个地点，被挤出者先领奖，接着由原玩家完成地点行动。第三颗星出现后，其他还没行动的玩家打完本轮。<h3>乐谱图例</h3>${notation([0, 1, 2, 3])}　写谱时按图案和数量交付。每首曲子都要用掉 ${note(0)}。<h3>桌边的钱盘</h3>你有 5 元起始资金。普通顾客入座后，餐费要等关店时才收进钱盘。每人付 1 元，名誉到 3 或 7 后，每人付 2 或 3 元。被挤出也能选现金奖励。支付时把钱盘里的金币拖到小票，收款时把小票上的金币拖回钱盘，或直接点确认。点击钱盘查看流水、切换快速结算。每剩 5 元在终局值 1 分。
  <h3>第一晚，先请一名乐手</h3>在街区点大剧院看演出，点节庆名称选择夜景。点餐桌可查看餐费与掌声，接客时可直接筛选空桌。点亮起的店面，或使用行动按钮。左右拖动可旋转场景。点西市或东市，雇一名吉他手和一名歌手。普通乐手会带来一个音符。下一回合去街上接客，优先选灰客，再到自己餐厅关店，把掌声分给乐手。
- <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后从原店铺拖到新地点，也可先选目的地再选员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。所有有效地点都被自己占用时可以只调动。
+ <h3>三名员工，轮流调度</h3>前三次从手中派员工，此后从原店铺拖到新地点，也可先选目的地再选员工。自己有人驻守的区域（含挤出位）不可选。挤出其他餐厅的员工时，对方立即选空位拿奖励，然后你继续行动。可以只派遣，不做行动。棋盘模式中可从行动列表结束回合。
  <h3>街头与关店</h3>从同一客群选客人坐同一张空桌。评论家独占一桌，不付款也不鼓掌。关店先收餐费，再用灰、棕掌声升吉他手，用灰、黑升歌手。升至 2 至 6 级依次需 1、2、2、3、3 人。吧台只给掌声。解聘可得名气分，续约则留下乐手。评论家离场使名誉前进两格，达到 5 解锁四人桌。
  <h3>排练与宣传</h3>排练室可拿一个音符或交出完整乐谱需要的音符。看板可宣传至少 2 级且超过在榜者的乐手，得名气分、推进名誉，并留下排名标记。也可付钱签回未满 6 级的在榜乐手。
  <h3>五颗星，第三颗触发终局</h3>每类乐手首位满 6 级、首位完成三首曲子、首位名誉满 8 各获一星。第三颗出现后打完本轮。合计局内分、在场名气、星级、看板排名、乐谱和余钱。平局依次比星、曲数和钱。
  <h3>可选扩展</h3>双人助手可留守离开的公共主格，被对手挤出时也有奖励。特邀乐手不给音符，每店限一位。João 可在审查时多推进一格，Vital 可补两个任意掌声，Marina 付清后返两元。每次聘期各限一次。
  <h3>阿尔法玛的夜晚 · 1955</h3>从特茹河边往坡上走，可以看见红陶瓦、花砖外墙和窗外的铁艺阳台。脚下的黑白石铺地叫 calçada portuguesa，墙面彩釉砖叫 azulejos。游戏把这些元素浓缩在一座虚构街区。
- <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。游戏用原创器乐表现这组对话。进餐时有杯盘和人声，进剧院后会安静下来。</p>
- <p>本版按所提供图文及 v12 规则书制作，沿用原有对局，未展示的曲目、双人看板分值和部分开局配置使用补配数据。</p>`,
+ <p>传统三重奏中，歌手站在中间。左边的葡萄牙吉他有六对金属弦，常用清亮的短句应答歌声。右边的古典吉他负责低音与和弦。点「声音」可在两首葡语历史唱片与原创吉他器乐之间切换。进餐时有杯盘和人声，进剧院后会安静下来。</p>
+ <p>规则依据 v12。部分未展示的牌面、人数标记、双人看板背面和音符分堆为补配。<a class="credits" href="RULES.md" target="_blank" rel="noopener">逐页对照与约定</a>。</p>`,
   )
 }
 function online(restore) {
@@ -259,7 +280,7 @@ function waiting() {
     '<p>将下方链接发给朋友。空位由电脑接手，房主请保持在线。</p><input id="url" readonly>' +
       btn('copy', '复制邀请链接', 'wide') +
       Array.from({ length: room.limit }, (_, i) =>
-        row(venue[i], room.seats[i]?.online ? room.seats[i].name : '等待加入'),
+        row(house(g, i), room.seats[i]?.online ? room.seats[i].name : '等待加入'),
       ).join('') +
       '<p>' +
       (room.options.special ? '特邀乐手　' : '') +
@@ -271,7 +292,12 @@ function waiting() {
   $('#url').value = net.link
 }
 function startLocal(kind) {
-  const state = create(n, { duo, special, lesson: kind === 'lesson' })
+  const state =
+    kind === 'solo' ? create(2, { solo: true }) : create(n, { duo, special, lesson: kind === 'lesson' })
+  if (kind === 'solo') {
+    state.ps[0].color = Number($('#humanColor').value)
+    state.ps[1].color = Number($('#rivalColor').value)
+  }
   if (+kind >= 2 && +kind <= n) state.humans = +kind
   start(state)
 }
@@ -299,12 +325,22 @@ function market() {
     '<h3>星级里程碑</h3>' +
       g.milestones
         .map((id, i) =>
-          row([...instruments, '三首曲子', '名誉满格'][i], id == null ? '◇' : venue[id] + ' ★'),
+          row([...instruments, '三首曲子', '名誉满格'][i], id == null ? '◇' : house(g, id) + ' ★'),
         )
         .join('') +
+      (g.alfama
+        ? row('Alfama · 开局骰', g.alfama.dice.join(' · ')) +
+          row(
+            '万能音符',
+            g.ps[1].notes.reduce((a, b) => a + b, 0),
+          )
+        : '') +
+      (g.stock
+        ? '<h3>音符供应</h3>' + row('公用余量', g.stock.map((n, i) => note(i) + ' × ' + n).join('　'))
+        : '') +
       '<h3>乐谱供应</h3>' +
       g.songs.map(song).join('') +
-      (src ? '<h4>下一首 · 只作预告</h4>' + song(src) : '') +
+      (src ? '<h4>下一首 · 玩家不可选堆顶</h4>' + song(src) : '') +
       '<h3>街头</h3>' +
       g.street
         .map((s, i) => row(['西', '中', '东'][i] + (s.critic ? ' · 评论家' : ''), group(s.people)))
@@ -335,7 +371,10 @@ function market() {
               g.awards[i].join(' / '),
             ) +
             '<small>' +
-            g.ads[i].map((v, j) => venue[j] + ' ' + v).join('　') +
+            g.ads[i].map((v, j) => house(g, j) + ' ' + v).join('　') +
+            '　余 ' +
+            (tuning.billboardSlots - g.ads[i].reduce((a, b) => a + b, 0)) +
+            ' 格' +
             '</small>',
         )
         .join('') +
@@ -343,22 +382,26 @@ function market() {
       g.board
         .map((r, i) =>
           row(
-            i < 7 ? title(i) : venue[i - 7] + '关店',
-            r.map((s) => (s ? venue[s.owner] + (s.role === 'assistant' ? '助手' : '') : '—')).join('　'),
+            i < 7 ? title(i) : house(g, i - 7) + '关店',
+            r
+              .map((s) => (s ? house(g, s.owner) + (s.role === 'assistant' ? '助手' : '') : '—'))
+              .join('　'),
           ),
         )
         .join(''),
   )
 }
 function board(p) {
-  const stat =
-    '名誉 ' +
-    p.track +
-    '/8　每客 ' +
-    tuning.dinner[p.track] +
-    ' 元　评论家 ' +
-    tuning.critic[p.track] +
-    ' 元'
+  const automaton = g.alfama && p.id === 1
+  const stat = automaton
+    ? '名誉 ' + p.track + '/8　每客 ' + tuning.dinner[p.track] + ' 分'
+    : '名誉 ' +
+      p.track +
+      '/8　每客 ' +
+      tuning.dinner[p.track] +
+      ' 元　评论家 ' +
+      tuning.critic[p.track] +
+      ' 元'
   return (
     '<div class="band">' +
     p.band
@@ -377,8 +420,8 @@ function board(p) {
     '<div class="cafe">' +
     tray(g, me, pending?.deal) +
     '<div class="ledger"><b>' +
-    venue[p.id] +
-    (p.id === me ? ' · 我的店' : ' · ' + p.money + ' 元') +
+    house(g, p.id) +
+    (automaton ? '' : p.id === me ? ' · 我的店' : ' · ' + p.money + ' 元') +
     '</b><span>' +
     stat +
     '</span></div><div class="tables">' +
@@ -405,7 +448,9 @@ function board(p) {
     ' × ' +
     p.sheets.length +
     '</span>' +
-    notes.map((_, i) => '<b>' + note(i) + ' × ' + p.notes[i] + '</b>').join('') +
+    (automaton
+      ? '<b>万能音符 × ' + p.notes.reduce((a, b) => a + b, 0) + '</b>'
+      : notes.map((_, i) => '<b>' + note(i) + ' × ' + p.notes[i] + '</b>').join('')) +
     '</div></div>'
   )
 }
@@ -442,10 +487,10 @@ function program() {
     '<h3>' +
       fest.name +
       '　《' +
-      fest.song +
+      playingTitle(fest) +
       '》</h3><p>' +
       fest.desc +
-      '</p><p>每三轮更换街景和配乐。可在本机预览其他节庆，不改变对局规则。</p>' +
+      '</p><p>每三轮更换街景和节庆器乐。选用历史唱片时保留原唱。可在本机预览其他节庆，不改变对局规则。</p>' +
       nights
         .map((f, i) => btn('night:' + i, (current === i ? '◆ ' : '') + f.name + ' · ' + f.song, 'wide'))
         .join('') +
@@ -479,20 +524,26 @@ function table(i) {
     .map((c, j) =>
       row(
         '座位 ' + (j + 1) + ' · ' + shades[c] + '客',
-        c === 0 ? '全体乐手' : c === 1 ? '歌手' : '两种吉他手',
+        g.alfama && p.id === 1
+          ? '按有客桌数升级'
+          : c === 0
+            ? '全体乐手'
+            : c === 1
+              ? '歌手'
+              : '两种吉他手',
       ),
     )
     .join('')
   dialog(
-    venue[p.id] + ' · ' + (bar ? '吧台' : tuning.tables[i] + '人桌'),
+    house(g, p.id) + ' · ' + (bar ? '吧台' : tuning.tables[i] + '人桌'),
     locked
       ? '<p>名誉达到 5 时开放，还需 ' + (5 - p.track) + ' 格。</p>'
       : critic
         ? '<p>评论家独占整桌。本次关店不付餐费、不鼓掌，审查使名誉前进两格。</p>'
         : row('入座人数', people.length + ' / ' + (bar ? 2 : tuning.tables[i])) +
           row(
-            dinner(g, p).paid ? '已收餐费' : '关店待收餐费',
-            (bar ? 0 : people.length * dinner(g, p).rate) + ' 元',
+            g.alfama && p.id === 1 ? '关店待得分' : dinner(g, p).paid ? '已收餐费' : '关店待收餐费',
+            (bar ? 0 : people.length * dinner(g, p).rate) + (g.alfama && p.id === 1 ? ' 分' : ' 元'),
           ) +
           '<h3>可鼓掌的对象</h3>' +
           (guests ||
@@ -640,7 +691,7 @@ function bulletin() {
     (scene
       ? btn(
           'theatre',
-          '<small>TEATRO　·　' + f.name + '</small><b>今夜上演　《' + f.song + '》</b>',
+          '<small>TEATRO　·　' + f.name + '</small><b>今夜上演　《' + playingTitle(f) + '》</b>',
           'ticket',
         )
       : '') +
@@ -661,7 +712,7 @@ function command() {
         ? '终场 · ' +
           g.results
             .filter((r) => r.win)
-            .map((r) => venue[r.id])
+            .map((r) => house(g, r.id))
             .join('、') +
           ' 获胜'
         : '预计声望') +
@@ -702,7 +753,7 @@ function command() {
       '<h2>' +
       name(actor.id) +
       '</h2><p>' +
-      phase +
+      (g.alfama && g.actor === 1 ? choices(g)[0].label : phase) +
       '</p><div class="wait"></div><p>' +
       g.log.slice(0, 4).map(printed).join('<br>') +
       '</p>'
@@ -740,12 +791,16 @@ function command() {
     (undo >= 0
       ? btn('play:' + undo, '重新派遣', 'undo')
       : '<b class="actor">' +
-        (g.actor !== g.turn ? '挤出 · ' + venue[me] : g.humans ? name(me) : '你的回合') +
+        (g.actor !== g.turn ? '挤出 · ' + house(g, me) : g.humans ? name(me) : '你的回合') +
         '</b>') +
     (compact ? btn('actions', folded ? '行动列表 ⌄' : '收起列表 ⌃', 'toggle-actions') : '') +
     '</div>' +
     (g.actor !== g.turn
-      ? '<div class="interrupt">' + venue[g.turn] + '回合中，' + venue[g.actor] + '先处理挤出。</div>'
+      ? '<div class="interrupt">' +
+        house(g, g.turn) +
+        '回合中，' +
+        house(g, g.actor) +
+        '先处理挤出。</div>'
       : '') +
     guide +
     (folded
@@ -831,7 +886,7 @@ function draw() {
         btn(
           'focus:' + p.id,
           '<b><i class="seat-mark seat' +
-            p.id +
+            (p.color ?? p.id) +
             '">' +
             (index < position ? '✓' : index + 1) +
             '</i>' +
@@ -840,8 +895,9 @@ function draw() {
             p.points +
             ' 分　' +
             p.stars.length +
-            ' ★ <i class="mini"></i>' +
-            p.money +
+            (g.alfama && p.id === 1
+              ? ' ★　♫ ' + p.notes.reduce((a, b) => a + b, 0)
+              : ' ★ <i class="mini"></i>' + p.money) +
             '</span>',
           (focusId === p.id ? 'viewing ' : '') +
             (!g.over && g.turn === p.id ? 'turn-owner ' : '') +
@@ -853,7 +909,11 @@ function draw() {
     '<section class="stage">' +
     switchScene() +
     (mode === 'theatre'
-      ? '<div class="playbill">' + nights[night()].name + '　《' + nights[night()].song + '》</div>'
+      ? '<div class="playbill">' +
+        nights[night()].name +
+        '　《' +
+        playingTitle(nights[night()]) +
+        '》</div>'
       : '') +
     '<div class="caption">' +
     (status || printed(g.log[0])) +
@@ -870,7 +930,8 @@ function draw() {
     (net ? btn('players', '房间') : '') +
     '</footer></aside>'
   const mat = $('#restaurant')
-  if (mat) restaurant(mat, g.ps[focusId], phrase, () => sound && levels.music > 0)
+  if (mat)
+    restaurant(mat, g.ps[focusId], phrase, () => sound && levels.music > 0, currentRecord()?.resident)
   const counts = g.ps.map((p) => [p.sheets.length, ...p.notes])
   if (fresh && lastResources) {
     const now = counts[focusId],
@@ -902,7 +963,7 @@ function draw() {
         compose: '写谱 ',
         source: '调离',
       }[g.event.k] || ''
-    bubble.innerHTML = venue[g.event.id] + ' · ' + verb + printed(g.event.text)
+    bubble.innerHTML = house(g, g.event.id) + ' · ' + verb + printed(g.event.text)
     $('aside').append(bubble)
     setTimeout(() => bubble.remove(), 1650)
   }
@@ -921,7 +982,7 @@ function draw() {
     const owner = g.event.id
     const toast = document.querySelector('#cash-note')
     toast.textContent =
-      venue[owner] +
+      house(g, owner) +
       ' · ' +
       title +
       '　' +
@@ -946,7 +1007,7 @@ function draw() {
 }
 function openBook(id) {
   account = id
-  dialog(venue[id] + ' · 账簿', statement(g, id, me, fast))
+  dialog(house(g, id) + ' · 账簿', statement(g, id, me, fast))
 }
 function submit(action) {
   if (net) net.move({ version: room.version, action })
@@ -987,7 +1048,7 @@ function ranking() {
       ? '终场 · ' +
           g.results
             .filter((r) => r.win)
-            .map((r) => venue[r.id])
+            .map((r) => house(g, r.id))
             .join('、') +
           ' 获胜'
       : '预计声望',
@@ -1010,9 +1071,33 @@ document.addEventListener('click', async (e) => {
   }
   if (sound && !document.body.dataset.audio) {
     music(true)
+    if (k !== 'listen' && window.AudioContext)
+      record(0).catch(() => {
+        if (g) draw()
+      })
     document.body.dataset.audio = '1'
   }
   switch (k) {
+    case 'vinyl':
+      if (!sound) $('[data-do="music"]').click()
+      try {
+        await record(i)
+        if (g) draw()
+        else scene?.show(null, sound)
+        if ($('#track')) mixer()
+      } catch {
+        if ($('#track')) $('#track').textContent = '唱片载入失败，已恢复器乐配乐。'
+      }
+      break
+    case 'sing':
+      skipIntro()
+      if (!sound) $('[data-do="music"]').click()
+      modal.close()
+      if (g) {
+        mode = null
+        draw()
+      } else scene?.show(null, sound)
+      break
     case 'listen':
       record(null)
       preview = v === 'auto' ? null : i
@@ -1021,8 +1106,11 @@ document.addEventListener('click', async (e) => {
         music(true)
         $('.sound').textContent = '♫ 声音'
       }
-      if (g) showScene()
-      else setNight(preview ?? 1)
+      if (g) draw()
+      else {
+        setNight(preview ?? 1)
+        scene?.show(null, sound)
+      }
       mixer()
       break
     case 'mixer':
@@ -1058,6 +1146,39 @@ document.addEventListener('click', async (e) => {
               'wide',
             ),
           ).join(''),
+      )
+      break
+    case 'solo':
+      dialog(
+        '单人挑战 · Alfama',
+        '<p>按 v12 第 15–16 页的基础双人配置开局，关闭两种扩展。你先手，Alfama 掷骰派出三名员工。</p><p>它会调动你落点顺时针方向的第一名员工，去下一处可行动的地点。你关店，它也立即关店。它不收钱，按餐费得分，按有客人的桌数给全团升级。</p><p>它使用万能音符写牌堆顶的曲子。看板方块平手时它排在前面。</p>' +
+          '<div class="pair">' +
+          ['humanColor', 'rivalColor']
+            .map(
+              (id, j) =>
+                '<label>' +
+                (j ? 'Alfama' : '你') +
+                '<select id="' +
+                id +
+                '">' +
+                ['蓝瓷 · 蓝', '石榴 · 黄', '月桂 · 绿', '落日 · 紫']
+                  .map(
+                    (color, k) =>
+                      '<option value="' +
+                      k +
+                      '" ' +
+                      (j === k ? 'selected' : '') +
+                      '>' +
+                      color +
+                      '</option>',
+                  )
+                  .join('') +
+                '</select></label>',
+            )
+            .join('') +
+          '</div>' +
+          (saved() ? '<p>开始后会替换当前本机存档。</p>' : '') +
+          btn('new:solo', '掷骰开局', 'wide primary'),
       )
       break
     case 'hot':
@@ -1108,7 +1229,7 @@ document.addEventListener('click', async (e) => {
           .map(
             (s, j) =>
               row(name(j), s.ai ? 'AI' : s.online ? '在线' : '离线') +
-              (!me && !s.online && !s.ai ? btn('replace:' + j, '让电脑接管 ' + venue[j]) : ''),
+              (!me && !s.online && !s.ai ? btn('replace:' + j, '让电脑接管 ' + house(g, j)) : ''),
           )
           .join('') +
           '<input readonly id="url">' +
@@ -1186,7 +1307,7 @@ document.addEventListener('click', async (e) => {
       program()
       break
     case 'night':
-      if (recordName()) record(null)
+      if (recordName() && !currentRecord()) record(null)
       preview = v === 'auto' ? null : i
       mode = overview()
       modal.close()

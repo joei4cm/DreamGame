@@ -5,7 +5,7 @@ import { coats as colors, visitors as guestColors } from './board-art.js'
 import { terrace, auditorium } from './festival.js'
 import * as T from 'three'
 import { group, box, oval, bar, batch, brass, ivory, wood, black, pi } from './models.js'
-import { venue, areas, tuning, shades, instruments } from './balance.js'
+import { house, areas, tuning, shades, instruments } from './balance.js'
 import { results, dinner } from './rules.js'
 
 const glow = new T.MeshBasicMaterial({ color: 0xffda89 })
@@ -146,13 +146,13 @@ function buildTown() {
       upper.set(night)
       houses.forEach(({ label, workers }, i) => {
         const r = i === 7 ? 7 + p.id : i
-        label(i === 7 ? venue[p.id] + '餐厅' : areas[i], ready.includes(r))
+        label(i === 7 ? house(g, p.id) + '餐厅' : areas[i], ready.includes(r))
         workers.forEach(({ f, paint }, j) => {
           const worker = g.board[r][j]
           if (worker && !f.visible) f.userData.enter = performance.now()
           f.visible = !!worker
           if (worker) {
-            paint(colors[worker.owner])
+            paint(colors[g.ps[worker.owner].color ?? worker.owner])
             f.scale.setScalar(worker.role === 'assistant' ? 0.63 : 1)
           }
         })
@@ -302,7 +302,7 @@ function podium() {
       blocks.forEach((b) => (b.part.visible = b.trophy.visible = false))
       const rows = results(g)
       rows.forEach(({ id, total, win }, i) => {
-        const b = blocks[id],
+        const b = blocks[g.ps[id].color ?? id],
           x =
             ([
               [1, 0],
@@ -318,7 +318,7 @@ function podium() {
         b.face.scale.y = 1.98 / b.height
         b.label(
           (win ? '首位 ' : i + 1 + ' · ') +
-            venue[id] +
+            house(g, id) +
             '|' +
             total +
             ' 分 · ' +
@@ -377,7 +377,11 @@ function billboards(portrait) {
         awards(g.awards[i].join(' / ') + ' 分', true)
         artist.root.scale.setScalar(m ? 1 : 0.8)
         artist.root.position.set(x, 2.06, m ? 0.55 : 0.3)
-        chips.forEach((stack, j) => stack.forEach((b, k) => (b.visible = k < g.ads[i][j])))
+        chips.forEach((stack, j) =>
+          stack.forEach(
+            (b, k) => (b.visible = k < (g.ads[i][g.ps.findIndex((q) => (q.color ?? q.id) === j)] ?? 0)),
+          ),
+        )
       })
     },
     animate(t) {
