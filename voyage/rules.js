@@ -1,3 +1,4 @@
+import { arrivalFrame } from './journey.js'
 import { cities, ids, graph, place, tickets, regionColor, regions } from './cities.js'
 
 export const events = {
@@ -74,6 +75,7 @@ export function create(n, options = {}, rng = Math.random) {
     queue: [],
     task: null,
     flight: null,
+    trail: [],
   }
   while (g.board.length < 4) {
     const card = g.deck.pop()
@@ -138,6 +140,7 @@ export function choices(g) {
   }
 }
 function relocate(g, p, to) {
+  if (p.at !== to) arrivalFrame(g, p, to)
   g.flight = { id: p.id, from: p.at, to }
   // Ticket moves, group moves and polar jumps share one exposure ledger per turn.
   if (g.nuclear.includes(to)) {

@@ -39,13 +39,13 @@ export const voices = [...Object.keys(samples), ...extra, 'skin', 'brush']
 // Balance the 78 rpm record, sparse sustained parts and dense ragtime chords
 // against the other stations without flattening dynamics within a piece.
 const levels = { 3: 0.205, 20: 0.8, 54: 0.78, 60: 0.41, 61: 0.41 }
-export function soundtrack() {
+export function soundtrack(offline, tracks = new Map()) {
   let ctx, current, channel, clock, timer, sequence, index, output, noise
-  const tracks = new Map()
+
   function unlock() {
-    if (!window.AudioContext) return
+    if (!offline && !window.AudioContext) return
     if (!ctx) {
-      ctx = new AudioContext()
+      ctx = offline ?? new AudioContext()
       output = ctx.createDynamicsCompressor()
       output.threshold.value = -16
       output.ratio.value = 4
@@ -59,7 +59,7 @@ export function soundtrack() {
       const data = noise.getChannelData(0)
       for (let j = 0; j < data.length; j++) data[j] = Math.random() - 0.5
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    if (!offline && ctx.state === 'suspended') ctx.resume().catch(() => {})
   }
   function asset(path) {
     if (!tracks.has(path))
@@ -174,9 +174,24 @@ export function soundtrack() {
     } else {
       index = 0
       clock = ctx.currentTime + 0.045
-      schedule()
-      timer = setInterval(schedule, 145)
+      if (offline) {
+        for (const n of sequence.notes) {
+          if (n.at >= ctx.length / ctx.sampleRate) break
+          play(n, clock + n.at)
+        }
+      } else {
+        schedule()
+        timer = setInterval(schedule, 145)
+      }
     }
   }
-  return { unlock, tune, stop }
+  async function excerpt(id) {
+    unlock()
+    if ((await tune(id)) === false) throw Error('城市配乐加载失败')
+    const end = ctx.length / ctx.sampleRate
+    channel.gain.setValueAtTime(levels[id] ?? 0.64, end - 0.35)
+    channel.gain.linearRampToValueAtTime(0, end - 0.04)
+    return offline.startRendering()
+  }
+  return { unlock, tune, stop, excerpt }
 }

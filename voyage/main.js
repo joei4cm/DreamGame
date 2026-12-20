@@ -1,5 +1,7 @@
+import { screen, library } from './cinema.js'
+import { itinerary as movieFor, films, archive, decodeFilm } from './journey.js'
 import { prepare } from './viewfinder.js'
-import { arrival, keep, negative, scrapbook } from './photos.js'
+import { arrival, keep, negative, scrapbook, restorePhotos } from './photos.js'
 import { diceTray, tableChange, playTable } from './tabletop.js'
 import { soundEffect, impact } from './effects.js'
 import { pickup, pocket, contents, unfold, celebrate } from './collection.js'
@@ -37,7 +39,7 @@ const $ = (s) => document.querySelector(s),
   map = atlas(select)
 const key = 'voyage.journal.2'
 const book = scrapbook(show, sound)
-let finishPickup, finishTable, finishPhoto
+let finishPickup, finishTable, finishPhoto, closeMovie
 let riding = false,
   inspectCity,
   showArrival = false,
@@ -60,6 +62,7 @@ try {
   musicOff = localStorage.getItem('voyage.music') === 'off'
 } catch {}
 function syncMusic() {
+  if (view === 'movie') return radio.stop()
   const selected = view === 'landmark' ? listening : inspectCity
   const silence = muted || musicOff || document.hidden
   if (!selected) return
@@ -118,16 +121,20 @@ const button = (op, label, cls = '') => `<button class="${cls}" data-do="${op}">
 const seat = (i) => `<b class="badge" style="background:${colors[i]}">${i + 1}</b>`
 const name = (i) => nickname(seats[i].name, i) + (seats[i].ai ? ' · AI' : '')
 function show(id, title, html, sticky = false) {
+  closeMovie?.()
+  closeMovie = undefined
   book.stop()
-  const wasCard = view === 'landmark'
+  const wasCard = view === 'landmark' || view === 'movie'
   view = id
-  if (wasCard && id !== 'landmark') syncMusic()
+  if ((wasCard && id !== 'landmark') || id === 'movie') syncMusic()
   $('#sheet').innerHTML =
     `<div class="topline">VOYAGE　 /　 环球旅行家</div>${sticky ? '' : button('close', icon('close'), 'x')}<h2>${title}</h2>${html}`
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
 }
 function close() {
+  closeMovie?.()
+  closeMovie = undefined
   book.stop()
   view = ''
   dialog.close()
@@ -247,6 +254,7 @@ function enter() {
   $('#room').hidden = !online
   close()
   paint(true)
+  if (online) restorePhotos(game.trail, state.id)
   if (game.over) results()
 }
 function canMove() {
@@ -843,15 +851,24 @@ function scores() {
  ${game.log.map((a) => `<div class="entry">${seat(a.id)}第 ${a.round} 轮　${a.text}</div>`).join('') || '还没有人出发。'}`,
   )
 }
+function watch(movie, back = 'result', autoplay = true) {
+  if (movie) closeMovie = screen(movie, show, muted || musicOff, back, autoplay)
+}
 function results() {
+  archive(game, seats, online ? state.id : null)
+  const owner = online ? state.id : seats.some((s) => s.ai) ? 0 : game.winner
+  const movies = game.players.map((p) => movieFor(game.trail ?? [], p.id))
+  const selected = movies[owner] ? owner : game.winner
+
   const p = game.players[game.winner]
   show(
     'result',
     seats.length === 1 ? '环球归来' : name(p.id) + ' 获胜',
     `
  <p>第 ${game.round} 轮回到${place(p.home)}，带回 ${p.cards.length} 张地点牌。</p>
+ ${movies[selected] ? button('reel-' + selected, '▶　' + (selected === owner ? '旅行回忆' : '获胜者的旅行回忆') + '　·　' + movies[selected].shots.length + ' 张留影', 'cinema-link') : ''}
  <h3>★ 旅途足迹</h3><div class="pair">${button('pack-' + p.id, '打开城市卡包')}${button('photos', '旅行相册')}</div><p>${p.cards.map(place).join('　·　')}</p>
- ${game.players.map((o) => `<li>${seat(o.id)}${name(o.id)}<span>${o.cards.length} 张 · ${place(o.at)}</span></li>`).join('')}
+ ${game.players.map((o) => `<li>${seat(o.id)}${name(o.id)}<span>${o.cards.length} 张 · ${place(o.at)} ${movies[o.id] && o.id !== selected ? button('reel-' + o.id, '▶ 回看') : ''}</span></li>`).join('')}
  <div class="pair">${button('scores', '旅行记录')}${online ? button('room', '好友房间', 'main') : button('again', '再玩一局', 'main')}</div>${button('home', '返回首页')}`,
   )
 }
@@ -1306,6 +1323,9 @@ function handle(op) {
     return
   }
   const [id, n, index] = op.split('-')
+  if (id === 'reel') return watch(movieFor(game.trail, +n))
+  if (id === 'watch') return watch(films()[+n], 'cinema')
+  if (id === 'cinema') return library(show)
   if (id === 'print') return book.detail(+n)
   if (id === 'routes') return routeChoice(+n)
   if (id === 'depart') return depart(alternatives(game, plans[+n])[+index])
@@ -1508,3 +1528,13 @@ if (invited()) {
   if (cache) launch({ name: cache.name, restore: cache })
   else roomSetup()
 } else if (location.hash === '#drill') practice()
+else if (location.hash.startsWith('#memory=')) {
+  const movie = decodeFilm(location.hash.slice(8))
+  if (movie) watch(movie, 'home', false)
+  else
+    show(
+      'invalid',
+      '短片链接不完整',
+      '<p>请让朋友重新复制完整的旅行回忆链接。</p>' + button('home', '开始旅行', 'main'),
+    )
+}

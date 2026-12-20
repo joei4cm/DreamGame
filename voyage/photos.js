@@ -1,3 +1,4 @@
+import { features, picture, films } from './journey.js'
 import { place, ids } from './cities.js'
 import { colors } from './transport.js'
 import { icon } from './art.js'
@@ -12,6 +13,8 @@ const valid = (p) =>
   p &&
   ids.includes(p.to) &&
   ids.includes(p.from) &&
+  (p.guests == null ||
+    (Number.isInteger(p.guests) && p.guests > 0 && p.guests < 64 && !(p.guests & (1 << p.id)))) &&
   Number.isInteger(p.id) &&
   !!colors[p.id] &&
   Number.isSafeInteger(p.round) &&
@@ -52,10 +55,24 @@ export function keep(p) {
 export function negative(previous, g, seats, localId, taken = Date.now()) {
   const a = g.flight
   if (!a || previous.players[a.id].at === g.players[a.id].at) return
-  const mine = localId == null ? !seats[a.id].ai : a.id === localId
-  return { photo: { id: a.id, from: a.from, to: a.to, round: previous.round, taken }, mine }
+  const frame = g.trail?.at(-1)
+  const photo = frame
+    ? picture(frame)
+    : { id: a.id, from: a.from, to: a.to, round: previous.round, taken }
+  const mine =
+    localId == null ? seats.some((s, i) => !s.ai && features(photo, i)) : features(photo, localId)
+  return { photo, mine }
 }
 
+// Recover group shots missed during a disconnect. Preserve any local favorites.
+export function restorePhotos(trail, seat) {
+  if (!trail?.length) return
+  const existing = new Set(readPhotos().map(keyOf))
+  for (const frame of trail) {
+    const p = picture(frame)
+    if (valid(p) && features(p, seat) && !existing.has(keyOf(p))) keep(p)
+  }
+}
 const camera = (selector) => document.querySelector(selector)
 function film(canvas, photo, assets, short, sound, done) {
   let frame,
@@ -104,7 +121,13 @@ export function arrival(record, assets, short, sound, done) {
   layer.innerHTML =
     '<div class="negative"><canvas width="1000" height="748"></canvas><span class="focus-ring"></span><div class="developed">' +
     icon('photo') +
-    (mine ? (record.saved ? '已收入旅行相册' : '本页暂存') : '旅客 ' + (photo.id + 1) + ' 留影') +
+    (mine
+      ? record.saved
+        ? photo.guests
+          ? '同城合影 · 已收藏'
+          : '已收入旅行相册'
+        : '本页暂存'
+      : '旅客 ' + (photo.id + 1) + ' 留影') +
     '</div></div>'
   document.body.append(layer)
   const frame = layer.firstChild,
@@ -222,6 +245,7 @@ export function scrapbook(show, sound) {
           place(p.to) +
           '留影"><canvas width="330" height="247"></canvas><span>' +
           place(p.to) +
+          (p.guests ? ' · 合影' : '') +
           '</span>' +
           (p.star ? '<i>★</i>' : '') +
           '</button>',
@@ -231,6 +255,7 @@ export function scrapbook(show, sound) {
       'photos',
       '旅行相册',
       `<div class="scrap">
+    ${films().length ? '<button class="cinema-link" data-do="cinema">▶　旅行回忆　·　' + films().length + ' 部短片</button>' : ''}
     <div class="roll-info"><b>${intro}</b>${all.length ? '<button data-do="stars" aria-pressed="' + onlyStars + '">' + (onlyStars ? '全部照片' : '★ 收藏') + '</button>' : ''}</div>
     ${cards ? '<div class="contact-sheet">' + cards + '</div>' : '<div class="empty-film">' + icon('photo', 56) + (onlyStars ? '打开照片，点星标收藏。' : '下一站，拍下第一张合影。') + '</div>'}
     <div class="photo-nav">${page ? '<button data-do="pageback">← 上一页</button>' : '<span></span>'}
@@ -256,7 +281,7 @@ export function scrapbook(show, sound) {
     const date = new Date(p.taken).toLocaleDateString('zh-CN')
     show(
       'print',
-      place(p.to) + ' · 旅行留影',
+      place(p.to) + (p.guests ? ' · 同城合影' : ' · 旅行留影'),
       `<div class="print-view">
     <canvas width="1000" height="748" aria-label="${place(p.to)}合影"></canvas>
     <div class="photo-nav"><button data-do="previous" aria-label="上一张" ${list.length < 2 ? 'disabled' : ''}>←</button>

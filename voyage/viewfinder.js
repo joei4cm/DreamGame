@@ -54,7 +54,8 @@ function sheet(name) {
   return images.get(name)
 }
 export function prepare(photo) {
-  return Promise.all([sheet(photo.to), sheet('guest' + photo.id)])
+  const cast = [photo.id, ...[0, 1, 2, 3, 4, 5].filter((i) => photo.guests & (1 << i))]
+  return Promise.all([sheet(photo.to), ...cast.map((i) => sheet('guest' + i))])
 }
 function ellipse(c, x, y, w, h, color) {
   c.fillStyle = color
@@ -362,16 +363,39 @@ export function expose(canvas, photo, assets, t = shutterTime, zoom = 1, framed 
       ellipse(c, 632 + sin(j) * y * 100, 244 - 155 * y, 3, 4, id === 57 ? '#ffae32' : '#f2ffff')
     }
   }
-  const jump = Math.sin(Math.min(t / 0.6, 1) * PI) * 47
-  ellipse(c, 267, 551, 155 - jump, 21, '#44282244')
-  c.save()
-  c.translate(245, 560 - jump)
-  c.rotate(0.073 * sin(5 * t + id))
-  c.scale(zoom ** 1.8, zoom ** 1.8)
-  const pose = (Math.floor(t * 10) + 1 + 2 * ((photo.taken + id) % 4)) % 8
-  model(c, assets[1], pose, 0, 0, 388, 383)
-  c.restore()
-  foreground(c, time, snow, sea, desert, flowers, id)
+  if (assets.length > 2) foreground(c, time, snow, sea, desert, flowers, id)
+  if (assets.length === 2) {
+    const jump = Math.sin(Math.min(t / 0.6, 1) * PI) * 47
+    ellipse(c, 267, 551, 155 - jump, 21, '#44282244')
+    c.save()
+    c.translate(245, 560 - jump)
+    c.rotate(0.073 * sin(5 * t + id))
+    c.scale(zoom ** 1.8, zoom ** 1.8)
+    const pose = (Math.floor(t * 10) + 1 + 2 * ((photo.taken + id) % 4)) % 8
+    model(c, assets[1], pose, 0, 0, 388, 383)
+    c.restore()
+  } else {
+    // The landmark remains over their right shoulders. In a large group,
+    // stagger two rows so that even six faces stay above the grass.
+    const count = assets.length - 1,
+      front = count <= 3 ? count : Math.ceil(count / 2)
+    for (let i = count - 1; i >= 0; i--) {
+      const back = i >= front,
+        n = back ? count - front : front
+      const size = count === 2 ? 277 : count === 3 ? 205 : count === 4 ? 199 : 171
+      const x = (count === 2 ? 311 : 322) + ((i % front) - (n - 1) / 2) * size * 0.94
+      const bounce = Math.max(0, Math.sin((t - i * 0.064) * 5)) * 26
+      const y = (back ? 552 - size * 0.81 : 560) - bounce
+      ellipse(c, x, y - 5, size * 0.39, 12, '#271e2538')
+      c.save()
+      c.translate(x, y)
+      c.rotate(0.056 * sin(5 * t + i + id))
+      c.scale(zoom, zoom)
+      model(c, assets[i + 1], (Math.floor(t * 10) + i * 3 + photo.taken) % 8, 0, 0, size, size)
+      c.restore()
+    }
+  }
+  if (assets.length === 2) foreground(c, time, snow, sea, desert, flowers, id)
   if (snow || flowers || desert) {
     const n = snow ? 110 : flowers ? 41 : 25
     for (let j = 0; j < n; j++) {
