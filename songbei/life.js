@@ -1,0 +1,274 @@
+import { buildings, busStop, streetLamp } from './addresses.js'
+
+const trades = [
+  ['送报员', '今晚的报纸印晚了。我得赶在夜班下工前跑完这条街。', '晚报'],
+  ['电工', '大雪压弯了线。你看，家属院最上头那扇窗终于亮了。', '保险丝'],
+  ['食堂师傅', '夜班的工人吃饭晚，酸菜馅儿得等人快到了再下锅。', '饭盒'],
+  ['售票员', '我这一兜子硬币，跑两步就跟敲锣似的。', '月票'],
+  ['纺织工', '这双棉手套是我拿厂里剩的毛线织的，挡风。', '手套'],
+  ['邮递员', '快过年了，手里这封信绕了半个中国才到。', '家书'],
+  ['修鞋匠', '鞋跟打滑就来找我，钉两块胶皮，开春都磨不坏。', '鞋垫'],
+  ['药房学徒', '来取药的大爷忘了带眼镜，我把用量全写成了大字。', '药包'],
+  ['小学老师', '放假前孩子们画了座城，连烟囱上的白汽都画进去了。', '画册'],
+  ['照相师傅', '雪越大，冲出来的相片越亮。小心别把底片折了。', '相片'],
+  ['锅炉工', '暖气管子一响，我就知道这一炉煤烧透了。', '扳手'],
+  ['放映员', '电影散场了，有个小孩还坐在前排等片尾曲。', '录像带'],
+]
+const names = '高宋姜曹梁谢关邱顾赵王孙钱彭史胡于邵曲周李石郑徐马秦田姚程苏唐杨郭汤吴韩'
+const surnames = ['师傅', '姐', '叔', '哥']
+export const identity = (n) => names[n.id] + surnames[n.id % 4]
+export const trade = (n) => trades[n.id % trades.length]
+export const parcelFor = (n) => buildings[(n.id * 17 + 33) % buildings.length]
+export function nearby(g) {
+  if (g.drive || g.inside) return
+  let near,
+    d = 3.45
+  for (const p of g.people) {
+    const r = Math.hypot(g.x - p.x, g.z - p.z)
+    if (r < d) {
+      near = p
+      d = r
+    }
+  }
+  return near
+}
+export function converse(g, n, op) {
+  if (!n || g.drive || g.inside || Math.hypot(n.x - g.x, n.z - g.z) > 3.5) return '走近一点再聊吧。'
+  n.rest = 3
+  n.angle = Math.atan2(g.x - n.x, g.z - n.z)
+  if (op === 'accept' && g.delivery == null && !g.sent.includes(n.id)) {
+    g.delivery = n.id
+    return '收下' + trade(n)[2] + '，送到' + parcelFor(n).name + '室内。'
+  }
+  if (op === 'greet' && !g.met.includes(n.id)) {
+    g.met.push(n.id)
+    g.rep++
+    return identity(n) + '记住了你。人缘 +1'
+  }
+  return '路滑，慢点走！'
+}
+export function deliver(g) {
+  if (g.delivery == null || g.inside?.key !== parcelFor({ id: g.delivery }).key)
+    return '请送到约好的地方。'
+  g.sent.push(g.delivery)
+  g.delivery = null
+  g.rep += 2
+  g.cash += 8
+  return '收件人签了字。跑腿费 +8 元，人缘 +2'
+}
+
+// People are discs. Vehicles use oriented rectangles measured to the bumpers.
+export const taxi = (p, angle = p.angle ?? 0) => ({ x: p.x, z: p.z, angle, w: 1.02, l: 2.31 })
+export const walker = (p, r = 0.4) => ({ x: p.x, z: p.z, r })
+function radiusOn(b, c, s) {
+  const a = Math.cos(b.angle),
+    d = Math.sin(b.angle)
+  return b.w * Math.abs(c * a - s * d) + b.l * Math.abs(c * d + s * a)
+}
+export function overlap(a, b) {
+  const x = a.x - b.x,
+    z = a.z - b.z
+  if (a.r && b.r) return x * x + z * z < (a.r + b.r) ** 2
+  if (a.r || b.r) {
+    const box = a.r ? b : a,
+      c = Math.cos(box.angle),
+      s = Math.sin(box.angle)
+    return (
+      Math.max(0, Math.abs(x * c - z * s) - box.w) ** 2 +
+        Math.max(0, Math.abs(x * s + z * c) - box.l) ** 2 <
+      (a.r || b.r) ** 2
+    )
+  }
+  if (Math.abs(x) > 8 || Math.abs(z) > 8) return false
+  for (const q of [a, b]) {
+    const c = Math.cos(q.angle),
+      s = Math.sin(q.angle),
+      p = q === a ? b : a
+    if (
+      Math.abs(x * c - z * s) >= q.w + radiusOn(p, c, s) ||
+      Math.abs(x * s + z * c) >= q.l + radiusOn(p, s, -c)
+    )
+      return false
+  }
+  return true
+}
+const grid = new Map()
+function cell(x, z) {
+  return Math.floor(x / 6) * 100 + Math.floor(z / 6)
+}
+function obstacle(body) {
+  const k = cell(body.x, body.z)
+  if (!grid.has(k)) grid.set(k, [])
+  grid.get(k).push(body)
+}
+for (const x of [-60, -20, 20, 60])
+  for (const z of [-60, -20, 20, 60]) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2,
+        c = Math.cos(a),
+        s = Math.sin(a)
+      const pos = (u, v) => ({ x: x + s * (12 + v) + c * u, z: z + c * (12 + v) - s * u })
+      obstacle({ ...pos(streetLamp(x, z, i), 0), r: 0.16 })
+      obstacle({ ...pos(7, -0.48), r: 0.17 })
+      if (i % 2 === 0) obstacle({ ...pos(0, 0), r: 0.14 })
+      if (!i && !(x === 60 && z === -20))
+        obstacle({ ...pos(1.129, -2.966), angle: -0.213, w: 1, l: 0.24 })
+    }
+  }
+for (const b of buildings) {
+  if (b.id === 0 || b.id === 5)
+    for (const s of [-1, 1])
+      for (const offset of [0.223, 0.45])
+        obstacle({ x: b.x + s * offset * (b.big ? 16 : 8.097), z: b.z + 0.656, r: 0.32 })
+  if (b.id === 9)
+    for (const s of [-1, 1]) obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
+  if (b.id === 3) obstacle({ x: b.x - 2.486, z: b.z + 1, r: 0.5 })
+}
+export function solid(body) {
+  if (overlap(body, busStop)) return true
+  const k = cell(body.x, body.z)
+  for (let i = -100; i <= 100; i += 100)
+    for (let j = -1; j <= 1; j++) {
+      const list = grid.get(k + i + j)
+      if (list) for (const b of list) if (overlap(body, b)) return true
+    }
+  return false
+}
+export function blocked(g, body, skip) {
+  if (solid(body)) return '路边设施'
+  if (!g.drive && skip !== g.car && overlap(body, taxi(g.car))) return '出租车'
+  for (const b of g.traffic) if (b !== skip && overlap(body, b)) return '来车'
+  for (const b of g.people) if (b !== skip && overlap(body, b)) return '行人'
+  return ''
+}
+export function populate(g) {
+  g.met ??= []
+  g.sent ??= []
+  g.visited ??= []
+  g.memories ??= []
+  if (g.people && g.traffic) return
+  g.people = []
+  g.traffic = []
+  const available = (b) => !blocked(g, b) && !overlap(g.drive ? taxi(g) : walker(g), b)
+  for (let i = 0; i < 12; i++) {
+    const horizontal = i % 2 === 0,
+      dir = i % 4 < 2 ? 1 : -1
+    const lane = (Math.floor(i / 4) - 1) * 40 + (horizontal ? -3 : 3) * dir
+    for (let offset = 0; offset < 140; offset += 6) {
+      const v = ((i * 37 + offset + 7) % 144) - 72
+      const b = {
+        ...taxi(
+          { x: horizontal ? v : lane, z: horizontal ? lane : v },
+          horizontal ? (dir * Math.PI) / 2 : dir > 0 ? 0 : Math.PI,
+        ),
+        horizontal,
+        lane,
+        dir,
+        speed: 4.7 + (i % 4),
+      }
+      if (available(b)) {
+        g.traffic.push(b)
+        break
+      }
+    }
+  }
+  for (let i = 0; i < 36; i++) {
+    const horizontal = i % 2 === 1,
+      dir = i % 4 < 2 ? 1 : -1
+    const lane = (Math.floor(((i + 4) % 12) / 4) - 1) * 40 + dir * 9.82
+    for (let offset = 0; offset < 140; offset += 3) {
+      const v = ((i * 31 + offset + 53) % 144) - 72
+      const b = {
+        id: i,
+        x: horizontal ? v : lane,
+        z: horizontal ? lane : v,
+        r: 0.4,
+        horizontal,
+        dir,
+        angle: 0,
+        step: 0,
+        rest: 0,
+        wait: 0,
+        lane,
+      }
+      if (i === 0 && !offset)
+        Object.assign(b, {
+          x: g.drive ? -2.23 : 0.67,
+          z: g.drive ? -1.74 : -2.58,
+          angle: g.drive ? 0.87 : -0.275,
+          rest: 14,
+          lane: 9.82,
+        })
+      if (available(b)) {
+        g.people.push(b)
+        break
+      }
+    }
+  }
+}
+function free(g, body, actor) {
+  return !blocked(g, body, actor) && !overlap(body, g.drive ? taxi(g) : walker(g))
+}
+export function tickStreet(g, dt) {
+  for (const b of g.traffic) {
+    const axis = b.horizontal ? 'x' : 'z'
+    const cross = b.horizontal ? 'z' : 'x'
+    b.lane ??= b[cross]
+    // Merge towards the free side of the road before reaching a parked taxi.
+    let lane = b.lane
+    const gap = Math.abs(g.car[axis] - b[axis])
+    if (!g.drive && gap < 18) {
+      const reach = radiusOn(taxi(g.car), b.horizontal ? 0 : 1, b.horizontal ? 1 : 0) + 1.24
+      const centre = Math.round(lane / 40) * 40
+      const side = Math.sign(lane - centre)
+      const outer = g.car[cross] + reach * side
+      const inner = g.car[cross] - reach * side
+      if (Math.abs(g.car[cross] - lane) < reach) {
+        const pass = Math.abs(outer - centre) < 7.33 ? outer : inner
+        lane += (pass - lane) * Math.min(1, (18 - gap) / 10)
+      }
+    }
+    const offset = Math.max(-dt * 3, Math.min(dt * 3, lane - b[cross]))
+    const next = { ...b, [axis]: b[axis] + b.dir * dt * b.speed, [cross]: b[cross] + offset }
+    if (Math.abs(next[axis]) > 77) next[axis] = -77 * b.dir
+    const nose = { ...next, [axis]: next[axis] + b.dir * 1.62 }
+    b.braking = !free(g, next, b) || !free(g, nose, b)
+    if (!b.braking) {
+      b[axis] = next[axis]
+      b[cross] = next[cross]
+    } else if (offset && free(g, { ...b, [cross]: next[cross] }, b)) b[cross] = next[cross]
+  }
+  for (const n of g.people) {
+    n.moving = false
+    if (n.rest > 0) {
+      n.rest -= dt
+      continue
+    }
+    const axis = n.horizontal ? 'x' : 'z',
+      cross = n.horizontal ? 'z' : 'x'
+    if (Math.abs(n[axis]) > 73 && n[axis] * n.dir > 0) n.dir *= -1
+    const pace = dt * (1.07 + (n.id % 5) * 0.14)
+    for (const angle of [Math.atan(Math.max(-1, Math.min(1, n.lane - n[cross]))), 0, 1.09, -1.09]) {
+      const step = Math.cos(angle) * n.dir * pace,
+        side = Math.sin(angle) * pace
+      const next = { ...n, [axis]: n[axis] + step, [cross]: n[cross] + side }
+      const edge = (v) => Math.abs(v - Math.round(v / 40) * 40)
+      if (Math.min(edge(next.x), edge(next.z)) > 11.3 || !free(g, next, n)) continue
+      n.angle = Math.atan2(next.x - n.x, next.z - n.z)
+      n.x = next.x
+      n.z = next.z
+      n.step += pace
+      n.moving = true
+      n.wait = 0
+      if (n.step > (n.breakAt ?? 7 + (n.id % 7) * 3)) {
+        n.rest = 1.8 + (n.id % 3)
+        n.breakAt = n.step + 18 + (n.id % 8)
+      }
+      break
+    }
+    if (!n.moving && (n.wait += dt) > 1.8) {
+      n.dir *= -1
+      n.wait = 0
+    }
+  }
+}

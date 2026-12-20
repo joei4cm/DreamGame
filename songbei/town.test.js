@@ -6,6 +6,7 @@ import {
   parkAtCurb,
   pins,
   update,
+  follow,
   action,
   nearest,
   route,
@@ -20,12 +21,8 @@ import {
 function go(g, id) {
   const path = route(g, pins[id])
   for (let n = 0; n < 1800 && path.length; n++) {
-    const v = path[0]
-    if (dist(v, g) < 0.51) {
-      path.shift()
-      continue
-    }
-    update(g, v.x - g.x, v.z - g.z, 0.025)
+    const message = follow(g, path, pins[id], 0.025)
+    assert.ok(!message || !message.includes('堵住'), message)
     assert.ok(walkable(g.x, g.z))
   }
   assert.equal(nearest(g), id)

@@ -3,7 +3,7 @@ import { batch, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
 import { person, sedan } from './models.js'
-import { clamp } from './town.js'
+import { interior } from './interior.js'
 
 export function street(canvas) {
   const scene = new T.Scene(),
@@ -40,6 +40,7 @@ export function street(canvas) {
   rim.position.set(39, 24, -38)
   scene.add(sun, rim, new T.HemisphereLight('#b3ccff', '#9e8492', 1.48))
   const art = surfaces()
+  const drawRoom = interior(art)
   pavement(scene)
   const { vents, blocks } = district(scene, art)
   const { put, flush } = batch(scene, art.materials, true)
@@ -65,6 +66,7 @@ export function street(canvas) {
     walking = 0,
     footprints = []
   function draw(g, menu, t, yaw, high, zoom, preview) {
+    if (!menu && g.inside) return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
       portrait = camera.aspect < 0.86
@@ -97,49 +99,24 @@ export function street(canvas) {
           size = 3 + a * 0.722
         put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
-    for (let i = 0; i < 24; i++) {
-      const u = ((i % 3) - 1) * 40 + (i % 2 ? 9 : -9),
-        v = ((t * 1.19 + i * 16.3) % 122) - 61
-      const dx = i % 4 < 2 ? u : v,
-        dz = i % 4 < 2 ? v : u
-      if (Math.hypot(x - dx, z - dz) > 34) continue
-      person(
-        put,
-        dx,
-        dz,
-        i % 4 < 2 ? 0 : Math.PI / 2,
-        3 + (i % 3),
-        t * 3.64 + i,
-        t,
-        Math.hypot(x - dx, z - dz) < 17,
-      )
-    }
     const car = menu ? { x: 3.15, z: -1.272, angle: -1.112 } : g.car
-    for (let i = 0; i < 6; i++) {
-      const u = ((i % 3) - 1) * 40,
-        dir = i % 2 ? 1 : -1,
-        v = (((t * 5 + i * 17) % 128) - 64) * dir
-      let dx = i % 2 ? v : u + 3 * dir,
-        dz = i % 2 ? u - 3 * dir : v
-      if (Math.hypot(x - dx, z - dz) > 46) continue
-      // Ease traffic into the neighbouring lane on approach to the player.
-      for (const obj of [car, { x, z }]) {
-        const cross = i % 2 ? dz - obj.z : dx - obj.x,
-          along = i % 2 ? dx - obj.x : dz - obj.z
-        const shift =
-          Math.sign(cross || 1) *
-          Math.max(0, 3.4 - Math.abs(cross)) *
-          clamp((11 - Math.abs(along)) / 6, 0, 1)
-        if (i % 2) dz += shift
-        else dx += shift
-      }
+    for (const n of g.people) {
+      const d = Math.hypot(n.x - x, n.z - z)
+      if (d > 33 || (menu && d < 6)) continue
+      person(put, n.x, n.z, n.angle, 3 + (n.id % 3), n.step * 2.69, t, d < 15, n.moving ? 1 : 0)
+    }
+    for (const [i, b] of g.traffic.entries()) {
+      const d = Math.hypot(b.x - x, b.z - z)
+      if (d > 43 || (menu && d < 10)) continue
       sedan(
         put,
         art.sign,
-        dx,
-        dz,
-        i % 2 ? (dir * Math.PI) / 2 : Math.PI,
+        b.x,
+        b.z,
+        b.angle,
         [0x952f21, 0x214447, 0x494454, 0xfce8bf][i % 4],
+        false,
+        b.braking,
       )
     }
     if (!menu && g.patrol)
@@ -189,7 +166,7 @@ export function street(canvas) {
     }
     previous = g.walk
 
-    sedan(put, art.sign, car.x, car.z, car.angle ?? 0, 0xffb619, true)
+    sedan(put, art.sign, car.x, car.z, car.angle ?? 0, 0xffb619, true, !menu && g.drive && !!g.contact)
     flush()
     for (let i = 0; i < coords.length; i += 3) {
       coords[i] = x + ((seeds[i] * 42 + t * 0.479) % 42) - 21 + Math.sin(t + i) * 0.21

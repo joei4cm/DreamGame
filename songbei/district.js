@@ -1,6 +1,6 @@
 import { batch, local, randomSequence } from './geometry.js'
 import { bus } from './models.js'
-import { pins } from './town.js'
+import { pins, buildings, streetLamp, busStop } from './addresses.js'
 
 const white = 0xf1f5ff,
   stone = 0x9e9592,
@@ -285,45 +285,35 @@ export function district(scene, { materials, sign }) {
         put = block.put
       blocks.push({ x, z, block })
       put('shade', x, 0.008, z, 32, 32, 1, 0x19112e, 0, 0, -pi / 2)
-      if (x === -20 && z === -60) {
-        facade(put, x, z + 7.96, 0, 16, 16, 7, 3)
-        chimney(put, x - 6, z - 4, 23)
-        chimney(put, x + 3, z - 4, 27)
-      } else if (x === 60 && z === -20) {
-        facade(put, x, z + 7.96, 0, 16, 16, 5, 2)
-      } else {
-        const ids = {
-          '20,-20': [0, 4, 11, -1],
-          '-20,-20': [-1, 1, -1, -1],
-          '-20,20': [-1, 6, 2, 9],
-          '20,20': [3, -1, 8, 10],
-          '-60,-20': [-1, 12, -1, -1],
-          '60,20': [13, -1, -1, -1],
-        }[[x, z]]
-        for (let k = 0; k < 4; k++) {
-          const id = ids?.[k] ?? -1,
-            side = k < 2 ? 1 : -1
-          const levels = [1, 2, 3, 9, 10, 12].includes(id)
+      for (const b of buildings.filter((b) => b.bx === x && b.bz === z)) {
+        const { id } = b
+        const levels = b.big
+          ? id === 7
+            ? 3
+            : 2
+          : [1, 2, 3, 9, 10, 12].includes(id)
             ? 1
             : [0, 4, 8, 13].includes(id)
               ? 2
               : [6, 11].includes(id)
                 ? 4
                 : 2 + Math.floor(rand() * 4)
-          facade(
-            put,
-            x + (k % 2 ? 4.18 : -4.18),
-            z + side * 7.94,
-            k < 2 ? 0 : pi,
-            8.097,
-            7.94,
-            id,
-            levels,
-          )
+        const angle = b.face === 1 ? 0 : pi
+        facade(put, b.x, b.z, angle, b.big ? 16 : 8.097, b.big ? 16 : 7.94, id, levels)
+        if (id < 0) {
+          const p = local(put, b.x, b.z, angle)
+          p('box', 0, 3.414, 0.22, 4.841, 0.928, 0.29, iron)
+          sign(p, b.name, 0, 3.414, 0.375, 4.721, 0.799, b.key % 2 ? '#285859' : '#893428', '#ffe6a2')
+          sign(p, b.address, 1.177, 1.977, 0.11, 0.623, 0.294, '#153a64', '#fcffff')
+          p('glow', 0, 2.802, 0.291, 0.648, 0.073, 0.231, 0xffdb93)
         }
-        if (Math.abs(x) === 60 && z === -60) chimney(put, x, z, 24)
+        if (id === 7) {
+          chimney(put, x - 6, z - 4, 23)
+          chimney(put, x + 3, z - 4, 27)
+        }
       }
-      if (x === -60 && z === -20) bus(put, sign, -62, -6.14, pi / 2)
+      if (Math.abs(x) === 60 && z === -60) chimney(put, x, z, 24)
+      if (x === -60 && z === -20) bus(put, sign, busStop.x, busStop.z, busStop.angle)
       furnishings(put, x, z, rand)
       block.flush()
     }
@@ -340,7 +330,7 @@ function furnishings(put, x, z, rand) {
       p('box', j * 2.1, 0.046, 0.408, 2.073, 0.109, 0.268, stone)
       if (j % 3 === 0) p('rock', j * 2.1, 0.083, 0.18, 1.6 + rand(), 0.49, 0.775, white)
     }
-    const u = x === 20 && z === -20 && i === 0 ? -1.126 : -9.782
+    const u = streetLamp(x, z, i)
     p('pole', u, 3.156, 0, 0.159, 6.375, 0.159, iron)
     p('pole', u, 0.558, 0, 0.281, 1.21, 0.281, iron)
     p('pole', u, 6.203, 0.863, 0.101, 2.044, 0.101, iron, 0, 0, 1.295)

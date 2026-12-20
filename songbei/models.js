@@ -150,7 +150,7 @@ function axle(p, z, s, x, r) {
   }
 }
 
-export function sedan(put, sign, x, z, yaw, color, taxi = false) {
+export function sedan(put, sign, x, z, yaw, color, taxi = false, braking = false) {
   const p = local(put, x, z, yaw)
   const box = (...args) => p('box', ...args)
   p('shade', 0, 0.022, 0, 3.65, 7, 1, 0x080719, 0, 0, -Math.PI / 2)
@@ -193,7 +193,11 @@ export function sedan(put, sign, x, z, yaw, color, taxi = false) {
     box(s * 0.583, 0.68, 2.229, 0.533, 0.243, 0.038, black)
     p('glow', s * 0.557, 0.68, 2.258, 0.39, 0.163, 0.027, 0xfffac3)
     p('glow', s * 0.794, 0.68, 2.253, 0.079, 0.162, 0.028, 0xff851c)
-    p('glow', s * 0.599, 0.678, -2.237, 0.456, 0.185, 0.041, 0xff2625)
+    p('glow', s * 0.599, 0.678, -2.237, 0.456, 0.185, 0.041, braking ? 0xff4233 : 0xc91916)
+    if (braking) {
+      p('halo', s * 0.599, 0.676, -2.309, 1.335, 1.087, 1, 0xff2516, Math.PI)
+      p('pool', s * 0.573, 0.036, -2.461, 1.84, 2.594, 1, 0xf6260e, 0, 0, -Math.PI / 2)
+    }
     p('glow', s * 0.41, 0.68, -2.26, 0.078, 0.137, 0.023, 0xffb253)
     p('halo', s * 0.57, 0.67, 2.303, 1.36, 1.16, 1, 0xffaf45)
     p('pool', s * 0.68, 0.018, 4.43, 2.459, 6.62, 1, 0xffae48, -s * 0.065, 0, -Math.PI / 2)

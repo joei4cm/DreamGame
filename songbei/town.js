@@ -1,20 +1,7 @@
+import { pins, buildings } from './addresses.js'
+import { populate, blocked, solid, taxi, walker, tickStreet, overlap } from './life.js'
+export { pins }
 export const roles = ['民警', '出租车司机', '机修工']
-export const pins = [
-  { x: 14, z: -9, frontX: 16, name: '工人文化宫', sign: '工 人 文 化 宫' },
-  { x: -15, z: -9, frontX: -16, name: '红星录像厅', sign: '红 星 录 像 厅' },
-  { x: -26, z: 9, frontX: -24, name: '小卖部', sign: '友 谊 食 杂 店' },
-  { x: 14, z: 31, frontX: 16, name: '修车铺', sign: '顺 发 修 理 部' },
-  { x: 26, z: -9, frontX: 24, name: '派出所', sign: '松 北 派 出 所' },
-  { x: 54, z: -9, frontX: 60, name: '火车站', sign: '松 北 站' },
-  { x: -14, z: 31, frontX: -16, name: '职工医院', sign: '市 二 院 门 诊' },
-  { x: -14, z: -49, frontX: -20, name: '铸造车间', sign: '第 一 铸 造 厂' },
-  { x: 14, z: 9, frontX: 16, name: '饺子馆', sign: '老 王 家 饺 子' },
-  { x: -14, z: 9, frontX: -16, name: '电话亭', sign: '公 用 电 话' },
-  { x: 26, z: 9, frontX: 24, name: '报刊亭', sign: '晚 报 零 售' },
-  { x: 13, z: -31, frontX: 16, name: '家属院', sign: '一 厂 家 属 院' },
-  { x: -54, z: -9, frontX: -56, name: '公交总站', sign: '一 路 电 车' },
-  { x: 54, z: 31, frontX: 56, name: '老澡堂', sign: '人 民 浴 池' },
-]
 // Each clue is earned in the world. A wrong deduction leaves the case open.
 export const stories = [
   [
@@ -71,7 +58,7 @@ export const sideJobs = [
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export function begin(role) {
-  return {
+  const g = {
     role,
     x: 0,
     z: 0,
@@ -90,6 +77,8 @@ export function begin(role) {
     patrol: null,
     crime: 0,
   }
+  populate(g)
+  return g
 }
 export const current = (g) => stories[g.role][g.step]
 export const target = (g) =>
@@ -97,13 +86,14 @@ export const target = (g) =>
     ? sideJobs[g.job][1]
     : (current(g)?.[0] ?? sideJobs.find((_, i) => !g.jobs.includes(i))?.[0])
 export function nearest(g) {
+  if (g.inside) return buildings[g.inside.key].id
   const id = pins.findIndex((p) => dist(g, p) < 5.4)
   return id
 }
 export function walkable(x, z, driving = false) {
   const axis = (v) => Math.abs(v - Math.round(v / 40) * 40)
   const limit = driving ? 8.48 : 11.5
-  return Math.abs(x) < 56 && Math.abs(z) < 56 && (axis(x) < limit || axis(z) < limit)
+  return Math.abs(x) < 77 && Math.abs(z) < 77 && (axis(x) < limit || axis(z) < limit)
 }
 // Older saves can place the centre of a car on the doorstep. Project it back to the curb.
 export function parkAtCurb(point) {
@@ -115,34 +105,72 @@ export function parkAtCurb(point) {
 }
 // Preserve the direction of the parked car, and step out onto the open side.
 export function changeSeat(g) {
+  if (g.inside) return false
   if (!g.drive) {
     if (dist(g, g.car) > 4) return false
     Object.assign(g, { x: g.car.x, z: g.car.z, angle: g.car.angle ?? 0, drive: true })
     return true
   }
-  for (const side of [-1, 1]) {
-    const x = g.x + Math.cos(g.angle) * side * 1.76,
-      z = g.z - Math.sin(g.angle) * side * 1.76
-    if (walkable(x, z)) {
-      Object.assign(g, { x, z, drive: false })
-      return true
+  // Prefer the sidewalk that faces the nearest doorway. Either door works if the other is blocked.
+  const exits = []
+  for (const side of [-1, 1])
+    for (const along of [0, 0.92, -0.92]) {
+      const x = g.x + Math.cos(g.angle) * side * 1.76 + Math.sin(g.angle) * along
+      const z = g.z - Math.sin(g.angle) * side * 1.76 + Math.cos(g.angle) * along
+      if (walkable(x, z) && !blocked(g, walker({ x, z }))) {
+        const distance = Math.min(...buildings.map((b) => dist(b, { x, z }))) + Math.abs(along) * 0.31
+        exits.push({ x, z, distance })
+      }
     }
+  const best = exits.sort((a, b) => a.distance - b.distance)[0]
+  if (best) {
+    Object.assign(g, { x: best.x, z: best.z, drive: false })
+    return true
   }
   return false
 }
+// Swept in short substeps so even a slow render frame cannot skip a pedestrian.
 export function update(g, dx, dz, dt) {
+  if (g.inside) return
+  let result
+  while (dt > 0) {
+    const h = Math.min(dt, 0.025)
+    result = advance(g, dx, dz, h)
+    if (result) return result
+    dt -= h
+  }
+}
+function advance(g, dx, dz, dt) {
   g.time += dt
+  tickStreet(g, dt)
   const n = Math.hypot(dx, dz)
+  g.contact = ''
   if (n > 0.01) {
-    const startX = g.x,
-      startZ = g.z
-    const len = dt * (g.drive ? 16 : 7.6)
-    const x = g.x + (dx / n) * len,
-      z = g.z + (dz / n) * len
-    g.angle = Math.atan2(dx, dz)
-    if (walkable(x, g.z, g.drive)) g.x = x
-    if (walkable(g.x, z, g.drive)) g.z = z
-    g.walk += Math.hypot(g.x - startX, g.z - startZ)
+    const x = g.x,
+      z = g.z,
+      len = dt * (g.drive ? 16 : 7.6)
+    const angle = Math.atan2(dx, dz)
+    const tryMove = (u, v) => {
+      if (!walkable(u, v, g.drive)) {
+        g.contact = '街道边界'
+        return false
+      }
+      const body = g.drive ? taxi({ x: u, z: v }, angle) : walker({ x: u, z: v })
+      const obstacle = blocked(g, body)
+      if (obstacle) {
+        g.contact = obstacle
+        return false
+      }
+      g.x = u
+      g.z = v
+      g.angle = angle
+      return true
+    }
+    const u = x + (dx * len) / n,
+      v = z + (dz * len) / n
+    if (!tryMove(u, v) && dx && dz && !tryMove(u, z)) tryMove(x, v)
+    if (!g.drive) g.angle = angle
+    g.walk += Math.hypot(g.x - x, g.z - z)
   }
   if (g.drive) Object.assign(g.car, { x: g.x, z: g.z, angle: g.angle })
   if (g.patrol) {
@@ -155,6 +183,7 @@ export function update(g, dx, dz, dt) {
         g.x = 26
         g.z = -6
         g.drive = false
+        restoreStreet(g)
       }
       g.heat = 0
       g.patrol = null
@@ -181,7 +210,7 @@ export function choices(g, id) {
   }
   if (g.job !== null && sideJobs[g.job][1] === id) out.push(['交付 · ' + sideJobs[g.job][2], 'deliver'])
   if (side >= 0 && !g.jobs.includes(side) && g.job === null) out.push([sideJobs[side][3], 'accept'])
-  if (!g.used.includes(id))
+  if (!g.inside && !g.used.includes(id))
     out.push(['帮忙扫雪 · +3 元', 'help'], ['顺走零钱 · +15 元 / 触发追捕', 'steal'])
   return out
 }
@@ -192,7 +221,8 @@ export function action(g, id, op) {
     return '证据不足。箱底的碎布和报失时间都支持意外，重新核对案卷。'
   }
   if (op === 'solve') {
-    if (g.role === 1 && !g.drive) return '先回到黄色出租车旁上车。'
+    if (g.role === 1 && !g.drive && !(g.inside && dist(g.car, pins[id]) < 6))
+      return '先回到黄色出租车旁上车。'
     if (g.heat) return '先处理追捕，再继续任务。'
     g.step++
     g.rep += 2
@@ -236,33 +266,124 @@ export function action(g, id, op) {
   g.rep += 1
   return '门口的雪扫干净了，街坊记下了你的人情。'
 }
-// One-metre street grid. Return only the turns so a route also works at driving speed.
-export function route(from, to) {
-  const encode = (x, z) => (x + 56) * 113 + z + 56
-  const decode = (id) => ({ x: Math.floor(id / 113) - 56, z: (id % 113) - 56 })
-  const start = encode(clamp(Math.round(from.x), -55, 55), clamp(Math.round(from.z), -55, 55))
-  if (from.drive) to = parkAtCurb(to)
-  const end = encode(to.x, to.z)
-  const prev = new Map([[start, null]]),
+// A one-metre grid leaves room to turn. Keep static clearance separate from moving traffic.
+const size = 155,
+  encode = (x, z) => (x + 77) * size + z + 77
+const decode = (i) => ({ x: Math.floor(i / size) - 77, z: (i % size) - 77 })
+const masks = [new Int8Array(size ** 2), new Int8Array(size ** 2)]
+export function route(from, to, detour = false) {
+  const drive = !!from.drive,
+    mask = masks[+drive]
+  const start = encode(clamp(Math.round(from.x), -76, 76), clamp(Math.round(from.z), -76, 76))
+  // Closest reachable bay to the real entrance wins, even when a tree blocks the curb.
+  const prev = new Int32Array(size ** 2).fill(-1),
     queue = [start]
+  prev[start] = start
+  const actors = detour ? [...from.people, ...from.traffic] : []
+  const parked = !drive && from.car ? taxi(from.car) : null
+  let best = start,
+    score = dist(decode(start), to)
   for (let i = 0; i < queue.length; i++) {
     const a = queue[i]
-    if (a === end) break
-    for (const d of [1, -1, 113, -113]) {
-      const b = a + d,
-        p = decode(b)
-      if (!prev.has(b) && walkable(p.x, p.z, from.drive)) {
-        prev.set(b, a)
-        queue.push(b)
+    if (score <= (drive ? 1 : 0)) break
+    for (const delta of [1, -1, size, -size]) {
+      const k = a + delta
+      if (prev[k] !== -1) continue
+      const p = decode(k),
+        body = walker(p, drive ? 2.58 : 0.68)
+      if (!mask[k]) mask[k] = walkable(p.x, p.z, drive) && !solid(body) ? 1 : -1
+      if (mask[k] < 0) continue
+      if (actors.some((o) => Math.abs(o.x - p.x) < 6 && Math.abs(o.z - p.z) < 6 && overlap(body, o)))
+        continue
+      if (parked && dist(p, parked) < 4 && overlap(walker(p, 0.692), parked)) continue
+      prev[k] = a
+      queue.push(k)
+      const d = dist(p, to)
+      if (d < score) {
+        best = k
+        score = d
       }
     }
   }
-  if (!prev.has(end)) return []
-  let path = [],
-    delta = 0
-  for (let a = end; a !== start; a = prev.get(a)) {
-    if (a - prev.get(a) !== delta) path.unshift(decode(a))
-    delta = a - prev.get(a)
+  const path = []
+  let delta = 0
+  for (let a = best; a !== start; a = prev[a]) {
+    if (a - prev[a] !== delta) path.unshift(decode(a))
+    delta = a - prev[a]
   }
   return path
+}
+
+// Wait for crossing traffic, then route around obstacles that are still there.
+export function follow(g, path, destination, dt) {
+  while (path.length && dist(path[0], g) < 0.39) path.shift()
+  const p = path[0],
+    before = g.walk
+  if (path.backUp > 0) {
+    path.backUp -= dt
+    const msg = update(g, path.rx, path.rz, dt)
+    if (path.backUp <= 0) {
+      const next = route(g, destination, true)
+      path.splice(
+        0,
+        path.length,
+        ...(next.length && dist(next.at(-1), destination) < 3.65 ? next : route(g, destination)),
+      )
+    }
+    return msg
+  }
+  const msg = update(g, p ? p.x - g.x : 0, p ? p.z - g.z : 0, dt)
+  if (!p || msg) return msg
+  if (g.walk - before > 0.05 && path.wait === 0) path.attempts = 0
+  path.wait = g.walk - before < 0.001 ? (path.wait || 0) + dt : 0
+  if (path.wait > 0.38) {
+    const next = route(g, destination, true)
+    path.wait = 0
+    path.attempts = (path.attempts || 0) + 1
+    if (next.length && dist(next.at(-1), destination) < 3.65) path.splice(0, path.length, ...next)
+    if (g.drive && path.attempts % 3 === 2) {
+      path.rx = -Math.sin(g.angle)
+      path.rz = -Math.cos(g.angle)
+      path.backUp = 0.34
+    }
+    if (path.attempts > 12) {
+      path.length = 0
+      return '前面堵住了，挪开一点再试。'
+    }
+  }
+}
+
+// The first version had no street furniture or traffic in its saves.
+// Find the closest free location only when a saved position has become occupied.
+export function restoreStreet(g) {
+  function relocate(p, driving, ignore) {
+    const open = (x, z) => {
+      const body = driving ? taxi({ x, z }, p.angle ?? 0) : walker({ x, z })
+      return walkable(x, z, driving) && !blocked(g, body, ignore)
+    }
+    if (open(p.x, p.z)) return
+    for (let radius = 0.5; radius < 16; radius += 0.5)
+      for (let i = 0; i < 24; i++) {
+        const x = p.x + radius * Math.cos((i * Math.PI) / 12),
+          z = p.z + radius * Math.sin((i * Math.PI) / 12)
+        if (open(x, z)) {
+          p.x = x
+          p.z = z
+          return
+        }
+      }
+  }
+  if (!g.people) {
+    Object.assign(g.car, parkAtCurb(g.car))
+    if (g.drive) Object.assign(g, parkAtCurb(g))
+  }
+  populate(g)
+  if (g.drive) {
+    relocate(g, true, g.car)
+    Object.assign(g.car, { x: g.x, z: g.z, angle: g.angle })
+  } else {
+    relocate(g.car, true, g.car)
+    relocate(g, false)
+  }
+  g.contact = ''
 }
