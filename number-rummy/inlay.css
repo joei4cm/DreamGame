@@ -1,0 +1,818 @@
+/* Localised scenery, brass inlay, tile depth and interaction cues. */
+:root {
+  --landscape: url(coast.svg);
+  --felt-edge: #73b6ae;
+  --metal: #ebbd72;
+  --shelf: #e5a568;
+  --tile-edge: #d7ba89;
+  --tile-shadow: #856648;
+  --paint: #193b4e;
+  --raised: #ad6037;
+  --grain:
+    repeating-linear-gradient(39deg, #ffffff05 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(124deg, #230e1e06 0 1px, transparent 1px 3px);
+}
+:root[data-theme='israel'] {
+  --landscape: url(jerusalem.svg);
+  --gold: #ffe296;
+  --metal: #f3d798;
+  --line: #efc783;
+  --paint: #24284c;
+  --shelf: #f0ca83;
+  --tile-edge: #c2d3da;
+  --tile-shadow: #788699;
+  --felt-edge: #94aed8;
+  --felt: radial-gradient(ellipse at 48% 18%, #254e90, #193568 55%, #101d4c);
+  --wood:
+    repeating-linear-gradient(
+      178deg,
+      #ecdae610 0 1px,
+      transparent 2px 4px,
+      #140e202e 5px 6px,
+      transparent 7px 8px
+    ),
+    linear-gradient(90deg, #100f22aa, transparent 22% 72%, #1e0b3099),
+    linear-gradient(
+      #e7bb75 0 2%,
+      #7e5054 4%,
+      #45253f 16%,
+      #45213b 76%,
+      #63353c 90%,
+      #c69961 94%,
+      #442641
+    );
+  background: #0c1c40;
+}
+[data-theme='coast'] .stone,
+[data-theme='israel'] .port {
+  display: none;
+}
+.scenes,
+.scenery,
+.scenes button,
+.brand i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.scenes {
+  padding: 3px;
+  gap: 0;
+  background: #0b2235ce;
+  border-radius: 26px;
+  border: 1px solid #efe7c165;
+  box-shadow: inset 0 1px 4px #0a1021;
+}
+.scenes button {
+  min-height: 32px;
+  box-shadow: none;
+  border-radius: 18px;
+  font-size: 14px;
+  padding: 5px 15px;
+  border: 0;
+  background: none;
+  color: #dbe9ee;
+}
+.scenes button[aria-pressed='true'] {
+  background: linear-gradient(#ffedb0, #dfa861);
+  color: #382018;
+  text-shadow: 0 1px #ffdf84;
+  box-shadow:
+    inset 0 1px #fffedc,
+    0 1px 4px #0c101f;
+}
+.scenes svg,
+.scenery svg,
+.brand i svg,
+.back svg,
+.empty i svg {
+  width: 1.25em;
+  height: 1.25em;
+  fill: currentColor;
+  display: block;
+}
+.brand i {
+  vertical-align: middle;
+}
+.brand i svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.home header,
+.match header {
+  gap: 8px;
+}
+.home header > div {
+  align-items: center;
+  gap: 10px;
+}
+.floating-tools {
+  position: absolute;
+  right: 18px;
+  top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  gap: 7px;
+}
+.center:has(.floating-tools) {
+  padding-top: 63px;
+  position: relative;
+}
+.center .panel {
+  max-height: calc(100dvh - 78px);
+}
+.mast .stone {
+  letter-spacing: 0.18em;
+}
+.mast .stone [lang='he'] {
+  letter-spacing: normal;
+  font-size: 1.18em;
+}
+.mast .port {
+  letter-spacing: 0.2em;
+}
+.home::after {
+  width: 100%;
+  left: 0;
+}
+.home {
+  background: var(--felt);
+}
+.home::before {
+  background-size: 100% 75%;
+}
+[data-theme='israel'] .mast {
+  color: #ffe3ad;
+  text-shadow:
+    0 1px 2px #241338,
+    0 4px 22px #0507238a;
+}
+[data-theme='israel'] .mast h1 {
+  color: #fff2cb;
+  text-shadow:
+    0 -1px 0 #fff9ec,
+    0 2px 0 #d4904c,
+    0 4px 0 #653249,
+    0 6px 10px #120a2cbb;
+}
+[data-theme='israel'] .home::after {
+  box-shadow:
+    0 -3px 0 #efd190,
+    0 -8px 0 #43273d,
+    0 -16px #8f5961,
+    0 -18px #ffdf91,
+    inset 0 19px 52px #09092bbd;
+}
+[data-theme='israel'] .options,
+[data-theme='israel'] .panel,
+[data-theme='israel'] dialog {
+  background: var(--grain), linear-gradient(139deg, #222a56, #10122f);
+  border-color: #f6d887;
+  box-shadow:
+    inset 0 0 0 5px #252249,
+    inset 0 0 0 6px #deb66d88,
+    0 14px 37px #06071b89;
+}
+[data-theme='israel'] button:not(.tile, .primary, .on, .link, .deck, .scenes button, .smallGold) {
+  background: linear-gradient(#343969, #1c2249);
+  border-color: #ffe2a754;
+  box-shadow: 0 2px 2px #0c0d25;
+}
+[data-theme='israel'] :is(.on, .primary, .smallGold) {
+  background: linear-gradient(#fff7d9, #f3c776);
+  color: #321d34;
+  box-shadow:
+    inset 0 1px 2px #fff8d5,
+    0 3px #8f5450,
+    0 6px 12px #0d0a20b8;
+}
+[data-theme='israel'] .match {
+  background:
+    linear-gradient(#0611314d 1%, #13244875 28%, #060f2ad9 79%),
+    var(--landscape) center top/cover;
+}
+[data-theme='israel'] .seat {
+  background: linear-gradient(120deg, #171d3ef2, #202142ed);
+}
+[data-theme='israel'] .seat.active {
+  background: linear-gradient(120deg, #224298, #326abb);
+}
+[data-theme='israel'] .group {
+  background: #0611393b;
+}
+[data-theme='israel'] .group.invalid {
+  background: #5a223ecc;
+}
+[data-theme='israel'] .desk {
+  border-color: #856046;
+  box-shadow:
+    inset 0 0 0 2px #f7de99,
+    inset 0 0 0 6px #3e2443,
+    inset 0 0 0 8px #8e5b4a,
+    inset 0 9px 35px #060b2d,
+    0 6px 18px #08091cd6;
+}
+[data-theme='israel'] .empty {
+  color: #e9e4f2dc;
+}
+[data-theme='israel'] .back {
+  background: repeating-conic-gradient(from 45deg, #163271 0 25%, #254888 25% 50%) 0/12px 12px;
+  border-color: #f3f8ff;
+  color: #fff7c8;
+}
+[data-theme='israel'] .back svg {
+  filter: drop-shadow(0 1px 1px #0d143f);
+}
+[data-theme='israel'] .tray .rack,
+[data-theme='israel'] .sample.rack {
+  box-shadow:
+    0 -2px #f5e5a1,
+    0 3px #211326,
+    0 6px #724055,
+    0 10px 18px #06080ea6,
+    inset 4px 2px 7px #e6ada16b,
+    inset -8px -4px 12px #340f2782;
+}
+.glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+}
+.glint::before,
+.glint::after {
+  content: '';
+  position: absolute;
+  width: 16%;
+  height: 5%;
+  top: 44%;
+  left: 19%;
+  background: repeating-linear-gradient(179deg, transparent 0 4px, #fff7ba95 5px, transparent 8px);
+  mask-image: radial-gradient(#000, transparent 69%);
+}
+.glint::after {
+  top: 47%;
+  left: 60%;
+  opacity: 0.52;
+}
+[data-theme='israel'] .glint::before,
+[data-theme='israel'] .glint::after {
+  background: radial-gradient(ellipse, #ffe3a866, transparent 69%);
+  left: 70%;
+  top: 38%;
+  height: 7%;
+  width: 24%;
+}
+[data-theme='israel'] .glint::after {
+  left: 12%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glint::before,
+  .glint::after {
+    animation: ripples 7s infinite alternate ease-in-out;
+  }
+  .glint::after {
+    animation-delay: -4s;
+  }
+  [data-theme='israel'] .glint::before,
+  [data-theme='israel'] .glint::after {
+    animation-name: torch;
+  }
+  .empty i,
+  .seat.active i {
+    animation: breath 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes ripples {
+  from {
+    transform: scale(0.89) translateX(-16%);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.18) translateX(18%);
+    opacity: 1;
+  }
+}
+@keyframes torch {
+  from {
+    opacity: 0.09;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+@keyframes breath {
+  from {
+    filter: brightness(0.92);
+  }
+  to {
+    filter: brightness(1.32);
+  }
+}
+.desk::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 12px;
+  border-radius: 12px;
+  background:
+    radial-gradient(
+        circle at 11px 11px,
+        var(--metal) 0 2px,
+        transparent 2px 6px,
+        var(--metal) 6px 7px,
+        transparent 7px
+      )
+      0 0/24px 24px no-repeat,
+    radial-gradient(
+        circle at 11px 11px,
+        var(--metal) 0 2px,
+        transparent 2px 6px,
+        var(--metal) 6px 7px,
+        transparent 7px
+      )
+      right 0 top/24px 24px no-repeat,
+    radial-gradient(
+        circle at 11px 11px,
+        var(--metal) 0 2px,
+        transparent 2px 6px,
+        var(--metal) 6px 7px,
+        transparent 7px
+      )
+      left 0 bottom/24px 24px no-repeat,
+    radial-gradient(
+        circle at 11px 11px,
+        var(--metal) 0 2px,
+        transparent 2px 6px,
+        var(--metal) 6px 7px,
+        transparent 7px
+      )
+      right 0 bottom/24px 24px no-repeat;
+  border: 1px solid var(--felt-edge);
+  opacity: 0.44;
+  box-shadow: inset 0 0 16px #041b3157;
+}
+.marker {
+  padding: 19px 32px 8px;
+  font-size: 14px;
+}
+.marker b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.marker b::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 8px #f4bc67;
+}
+.empty i {
+  display: flex;
+  place-content: center;
+  color: var(--metal);
+  opacity: 0.43;
+  font-size: clamp(30px, 7vh, 70px);
+  justify-self: center;
+  border-radius: 50%;
+  padding: 0.28em;
+  border: 1.5px solid;
+  outline: 1px dashed currentColor;
+  outline-offset: 5px;
+  margin: 10px auto 14px;
+}
+.empty b {
+  font-size: 20px;
+  color: #fff6d4;
+  text-shadow: 0 1px 4px #11242e82;
+}
+.empty small {
+  font-size: 14px;
+}
+.rack::before,
+.rack::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+}
+.rack::before {
+  inset: 1px 1px auto;
+  height: 12px;
+  background: linear-gradient(180deg, #faf1bd56, transparent);
+  border-radius: 15px 15px 0 0;
+}
+.rack::after {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 13px;
+  background:
+    radial-gradient(circle at 12px 50%, #fff7c2 0 1px, #ad783f 2px, #513319 3px, transparent 4px) left
+      center/24px 14px no-repeat,
+    radial-gradient(circle at 12px 50%, #fff7c2 0 1px, #ad783f 2px, #513319 3px, transparent 4px) right
+      center/24px 14px no-repeat,
+    repeating-linear-gradient(-2deg, #2917082b 0 1px, transparent 2px 3px),
+    linear-gradient(var(--shelf), var(--raised) 31%, #613318 82%, #321713);
+  box-shadow:
+    0 -1px 0 var(--shelf),
+    0 -4px 3px #52271580;
+  border-radius: 3px 3px 12px 12px;
+}
+[data-theme='israel'] .rack::after {
+  background:
+    repeating-linear-gradient(45deg, #d9bd7852 0 1px, transparent 2px 7px),
+    repeating-linear-gradient(135deg, #d9bd7852 0 1px, transparent 2px 7px),
+    linear-gradient(#ac7466, #6f4047 36%, #46203e 86%, #d8a76e);
+  border-bottom: 1px solid #b18951;
+}
+.tile {
+  background:
+    linear-gradient(142deg, #fffefa 0%, #fffefa8f 35%, transparent 37%),
+    radial-gradient(ellipse at 30% 16%, #fffef4, #fff2d6 67%, #ead1a5);
+  box-shadow:
+    inset 1px 1px 1px #fff,
+    inset -1px -2px 2px #ad8e6a65,
+    0 1px var(--tile-edge),
+    0 2px var(--tile-edge),
+    0 3px var(--tile-shadow),
+    0 4px #502f1a88,
+    2px 6px 6px #100c1b9e;
+}
+[data-theme='israel'] .tile {
+  background:
+    linear-gradient(150deg, #ffffff 0%, #ffffff92 35%, transparent 37%),
+    radial-gradient(ellipse at 32% 26%, #fefeff, #e8f5ff 61%, #c3dced 93%);
+  border-color: #f4fbff;
+}
+[data-theme='israel'] .tile::before {
+  border-color: #2f75b043;
+  border-radius: 25% 8%;
+}
+[data-theme='israel'] .tile .num {
+  text-shadow:
+    0 1px #fff,
+    0 -1px #08215358;
+}
+.tile i {
+  font-size: calc(var(--tile) * 0.245);
+  line-height: 1;
+}
+.tile.recent {
+  outline: 2px solid #f5c576;
+  outline-offset: 0;
+}
+.tile[aria-pressed='true'] {
+  outline: 3px solid #ffe384;
+  outline-offset: 1px;
+}
+.tray .tile,
+.sample .tile {
+  box-shadow:
+    inset 1px 1px 1px #fff,
+    inset -2px -2px 2px #80633947,
+    0 1px var(--tile-edge),
+    0 2px var(--tile-edge),
+    0 3px var(--tile-shadow),
+    0 4px var(--tile-shadow),
+    0 5px #38172396,
+    2px 8px 7px #130716c2;
+}
+.tray .tile[aria-pressed='true'] {
+  transform: perspective(500px) translateY(-9px) rotateX(-12deg) rotateZ(-2deg);
+  box-shadow:
+    0 4px var(--tile-shadow),
+    1px 10px 10px #130716bb,
+    0 0 10px #ffdd86a6;
+}
+.tray .tile:first-child {
+  transform-origin: center bottom;
+}
+@media (min-width: 621px) and (hover: hover) {
+  .tile[aria-pressed='false']:hover {
+    transform: translateY(-3px) rotate(-0.8deg);
+    filter: brightness(1.04);
+  }
+}
+@media (max-width: 900px) {
+  .home::before {
+    background-size: auto 68%;
+  }
+  .marker {
+    padding: 17px 27px 6px;
+  }
+  .match header,
+  .home header,
+  .home header > div {
+    gap: 5px;
+  }
+  .match header .quiet {
+    padding: 5px 10px;
+  }
+}
+@media (max-width: 620px) {
+  .home header {
+    padding: 10px 7px;
+    gap: 4px;
+  }
+  .home header a,
+  .home header button {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 6px 7px;
+    white-space: nowrap;
+  }
+  .home .scenes button {
+    min-height: 26px;
+    padding: 5px 7px;
+    gap: 3px;
+  }
+  .home .scenes svg,
+  .match .scenery svg {
+    width: 14px;
+    height: 14px;
+  }
+  .match header > div {
+    gap: 4px;
+  }
+  .match header .quiet {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .match header .scenery {
+    gap: 3px;
+  }
+  .home::before {
+    background-position: center top;
+    background-size: 126% 68%;
+  }
+  .mast .stone,
+  .mast .port {
+    letter-spacing: 0.12em;
+  }
+  .mast .stone {
+    font-size: 12px;
+  }
+  .home .mast b {
+    font-size: 10px;
+  }
+  .marker {
+    padding: 13px 8px 4px;
+    font-size: 12px;
+  }
+  .marker b {
+    gap: 5px;
+  }
+  .desk::before {
+    background: none;
+    inset: 10px;
+  }
+  .empty small {
+    font-size: 12px;
+  }
+  .empty b {
+    font-size: 16px;
+  }
+  .tray .rack::after,
+  .sample.rack::after {
+    height: 8px;
+  }
+  .home::after {
+    height: 53%;
+  }
+}
+@media (max-width: 365px) {
+  .match .scenery svg,
+  .home .scenes svg {
+    display: none;
+  }
+  .match header .quiet {
+    padding: 4px 6px;
+  }
+  .match header .round {
+    font-size: 12px;
+  }
+}
+@media (max-height: 650px) {
+  .marker {
+    padding: 12px 18px 5px;
+  }
+  .desk::before {
+    background: none;
+  }
+  .empty i {
+    display: none;
+  }
+  .rack::after {
+    height: 8px;
+  }
+}
+/* Fixed-position targets keep neighbouring groups still when the player selects a tile. */
+.match {
+  grid-template-columns: minmax(0, 1fr);
+}
+.match :is(header, .desk, .board, .tray, .tools, .seats, .seat) {
+  min-width: 0;
+}
+.group .add {
+  position: absolute;
+  bottom: -7px;
+  right: -10px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  background: #1d3548;
+  border: 1px solid #e7d1a3;
+  font: bold 23px/1 Georgia;
+  border-radius: 50%;
+  box-shadow: 0 3px 5px #1117;
+}
+.group.fits {
+  box-shadow:
+    inset 0 0 8px #94f5db81,
+    0 0 6px #abfaea6b;
+  border-color: #aeffc4;
+}
+.group.fits .add,
+[data-theme='israel'] .group.fits .add {
+  background: linear-gradient(#f9e7ab, #ffb84d);
+  color: #351b22;
+  border-color: #fff9d4;
+}
+.group .badge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 11px;
+  color: #ffe8a1;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #0d2533ed;
+  pointer-events: none;
+}
+.group {
+  row-gap: 6px;
+}
+.group .tile {
+  flex: none;
+}
+.fly.flip {
+  transform-style: preserve-3d;
+}
+.verso {
+  background: repeating-linear-gradient(45deg, #27547926 0 2px, transparent 2px 4px), #204874;
+  display: grid;
+  place-content: center;
+  border-radius: inherit;
+  position: absolute;
+  inset: -1px;
+  color: #ffe3a7;
+  transform: rotateY(180deg) translateZ(2px);
+  backface-visibility: hidden;
+  box-shadow:
+    inset 0 0 0 2px #fff3c4,
+    inset 0 0 0 4px #bc9560;
+}
+.verso svg {
+  width: calc(var(--tile) * 0.65);
+  height: calc(var(--tile) * 0.65);
+  fill: currentColor;
+}
+[data-theme='israel'] .verso {
+  background: #183771;
+}
+.tile.fly {
+  perspective: 500px;
+}
+.marker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sweep {
+  font-size: calc(var(--tile) * 0.4);
+}
+@media (max-width: 620px) {
+  .match header {
+    gap: 4px;
+  }
+  .match header .quiet {
+    padding: 5px 7px;
+  }
+  .match .seats:has(.seat:nth-child(3)) .seat {
+    padding: 4px 3px;
+  }
+  .match .seats:has(.seat:nth-child(3)) :is(b, small) {
+    display: block;
+  }
+  .match .seats:has(.seat:nth-child(3)) .seat small {
+    font-size: 10px;
+  }
+  .group .add {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    min-height: 24px;
+    right: -6px;
+    bottom: -5px;
+  }
+  .groups {
+    gap: 16px 10px;
+  }
+  .tools > .ready {
+    line-height: 1.25;
+  }
+  .match .tray .rack {
+    padding-top: 11px;
+  }
+}
+@media (max-width: 359px) {
+  .match header .quiet,
+  .home .scenes button {
+    padding: 4px 5px;
+  }
+  .home header a,
+  .home header button {
+    font-size: 11px;
+  }
+  .match header .round {
+    font-size: 11px;
+  }
+  .home .options {
+    padding: 12px 9px;
+  }
+  .switch button {
+    font-size: 13px;
+  }
+  .tray {
+    max-height: 28vh;
+  }
+  .setup button {
+    padding: 4px 10px;
+  }
+  .match .compact {
+    padding: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 650px) and (max-width: 620px) {
+  .match .actions,
+  .match .deck {
+    height: 34px;
+  }
+  .match .actions button {
+    min-height: 33px;
+    height: 34px;
+  }
+  .match .compact {
+    padding: 4px 5px;
+  }
+}
+.tile.lifting {
+  opacity: 0.33;
+  filter: saturate(0.4);
+}
+.drag b {
+  background: #162d45;
+  color: #ffe387;
+  border: 1px solid #ffcf84;
+  padding: 7px;
+  border-radius: 50%;
+  margin: auto;
+  font-size: 15px;
+}
+/* Portrait tablets have enough vertical space for two rows of full-size tiles. */
+@media (orientation: portrait) and (min-width: 621px) and (min-height: 860px) {
+  .match .board {
+    --tile: clamp(43px, 5.9vw, 57px);
+  }
+  .match .board.dense {
+    --tile: clamp(36px, 5vw, 48px);
+  }
+  .match .tray .rack {
+    --tile: clamp(38px, min(calc((100cqw - 30px) / var(--half) - 4px), 6vh), 71px);
+    row-gap: 13px;
+  }
+  .match .compact,
+  .match header .quiet {
+    min-height: 40px;
+    padding-inline: 13px;
+  }
+  .match .group .add {
+    width: 34px;
+    height: 34px;
+  }
+}
