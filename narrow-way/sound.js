@@ -112,6 +112,18 @@ export function sound(id) {
       bell(1256, 0.11, 0.06)
       note(2596, 0.25, 0.32, 'air')
       break
+    case 'charge':
+    case 'roar':
+      for (const hz of [49, 51, 69, 97]) note(hz, 1.15, 0.094, 'sawtooth', 0, 0.144, 27)
+      note(317, 1.27, 0.64, 'air', 0, 0.24, 107)
+      break
+    case 'step':
+      bell(392, 0.065)
+      note(530, 0.41, 0.14, 'air', 0, 0.032, 146)
+      break
+    case 'toll':
+      for (const d of [0, 1.74, 3.72]) bell(98, 0.162, d)
+      break
     case 'thunder':
       note(138, 1.91, 0.57, 'air', 0, 0.07, 42)
       note(84, 2, 0.25, 'sine', 0.15, 0.19, 27)
@@ -155,7 +167,6 @@ export function score(s, w, moving) {
   if (beat % 8 === 0) {
     for (const j of [0, 7, 12, 19])
       note(base * 2 ** (j / 12), duration * 12, j === 0 ? 0.114 : 0.055, 'triangle', 0, duration * 2)
-    if (storm) sound('thunder')
   }
   if (!fight && ![3, 6, 7, 9, 12, 14].includes(i)) {
     const f = base * 2 ** (scale[[2, 3, 4, 0, 5, 4, 0, 0, 3, 0, 2, 4, 0, 1, 0, 0][i]] / 12)

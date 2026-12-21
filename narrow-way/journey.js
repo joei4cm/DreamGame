@@ -1,10 +1,14 @@
+import { safe, trial, refuge, traverse, stray } from './trials.js'
 import { road, foeTypes } from './story.js'
 export const clamp = (a, b, c) => Math.max(b, Math.min(c, a))
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.d - b.d)
 export const current = (s) => road[s.c].steps[s.i]
 export const heading = (a, b) => Math.atan2(b.x - a.x, b.d - a.d)
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
-export const shrine = (c) => ({ x: c === 5 ? 4 : c === 7 ? 7 : c % 2 ? -7 : 7, d: c === 1 ? 3 : 14 })
+export const shrine = (c) => ({
+  x: c === 0 ? 3 : c === 5 ? 4 : c === 7 ? 7 : c % 2 ? -7 : 7,
+  d: c === 1 ? 3 : 14,
+})
 export const power = (s) => Math.floor(s.seals.length / 2) + s.wins
 export const maxHp = (s) => 100 + power(s) * 5 + 8 * s.gifts[0]
 export const available = (s) => Math.floor(s.seals.length / 2) - s.gifts.reduce((a, b) => a + b, 0)
@@ -19,6 +23,7 @@ export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
     version: 1,
+    footing: 0,
     c: 0,
     i: 0,
     hp: 100,
@@ -58,6 +63,9 @@ export function decode(raw) {
     !road[s.c] ||
     !Number.isInteger(s.i) ||
     !current(s) ||
+    (s.detour !== undefined && (typeof s.detour !== 'boolean' || (s.detour && !trial(s)))) ||
+    (s.footing !== undefined &&
+      (!Number.isInteger(s.footing) || s.footing < 0 || s.footing > (trial(s)?.points.length || 0))) ||
     ![
       'x',
       'd',
@@ -78,6 +86,7 @@ export function decode(raw) {
     Math.abs(s.x) > 26 ||
     s.d < -6 ||
     s.d > 110 ||
+    (s.battle?.aim && (!Number.isFinite(s.battle.aim.x) || !Number.isFinite(s.battle.aim.d))) ||
     s.dead ||
     s.hp <= 0 ||
     ![0, 1, 2].includes(s.weapon) ||
@@ -129,6 +138,8 @@ export function proceed(s, emit) {
     emit('end')
     return
   }
+  s.detour = false
+  s.footing = 0
   if (++s.i === road[s.c].steps.length) {
     s.c++
     s.i = 0
@@ -143,7 +154,12 @@ export function proceed(s, emit) {
 export function resolve(s, emit, wrong = false) {
   const q = current(s)
   if (s.finished || s.dead || s.battle || distance(s, q) > 4) return
+  if (refuge(s)) return
   if (wrong) {
+    if (stray(s)) {
+      emit('checkpoint')
+      return
+    }
     hurt(s, 14, emit)
     return
   }
@@ -202,7 +218,7 @@ export function resolve(s, emit, wrong = false) {
       break
     case 'martyr':
       s.party = ''
-      emit('free')
+      emit('martyr')
       break
     case 'hope':
       s.party = 'hope'
@@ -239,7 +255,9 @@ export function enemyHit(s, emit) {
   const b = s.battle,
     range = distance(s, b),
     k = intent(s)
-  const hit = s.turn || range < [4.6, 22, 6.6, 7.4][k]
+  const hit =
+    s.turn || (range < [4.6, 22, 6.6, 7.4][k] && (!b.aim || distance(b.aim, s) < (k === 1 ? 1.35 : 1.9)))
+  delete b.aim
   const parry = s.guard > 0 && k !== 2,
     avoid = s.dash > 0
   emit('enemy', k)
@@ -279,6 +297,7 @@ export function act(s, a, emit) {
   if (b?.disarmed) {
     if (a === 'strike' || a === 'recover') {
       b.disarmed = false
+      delete b.aim
       b.timer = 2.3
       s.weapon = 1
       s.sp = 100
@@ -364,9 +383,12 @@ export function act(s, a, emit) {
 }
 export function weather(s) {
   const initial = road[s.c].weather
-  const stage = Math.floor(s.weatherTime / 30) % 3
+  const stage = Math.floor(s.weatherTime / 30) % 6
+  if (s.c === 3 && s.i === 1 && s.weatherTime < 30) return '夜雾'
+  if (s.detour && s.footing === 2) return '风暴'
   if (s.c === 11 && s.i > 2) return '晨辉'
   if (!stage) return initial
+  if (stage > 2) return ['夜雾', '晨辉', '晴光'][stage - 3]
   return stage === 2
     ? '暮色'
     : { 晴光: '暮色', 夕照: '雨幕', 雨幕: '风暴', 风暴: '雨幕', 夜雾: '风暴', 暮色: '晴光', 晨辉: '晴光' }[
@@ -375,12 +397,14 @@ export function weather(s) {
 }
 export function peril(s) {
   const { x, d, c } = s
+  if (s.detour && s.footing === 2) return trial(s).hint
+  if (safe(s)) return ''
   if (c === 0 && d > 40 && d < 64 && Math.abs(x) > 2.5) return '泥沼'
   if (c === 1 && d > 4 && d < 13 && Math.abs(x + 2) > 2.8) return '飞箭'
   if (c === 3 && d > 80 && d < 91 && Math.abs(x) > 2.3) return '狮群'
   if (c === 5 && Math.abs(x) > 5) return '深渊'
   if (c === 8 && s.i === 4 && Math.abs(x) > 4) return '巨人'
-  if (c === 11 && s.i === 2 && d > 38 && d < 65) return '河水'
+  if (c === 11 && (s.i === 2 || s.i === 3) && d > 38 && d < 65) return '河水'
   return ''
 }
 export function tick(s, dt, input, emit, canWalk = () => true) {
@@ -419,6 +443,7 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
     // A closed door cannot be crossed with a dash, even on a slow frame.
     if ((q.kind !== 'lock' && q.kind !== 'arch') || d < q.d - 0.85) s.d = d
   }
+  traverse(s, dt, emit, canWalk)
   s.sp = clamp(s.sp + dt * (run ? -13 : s.cd > 0 ? 3 : 19 + s.gifts[1] * 3), 0, 100)
   if (b) {
     const type = foeTypes[current(s).kind],
@@ -431,6 +456,17 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
       const v = Math.min(dist - 2.62, (dist > 9 ? 10 : type.pace) * dt)
       b.x += ((s.x - b.x) * v) / dist
       b.d += ((s.d - b.d) * v) / dist
+    }
+    if (!b.aim && (b.intent === 1 || b.intent === 3) && b.timer < 0.79) {
+      b.aim = { x: s.x, d: s.d }
+      emit('charge')
+    }
+    if (b.intent === 3 && b.aim && b.timer < 0.31) {
+      const k = clamp(dt * 6, 0, 1)
+      if (dist > 2) {
+        b.x += (b.aim.x - b.x) * k
+        b.d += (b.aim.d - b.d) * k
+      }
     }
     if ((b.timer -= dt) <= 0) enemyHit(s, emit)
   }

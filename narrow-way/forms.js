@@ -1,3 +1,4 @@
+import { surface } from './materials.js'
 import * as T from 'three'
 const fleck = new Uint8Array(128 * 128 * 4)
 for (let n = 0; n < fleck.length; n += 4) {
@@ -70,6 +71,7 @@ export function bake(root, metal = 0) {
     a = [],
     n = [],
     uv = [],
+    patterns = [],
     colors = [],
     index = []
   const p = new T.Vector3(),
@@ -84,12 +86,20 @@ export function bake(root, metal = 0) {
       col = o.material.color
     const pos = g.attributes.position,
       nor = g.attributes.normal
+    const [id, size, gain] = o.userData.finish || [-1, 1, 1]
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(m)
       a.push(p.x, p.y, p.z)
-      uv.push((p.x + p.z * 0.69) * 0.37, (p.y + 0.24 * p.z) * 0.43)
+      const { x, y, z } = p
+      patterns.push(id, gain)
+      if (id < 0) uv.push((x + z * 0.69) * 1.83, (y + 0.24 * z) * 1.98)
       p.fromBufferAttribute(nor, i).applyNormalMatrix(nm)
       n.push(p.x, p.y, p.z)
+      if (id >= 0) {
+        const side = Math.abs(p.x) > Math.abs(p.z)
+        const top = Math.abs(p.y) > 0.87
+        uv.push((top || !side ? x : z) / size, (top ? z : y) / size)
+      }
       const shade = 1.02 + 0.14 * p.y + 0.05 * p.x
       colors.push(col.r * shade, col.g * shade, col.b * shade)
     }
@@ -113,6 +123,10 @@ export function bake(root, metal = 0) {
       roughness: 0.83 - metal * 0.7,
     }),
   )
+  if (patterns.some((v, i) => !(i % 2) && v >= 0)) {
+    g.setAttribute('pattern', new T.Float32BufferAttribute(patterns, 2))
+    surface(o.material)
+  }
   o.castShadow = o.receiveShadow = true
   root.add(o)
   return o
@@ -122,7 +136,7 @@ export function clear(root) {
     if (!o.geometry) return
     if (!o.geometry.userData.keep) o.geometry.dispose()
     if (o.material && !o.material.userData.keep && ![...mats.values()].includes(o.material)) {
-      if (o.material.map !== grain) o.material.map?.dispose()
+      if (o.material.map !== grain && !o.material.map?.userData.keep) o.material.map?.dispose()
       o.material.dispose()
     }
   })

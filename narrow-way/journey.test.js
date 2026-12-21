@@ -1,3 +1,4 @@
+import { refuge } from './trials.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { road } from './story.js'
@@ -17,6 +18,10 @@ import {
 const noop = () => {}
 const idle = { r: 0, f: 0 }
 function walk(s) {
+  while (refuge(s)) {
+    Object.assign(s, refuge(s))
+    tick(s, 0.03, idle, noop)
+  }
   const { x, d } = current(s)
   Object.assign(s, { x, d: d - 2.2 })
   face(s)
@@ -155,4 +160,58 @@ test('turn combat and real time share the same live position and resources', () 
   const state = decode(JSON.stringify(s))
   assert.ok(state.battle.hp < hp)
   assert.equal(state.battle.timer, b.timer)
+})
+test('a refuge must be reached, persists in a save and cannot reward standing still twice', () => {
+  const s = { ...start(), i: 3, x: 3, d: 64 }
+  resolve(s, noop)
+  assert.equal(s.i, 3)
+  Object.assign(s, refuge(s))
+  tick(s, 0.016, idle, noop)
+  const loaded = decode(JSON.stringify(s))
+  tick(loaded, 0.016, idle, noop)
+  assert.equal(loaded.footing, 1)
+  assert.throws(() => decode(JSON.stringify({ ...s, footing: 30 })))
+  walk(loaded)
+  assert.equal(loaded.i, 4)
+  assert.equal(loaded.footing, 0)
+})
+test('tempting paths have a real return route and the storm recedes on return', () => {
+  for (const [c, i] of [
+    [0, 4],
+    [2, 3],
+    [7, 0],
+  ]) {
+    const s = { ...start(), c, i }
+    Object.assign(s, { x: current(s).x, d: current(s).d })
+    resolve(s, noop, true)
+    assert.ok(s.detour)
+    for (let j = 0; j < 2; j++) {
+      Object.assign(s, refuge(s))
+      tick(s, 0.021, idle, noop)
+    }
+    assert.equal(weather(s), '风暴')
+    const copy = decode(JSON.stringify(s))
+    walk(copy)
+    assert.equal(copy.detour, false)
+    assert.equal(copy.footing, 0)
+  }
+})
+test('real-time projectile locks a position and can be sidestepped', () => {
+  const s = { ...start(), c: 4, i: 1, weapon: 1 }
+  walk(s)
+  s.battle.intent = 1
+  s.battle.timer = 0.7
+  for (let j = 0; j < 15; j++) tick(s, 0.05, { f: 0, r: 1 }, noop)
+  assert.equal(s.hp, 100)
+  assert.equal(s.battle.round, 1)
+  assert.equal(s.battle.aim, undefined)
+})
+test('night and dawn cycle and the last bank clears', () => {
+  const s = start()
+  s.weatherTime = 92
+  assert.equal(weather(s), '夜雾')
+  s.weatherTime = 126
+  assert.equal(weather(s), '晨辉')
+  Object.assign(s, { weatherTime: 98, c: 11, i: 3 })
+  assert.equal(weather(s), '晨辉')
 })

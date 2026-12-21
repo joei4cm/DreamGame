@@ -1,5 +1,9 @@
+import { snare, carriage } from './tableaux.js'
+import { fire } from './fire.js'
+import { refuge } from './trials.js'
+import { gust, rainfall } from './materials.js'
 import * as T from 'three'
-import { actor, equip, shield } from './actors.js'
+import { actor, equip, shield, gauntlet } from './actors.js'
 import { sky, scenery, ground } from './land.js'
 import { group, mesh, clear, rod, ball, box, bake } from './forms.js'
 import { current, shrine, distance, heading, weather, clamp } from './journey.js'
@@ -87,6 +91,9 @@ export function createView(canvas) {
   cam.add(trail)
   const flash = halo(scene, 0, 0, 0, 2, 0xffb539)
   const sparks = Array.from({ length: 24 }, () => halo(scene, 0, 0, 0, 0.19, 0xffd045))
+  const furnace = fire(scene, 0, 0, 0, 1)
+  const spit = fire(scene, 0, 0, 0, 1)
+  let lastBlow = -1
   const bolts = Array.from({ length: 3 }, () => halo(scene, 0, 0, 0, 0.48, 0xff5716))
   const birds = []
   for (let i = 0; i < 13; i++) {
@@ -151,6 +158,12 @@ export function createView(canvas) {
   )
   scene.add(shock)
   shock.rotation.x = -Math.PI / 2
+  const footing = new T.Mesh(
+    new T.RingGeometry(1.02, 1.075, 48),
+    new T.MeshBasicMaterial({ color: 0xffda82, side: T.DoubleSide, transparent: true, depthWrite: false }),
+  )
+  footing.rotation.x = -Math.PI / 2
+  scene.add(footing)
   const gateFX = group(scene)
   const volley = group(scene)
   for (let i = 0; i < 7; i++) {
@@ -183,6 +196,53 @@ export function createView(canvas) {
   }
   resize()
   addEventListener('resize', resize)
+  const chariot = carriage(scene),
+    net = snare(scene)
+  const ascension = halo(chariot, 0, 1, 0, 6.18, 0xffdc68)
+  ascension.material.opacity = 0.67
+  let loadout,
+    encounter,
+    lastChapter = -1,
+    locals = [],
+    extras = [],
+    party,
+    chapterState,
+    departing,
+    ascent = 0
+  const residents = group(scene)
+  function settle(s) {
+    clear(residents)
+    departing = null
+    chapterState = s
+    const inhabit = (kind, x, d) => {
+      const a = actor(kind)
+      point(a, s.c, x, d)
+      residents.add(a)
+      return a
+    }
+    locals = road[s.c].steps.map((q) => {
+      if (!['sage', 'friend', 'rich', 'keeper', 'angel', 'hope', 'giant'].includes(q.kind)) return null
+      if (s.c > 6 && q.kind === 'hope') return null
+      return inhabit(q.kind, q.x, q.d)
+    })
+    party = s.party ? inhabit(s.party, s.x + 1.48, s.d - 0.8) : null
+
+    extras = []
+    if (s.c === 6 || s.c === 0) {
+      const market = s.c === 6
+      for (let i = 0; i < (market ? 10 : 4); i++) {
+        const x = (i % 2 ? 1 : -1) * (market ? 7 : 3.57)
+        const d = market ? 9 + i * 9 : 1.45 + i * 3.61
+        const a = inhabit(['rich', 'keeper', 'friend', 'hope'][i % 4], x, d)
+        a.userData.station = d
+        extras.push(a)
+      }
+    }
+    if (s.c === 2) {
+      for (const x of [4.57, 7.53]) extras.push(inhabit('friend', x, 66))
+    }
+    if (s.c === 8) extras.push(inhabit('giant', 6, 66))
+  }
   function stage(s) {
     if (last !== s.c) {
       clear(map)
@@ -192,53 +252,74 @@ export function createView(canvas) {
       point(seal, s.c, shrine(s.c).x, shrine(s.c).d, 1.3)
       air(cam, 0, weather(s), 0)
     }
+    if (chapterState !== s || lastChapter !== s.c) {
+      free = atk = swipe = burst = injury = bolt = hit = 0
+      // A pre-remaster save may occupy a newly built wall. Find the nearest open ground.
+      if (!land.canWalk(s.x, s.d)) {
+        relocate: for (let radius = 0.42; radius < 26; radius += 0.42)
+          for (let k = 0; k < 24; k++) {
+            const x = s.x + radius * cos((k * Math.PI) / 12),
+              d = s.d + radius * sin((k * Math.PI) / 12)
+            if (Math.abs(x) <= 23 && d >= -4 && d <= 106 && land.canWalk(x, d)) {
+              s.x = x
+              s.d = d
+              break relocate
+            }
+          }
+      }
+      settle(s)
+      lastChapter = s.c
+      index = ''
+      loadout = encounter = null
+    }
     const q = current(s),
       key = [s.c, s.i, s.weapon, s.battle?.disarmed, s.finished].join('-')
     if (key === index) return
     index = key
+    const equipment = [s.weapon, s.freed, s.bag.includes(4)].join('-')
+    if (equipment !== loadout) {
+      loadout = equipment
+      clear(hero)
+      clear(hand)
+      const armor = s.bag.includes(4)
+      player = actor('hero', armor, !s.freed, s.weapon)
+      hero.add(player)
+      const grip = group(hand)
+      const w = equip(grip, s.weapon)
+      w.rotation.y = Math.PI
+      if (s.weapon === 2) w.rotation.x = 0.23
+      gauntlet(grip)
+      blade = grip
+      guard = armor ? shield(hand) : null
+    }
+    if (encounter === q) return
+    encounter = q
+    if (person && person.parent === cast && person.userData.flying) {
+      departing = person
+      ascent = 0
+      residents.add(person)
+    }
     clear(cast)
-    clear(hero)
-    clear(hand)
-    const armor = s.bag.includes(4)
-    player = actor('hero', armor, !s.freed, s.weapon)
-    hero.add(player)
-    const grip = group(hand)
-    const w = equip(grip, s.weapon)
-    w.rotation.y = Math.PI
-    if (s.weapon === 2) w.rotation.x = 0.23
-    rod(grip, 0x462519, 0, -0.106, 0, 0.064, 0.18)
-    for (let i = 0; i < 4; i++) ball(grip, 0xc4844f, 0.016, -0.04 - i * 0.029, 0.019, 0.071, 0.02, 0.052)
-    rod(grip, 0xd4a953, 0, -0.174, 0, 0.068, 0.028)
-    blade = grip
-    guard = armor ? shield(hand) : null
-    person = [
-      'friend',
-      'sage',
-      'rich',
-      'keeper',
-      'angel',
-      'hope',
-      'giant',
-      'fiend',
-      'shade',
-      'wraith',
-    ].includes(q.kind)
-      ? actor(q.kind)
-      : null
-    if (person) {
+    if (!party && s.party) party = locals[s.i - 1]
+    if (party && !s.party) {
+      departing = party
+      party = null
+      ascent = 0
+    }
+    person = foeTypes[q.kind] ? actor(q.kind) : q.kind === 'hope' && party ? party : locals[s.i]
+    if (foeTypes[q.kind]) {
       cast.add(person)
-      if (foeTypes[q.kind])
-        for (const i of [-1, 1]) {
-          const light = halo(
-            person.children[0].children[1],
-            i * 0.081,
-            0.056,
-            0.19,
-            0.193,
-            q.kind === 'fiend' ? 0xff6507 : 0x82d6ff,
-          )
-          light.material.depthTest = false
-        }
+      for (const i of [-1, 1]) {
+        const light = halo(
+          person.children[0].children[1],
+          i * (q.kind === 'fiend' ? 0.125 : 0.081),
+          q.kind === 'fiend' ? 0.087 : 0.056,
+          q.kind === 'fiend' ? 0.334 : 0.19,
+          0.193,
+          q.kind === 'fiend' ? 0xff6507 : 0x82d6ff,
+        )
+        light.material.depthTest = false
+      }
     }
     if (foeTypes[q.kind] && q.kind !== 'fiend') {
       const shade = s.c === 10 ? 0x9e3484 : q.kind === 'wraith' ? 0x625aad : 0x288498
@@ -280,30 +361,15 @@ export function createView(canvas) {
     point(prison, s.c, q.x, q.d)
     beam.visible = s.c === 11
     if (!s.finished) sunrise = 0
-    if (s.c === 8 && s.i > 0) {
-      const giant = actor('giant')
-      cast.add(giant)
-      point(giant, s.c, 6, 66)
-    }
-    friend = s.party && s.party !== q.kind ? actor(s.party) : null
-    if (friend) {
-      cast.add(friend)
-      point(friend, s.c, s.x + 1.6, s.d - 1)
-    }
-    if (s.c === 6) {
-      for (let i = 0; i < 10; i++) {
-        const a = actor(['rich', 'keeper', 'friend'][i % 3])
-        point(a, s.c, (i % 2 ? 1 : -1) * 7, 9 + i * 9)
-        cast.add(a)
-        a.rotation.y = i % 2 ? -1.56 : 1.56
-      }
-    }
+    friend = party === person ? null : party
   }
   function trigger(name, n) {
+    if (name === 'won' && person) person.userData.flying = true
     if (name === 'heavy' || name === 'strike') atk = 1
     if (name === 'hurt') injury = 1
     if (name === 'enemy') {
       swipe = 1
+      lastBlow = n
       if (n === 1) {
         bolt = 1
         from.copy(person.position)
@@ -337,6 +403,7 @@ export function createView(canvas) {
       pack.position.y += 1.2
     }
     if (name === 'chapter') {
+      lastBlow = -1
       zoom = 0.68
       free = 0
       swipe = 0
@@ -365,7 +432,13 @@ export function createView(canvas) {
       storm = w === '风暴',
       lightning = storm && s.weatherTime % 9.7 < 0.19
     air(cam, t, w, lightning ? 2.1 : 0)
-    land.update(t)
+    land.update(t, s.d)
+    net.visible = c === 10 && s.i === 1
+    if (net.visible) {
+      point(net, c, s.x, s.d)
+      net.rotation.y = sin(t) * 0.055
+    }
+    chariot.visible = !!departing && c === 6
     point(hero, c, s.x, s.d)
     hero.rotation.y = Math.PI - s.yaw
     hero.visible = s.third
@@ -374,10 +447,11 @@ export function createView(canvas) {
       defend = s.guard > 0 ? 1 : 0,
       high = s.battle?.disarmed
     player.userData.pose(t, walk, atk, defend, injury)
-    if (high) player.rotation.x = 0.87
+    player.rotation.x = high ? 0.87 : 0
     const y = hero.position.y,
       foe = foeTypes[q.kind]
     const cinematic = talk && person
+    const closeUp = cinematic && !foe && q.kind !== 'giant' && !(c === 2 && q.kind === 'friend')
     const back = cinematic
       ? Math.max(0, (foe ? 4.33 : q.kind === 'giant' ? 6 : 2.1) - r)
       : s.third && !talk
@@ -410,6 +484,34 @@ export function createView(canvas) {
     } else if (b && !s.third && !high)
       cam.rotation.x += clamp((3.7 - r) * 0.15, 0, 0.31) + (q.kind === 'fiend' ? 0.126 : 0.01)
     if (talk && q.kind === 'arch') cam.rotation.x = 0.71
+    if (free && c === 2 && !talk && !moving) {
+      const h = ground(c, 0, 25)
+      cam.position.set(-4.5, h + 1.29, -21)
+      cam.lookAt(0, h + 0.73, -24)
+      hero.visible = true
+    }
+    if (chariot.visible && !moving && !talk && ascent < 2.47) {
+      const u = departing.position
+      cam.position.set(u.x - 4.62, ground(c, 0, 73) + 1.349, -67.8)
+      cam.lookAt(u.x, u.y + 0.852, u.z)
+      hero.visible = false
+    }
+    if (talk && q.kind === 'fire' && c === 1) {
+      cam.position.set(4.96, ground(c, 4, 74) + 1.56, -77.23)
+      cam.lookAt(4.06, ground(c, 4, 74) + 0.87, -75.41)
+    }
+    if (talk && q.kind === 'glass') {
+      cam.position.set(0, ground(c, 0, 72) + 4.31, -72)
+      cam.lookAt(0, ground(c, 0, 127) + 24, -131)
+    }
+    if (closeUp) {
+      net.visible = false
+      if (person === party) point(person, c, q.x, q.d)
+      const u = person.position
+      const offset = a + 0.156 + 0.038 * sin(t * 0.6)
+      cam.position.set(u.x - sin(offset) * 1.172, u.y + 1.615, u.z + cos(offset) * 1.172)
+      cam.lookAt(u.x, u.y + (cam.aspect < 1 ? 1.413 : 1.464), u.z)
+    }
     gateFX.visible = s.finished
     if (s.finished) {
       rays.forEach((o, i) =>
@@ -428,9 +530,23 @@ export function createView(canvas) {
     }
     cam.fov = s.finished
       ? 53
-      : (talk && person ? (cam.aspect < 1 ? 64 : 55) : cam.aspect < 1 ? 81 : 66) + s.dash * 16 + zoom * 14
+      : (talk && person
+          ? closeUp
+            ? cam.aspect < 1
+              ? 46
+              : 35
+            : cam.aspect < 1
+              ? 64
+              : 55
+          : cam.aspect < 1
+            ? 81
+            : 66) +
+        s.dash * 16 +
+        zoom * 14
+    if (talk && q.kind === 'glass') cam.fov = 28
     cam.updateProjectionMatrix()
     hand.visible = !talk && !s.third && !high && !s.finished
+    if (!moving && ((free && c === 2) || (chariot.visible && ascent < 2.47))) hand.visible = false
     const ratio = Math.min(cam.aspect, 1),
       wr = s.weapon === 2,
       arc = sin(atk * Math.PI)
@@ -457,16 +573,62 @@ export function createView(canvas) {
     trail.material.opacity = arc * 0.89
     lantern.position.copy(cam.position)
     lantern.position.y += 0.93
-    if (person) {
-      point(person, c, target.x, target.d)
-      person.rotation.y = heading(s, target) * -1
-      person.userData.pose(t, b && !s.turn && r > 2.7 ? 1 : 0, b && b.timer < 0.63 ? 0.61 : swipe, 0, hit)
+    if (closeUp) {
+      lantern.position.copy(cam.position)
+      lantern.position.y += 0.46
+      lantern.position.x += 0.49
     }
-    shock.visible = !!b && swipe > 0
+    lantern.intensity = closeUp ? 3.1 : 4
+    if (person) {
+      if (person !== party) point(person, c, target.x, target.d)
+      person.rotation.y = heading(s, target) * -1
+      person.userData.pose(
+        t,
+        b && !s.turn && r > 2.7 ? 1 : 0,
+        b && b.timer < 0.63 ? 0.61 : swipe,
+        0,
+        hit,
+        talk,
+      )
+    }
+    const aimed = b?.aim
+    const charge = b?.intent === 1 ? clamp(1 - b.timer, 0, 1) : 0
+    furnace.visible = !!person && q.kind === 'fiend'
+    if (furnace.visible) {
+      const pos = person.localToWorld(new T.Vector3(0, 1.33, 0.473))
+      furnace.position.copy(pos)
+      const k = 1.08 + charge * 1.32 + sin(t * 13) * 0.07
+      furnace.scale.set(k * 0.64, k, 1)
+      flame.color.setHex(0xff3b05)
+    } else flame.color.setHex(0xff762e)
+    spit.visible = !!aimed && b.intent === 1 && b.timer < 0.54 && !b.disarmed
+    if (spit.visible) {
+      const travel = clamp(1 - b.timer / 0.54, 0, 1)
+      spit.position.copy(person.position)
+      spit.position.y += 1.5
+      spit.position.lerp(new T.Vector3(aimed.x, ground(c, aimed.x, aimed.d) + 1.34, -aimed.d), travel)
+      spit.scale.set(0.85, 1.29, 1)
+    }
+    shock.visible = !!b && swipe > 0 && lastBlow === 2
     if (shock.visible) {
       shock.scale.setScalar(6 * (1 - swipe))
       shock.material.opacity = swipe * 0.78
       point(shock, c, b.x, b.d, 0.19)
+    }
+    if (departing) {
+      ascent += dt
+      departing.position.y += dt * (2 + ascent * 3)
+      departing.position.z -= dt * 6
+      if (c === 6) {
+        chariot.position.copy(departing.position)
+        chariot.position.y -= 0.195
+      } else departing.rotation.y += dt * 0.86
+      departing.userData.pose(t, 0, 0.36)
+      if (ascent > 5) {
+        clear(departing)
+        residents.remove(departing)
+        departing = null
+      }
     }
     if (friend) {
       const u = friend.position,
@@ -474,40 +636,116 @@ export function createView(canvas) {
         dz = -s.d + 1.52 * sin(a) - u.z,
         dist = Math.hypot(dx, dz)
       const k = dist < 1.24 ? 0 : Math.min(1, dt * 5)
-      u.x += dx * k
-      u.z += dz * k
+      const stepX = u.x + dx * k,
+        stepZ = u.z + dz * k
+      if (land.canWalk(stepX, -stepZ)) {
+        u.x = stepX
+        u.z = stepZ
+      } else {
+        u.x += (s.x - u.x) * k
+        u.z += (-s.d - u.z) * k
+      }
       u.y = ground(c, u.x, -u.z)
       friend.rotation.y = k ? Math.atan2(dx, dz) : Math.PI - a
       friend.userData.pose(t + 0.61, k ? 1 : 0)
     }
-    for (const o of cast.children)
-      if (o !== friend && o !== person) {
-        if (c === 6) {
-          o.position.z += Math.cos(t + o.position.x) * dt * 0.34
-          o.rotation.y += sin(t + o.position.z) * dt * 0.32
-        } else if (c === 8) {
-          const v = (Math.sin(t * 0.7) + 1) / 2
-          o.position.x = 4 + v * 4
-          o.position.z = -62 - v * 7
-          o.rotation.y = Math.sin(t * 0.7) * 1.38
-        }
-        o.userData.pose(t + o.position.x, c === 8 ? 0.74 : 0.12)
+    for (const [i, o] of locals.entries()) {
+      if (!o || o === party || o === departing) continue
+      const base = road[c].steps[i]
+      if (c === 2 && base.kind === 'friend') {
+        o.rotation.x = -1.48
+        o.position.y = ground(c, base.x, base.d) + 0.222
+        continue
       }
+      if (o === person) continue
+      if (i < s.i && base.x === 0 && base.kind !== 'giant') {
+        const x = Math.max(-1.66, o.position.x - dt * 1.85)
+        point(o, c, x, base.d)
+        o.rotation.y = x > -1.66 ? -1.57 : Math.atan2(s.x - x, base.d - s.d)
+        o.userData.pose(t + i, x > -1.66 ? 1 : 0)
+        continue
+      }
+      let walk = 0
+      if (c === 0 && i === 1 && s.i >= 2) {
+        const retreat = s.i > 2 || s.d > 39 || o.userData.retreat
+        o.userData.retreat = retreat
+        const dx = (retreat ? 2 : s.x + 1.34) - o.position.x,
+          dz = (retreat ? -22 : -s.d - 1.2) - o.position.z
+        if (Math.hypot(dx, dz) > 0.69) {
+          o.rotation.y = Math.atan2(dx, dz)
+          const k = Math.min(1, (dt * (retreat ? 5.83 : 5.16)) / Math.hypot(dx, dz))
+          o.position.x += k * dx
+          o.position.z += k * dz
+          o.position.y = ground(c, o.position.x, -o.position.z)
+          walk = 1
+        }
+      }
+      if (!walk) o.rotation.y = distance(s, base) < 7 ? -heading(s, base) : 0.64 * sin(t * 0.461 + i)
+      o.userData.pose(t + i, walk)
+    }
+    if (person === party && person) {
+      const dest = new T.Vector3(q.x, ground(c, q.x, q.d), -q.d)
+      const dist = person.position.distanceTo(dest)
+      const k = talk || dist < 0.02 ? 1 : Math.min(1, (dt * 6.43) / dist)
+      if (k < 1) {
+        person.rotation.y = Math.atan2(dest.x - person.position.x, dest.z - person.position.z)
+        person.userData.pose(t, 1)
+      }
+      person.position.lerp(dest, k)
+      person.position.y = ground(c, person.position.x, -person.position.z)
+    }
+    for (const o of extras) {
+      const st = o.userData.station
+      if (c === 8) {
+        o.position.x = 6 + 2 * sin(t * 0.7)
+        o.position.z = -64 - 3.5 * sin(t * 0.7)
+        o.rotation.y = sin(t * 0.7) * 1.38
+      } else if (c === 2) {
+        o.rotation.x = -1.46
+        o.position.y = ground(c, o.position.x, 66) + 0.24
+      } else {
+        const a = st + t * 0.53
+        const d = st + 1.19 * sin(a)
+        o.position.z = -d
+        o.position.y = ground(c, o.position.x, d)
+        o.rotation.y = Math.atan2(-Math.sign(o.position.x) * 0.38, -cos(a))
+      }
+      o.userData.pose(t + o.position.x, c === 8 ? 0.74 : c === 2 ? 0 : 0.33)
+    }
     const elevation = q.kind === 'giant' ? 5 : person ? (foeTypes[q.kind] ? 3.69 : 2.47) : 1.83
-    point(guide, c, target.x, target.d, elevation + 0.13 * sin(t * 3))
+    const destination = refuge(s) || target
+    footing.visible = destination !== target && !talk
+    if (footing.visible) {
+      point(footing, c, destination.x, destination.d, 0.22)
+      if (c === 11) footing.position.y = -0.073
+      footing.material.opacity = 0.7 + 0.26 * sin(t * 3)
+    }
+    point(
+      guide,
+      c,
+      destination.x,
+      destination.d,
+      (footing.visible ? (c === 11 ? 1.79 : 0.88) : elevation) + 0.113 * sin(t * 3),
+    )
     guide.rotation.y = t * 2
-    guide.visible = !talk && !b && !s.finished
-    seal.visible = !s.seals.includes(c)
+    guide.scale.setScalar(clamp(r * 0.044, 0.24, 1))
+    guide.visible = !talk && !b && !s.finished && !(chariot.visible && ascent < 2.47)
+    seal.visible = !talk && !s.seals.includes(c)
     seal.rotation.y = t * 1.6
     seal.rotation.z = t * 0.24
-    point(aura, c, target.x, target.d, b ? 1.83 : 0.3)
+    point(aura, c, destination.x, destination.d, footing.visible && c === 11 ? 1.27 : b ? 1.83 : 0.3)
     aura.scale.setScalar(q.kind === 'fire' ? 4 + sin(t * 13) : b ? 1.23 : 1.13)
     aura.material.color.set(b ? 0xff330d : 0xffc050)
     flame.position.copy(aura.position)
     flame.position.y += 0.7
-    flame.intensity = q.kind === 'fire' ? 15 + sin(t * 13) * 4 : b ? 8 : 3
+    flame.intensity = closeUp ? 0 : q.kind === 'fire' ? 15 + sin(t * 13) * 4 : b ? 8 : 3
+    if (furnace.visible) {
+      flame.position.copy(furnace.position)
+      flame.position.z += 0.44
+      flame.intensity = 7 + sin(t * 14) * 2 + charge * 19
+    }
     if (free) {
-      pack.position.z += dt * 2
+      pack.position.z += dt * (2 + 5 * (1 - free))
       pack.position.y = ground(c, pack.position.x, -pack.position.z) + 0.35
       pack.rotation.x = t * 4
       pack.scale.setScalar(Math.min(1, free * 3))
@@ -529,14 +767,15 @@ export function createView(canvas) {
         const k = (t * 0.68 + i * 0.29) % 1
         arrow.position.set(-12 + k * 11.7, 8 - k * 8.422, -6 - i * 1.37)
       })
-    rain.visible = storm || w === '雨幕'
+    rain.visible = rainfall.value > 0.045
+    rain.material.opacity = rainfall.value * 0.47
     if (rain.visible) {
       for (let j = 0; j < 600; j++) {
         const k = 6 * j,
           x = s.x + sin(j * 33.7) * 10,
           y0 = cam.position.y + 8 - ((t * 16 + j * 5.23) % 14),
           z = -s.d + cos(j * 13.72) * 10
-        drops.set([x, y0, z, x + 0.075, y0 - 0.41, z], k)
+        drops.set([x, y0, z, x + 0.08 * gust.value, y0 - 0.41, z], k)
       }
       rainG.attributes.position.needsUpdate = true
     }
@@ -564,7 +803,7 @@ export function createView(canvas) {
       o.material.opacity = burst
     })
     bolts.forEach((o, i) => {
-      o.visible = !!bolt
+      o.visible = !!bolt && s.turn
       o.position.lerpVectors(to, from, bolt)
       o.position.x += (i - 1) * 0.42
     })

@@ -1,3 +1,4 @@
+import { trial, refuge } from './trials.js'
 import { createView } from './scene.js'
 import { road, foeTypes, weapons, relics } from './story.js'
 import {
@@ -186,6 +187,11 @@ function enter(state) {
   nav()
   save(0)
   introTitle()
+  if (!s.elapsed && s.c === 0) {
+    sound('toll')
+    noticeTime = 6.7
+    label('notice', '我背着重担，手里拿着一本书。我当怎样行才可以得救？')
+  }
   if (s.finished) ending()
 }
 function introTitle() {
@@ -367,6 +373,7 @@ function help() {
 function toggleMode() {
   s.turn = !s.turn
   if (s.battle) {
+    delete s.battle.aim
     face(s, s.battle)
     s.battle.timer = Math.max(s.battle.timer, 1.4)
     s.dash = s.guard = 0
@@ -397,6 +404,24 @@ function unlock(next = false) {
       '</div>',
   )
 }
+function earlier() {
+  if (auto || s.battle) return
+  return road[s.c].steps
+    .slice(0, s.i)
+    .map((q) => (q.x === 0 ? { ...q, x: -1.66 } : q))
+    .find(
+      (q) =>
+        ['friend', 'sage', 'rich', 'keeper', 'angel'].includes(q.kind) &&
+        !(s.c === 0 && q.name === '易迁') &&
+        distance(s, q) < 3.21 &&
+        Math.abs(wrap(heading(s, q) - s.yaw)) < 0.71,
+    )
+}
+function aim() {
+  const next = refuge(s)
+  face(s, next || current(s))
+  if (next) s.pitch = -0.21
+}
 function use() {
   if (s.battle) {
     act(s, 'recover', emit)
@@ -407,8 +432,20 @@ function use() {
     return
   }
   const q = current(s)
-  if (distance(s, q) > 3.21) {
-    face(s)
+  if (refuge(s) || distance(s, q) > 3.21) {
+    const past = earlier()
+    if (past) {
+      face(s, past)
+      show(
+        'recall',
+        past.name,
+        '<p>' + past.text + '</p><footer>' + btn('recall', '继续', 'primary') + '</footer>',
+      )
+      $('screen').className = 'talk'
+      return
+    }
+    aim()
+    if (refuge(s)) return toast(trial(s).hint)
     toast('沿金色路标前行')
     return
   }
@@ -421,7 +458,7 @@ function use() {
     '<p>' +
       q.text +
       '</p><footer>' +
-      (q.wrong ? btn('wrong', q.wrong) : '') +
+      (q.wrong && !s.detour ? btn('wrong', q.wrong) : '') +
       btn(
         'accept',
         {
@@ -468,6 +505,19 @@ function emit(id, n) {
   )
     sound(id)
   switch (id) {
+    case 'rumble':
+      sound('thunder')
+      damageTime = 0.47
+      break
+    case 'charge':
+      sound('charge')
+      break
+    case 'step':
+      sound('step')
+      break
+    case 'martyr':
+      sound('free')
+      break
     case 'checkpoint':
       save(0)
       break
@@ -489,6 +539,7 @@ function emit(id, n) {
       )
       break
     case 'fight':
+      if (s.c === 4) sound('roar')
       save(0)
       toast(s.c === 5 ? '使用万般祷告' : '格挡后反击，震地时闪避')
       break
@@ -583,6 +634,11 @@ function doAction(id) {
     s.third = !s.third
     return
   }
+  if (id === 'recall') {
+    close()
+    aim()
+    return
+  }
   if (id === 'use') return use()
   if (id.startsWith('glyph')) {
     const pattern = locks[s.i - 2]
@@ -599,12 +655,22 @@ function doAction(id) {
   if (id === 'accept' || id === 'wrong') {
     close()
     resolve(s, emit, id === 'wrong')
-    if (id === 'wrong' && !s.dead) toast('偏离正路，重试')
+    if (refuge(s)) {
+      aim()
+      toast('手动走入光圈，引路可调整朝向')
+    }
+    if (id === 'wrong' && !s.dead) toast(s.detour ? trial(s).hint : '偏离正路，重试')
     return
   }
   if (id === 'guide' || id === 'find') {
     if (s.battle) {
       face(s, s.battle)
+      return
+    }
+    if (id === 'guide' && refuge(s)) {
+      close()
+      aim()
+      toast(trial(s).hint)
       return
     }
     const prev = auto
@@ -668,6 +734,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (modal) {
+    if (modal === 'recall' && ['KeyE', 'Enter', 'Space'].includes(code)) return doAction('recall')
     if (modal === 'talk' && ['KeyE', 'Enter', 'Space'].includes(code)) {
       e.preventDefault()
       doAction('accept')
@@ -768,9 +835,21 @@ function input(dt) {
 function hud() {
   const b = s.battle,
     q = current(s),
-    near = distance(s, q) < 3.21,
+    near = !refuge(s) && distance(s, q) < 3.21,
     seal = !s.seals.includes(s.c) && distance(s, shrine(s.c)) < 3
-  const val = [s.c, s.i, s.weapon, s.bread, s.leaves, !!b, s.turn, s.third, b?.disarmed].join(':')
+  const val = [
+    s.c,
+    s.i,
+    s.footing,
+    s.detour,
+    s.weapon,
+    s.bread,
+    s.leaves,
+    !!b,
+    s.turn,
+    s.third,
+    b?.disarmed,
+  ].join(':')
   if (cache !== val) {
     nav()
     cache = val
@@ -789,7 +868,18 @@ function hud() {
         (s.i + 1) +
         ' / ' +
         road[s.c].steps.length +
-        '</div>',
+        '</div>' +
+        (refuge(s)
+          ? '<small>' +
+            trial(s).hint +
+            ' · ' +
+            (s.footing || 0) +
+            ' / ' +
+            trial(s).points.length +
+            '</small>'
+          : s.c === 0 && s.i === 0
+            ? '<small>靠近传道者，询问得救的路</small>'
+            : ''),
     )
     html(
       'quick',
@@ -823,7 +913,7 @@ function hud() {
         (b.intent === 2 ? '闪避' : '格挡'),
     )
   }
-  const t = auto === 'find' ? shrine(s.c) : q,
+  const t = auto === 'find' ? shrine(s.c) : refuge(s) || q,
     angle = wrap(heading(s, t) - s.yaw)
   $('needle').style.left = clamp(50 + angle * 49, 1, 99) + '%'
   label(
@@ -834,7 +924,15 @@ function hud() {
   label('hpnum', s.hp + ' / ' + maxHp(s))
   $('hp').style.width = (s.hp / maxHp(s)) * 100 + '%'
   $('sp').style.width = s.sp + '%'
-  const hint = b ? (b.disarmed ? '拾回圣剑' : '') : seal ? '收集星印' : near ? q.name : ''
+  const hint = b
+    ? b.disarmed
+      ? '拾回圣剑'
+      : ''
+    : seal
+      ? '收集星印'
+      : near
+        ? q.name
+        : earlier()?.name || ''
   html('prompt', hint ? '<kbd>E</kbd>' + hint : '')
   $('notice').style.opacity = noticeTime > 0 ? 1 : 0
   $('blood').style.opacity = Math.min(1, damageTime * 2)
@@ -852,7 +950,7 @@ function frame(now) {
     score(null, '', false)
     return
   }
-  if (modal && modal !== 'talk' && modal !== 'finish') return
+  if (modal && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return
   const move = modal ? { f: 0, r: 0 } : input(dt)
   const moving = !!(move.f || move.r) && !(s.turn && s.battle)
   if (!modal) {
@@ -862,6 +960,7 @@ function frame(now) {
     damageTime = Math.max(0, damageTime - dt)
   }
   const w = weather(s)
+  if (!modal && w === '风暴' && s.weatherTime % 9.7 < dt) sound('thunder')
   if (w !== oldWeather) {
     if (w === '风暴') sound('thunder')
     oldWeather = w

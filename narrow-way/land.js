@@ -1,3 +1,8 @@
+import { lions, oilVessel } from './tableaux.js'
+import { fire } from './fire.js'
+import { crossings } from './trials.js'
+import { texture, wind, gust, rainfall, finish, surface } from './materials.js'
+import { cottage, gatehouse } from './borough.js'
 import * as T from 'three'
 import { group, mesh, box, rod, line, bake, ball } from './forms.js'
 import { road } from './story.js'
@@ -43,7 +48,11 @@ export const palette = {
 }
 export function sky(scene) {
   const u = {
-    time: { value: 0 },
+    time: wind,
+    wet: rainfall,
+    evening: { value: 0 },
+    night: { value: 0 },
+    landscape: { value: texture('sky.webp') },
     grain: { value: noise },
     topColor: { value: rgb(0) },
     bottom: { value: rgb(0) },
@@ -57,15 +66,25 @@ export function sky(scene) {
       uniforms: u,
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 v;uniform sampler2D grain;uniform vec3 topColor,bottom,sun;uniform float time;
+      fragmentShader: `varying vec3 v;uniform sampler2D grain;uniform vec3 topColor,bottom,sun;uniform float time,wet,evening,night;uniform sampler2D landscape;
   void main(){
    vec3 d=normalize(v);float y=max(d.y,0.);
    vec2 uv=d.xz/(y+.062)*.088+time*.0017;
    float g=texture2D(grain,uv).r*.8+texture2D(grain,uv*3.).r*.2;
-   float r=distance(d,normalize(vec3(.41,.31,-1.)));
-   vec3 col=mix(bottom,topColor,smoothstep(-.05,.69,y));
-   col=mix(col,mix(bottom*.66,bottom*1.35+vec3(.03),smoothstep(.48,.7,g)),smoothstep(.49,.62,g)*smoothstep(.01,.18,y)*.91);
-   col+=sun*(.025/(.002+r*r)+.27*exp(-r*3.)+(1.-smoothstep(.039,.045,r)));
+   float az=atan(d.x,-d.z)/3.141593;
+   float x=1.-abs(1.-abs(az+.5));
+   vec3 printColor=texture2D(landscape,vec2(x,clamp(.345+d.y*.927,.01,.995))).rgb;
+   vec3 col=mix(printColor*vec3(1.39,1.24,1.16),topColor,smoothstep(.54,.81,y));
+   col=mix(col,col*vec3(.74,.31,.34),evening);
+   float luma=dot(col,vec3(.23,.63,.14));
+   col=mix(col,vec3(.016,.028,.074)+luma*vec3(.047,.111,.227),night);
+   float moon=distance(d,normalize(vec3(.27,.34,-1.)));
+   vec3 cells=floor(d*460.);
+   float star=step(.998,fract(sin(dot(cells,vec3(37.28,61.293,34.76)))*48372.));
+   col+=night*vec3(.65,.78,1.)*((1.-smoothstep(.031,.034,moon))+.081*exp(-moon*7.)+star*smoothstep(.1,.37,y));
+   col=mix(col,bottom*(.13+g*.27)+topColor*g+min(luma,.5)*.15,wet*.894);
+   col=mix(bottom*.46,col,smoothstep(-.23,-.015,d.y));
+   col+=.05*(g-.47)*smoothstep(.07,.3,y);
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`,
@@ -84,8 +103,17 @@ export function sky(scene) {
   scene.fog = new T.FogExp2(0xffd699, 0.009)
   return (cam, t, weather, flash) => {
     const [a, b, c, d, e] = palette[weather],
-      v = t === 0 ? 1 : 0.047
+      v = t === 0 ? 1 : 0.024
     u.time.value = t
+    const storm = weather === '风暴',
+      wet = storm || weather === '雨幕'
+    rainfall.value += ((wet ? 1 : 0) - rainfall.value) * v
+    gust.value += ((storm ? 2 : wet ? 1 : 0.35) - gust.value) * v
+    for (const [key, active] of [
+      ['night', weather === '夜雾'],
+      ['evening', weather === '暮色'],
+    ])
+      u[key].value += ((active ? 1 : 0) - u[key].value) * v
     u.topColor.value.lerp(rgb(a), v)
     u.bottom.value.lerp(rgb(b), v)
     u.sun.value.lerp(rgb(d), v)
@@ -94,17 +122,20 @@ export function sky(scene) {
     scene.fog.density += ((e < 1.6 ? 0.016 : 0.0081) - scene.fog.density) * v
     light.color.lerp(rgb(d), v)
     light.intensity += (e - light.intensity) * v
-    fill.intensity = e * 0.59 + 0.22 + flash
-    light.position.copy(cam.position).add(new T.Vector3(28, 36, -26))
+    fill.intensity = light.intensity * 0.53 + 0.24 + flash
+    light.position.copy(cam.position).add(new T.Vector3(-31, 26, -38))
     light.target.position.copy(cam.position)
   }
 }
 export function path(c, d) {
-  return c === 5 || c === 8 || c === 11 || (c === 3 && d > 69)
+  return c === 0 && d < 24
     ? 0
-    : 3.5 * sin(0.094 * d) + 1.7 * sin(0.192 * d)
+    : c === 5 || c === 8 || c === 11 || (c === 3 && d > 69)
+      ? 0
+      : 3.5 * sin(0.094 * d) + 1.7 * sin(0.192 * d)
 }
 export function ground(c, x, d) {
+  if (c === 0 && d < 22 && abs(x) < 13) return 0.06 * sin(d * 0.43) + 0.03 * cos(x * 0.81)
   const h = abs(x),
     a = sin(x * 0.23 + d * 0.28) * 0.255 + cos(d * 0.13) * 0.34 + sin(x * 0.71 + d * 0.8) * 0.048
   const mound =
@@ -112,6 +143,13 @@ export function ground(c, x, d) {
   if (c === 8 || c === 6) return a * 0.12 + mound
   if (c === 11)
     return mound + 0.22 * a + 0.27 * Math.max(d - 67, 0) - 1.29 * clamp((18 - abs(d - 52)) / 6, 0, 1)
+  if (c === 2 && d > 87 && x > 6) return a - clamp((x - 6) * 0.44, 0, 1) * 18
+  if (c === 7 && d > 16 && d < 28 && x < -8.6) return a - clamp((-x - 8.6) * 0.437, 0, 1) * 12
+  if (c === 9 && h > 8) return a + 0.119 * d - clamp((h - 8) / 8, 0, 1) * (14 + 4 * cos(d * 0.21))
+  if (c === 7 && x > 7) return a * 0.34 - 0.98 * clamp((x - 7) / 2, 0, 1) + mound
+  if (c === 0 && abs(d - 55) < 9) {
+    for (const [sx, sd] of crossings['0.3'].points) if (Math.hypot(x - sx, d - sd) < 1.31) return -0.058
+  }
   if (c === 0 && abs(d - 52) < 17) return a * 0.32 + mound - 0.62 * clamp((17 - abs(d - 52)) / 6, 0, 1)
   if (c === 5) return a + mound - clamp((h - 5) / 4, 0, 1) * 2
   return (
@@ -127,57 +165,34 @@ function terrain(root, c, r, lite) {
   plane.rotateX(-Math.PI / 2)
   plane.translate(0, 0, -52)
   const pos = plane.attributes.position,
+    layers = [],
     colors = []
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       d = -pos.getZ(i)
     const y = ground(c, x, d),
-      road = abs(x - path(c, d)) < 2.45 + sin(d * 0.57) * 0.43 + r() * 0.84
+      town = (c === 0 && d < 21) || c === 6 || c === 8,
+      edge = abs(x - path(c, d)),
+      rock = abs(x) > 15 && y > 3
     pos.setY(i, y)
-    const col = road ? rgb(dry ? 0x8f6e58 : 0xbe9a65) : abs(x) > 16 && y > 4 ? rgb(0x696455) : grass.clone()
-    col.multiplyScalar(0.95 + 0.15 * sin(x * 0.78 + d * 0.21) + 0.13 * cos(d * 0.69 - x * 0.4) + r() * 0.24)
+    const road = town ? 1 : clamp(3.1 + sin(d * 0.53) * 0.59 + r() * 0.7 - edge, 0, 1)
+    const col = rgb(rock ? 0xbcb7aa : town ? 0xf7e8dd : dry ? 0x92766c : c === 0 ? 0xffecbf : 0xf2ffed)
+    const ao = town ? clamp((7 - abs(x)) * 0.26, 0.35, 1) * clamp(0.42 + abs(d - 18) * 0.28, 0.5, 1) : 1
+    col.multiplyScalar(
+      ao * (0.95 + 0.17 * sin(x * 0.78 + d * 0.21) + 0.12 * cos(d * 0.69 - x * 0.4) + r() * 0.16),
+    )
+    layers.push(rock ? -1 : dry ? 1 : road, town ? 1 : 0)
     colors.push(col.r, col.g, col.b)
+    plane.attributes.uv.setXY(i, x * 0.51, d * 0.51)
   }
   plane.computeVertexNormals()
   plane.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const tex = noise.clone()
-  tex.repeat.set(16, 25)
-  const material = new T.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 1 })
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      '#include <map_fragment>\ndiffuseColor.rgb *= pow(texture2D(map,vMapUv*4.5).rgb,vec3(1.35))*5.;',
-    )
-  }
+  plane.setAttribute('pattern', new T.Float32BufferAttribute(layers, 2))
+  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
+  surface(material, true)
   const o = new T.Mesh(plane, material)
   o.receiveShadow = true
   root.add(o)
-  // Ring of folded mountain ridges, with glacial snow at altitude.
-  for (let k = 0; k < 2; k++) {
-    const g = new T.PlaneGeometry(1, 1, 260, 23),
-      p = g.attributes.position,
-      cols = []
-    for (let i = 0; i < p.count; i++) {
-      const a = ((i % 261) * Math.PI) / 130,
-        low = Math.floor(i / 261) / 23
-      const range = (k ? 155 : 109) + 22 * sin(a * 6) + low * 43 + Math.sin(a * 35) * 4 + r() * 2
-      const summit = 39 + 23 * k + sin(a * 7 + 2 * k) * 19 + 10 * cos(a * 16) + 5 * sin(a * 49) + r() * 4
-      const y = summit * (1 - low) - low * 27
-      p.setXYZ(i, sin(a) * range, y, -cos(a) * range - 51)
-      const col = rgb(y > 42 + r() * 10 ? 0xe8faff : y > 22 ? 0x66778b : 0x334754).multiplyScalar(
-        0.54 + r() * 0.57,
-      )
-      cols.push(col.r, col.g, col.b)
-    }
-    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
-    g.computeVertexNormals()
-    root.add(
-      new T.Mesh(
-        g,
-        new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true, flatShading: true }),
-      ),
-    )
-  }
 }
 function tower(p, x, y, z, h, r, pale = false) {
   const rock = pale ? 0xffeab4 : 0x857365,
@@ -238,31 +253,7 @@ function arch(p, stone, metal) {
   }
 }
 function house(p, r, bazaar) {
-  const h = 3.4 + r() * 3.5,
-    w = 5 + r() * 3
-  box(p, 0xd3ad7a, 0, h / 2 - 0.42, 0, w, h + 0.84, 5)
-  for (const j of [-1, 1]) {
-    box(p, 0x833e2a, j * w * 0.25, h + 0.81, 0, w * 0.68, 0.273, 5.9).rotation.z = -0.59 * j
-    for (let i = -1; i <= 1; i++) {
-      box(p, 0x47322a, i * w * 0.485, h * 0.5, 2.5 * j, 0.24, h, 0.2)
-      box(p, 0x4b362e, 0, h * 0.5 + i * h * 0.476, 2.5 * j, w, 0.18, 0.2)
-    }
-    box(p, 0xffc361, w * j * 0.238, h * 0.742, 2.53, 1.13, 1.36, 0.16)
-    box(p, 0x342a27, w * j * 0.238, h * 0.742, 2.64, 0.098, 1.36, 0.14)
-    box(p, 0x342a27, w * j * 0.238, h * 0.742, 2.64, 1.13, 0.112, 0.14)
-  }
-  box(p, 0x452824, 0, 1.13, 2.536, 1.27, 2.26, 0.126)
-  box(p, 0x675245, w * 0.27, h + 1.74, -1, 0.88, 2.54, 0.84)
-  for (let j = 0; j < 11; j++) {
-    box(p, j % 2 ? 0x773628 : 0x673427, 0, h + 1.73, j * 0.55 - 2.75, 0.35, 0.218, 0.56)
-    box(p, 0x634331, 0, (h * (j + 0.5)) / 11 - 1.21, 2.524, w, 0.024, 0.032)
-  }
-  for (const i of [-1, 1]) {
-    box(p, 0x4f352a, i * w * 0.24, h * 0.742 - 0.73, 2.64, 1.68, 0.114, 0.328)
-    for (const k of [-1, 1])
-      box(p, 0x693821, i * w * 0.24 + k * 0.741, h * 0.742, 2.599, 0.268, 1.38, 0.142)
-    box(p, 0x4f352a, i * w * 0.24, h * 0.742 + 0.1, 2.638, 1.22, 0.085, 0.113)
-  }
+  cottage(p, r)
   if (bazaar) {
     const paint = [0x972523, 0x166571, 0x775082][Math.floor(r() * 3)]
     for (let i = 0; i < 9; i++)
@@ -281,15 +272,37 @@ function house(p, r, bazaar) {
       )
   }
 }
+function sway(material, trees) {
+  material.customProgramCacheKey = () => (trees ? 'forest' : 'grass')
+  material.onBeforeCompile = (s) => {
+    s.uniforms.seconds = wind
+    s.uniforms.strength = gust
+    s.vertexShader =
+      'uniform float seconds,strength;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+ float bend=${trees ? 'uv.y*uv.y' : 'color.r*1.6'};
+ transformed.x+=bend*strength*(.14+.13*sin(seconds*2.5+position.z*.68)+.034*sin(position.x*4.+seconds*6.));`,
+      )
+  }
+}
 function plants(root, c, r, block, lite) {
-  const grove = group(root),
+  const verts = [],
+    uv = [],
+    grove = group(root),
     dry = [4, 5, 8].includes(c)
-  for (let i = 0; i < (lite ? 112 : 184); i++) {
+  for (let i = 0; i < (lite ? 159 : 238); i++) {
     const side = r() > 0.5 ? 1 : -1,
       x = side * (9 + r() * 38),
       d = -17 + r() * 155,
       h = ground(c, x, d)
     if (Math.hypot(abs(x) - 11, d - (c === 8 ? 41 : 24 + (c % 4) * 8)) < 3) continue
+    if (
+      (c === 0 && d < 22) ||
+      (abs(x) < 12 && ((c === 0 && d > 75) || (c === 2 && d > 81) || (c === 7 && d < 31)))
+    )
+      continue
     if (abs(x) < 19 && ([6, 8].includes(c) || road[c].steps.some((n) => Math.hypot(n.x - x, n.d - d) < 4)))
       continue
     if (c === 11 && abs(d - 52) < 20) continue
@@ -308,48 +321,41 @@ function plants(root, c, r, block, lite) {
       if (dry || i % 8 === 0) continue
     }
     if (abs(x) < 23) block.push([x, d, 0.63])
-    const scale = 3 + r() * 8,
-      top = group(grove, x, h - 0.58, -d)
-    top.scale.setScalar(scale)
-    line(top, 0x472f24, [0, 0, 0], [0.024, 0.82, 0], 0.046, 0.011)
-    if (i % 3 && c !== 11) {
-      for (let j = 0; j < 8; j++) {
-        const col = [0x123935, 0x1c4941, 0x254f38, 0x315d36][j >> 1]
-        const a = j * 2.83
-        const o = mesh(top, 'cone', col, 0.01, 0.39 + j * 0.092, 0, 0.224 - j * 0.023, 0.41 - j * 0.027)
-        o.rotation.set(0.13 * sin(a), a, 0.106 * cos(a))
-        if (abs(x) < 26)
-          for (let k = 0; k < 5; k++) {
-            const delta = a + k * 1.257,
-              f = 0.177 - j * 0.016
-            line(
-              top,
-              k % 2 ? col : 0x274831,
-              [0, 0.391 + j * 0.091, 0],
-              [sin(delta) * f * 1.67, 0.203 + j * 0.098, cos(delta) * f * 1.67],
-              f * 0.49,
-              0.005,
-              5,
-            )
-          }
+    const scale = 4 + r() * 10,
+      oak = i % 4 === 1
+    const left = oak ? 0.42 : 0.04,
+      right = oak ? 0.998 : 0.416
+    const size = scale * (oak ? 0.58 : 0.39)
+    const b = h - 0.48
+    for (let q = 0; q < 2; q++) {
+      const angle = i * 53.43 + q * 1.571
+      for (const [f, v] of [
+        [-1, 0],
+        [1, 0],
+        [1, 1],
+        [-1, 0],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        verts.push(x + f * size * cos(angle), b + scale * v, -d + f * size * sin(angle))
+        uv.push(f < 0 ? left : right, v)
       }
-    } else
-      for (let j = 0; j < 7; j++) {
-        const angle = j * 2.39,
-          b = [0.281 * sin(angle), 0.69 + r() * 0.24, 0.281 * cos(angle)]
-        line(top, 0x593929, [0, 0.31, 0], b, 0.024, 0.008)
-        mesh(
-          top,
-          'rock',
-          c === 0 || c === 10
-            ? [0xcf7524, 0x9b4520, 0xde9d32][j % 3]
-            : [0x57782a, 0x789838, 0x416731][j % 3],
-          ...b,
-          0.238,
-          0.224,
-          0.276,
-        )
-      }
+    }
+  }
+  for (const o of grove.children) {
+    finish(o, 7, 2.2, 4.42)
+    o.material.color.setHex(0x92877d)
+  }
+  if (verts.length) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.computeVertexNormals()
+    const m = new T.MeshLambertMaterial({ map: texture('grove.webp'), alphaTest: 0.42, side: T.DoubleSide })
+    sway(m, true)
+    const trees = new T.Mesh(geo, m)
+    trees.castShadow = true
+    root.add(trees)
   }
   bake(grove)
   const t = group(root)
@@ -367,6 +373,7 @@ function plants(root, c, r, block, lite) {
   for (let i = 0; i < (lite ? 2900 : 7200); i++) {
     const d = r() * 118 - 6,
       x = (r() - 0.5) * 36
+    if (c === 0 && d < 21) continue
     if (abs(x - path(c, d)) < 2.61 + r() * 0.8 || (c === 6 && abs(x) < 9)) continue
     const y = ground(c, x, d) - 0.064,
       k = r() * 0.38 + 0.1
@@ -383,6 +390,7 @@ function plants(root, c, r, block, lite) {
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
   g.computeVertexNormals()
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  sway(mat, false)
   const o = new T.Mesh(g, mat)
   o.receiveShadow = true
   root.add(o)
@@ -391,11 +399,56 @@ export function scenery(root, c, lite) {
   const r = seed(872 + c * 3),
     city = group(root),
     block = []
+  if (c === 4 || c === 5) {
+    for (const side of [-1, 1])
+      for (let i = 0; i < 53; i++) {
+        const x = side * (10.2 + r() * 10),
+          d = i * 2.43 - 12
+        const o = mesh(
+          city,
+          'rock',
+          0xc2a49b,
+          x,
+          -2,
+          -d,
+          2 + r() * 4,
+          7 + r() * (c === 5 ? 29 : 16),
+          3 + r() * 2,
+        )
+        o.rotation.z = -side * (0.08 + r() * 0.18)
+        finish(o, 7, 4, 1.6)
+        if (i % 4 === 0)
+          fire(root, side * (6.84 + r() * 2), c === 5 ? -1.33 : ground(c, side * 7, d), -d, 3 + r() * 5)
+      }
+  }
   terrain(root, c, r, lite)
   plants(root, c, r, block, lite)
   const gold = 0xd6a54b,
     pale = 0xffefcb
-  if ([0, 1, 6].includes(c)) {
+  if (c === 0) {
+    gatehouse(root, city)
+    for (let i = 0; i < 19; i++) {
+      const sx = -17 - r() * 4,
+        sd = 83 + r() * 19
+      const o = mesh(city, 'rock', 0xe0d2bc, sx, 4, -sd, 4 + r() * 2, 10 + r() * 13, 4.6)
+      o.rotation.z = -0.34
+      finish(o, 7, 4)
+    }
+    for (let i = 0; i < 7; i++) fire(root, -11.82, 1 + r() * 3, -84 - i * 2.13, 4)
+    for (const i of [-1, 1]) {
+      line(city, 0x3b241d, [i * 3.72, 1.67, -15.88], [i * 3.237, 2.54, -15.42], 0.082, 0.13)
+      fire(root, i * 3.24, 2.51, -15.42, 1.49)
+    }
+    for (const j of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        const x = j * 8.37,
+          d = 10 - i * 7.37
+        const o = group(city, x, 0, -d)
+        o.rotation.y = -j * 1.5708
+        cottage(o, r)
+      }
+  }
+  if ([1, 6].includes(c)) {
     for (const j of [-1, 1])
       for (let i = 0; i < (c === 6 ? 14 : 6); i++) {
         const d = c === 6 ? i * 8 : i * 9 - 24,
@@ -420,7 +473,7 @@ export function scenery(root, c, lite) {
     const x = (r() - 0.5) * 74,
       h = ground(c, 0, far) - 4,
       rise = holy ? Math.max(1, 36 - abs(x)) : 2
-    const d = far + (i % 5) * 7
+    const d = far + (i % 5) * (c === 0 ? -7 : 7)
     if (holy && abs(x) < 6) continue
     tower(city, x, h, -d, rise + 6 + r() * 17, 1.5 + r() * 2.86, holy)
   }
@@ -484,13 +537,27 @@ export function scenery(root, c, lite) {
       rod(p, 0x47b3c7, 0, 0.58, 0, 1.06, 0.09)
       rod(p, 0x95e8fa, 0, 0.92, 0, 0.056, 0.84)
     } else if (q.kind === 'stone') {
-      mesh(p, 'rock', 0x76695d, 0, 0.546, 0, 0.73, 1.162, 0.6)
+      finish(mesh(p, new T.IcosahedronGeometry(1, 2), 0xd8c8b2, 0, 0.454, 0, 0.735, 1.196, 0.644), 7, 0.962)
+      finish(box(p, 0xb7a891, 0, 0.09, 0, 1.52, 0.427, 1.34), 0, 1.8)
       box(p, gold, 0, 0.98, 0.513, 0.084, 0.56, 0.058)
       box(p, gold, 0, 1.043, 0.513, 0.412, 0.075, 0.059)
     } else if (q.kind === 'fire') {
-      for (let j = 0; j < 15; j++)
-        mesh(p, 'cone', j % 2 ? 0xffce4a : 0xde3d14, r() - 0.5, 0.446, r() - 0.5, 0.273, 0.87 + r() * 1.67)
-      if (c === 1) box(p, 0x594739, 0, 1.73, -1, 5.7, 3.76, 0.4)
+      fire(root, q.x, ground(c, q.x, q.d), -q.d, c === 6 ? 4.9 : 2.79)
+      for (let j = 0; j < 6; j++) {
+        const a = j * 1.047
+        line(
+          p,
+          0x372520,
+          [0.62 * sin(a), 0.024, 0.62 * cos(a)],
+          [0.175 * sin(a), 0.88, 0.175 * cos(a)],
+          0.086,
+        )
+      }
+      if (c === 1) {
+        finish(box(p, 0xffebda, 0, 1.73, -1, 5.7, 3.76, 0.4), 0)
+        oilVessel(p)
+        fire(root, q.x, ground(c, q.x, q.d), -q.d - 1.37, 1.36)
+      }
     } else if (q.kind === 'glass') {
       for (let j of [-1, 1]) line(p, 0x71482b, [j * 0.48, 0, 0], [0, 1.51, 0], 0.039)
       line(p, gold, [0, 1.41, 0.736], [0, 1.8, -0.721], 0.085, 0.224)
@@ -502,24 +569,30 @@ export function scenery(root, c, lite) {
   }
   if (c === 8)
     for (const j of [-1, 1]) for (let i = 0; i < 10; i++) tower(city, 13 * j, -1, -i * 10, 11 + r() * 6, 5)
+  if (c === 7) {
+    for (const x of [-10.31, -6.4]) {
+      finish(box(city, 0xdac6a3, x, 1.26, -25, 0.346, 4, 0.462), 1)
+    }
+    finish(box(city, 0xe5c094, -8.31, 3.14, -25, 4.94, 0.41, 0.526), 1)
+    for (let i = 0; i < 35; i++)
+      mesh(
+        city,
+        'gem',
+        0xbdc7cb,
+        -9 + r() * 2,
+        0.19 + r() * 0.71,
+        -24 + r() * 1.7,
+        0.173,
+        0.41,
+        0.155,
+      ).rotation.z = r() * 2
+  }
   if (c === 7)
     for (let i = 0; i < 20; i++) {
       box(city, 0x68442f, -3 - i, 1, -61, 0.18, 2.5, 0.23)
       box(city, 0x815431, -3 - i, 1.2, -61, 1.17, 0.19, 0.19)
     }
-  if (c === 3)
-    for (const j of [-1, 1]) {
-      const lion = group(city, j * 4, ground(c, 4, 85), -85)
-      lion.rotation.y = -j * 1.57
-      ball(lion, 0xad622a, 0, 0.85, 0, 0.46, 0.52, 1.03)
-      for (const x of [-0.31, 0.31]) for (const z of [-0.6, 0.6]) rod(lion, 0xb27538, x, 0.46, z, 0.142, 1)
-      mesh(lion, 'rock', 0x773915, 0, 1.31, 0.74, 0.76)
-      ball(lion, 0xc48a43, 0, 1.36, 1.16, 0.425)
-      ball(lion, 0x422519, 0, 1.32, 1.56, 0.129)
-      for (const x of [-0.161, 0.161]) ball(lion, 0x191815, x, 1.49, 1.52, 0.048)
-      for (let i = 0; i < 13; i++)
-        mesh(lion, 'ring', 0x333345, 0, 1.1 - i * 0.067, -i * 0.21, 0.151).rotation.y = i % 2 ? 1.57 : 0
-    }
+  const animateLions = c === 3 ? lions(root, ground) : null
   if (c === 11) {
     for (let i = 0; i < 16; i++) {
       const n = (2 * Math.PI * i) / 16
@@ -531,11 +604,24 @@ export function scenery(root, c, lite) {
       box(city, 0xdab472, x, 6.18, -109, 4.3, 0.37, 12)
     }
   }
+  if (c === 0) {
+    for (const [sx, sd] of crossings['0.3'].points) {
+      finish(mesh(city, 'rock', 0xddd7bf, sx, -0.349, -sd, 1.27, 0.376, 1.24), 7, 1.78, 2.2)
+    }
+  }
+  city.traverse((o) => {
+    if (!o.isMesh || o.userData.finish) return
+    const { x, y, z } = o.scale
+    if (Math.max(x, y, z) < 1.5) return
+    const pale = o.material.color.r > 0.71
+    const id = pale ? 6 : o.material.color.r > o.material.color.b * 1.7 ? 1 : 0
+    finish(o, id, id === 6 ? 6.3 : 2.84, pale ? 1.78 : 4.5)
+  })
   bake(city)
   let water
-  if ([0, 5, 11].includes(c)) {
+  if ([0, 5, 7, 11].includes(c)) {
     water = new T.Mesh(
-      new T.PlaneGeometry(80, c === 5 ? 153 : c === 0 ? 26 : 29, 88, 116),
+      new T.PlaneGeometry(80, c === 5 || c === 7 ? 153 : c === 0 ? 26 : 29, 88, 116),
       new T.MeshPhongMaterial({
         color: c === 0 ? 0x61503a : c === 5 ? 0xd44822 : 0x2a96ab,
         transparent: true,
@@ -545,19 +631,31 @@ export function scenery(root, c, lite) {
       }),
     )
     water.geometry.rotateX(-Math.PI / 2)
-    water.position.set(0, c === 5 ? -1.03 : -0.196, -52)
+    water.position.set(c === 7 ? 47 : 0, c === 5 ? -1.03 : -0.196, -52)
     root.add(water)
   }
   return {
     canWalk(x, d) {
       return (
+        !(c === 1 && abs(x - 4) < 3.18 && abs(d - 75) < 0.6) &&
+        !(
+          c === 0 &&
+          ((d < 14 && abs(x) > 4.21) ||
+            (abs(d - 18) < 2.44 && abs(x) > 2.48) ||
+            (d > 14 && d < 22 && abs(x) > 3.22))
+        ) &&
+        !(c === 0 && x < -10.7 && abs(d - 91) < 15) &&
+        !(c === 7 && x < -8.55 && d > 16 && d < 28) &&
+        !(c === 2 && d > 87 && x > 6.41) &&
+        !(c === 9 && abs(x) > 8.2) &&
         !block.some(([a, b, r]) => Math.hypot(x - a, d - b) < r) &&
         !road[c].steps.some(
           (q) => (q.kind === 'lock' || q.kind === 'arch') && abs(q.d - d) < 1.26 && abs(q.x - x) > 2.37,
         )
       )
     },
-    update(t) {
+    update(t, d) {
+      animateLions?.(t, d)
       if (!water) return
       const p = water.geometry.attributes.position
       for (let i = 0; i < p.count; i++)
