@@ -1,3 +1,4 @@
+import { shells } from './coachwork.js'
 import { localized } from '../languages/display.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
@@ -207,6 +208,30 @@ export function surfaces() {
   materials.shell = ['shell', enamel]
   materials.roof = ['roof', enamel]
   materials.glass = ['cab', lacquer(true)]
+  const auto = lacquer(false)
+  auto.shininess = 64
+  auto.specular.set(0x6d6259)
+  const tinted = lacquer(true)
+  tinted.map = null
+  tinted.transparent = true
+  tinted.opacity = 0.694
+  tinted.depthWrite = false
+  const trim = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x26242a, shininess: 48 })
+  const metal = lacquer(false)
+  metal.shininess = 70
+  materials.nickel = ['box', metal]
+  materials.nickelCap = ['tyre', metal]
+  materials.mirror = ['round', auto]
+  materials.rubberRing = ['rubberRing', trim]
+  for (const type of Object.keys(shells)) {
+    for (const [key, material] of [
+      ['press_', auto],
+      ['tint_', tinted],
+      ['seal_', trim],
+    ]) {
+      materials[key + type] = [key + type, material]
+    }
+  }
   const brick = paint(512, 512, (c, w, h) => {
     rect(c, '#aa9b98', 0, 0, w, h)
     for (let j = 0; j < 32; j++)

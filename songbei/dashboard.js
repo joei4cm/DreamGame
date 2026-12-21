@@ -1,5 +1,5 @@
-import { streetBoard } from './streetStories.js'
-import { stock, slots, owned, purchase, applyGear, circuits } from './garage.js'
+import { openKit } from './kitPanel.js'
+import { belt, applyGear, circuits } from './garage.js'
 import { isStore, offer, rob, dropLoot } from './heist.js'
 import { business } from './clock.js'
 import { buildings, doorway, pins } from './addresses.js'
@@ -12,7 +12,10 @@ export function storefront(g) {
     : (doorway(g) ?? buildings.find((b) => b.id >= 0 && b.id === nearest(g)))
   return isStore(b) ? b : null
 }
-export function dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine }) {
+export function dashboard(
+  g,
+  { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine, nightShift, streetJobs },
+) {
   const here = storefront(g)
   const canBuy = () => !g.heat && here && business(g, here).open && !(g.tills?.[here.key] > g.minutes)
   const use = (id) => {
@@ -20,57 +23,21 @@ export function dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom,
     persist()
     return text
   }
-  function bag(trade = false, tip = '') {
+  const quick = (number) => use(belt(g)[number - 1])
+  function bag(trade = false) {
     stop()
-    const sale = trade && canBuy()
-    const ids = Object.keys(stock).filter((id) => (sale ? stock[id][2] : owned(g, id)))
-    const gear = Object.entries(slots)
-      .map(([slot, name]) => name + ' · ' + (stock[g.gear.wear[slot]]?.[0] || '—'))
-      .join('　')
-    popup(
-      (sale ? here.name : '随身背包') + '　¥' + g.cash,
-      gear +
-        '\n' +
-        (tip ||
-          (sale ? '选购补给或改装件，回到背包装备。' : '点击物品使用或切换装备。同一栏只能装备一件。')),
-      [
-        ...ids.map((id) => [
-          stock[id][0],
-          () =>
-            sale
-              ? bag(true, purchase(g, id) ? '已买入' + stock[id][0] : '余额不足或已备齐')
-              : bag(false, use(id)),
-        ]),
-        ...(g.patrol?.loot ? [['交回赃款 ¥' + g.patrol.loot, () => message(dropLoot(g))]] : []),
-        ...(sale
-          ? [['回背包装备', () => bag()]]
-          : canBuy()
-            ? [['购买补给和装备', () => bag(true)]]
-            : !g.inside && !g.heat
-              ? [['找营业中的店铺', stores]]
-              : []),
-        ...(!sale && here && !g.heat ? [['查看收银台 · 抢店', counter]] : []),
-        ...(!sale && !g.inside ? [['街头活动与赛车', hub]] : []),
-      ],
-    )
-    dlg.classList.add('inventory')
-    const buttons = dlg.querySelectorAll('div button')
-    ids.forEach((id, i) => {
-      const [name, kind, price, hint, path] = stock[id],
-        b = buttons[i]
-      const wearing = g.gear.wear[kind] === id
-      const badge = sale ? '¥' + price : wearing ? '已装备' : slots[kind] ? '装备' : '×' + owned(g, id)
-      b.className = 'thing' + (wearing ? ' worn' : '')
-      b.innerHTML =
-        '<svg aria-hidden="true" viewBox="0 0 32 32"><path d="' +
-        path +
-        '"/></svg><em>' +
-        badge +
-        '</em><strong>' +
-        name +
-        '</strong><span>' +
-        hint +
-        '</span>'
+    openKit(g, {
+      popup,
+      dlg,
+      here,
+      trade: trade && canBuy(),
+      canBuy,
+      stores,
+      counter,
+      hub,
+      persist,
+      partsRoute: () => navigate(buildings.find((b) => b.id === 3).approach),
+      giveBack: () => message(dropLoot(g)),
     })
   }
   function counter() {
@@ -138,7 +105,8 @@ export function dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom,
       '松北街头',
       '自由驾驶或跟着金标挑战计时赛。碰上警情、下车或超时会退赛。跑完三条线路，解锁红旗竞赛胎。',
       [
-        ['传呼台 · 城外来信', () => streetBoard(g, { popup, message, navigate, stop })],
+        ['静音的夜班', nightShift],
+        ['传呼台 · 城外来信', streetJobs],
         ...(here ? [['这里的收银台 · ' + here.name, counter]] : []),
         ['商店 · 买装备或抢店', stores],
         ['随身背包 · 更换装备', () => bag()],
@@ -161,5 +129,5 @@ export function dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom,
       ],
     )
   }
-  return { counter, bag, stores, hub, use }
+  return { counter, bag, stores, hub, use, quick }
 }

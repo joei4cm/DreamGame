@@ -1,75 +1,25 @@
+import { buildings } from './addresses.js'
 import { spec } from './vehicles.js'
 // Equipment belongs to the save, including in the workshop and after an arrest.
 // Medical supplies share the existing hospital/radio counter.
 export const stock = {
-  kits: ['急救包', '补给', 6, '健康 +35', 'M4 9h24v18H4zM11 9V5h10v4M16 12v12M10 18h12'],
-  wrench: [
-    '随车工具',
-    '补给',
-    9,
-    '车旁修车 +40',
-    'M21 4a8 8 0 0 0-9 10L3 23l6 6 9-10a8 8 0 0 0 10-9l-6 5-5-5Z',
-  ],
-  brew: ['桔子汽水', '补给', 3, '20 秒步行提速', 'M13 3h6v7l4 6v13H9V16l4-6ZM9 18h14M9 24h14M12 6h8'],
-  pistol: ['手枪', 'weapon', 0, '八发 · 轻便', 'M3 10h25v6H15l-2 4H9l-1 6H3l2-12H3zM10 16l-1 4M23 10V7'],
-  coach: [
-    '双管猎枪',
-    'weapon',
-    26,
-    '近距离威力大 · 两发',
-    'M2 21l7-8h5l15-7v4l-16 8H9l-6 7zM12 18v3h4l1-5',
-  ],
-  ammo: [
-    '弹药盒',
-    '补给',
-    5,
-    '备用弹药 +12',
-    'M3 13h26v14H3zM7 13V8l2-4 2 4v5m4 0V8l2-4 2 4v5m4 0V8l2-4 2 4v5M6 22h20',
-  ],
-  vest: [
-    '防弹背心',
-    'armor',
-    19,
-    '吸收枪伤 · 护甲 70',
-    'M10 4H6v7l-3 4v12h26V15l-3-4V4h-4l-6 7zM10 16h12v7H10z',
-  ],
-  plates: ['护甲衬板', '补给', 7, '修补护甲 +40', 'M8 6h16l3 7v12H5V13zM10 11h12M10 16h12M10 21h12'],
-  wind: [
-    '运动服',
-    'coat',
-    14,
-    '跑速 +22%',
-    'M12 4 3 9v14h5V14v14h16V14v9h5V9l-9-5-4 4ZM16 8v20M9 13l7 4 7-4',
-  ],
-  jacket: [
-    '皮夹克',
-    'coat',
-    29,
-    '碰撞受伤减半',
-    'M11 4 3 9v15h5V14v14h16V14v10h5V9l-8-5-5 5ZM16 9v19M10 5l2 9 4 2 4-2 2-9',
-  ],
-  guard: ['防撞梁', 'motor', 26, '车损减半', 'M3 12h26v9H3zM7 7v19M25 7v19M11 16h10'],
-  race: [
-    '高流量进气',
-    'motor',
-    39,
-    '车速上限 +18%',
-    'M25 16a9 9 0 1 1-9-9h13v6H16a3 3 0 1 0 3 3ZM23 7V3M23 13v4',
-  ],
-  wheels: [
-    '雪地胎',
-    'tires',
-    22,
-    '雨天不减速，刹停更快',
-    'M29 16a13 13 0 1 1-26 0 13 13 0 1 1 26 0M23 16a7 7 0 1 0-14 0 7 7 0 1 0 14 0M16 3v6M16 23v6M3 16h6M23 16h6',
-  ],
-  slick: [
-    '红旗竞赛胎',
-    'tires',
-    0,
-    '转向更灵活 · 三赛道奖励',
-    'M3 5v24M3 6h25v15H3ZM10 6v15M20 6v15M3 13h25',
-  ],
+  kits: ['急救包', '补给', 6, '健康 +35'],
+  wrench: ['随车工具', '补给', 9, '车旁修车 +40'],
+  brew: ['桔子汽水', '补给', 3, '20 秒步行提速'],
+  pistol: ['手枪', 'weapon', 0, '八发 · 轻便'],
+  coach: ['双管猎枪', 'weapon', 26, '近距离威力大 · 两发'],
+  ammo: ['弹药盒', '补给', 5, '备用弹药 +12'],
+  vest: ['防弹背心', 'armor', 19, '吸收枪伤 · 护甲 70'],
+  plates: ['护甲衬板', '补给', 7, '修补护甲 +40'],
+  wind: ['运动服', 'coat', 14, '跑速 +22%'],
+  jacket: ['皮夹克', 'coat', 29, '碰撞受伤减半'],
+  guard: ['防撞梁', 'motor', 26, '车损减半'],
+  race: ['高流量进气', 'motor', 39, '车速上限 +18%'],
+  wheels: ['雪地胎', 'tires', 22, '雨天不减速，刹停更快'],
+  cell: ['干电池', 'material', 3, '给录音机供电，也可装配进气套件'],
+  tape: ['夜班磁带', 'clue', 0, '铸造车间的录音，带去红星录像厅'],
+  parts: ['机修零件', 'material', 3, '在停车处或车间打开工台'],
+  slick: ['红旗竞赛胎', 'tires', 0, '转向更灵活 · 三赛道奖励'],
 }
 export const slots = { weapon: '武器', armor: '防具', coat: '穿戴', motor: '改装', tires: '轮胎' }
 // Start in the curb lane, far enough from the lamp posts for the front
@@ -81,7 +31,7 @@ export function startRoam(g) {
   g.car = { x: g.x, z: g.z, angle: g.angle }
 }
 export function initGear(g) {
-  g.gear ??= { wear: {}, items: { wrench: 1, brew: 1, wind: 1 }, records: {} }
+  g.gear ??= { wear: {}, items: { wrench: 1, brew: 1, wind: 1, parts: 2 }, records: {} }
   g.speed = 0
 }
 export const owned = (g, id) => (id === 'kits' ? g.kits : g.gear.items[id] || 0)
@@ -89,16 +39,31 @@ function add(g, id, n) {
   if (id === 'kits') g.kits += n
   else g.gear.items[id] = owned(g, id) + n
 }
+const known = (id) => Object.hasOwn(stock, id)
+const limit = (id) => (slots[stock[id][1]] || id === 'tape' ? 1 : 9)
+const validAmount = (n) => Number.isSafeInteger(n) && n > 0
+export function grantItem(g, id, n = 1) {
+  if (!known(id) || !validAmount(n) || owned(g, id) + n > limit(id)) return false
+  add(g, id, n)
+  return true
+}
+export function spendItem(g, id, n = 1) {
+  if (!known(id) || !validAmount(n) || slots[stock[id][1]] || owned(g, id) < n) return false
+  add(g, id, -n)
+  return true
+}
 export function purchase(g, id) {
-  const [, kind, price] = stock[id]
-  if (!price || g.heat || g.cash < price || owned(g, id) >= (slots[kind] ? 1 : 9)) return false
+  if (!known(id)) return false
+  const price = stock[id][2]
+  if (!price || g.heat || g.cash < price || !grantItem(g, id)) return false
   g.cash -= price
-  add(g, id, 1)
   return true
 }
 export function applyGear(g, id) {
+  if (!known(id)) return ''
   const [name, kind] = stock[id]
   if (!owned(g, id)) return '背包里没有' + name
+  if (kind === 'material' || kind === 'clue') return stock[id][3]
   if (slots[kind]) {
     const worn = g.gear.wear[kind] === id
     g.gear.wear[kind] = worn ? null : id
@@ -130,6 +95,63 @@ export function applyGear(g, id) {
   }
   add(g, id, -1)
   return name + ' · ' + stock[id][3]
+}
+// Assigning an item already on the belt swaps the two positions.
+const preset = Object.freeze(['kits', 'wrench', 'brew', 'ammo'])
+export const belt = (g) => g.gear.quick || preset
+export function bindItem(g, key, id) {
+  const i = key - 1
+  if (
+    !Number.isInteger(key) ||
+    i < 0 ||
+    i >= preset.length ||
+    !known(id) ||
+    !owned(g, id) ||
+    ['clue', 'material'].includes(stock[id][1])
+  )
+    return false
+  const next = [...belt(g)],
+    j = next.indexOf(id)
+  if (j !== -1) next[j] = next[i]
+  next[i] = id
+  g.gear.quick = next
+  return true
+}
+export const recipes = {
+  wrench: { parts: 2 },
+  plates: { parts: 2 },
+  guard: { parts: 6 },
+  race: { parts: 8, cell: 2 },
+}
+function workshop(g) {
+  return [3, 7].includes(buildings[g.inside?.key]?.id)
+}
+export function salvage(g) {
+  if (!workshop(g) || g.heat) return '到修车铺或铸造车间内领取零件'
+  const today = Math.floor(g.minutes / 1440)
+  if (g.gear.scrapDay === today) return '今天的零件已领完'
+  if (!grantItem(g, 'parts', 2)) return '零件栏需空出两格'
+  g.gear.scrapDay = today
+  return '机修零件 +2'
+}
+export function benchBlock(g, id) {
+  if (!Object.hasOwn(recipes, id)) return '未解锁'
+  if (g.heat) return '先摆脱追捕'
+  if (!workshop(g)) {
+    if (g.inside || g.block.boat || (!g.drive && Math.hypot(g.x - g.car.x, g.z - g.car.z) > 4))
+      return '请靠近车或进入车间'
+    if (Math.abs(g.speed) > 0.2) return '请先停车'
+  }
+  if (owned(g, id) >= limit(id)) return '已备齐'
+  for (const [item, amount] of Object.entries(recipes[id])) {
+    if (owned(g, item) < amount) return '材料不足'
+  }
+  return ''
+}
+export function assemble(g, id) {
+  if (benchBlock(g, id) || !grantItem(g, id)) return false
+  for (const [item, n] of Object.entries(recipes[id])) spendItem(g, item, n)
+  return true
 }
 export const circuits = [
   [

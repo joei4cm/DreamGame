@@ -1,0 +1,560 @@
+/* Enamel travel case, brass rails, slate dividers */
+dialog.kit {
+  --ink: #172532;
+  --reed: #efc58e;
+  --fog: #a7bec0;
+  --divider: #a5b8b34a;
+  width: min(95vw, 840px);
+  max-width: none;
+  max-height: 96dvh;
+  background:
+    radial-gradient(ellipse at 10% -20%, #475d61, transparent 60%),
+    linear-gradient(130deg, #14252d, #14212a 60%, #0a1722);
+  color: #fff2d8;
+  border: 1px solid #bb9762;
+  box-shadow:
+    0 30px 75px #020813ba,
+    inset 0 0 0 4px #101d26,
+    inset 0 0 0 5px #9a836f78;
+  border-radius: 13px;
+  padding: 20px;
+  line-height: 1.32;
+  font-size: 14px;
+}
+dialog.kit::backdrop {
+  background: #040c17a1;
+  backdrop-filter: blur(6px);
+}
+dialog.kit > h2 {
+  color: #ffe0af;
+  font-size: 1.48em;
+  letter-spacing: 0.12em;
+  font-family: 'Noto Serif CJK SC', serif;
+  line-height: 1.55;
+}
+dialog.kit > h2::before {
+  content: '◆';
+  font-size: 0.55em;
+  vertical-align: middle;
+  margin-right: 0.9em;
+  color: #ef9a63;
+}
+dialog.kit > p {
+  display: none;
+}
+dialog.kit button {
+  font-size: inherit;
+  padding: 7px 10px;
+  margin: 0;
+  width: auto;
+  min-height: 33px;
+  background: #233845;
+  color: #eedfc6;
+  border: 1px solid var(--divider);
+  border-radius: 5px;
+  line-height: 1.25;
+}
+dialog.kit button:not(:disabled):hover,
+dialog.kit button:focus-visible {
+  border-color: #f6d199;
+  color: white;
+}
+dialog.kit button:focus-visible {
+  outline: 2px solid #f3d59b;
+  outline-offset: -4px;
+}
+dialog.kit button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+dialog.kit #close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  font-size: 13px;
+  background: #14212a69;
+}
+dialog.kit .kitPanel {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+}
+.kitReadout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 5%;
+  border-block: 1px solid var(--divider);
+  padding: 9px 0 12px;
+}
+.kitReadout label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  font-size: 13px;
+  color: #cad5d4;
+}
+.kitReadout label strong {
+  color: var(--tint);
+  font: 700 15px/1.1 monospace;
+}
+.kitReadout i {
+  grid-column: 1/-1;
+  height: 4px;
+  display: block;
+  background: linear-gradient(to right, var(--tint) var(--level), #0f1b22 var(--level));
+  border-radius: 1px;
+}
+.kitReadout > strong {
+  font: 700 21px/1 monospace;
+  color: var(--reed);
+}
+.kitTabs,
+.kitLinks,
+.kitActions,
+.kitQuick {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.kitTabs {
+  min-height: 33px;
+  align-items: center;
+}
+.kitTabs > span {
+  font-size: 13px;
+  color: #d8e7df;
+}
+dialog.kit .kitTabs button {
+  border-radius: 4px;
+  background: #14253040;
+  font-size: 13px;
+  color: #c4d6d7;
+  min-width: 70px;
+  font-weight: 600;
+}
+dialog.kit .kitTabs button[aria-pressed='true'] {
+  background: #d6b684;
+  color: #1e2d32;
+  box-shadow: inset 0 1px 0 #ffedb6;
+  border-color: #debd8e;
+}
+.kitWork {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.kitGrid,
+.kitInspect {
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  min-width: 0;
+}
+.kitGrid {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  gap: 6px;
+  background: #0d1921ad;
+  padding: 7px;
+  box-shadow: inset 0 2px 10px #060e14b0;
+  overflow: auto;
+  max-height: clamp(240px, 46dvh, 420px);
+  scrollbar-width: thin;
+  scrollbar-color: #9daea9 #23313a;
+}
+dialog.kit .kiTile {
+  position: relative;
+  background: linear-gradient(142deg, #40555a, #23343f 90%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 2px;
+  gap: 3px;
+  font-size: 13px;
+  box-shadow: 0 2px 3px #0004;
+  transition: border-color 0.12s;
+}
+.kit svg {
+  display: block;
+  filter: drop-shadow(0 4px 3px #070d1c80);
+  overflow: visible;
+}
+.kiTile svg {
+  width: 90%;
+  max-height: 71px;
+  min-height: 36px;
+  margin: 3px 0 0;
+}
+.kit em {
+  font: 700 12px/1.2 monospace;
+  color: #92dccd;
+}
+.kiTile em {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  min-width: 24px;
+  border-radius: 0 3px 0 5px;
+  background: #12232cef;
+  padding: 2px 4px;
+}
+dialog.kit .kiTile.kiWorn {
+  background: linear-gradient(135deg, #36665e, #173d41);
+}
+.kiWorn em {
+  color: #122b2e;
+  background: #8ed6b5;
+}
+dialog.kit .kiTile[aria-pressed='true'] {
+  background: radial-gradient(circle at 60% 15%, #bf8f52, #654932 78%);
+  border-color: #ffdd95;
+  box-shadow:
+    inset 0 0 0 2px #fde3a766,
+    0 2px 4px #120d0480;
+  color: #fff2d6;
+}
+.kitInspect {
+  padding: 12px;
+  background: linear-gradient(#23333e, #162630);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+}
+.kitBox {
+  display: grid;
+  gap: 10px;
+}
+.kitIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100px;
+  background:
+    radial-gradient(ellipse, #59706a61, #25393e1a),
+    repeating-linear-gradient(90deg, #ddd1ab0e 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(0deg, #ddd1ab0e 0 1px, transparent 1px 20px);
+  border-radius: 5px;
+  border: 1px solid #87999644;
+}
+.kitIcon svg {
+  width: 90%;
+  max-height: clamp(90px, 18dvh, 180px);
+  filter: drop-shadow(0 9px 6px #020a13a1);
+}
+.kitNote {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  color: #e4e9e6;
+  font-size: 13px;
+}
+.kitNote > span,
+.kitReq,
+.kitTip {
+  font-size: 12px;
+  color: var(--fog);
+}
+.kitNote > strong {
+  color: #ffe4b0;
+  font-size: 1.41em;
+}
+.kitReq {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kitReq .short {
+  color: #ffae8b;
+}
+dialog.kit .kitActions button {
+  flex: 1;
+  min-height: 38px;
+  font-size: 13px;
+}
+dialog.kit .kitActions button.kiPrimary {
+  color: #ffefda;
+  background: linear-gradient(#c2613f, #9c3c27);
+  border-color: #e4946b;
+  font-weight: bold;
+}
+.kitTip {
+  color: var(--reed);
+  text-align: center;
+}
+.kitQuick button {
+  display: grid;
+  grid-template-columns: auto 36px 1fr auto;
+  align-items: center;
+  flex: 1;
+  gap: 5px;
+  text-align: left;
+  min-width: 0;
+}
+.kitQuick kbd {
+  font: 700 13px/18px monospace;
+  padding: 0 4px;
+  border: 1px solid #cfb89a77;
+  color: #edd2a9;
+  background: #101e26;
+  border-radius: 3px;
+}
+.kitQuick svg {
+  width: 100%;
+}
+dialog.kit .kitQuick button {
+  font-size: 12px;
+  background: #0d1e26;
+  min-height: 48px;
+}
+dialog.kit .kiSet button,
+dialog.kit .kitActions button[aria-pressed='true'] {
+  border-color: #ffe09c;
+  background: #654a2f;
+  color: white;
+}
+.kitLinks {
+  border-top: 1px solid #c8d8d224;
+  padding-top: 7px;
+  flex-wrap: wrap;
+}
+dialog.kit .kitLinks button {
+  flex: auto;
+  font-size: 13px;
+  background: #21333d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kitIcon svg {
+    animation: kiUnpack 0.19s ease-out;
+  }
+  @keyframes kiUnpack {
+    from {
+      opacity: 0.1;
+      transform: translateY(4px) scale(0.89) rotate(-8deg);
+    }
+  }
+}
+@media (max-width: 750px), (max-height: 570px) {
+  dialog.kit {
+    padding: 13px;
+    font-size: 12px;
+  }
+  dialog.kit #close {
+    top: 11px;
+    right: 13px;
+    padding: 5px;
+    font-size: 12px;
+  }
+  dialog.kit .kitPanel {
+    gap: 6px;
+    padding-top: 7px;
+  }
+  .kitReadout {
+    padding: 7px 0;
+    gap: 4%;
+  }
+  .kitReadout label,
+  .kitReadout label strong {
+    font-size: 11px;
+  }
+  .kitReadout > strong {
+    font-size: 16px;
+  }
+  .kitWork {
+    gap: 6px;
+  }
+  .kitGrid {
+    padding: 4px;
+    gap: 4px;
+  }
+  .kitGrid .kiTile svg {
+    max-height: 50px;
+  }
+  .kitInspect {
+    padding: 7px;
+  }
+  .kitTabs,
+  .kitLinks,
+  .kitActions,
+  .kitQuick {
+    gap: 4px;
+  }
+  dialog.kit .kitQuick button {
+    grid-template-columns: 1fr 3fr 1fr;
+    gap: 3px;
+    min-height: 36px;
+    padding: 3px 4px;
+    font-size: 11px;
+  }
+  .kitQuick svg {
+    width: 33px;
+    justify-self: center;
+  }
+  .kitQuick span {
+    display: none;
+  }
+  .kit em {
+    font-size: 10px;
+  }
+  .kitQuick kbd {
+    font-size: 11px;
+    padding: 0 3px;
+    line-height: 15px;
+    justify-self: start;
+  }
+  dialog.kit button {
+    padding: 4px;
+  }
+  dialog.kit .kitTabs button,
+  dialog.kit .kitLinks button {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .kitLinks {
+    padding-top: 4px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .kitWork {
+    grid-template-columns: 100%;
+  }
+  .kitTabs button {
+    flex: auto;
+  }
+  .kitGrid {
+    max-height: clamp(132px, 29dvh, 280px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kitGrid .kiTile svg {
+    max-height: clamp(37px, 6dvh, 58px);
+  }
+  dialog.kit .kiTile {
+    font-size: 11px;
+    padding: 3px 1px;
+  }
+  .kitBox {
+    grid-template-columns: 32% 1fr;
+    gap: 8px;
+  }
+  .kitIcon {
+    min-height: 70px;
+  }
+  .kitIcon svg {
+    max-height: 82px;
+  }
+  .kitNote {
+    font-size: 12px;
+  }
+  .kitNote > span,
+  .kitReq {
+    font-size: 11px;
+  }
+  dialog.kit .kitActions button {
+    min-height: 34px;
+  }
+  .kitQuick svg {
+    width: min(28px, 6vw);
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  dialog.kit {
+    padding: 10px 13px;
+  }
+  dialog.kit #close {
+    min-height: 27px;
+    top: 10px;
+  }
+  dialog.kit .kitPanel {
+    padding-top: 3px;
+    gap: 4px;
+  }
+  .kitReadout {
+    position: absolute;
+    top: 7px;
+    right: 18%;
+    width: 51%;
+    border: none;
+  }
+  .kitWork {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kitBox {
+    grid-template-columns: 30% 1fr;
+    gap: 5px;
+  }
+  .kitIcon {
+    min-height: 60px;
+  }
+  .kitIcon svg {
+    max-height: 65px;
+  }
+  .kitNote {
+    font-size: 12px;
+  }
+  .kitGrid {
+    max-height: clamp(125px, calc(92dvh - 180px), 260px);
+  }
+  .kitGrid .kiTile svg {
+    max-height: 42px;
+  }
+  dialog.kit .kiTile {
+    font-size: 11px;
+    padding: 3px 1px;
+  }
+  .kitInspect {
+    gap: 4px;
+  }
+  dialog.kit .kitActions button {
+    min-height: 31px;
+  }
+  .kitLinks {
+    border: 0;
+    padding-top: 0;
+  }
+  .kitQuick svg {
+    width: 28px;
+  }
+}
+.kitGrid {
+  position: relative;
+}
+.kitGap {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #b0bfbd2b;
+  border-radius: 4px;
+  background: #7db1ae08;
+  color: #abbbb640;
+  font-size: 22px;
+}
+@media (max-width: 370px) {
+  .kitReadout {
+    gap: 3%;
+  }
+  dialog.kit .kitPanel {
+    gap: 4px;
+  }
+  dialog.kit .kitActions button {
+    font-size: 12px;
+  }
+  .kitNote > strong {
+    font-size: 14px;
+  }
+  .kitLinks {
+    gap: 2px;
+  }
+  dialog.kit .kitLinks button {
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+}
+@media (min-width: 751px) and (min-height: 650px) {
+  .kitGrid:has(.kiTile:nth-child(13)) .kiTile svg {
+    max-height: clamp(42px, calc(11.5dvh - 42px), 65px);
+  }
+}

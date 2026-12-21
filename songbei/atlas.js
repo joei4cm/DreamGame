@@ -1,3 +1,4 @@
+import { noirCar } from './noir.js'
 import { barriers } from './barriers.js'
 import { landmarks, roadInk, yards } from './outskirts.js'
 import { localized } from '../languages/display.js'
@@ -387,7 +388,8 @@ function route(c, g, path, t) {
   c.restore()
 }
 function traffic(c, g, unit) {
-  for (const b of [...g.traffic, ...(g.parked || [])]) {
+  const subject = noirCar(g)
+  for (const b of [...g.traffic, ...(g.parked || []), ...(subject ? [subject] : [])]) {
     c.save()
     c.translate(b.x, b.z)
     c.rotate(-b.angle)
@@ -398,7 +400,7 @@ function traffic(c, g, unit) {
       2.28,
       4.76,
       0.51,
-      b.own != null ? '#61bed7' : b.stolen ? '#e2ac66' : '#d7ded8',
+      b === subject ? '#f9a63b' : b.own != null ? '#61bed7' : b.stolen ? '#e2ac66' : '#d7ded8',
       ink,
       0.35,
     )

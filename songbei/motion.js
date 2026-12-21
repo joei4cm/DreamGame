@@ -18,6 +18,12 @@ export function getMotion(actor) {
       landing: 0,
       hold: false,
       steer: 0,
+      rack: 0,
+      throttle: 0,
+      handbrake: false,
+      shifting: 0,
+      direction: 0,
+      shift: 0,
       yawRate: 0,
       slip: 0,
       roll: 0,
@@ -93,10 +99,93 @@ export function stepPose(g, travel, h, manual) {
 }
 export function bump(g) {
   const m = getMotion(g)
-  m.impact = Math.min(1, Math.hypot(g.speed, m.slip) / 14)
-  m.pitch = Math.sign(g.speed) * m.impact * 0.057
-  m.slip = m.yawRate = m.steer = m.rollRate = m.pitchRate = 0
+  m.impact = Math.max(m.impact, Math.min(1, Math.hypot(g.speed, m.slip) / 14))
+  if (Math.abs(g.speed) > 1) m.pitch = Math.sign(g.speed) * m.impact * 0.057
+  m.slip = m.yawRate = m.rollRate = m.pitchRate = m.throttle = 0
   g.speed = 0
+}
+
+// Speeds in m/s, speeds squared / corner radius in m/s², time in seconds.
+// Tuned against the 40 m old-town intersections in handling.test.js.
+const normalGrip = 20.5
+const cornerRadius = 6.2
+const shiftDwell = 0.14
+const ratios = [0, 527, 316, 216, 158, 122]
+
+// Axis input is symmetric for keyboards and touch. Re-map the remaining span
+// after the deadband so the entire useful travel can still be reached.
+function axis(raw, dead) {
+  const value = clamp(raw || 0, 1)
+  return (Math.sign(value) * Math.max(0, Math.abs(value) - dead)) / (1 - dead)
+}
+
+// Direction changes have two phases. Braking to rest is immediate. Holding the
+// opposite pedal engages the new direction only after a brief standstill.
+// Releasing the pedal and tapping again intentionally bypasses this dwell.
+function longitudinal(g, m, input, turn, h, max, traction, car) {
+  const gas = axis(input.gas, 0.085)
+  const speed = g.speed || 0
+  const amount = Math.abs(speed)
+  const reverse = gas * speed < 0
+  const pedal = Math.sign(gas)
+  m.handbrake = !!input.brake
+  const brake = m.handbrake || !!input.footBrake
+  if (!gas || m.direction !== pedal || brake) m.shifting = 0
+  m.direction = pedal
+  if (!reverse) m.shifting = Math.max(0, m.shifting - h)
+  m.braking = brake || reverse || m.shifting > 0
+  m.throttle = m.braking ? 0 : approach(m.throttle, Math.abs(gas), h * (gas ? 8.5 : 14))
+  if (m.braking) {
+    const bite = brake ? 1 : 0.38 + 0.38 * Math.abs(gas)
+    const next = approach(speed, 0, h * car.brakes * traction * bite)
+    if (reverse && !brake && next === 0) m.shifting = gas < 0 ? 0.21 : 0.1
+    return next
+  }
+  // Feathering the pedal must not apply full engine torque in reverse:
+  // coast down to a lower requested speed, particularly on a diagonal stick.
+  // The blocks are only 40 m apart. Sustained full lock scrubs speed
+  // toward a 6.2 m corner under the current tyre budget. A lane correction
+  // never reaches that lock, and releasing steering releases the limit.
+  const lock = Math.min(Math.abs(m.rack), Math.abs(turn))
+  const corner = Math.sqrt(normalGrip * traction * car.grip * cornerRadius) / Math.max(0.1, lock)
+  const target = gas < 0 ? gas * Math.min(7.6, max * 0.42) : Math.min(gas * max, corner)
+  if (Math.abs(target) < amount) {
+    const scrub = Math.min(10.5, Math.max(0, amount - corner) * 5)
+    const drag = 2.5 + 0.011 * amount ** 2
+    m.throttle = Math.min(m.throttle, 0.23)
+    return approach(speed, target, (drag + scrub) * h)
+  }
+  const motor = car.thrust * (g.gear?.wear.motor === 'race' ? 1.15 : 1)
+  const thrust =
+    motor * m.throttle * (1 - (0.25 * amount) / max) * (gas < 0 ? 0.67 : m.shift > 0 ? 0.78 : 1)
+  return approach(speed, target, thrust * h)
+}
+
+// At speed the tyres constrain yaw before the steering rack does. Compute the
+// usable lock *before* applying driver input, otherwise even 1/3 stick can
+// saturate the turn and the remaining 2/3 have no effect.
+function steering(m, turn, car, traction, forward, h) {
+  const speed = Math.abs(forward)
+  const demand = -turn * (0.6 + 0.4 * Math.abs(turn))
+  const release = m.rack * demand < 0 || Math.abs(demand) < Math.abs(m.rack)
+  const rise = 0.155 + Math.min(1, speed / 17) * 0.076
+  // Fast self-centring, including the centre crossing of a countersteer.
+  const centreTime = 0.087
+  if (m.rack * demand < 0 && h > Math.abs(m.rack) * centreTime) {
+    const remaining = h - Math.abs(m.rack) * centreTime
+    m.rack = approach(0, demand, remaining / rise)
+  } else {
+    m.rack = approach(m.rack, demand, h / (release ? centreTime : rise))
+  }
+  const slide = m.handbrake && speed > 4
+  const yawLimit = Math.min(2.28, (normalGrip * traction * car.grip) / Math.max(1, speed))
+  const frontLimit = Math.atan((yawLimit * car.wheelbase) / Math.max(speed, 0.1))
+  const maxLock = Math.min(0.755 - Math.min(0.15, speed * 0.014), frontLimit)
+  m.steer = m.rack * maxLock
+  const yaw = (forward * Math.tan(m.steer)) / car.wheelbase
+  const damping = release || turn === 0 ? Math.max(23, car.response) : car.response
+  m.yawRate = forward === 0 ? 0 : follow(m.yawRate, slide ? yaw * 1.83 : yaw, damping, h)
+  return m.yawRate * h
 }
 
 // Bicycle steering with finite steering rack, separate forward/lateral speeds
@@ -104,51 +193,30 @@ export function bump(g) {
 export function drive(g, input, h, max, sky = '晴') {
   const m = getMotion(g),
     wear = g.gear?.wear
-  const gravel = sky.includes('雨') || sky === '雪'
+  const wet = sky.includes('雨') || sky === '雪'
   const traction =
     wear?.tires === 'wheels'
-      ? gravel
+      ? wet
         ? 1.01
         : 0.98
       : wear?.tires === 'slick'
-        ? gravel
+        ? wet
           ? 0.67
           : 1.22
-        : gravel
+        : wet
           ? sky === '雪'
             ? 0.84
             : 0.78
           : 1
-  const gas = clamp(input.gas || 0, 1),
-    turn = clamp(input.turn || 0, 1),
-    brake = !!input.brake
   const before = g.speed || 0
-  const inverse = gas * before < 0
-  const amount = Math.abs(before)
   const car = spec(g)
-  const throttle = car.thrust * (wear?.motor === 'race' ? 1.15 : 1)
-  const drag = 2.5 + 0.011 * amount ** 2
-  const force = brake
-    ? car.brakes * traction
-    : inverse
-      ? car.brakes * 0.742 * traction
-      : gas
-        ? throttle * (1 - (0.25 * amount) / max)
-        : drag
-  m.braking = brake || inverse
-  let forward = approach(before, brake || inverse ? 0 : max * gas * (gas < 0 ? 0.42 : 1), force * h)
-  // Slow turns need full lock. Limit steering and lateral acceleration at speed.
-  m.steer = approach(m.steer, -turn * (0.73 - 0.021 * Math.min(19, amount)), h * (turn ? 3.96 : 5.4))
-  const turnRate = (forward * Math.tan(m.steer)) / car.wheelbase
-  const limit = Math.min(2.3, (21.6 * traction * car.grip) / Math.max(1, amount))
-  const drift = brake && turn && amount > 4
-  const target = clamp(turnRate, limit) * (drift ? 1.56 : 1)
-  m.yawRate = forward === 0 ? 0 : follow(m.yawRate, target, car.response, h)
-  const da = m.yawRate * h
+  const turn = axis(input.turn, 0.07)
+  let forward = longitudinal(g, m, input, turn, h, max, traction, car)
+  const da = steering(m, turn, car, traction, forward, h)
   // Inertia preserves the previous world heading. The contact patches pull it back.
   const lateral = m.slip * Math.cos(da) - forward * Math.sin(da)
-  forward = forward * Math.cos(da) + m.slip * Math.sin(da)
-  const grip = car.grip * traction * (brake ? 4.4 : 19.5)
+  if (forward) forward = forward * Math.cos(da) + m.slip * Math.sin(da)
+  const grip = car.grip * traction * (m.handbrake ? 4.4 : 19.5)
   m.slip = forward === 0 ? 0 : approach(lateral, 0, grip * h)
   g.speed = forward
   const yaw = g.angle + da
@@ -163,11 +231,15 @@ export function drive(g, input, h, max, sky = '晴') {
   m.roll = clamp(m.roll + h * m.rollRate, 0.097)
   m.pitch = clamp(m.pitch + h * m.pitchRate, 0.078)
   m.impact = Math.max(0, m.impact - 3.4 * h)
-  const ratios = [0, 527, 316, 216, 158, 122]
+  const amount = Math.abs(forward)
   const targetRpm = amount * ratios[m.gear] + 820
-  if (targetRpm > 4750 && m.gear < 5) m.gear++
-  else if (targetRpm < 2420 && m.gear > 1) m.gear--
-  m.rpm = follow(m.rpm, Math.min(6200, (gas ? 1280 : 820) + amount * ratios[m.gear]), 10, h)
+  m.shift = Math.max(0, m.shift - h)
+  if (forward <= 0) m.gear = 1
+  else if (!m.shift && ((targetRpm > 4750 && m.gear < 5) || (targetRpm < 2420 && m.gear > 1))) {
+    m.gear += targetRpm > 4750 ? 1 : -1
+    m.shift = shiftDwell
+  }
+  m.rpm = follow(m.rpm, Math.min(6200, 850 + 430 * m.throttle + amount * ratios[m.gear]), 10, h)
   return {
     dx: Math.sin(yaw) * forward + Math.cos(yaw) * m.slip,
     dz: Math.cos(yaw) * forward - Math.sin(yaw) * m.slip,

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
     松北往事 · 1996</title
-  ><link rel="stylesheet" href="style.css" />
+  ><link rel="stylesheet" href="style.css" /><link rel="stylesheet" href="midnight.css" /><link rel="stylesheet" href="kit.css" />
   <body>
     <canvas id="street"></canvas><canvas id="hud"></canvas>
     <header>
@@ -14,12 +14,18 @@
       <h1>松北往事</h1>
       <p>车钥匙在手。今晚走哪条道，你说了算。</p>
       <button id="roam">自由驾驶　↗<i>街头竞速　·　装备改装　·　抢店追捕</i></button>
+      <button id="premiere"><span>静音的夜班</span><i>接听传呼　·　追查一厂的秘密</i></button>
       <div>
         <button data-role="0">民警<i>巡警 · 六宗疑案</i></button
         ><button data-role="1">出租车司机<i>末班车以后</i></button
         ><button data-role="2">机修工<i>停暖的家属院</i></button>
       </div>
     </section>
+    <div id="showcase">
+      <button id="faces">人物近景</button><button id="motors">车库赏车</button>
+      <button id="previous" hidden aria-label="上一款">‹</button><span id="showname" hidden></span><button id="next" hidden aria-label="下一款">›</button>
+      <button id="backstage" hidden>返回</button>
+    </div>
     <main hidden>
       <button id="duty" hidden></button>
       <button id="tail" hidden>跟车</button>
@@ -31,6 +37,8 @@
       <button id="hub">街头</button>
       <div id="dash" hidden>
         <span id="gear"></span><strong id="speed"></strong> km/h <button id="brake">手刹</button>
+        <button id="pedal" aria-label="制动"><svg viewBox="0 0 32 32"><path d="M6 8h20l2 16H4Z M9 12h14M9 16h14M9 20h14"/></svg></button>
+        <button id="gas" aria-label="油门"><svg viewBox="0 0 32 32"><path d="M11 3h10l2 26H9ZM14 8v16m4-16v16"/></svg></button>
       </div>
       <button id="wanted" hidden></button>
       <div id="field" hidden></div>

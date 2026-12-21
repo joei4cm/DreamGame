@@ -1,44 +1,115 @@
 import { spec } from './vehicles.js'
 import { getMotion } from './motion.js'
 import { weather } from './seasons.js'
-// One shared context, unlocked by the menu gesture. A four-cylinder engine
-// fires twice per revolution. Filtered noise adds road hiss and tyre scrub.
-let ctx, base, rumble, volume, filter, air, squeal, road, grind, previous
+import { voiceFor, harmonics, engineMix, passBy, guidedSpeed } from './engineMix.js'
+
+// One audio graph per page, unlocked only from a gesture. Keeping both
+// oscillators on the same clock avoids slipping out of phase during shifts.
+let ctx,
+  air,
+  previous,
+  rig,
+  lastImpact = -1
 export function ignite() {
   if (!window.AudioContext) return
   if (!ctx) {
     ctx = new AudioContext()
-    base = ctx.createOscillator()
-    rumble = ctx.createOscillator()
-    filter = ctx.createBiquadFilter()
-    filter.Q.value = 0.8
-    volume = ctx.createGain()
-    volume.gain.value = 0
-    filter.connect(volume).connect(ctx.destination)
-    base.type = 'sawtooth'
-    rumble.type = 'triangle'
-    for (const part of [base, rumble]) {
-      part.connect(filter)
-      part.start()
-    }
-    air = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    air = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 3.73), ctx.sampleRate)
     const samples = air.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-    const noise = ctx.createBufferSource()
-    noise.buffer = air
-    noise.loop = true
-    road = ctx.createBiquadFilter()
-    squeal = ctx.createBiquadFilter()
-    squeal.type = 'bandpass'
-    squeal.Q.value = 8.6
-    grind = ctx.createGain()
-    grind.gain.value = 0
-    noise.connect(squeal).connect(grind).connect(ctx.destination)
-    noise.connect(road).connect(volume)
-    noise.start()
+    rig = engineGraph()
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
 }
+
+function engineGraph() {
+  const noise = ctx.createBufferSource()
+  noise.buffer = air
+  noise.loop = true
+  const pan = ctx.createStereoPanner()
+  pan.connect(ctx.destination)
+  function channel(src, type, q, destination = ctx.destination) {
+    const filter = ctx.createBiquadFilter()
+    filter.type = type
+    filter.Q.value = q
+    const level = ctx.createGain()
+    level.gain.value = 0
+    src.connect(filter).connect(level).connect(destination)
+    return { src, level: level.gain, cutoff: filter.frequency }
+  }
+  const exhaust = channel(ctx.createOscillator(), 'lowpass', -0.5)
+  const intake = channel(ctx.createOscillator(), 'lowpass', -1)
+  const rasp = channel(noise, 'bandpass', 1.5)
+  const road = channel(noise, 'bandpass', 0.85)
+  const wind = channel(noise, 'bandpass', 0.77)
+  const tyres = channel(noise, 'bandpass', 3.4)
+  const reverse = channel(ctx.createOscillator(), 'lowpass', -1)
+  const passing = channel(ctx.createOscillator(), 'lowpass', -1, pan)
+  passing.src.type = 'triangle'
+  const rush = channel(noise, 'bandpass', 0.85, pan)
+  const engine = [exhaust, intake, rasp, road, wind, tyres, reverse]
+  const start = ctx.currentTime + 0.01
+  for (const src of [noise, exhaust.src, intake.src, reverse.src, passing.src]) src.start(start)
+  let voice,
+    moving = false,
+    approaching = false
+  const waves = new Map()
+  const smooth = (param, value, t, tau = 0.045) => param.setTargetAtTime(value, t, tau)
+  function set(part, t, level, hz, pitch) {
+    smooth(part.level, level, t)
+    smooth(part.cutoff, hz, t)
+    if (pitch != null) smooth(part.src.frequency, pitch, t, 0.025)
+  }
+  function update(g, m, speed, gas, sky, yaw, t) {
+    if (g && !g.inside && !g.block.boat) {
+      const { gain, hz, pan: balance } = passBy(g, yaw, speed)
+      if (gain) {
+        smooth(pan.pan, balance, t, 0.07)
+        set(passing, t, gain, 480, hz)
+        set(rush, t, gain * 1.4, hz * 10)
+        approaching = true
+      } else fadeTraffic(t)
+    } else fadeTraffic(t)
+    if (!m) {
+      if (moving) for (const part of engine) smooth(part.level, 0, t, 0.027)
+      moving = false
+      return
+    }
+    const next = voiceFor(g)
+    if (voice !== next) {
+      voice = next
+      if (!waves.has(voice))
+        waves.set(
+          voice,
+          [false, true].map((mode) => {
+            const { real, imag } = harmonics(voice, mode)
+            return ctx.createPeriodicWave(real, imag)
+          }),
+        )
+      const [low, high] = waves.get(voice)
+      exhaust.src.setPeriodicWave(low)
+      intake.src.setPeriodicWave(high)
+    }
+    const mix = engineMix(g, m, speed, gas, sky, t)
+    if (!moving) {
+      for (const part of [exhaust, intake]) part.src.frequency.setValueAtTime(mix.crank, t)
+    }
+    moving = true
+    set(exhaust, t, mix.body, mix.cutoff * 0.55, mix.crank)
+    set(intake, t, mix.intake, mix.cutoff, mix.crank)
+    set(rasp, t, mix.rasp, mix.cutoff * 1.21)
+    set(road, t, mix.road, mix.tread)
+    set(wind, t, mix.wind, 210)
+    set(tyres, t, mix.grind, mix.friction)
+    set(reverse, t, mix.reverse, 1300, 245 + Math.abs(speed) * 78)
+  }
+  function fadeTraffic(t) {
+    if (approaching) for (const part of [passing, rush]) smooth(part.level, 0, t)
+    approaching = false
+  }
+  return update
+}
+
 function sound(hz, level, len, delay = 0, tone = false) {
   const t = ctx.currentTime + delay
   const gain = ctx.createGain()
@@ -53,23 +124,20 @@ function sound(hz, level, len, delay = 0, tone = false) {
   gain.gain.exponentialRampToValueAtTime(level, t + 0.006)
   gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
   gain.connect(ctx.destination)
-  source.start(t)
+  if (tone) source.start(t)
+  else source.start(t, Math.random() * 2)
   source.stop(t + len)
 }
-export function motor(on, speed = 0, gas = false, g = null) {
+export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
   if (!ctx) return
-  const t = ctx.currentTime,
-    v = Math.abs(speed)
+  const t = ctx.currentTime
   const motion = g && getMotion(g)
-  const hz = ((motion?.rpm || 850) * spec(g).note) / 30
-  const slide = on && motion ? Math.min(1, Math.abs(motion.slip) / 5 + (motion.braking ? v * 0.026 : 0)) : 0
-  base.frequency.setTargetAtTime(hz, t, 0.043)
-  rumble.frequency.setTargetAtTime(hz * 0.495, t, 0.057)
-  filter.frequency.setTargetAtTime(hz * (gas ? 4.24 : 2.79), t, 0.051)
-  volume.gain.setTargetAtTime(on ? 0.029 + v * 0.0011 : 0, t, 0.082)
-  road.frequency.setTargetAtTime(95 + v * v * 1.68, t, 0.095)
-  squeal.frequency.setTargetAtTime(610 + v * 31 + slide * 64 + 18 * Math.sin(23 * t), t, 0.056)
-  grind.gain.setTargetAtTime(0.42 * slide, t, 0.084)
+  const sky = g ? weather(g) : '晴'
+  const cruise = on && motion && !speed ? guidedSpeed(g, motion, previous) : 0
+  if (cruise) {
+    const automatic = { throttle: 0.36, rpm: 950 + cruise * 124 }
+    rig(g, automatic, cruise, gas, sky, yaw, t)
+  } else rig(g, on ? (motion ?? {}) : null, speed, gas, sky, yaw, t)
   if (g && !g.inside && !g.block.boat) {
     if (previous && previous.driving !== g.drive) {
       // Latch, cabin thump, then starter. Tones follow the actual drivetrain.
@@ -82,14 +150,23 @@ export function motor(on, speed = 0, gas = false, g = null) {
     }
     if (previous?.motion === motion) {
       if (on) {
-        if (motion.gear !== previous.gear) sound(391, 0.078, 0.108)
-        if (motion.impact > 0.18 && previous.impact < motion.impact) {
-          sound(215, 0.21, 0.37, 0, true)
-          sound(2604, 0.31, 0.49)
-          sound(602, 0.29, 0.34, 0.042)
+        if (motion.gear !== previous.gear) {
+          sound(391, 0.078, 0.108)
+          sound(motion.gear > previous.gear ? 119 : 158, 0.041, 0.103, 0.034, true)
+        }
+        if (motion.braking && !previous.braking && Math.abs(speed) > 2.3) {
+          sound(motion.handbrake ? 2210 : 850, 0.063, 0.128)
+        }
+        if (motion.impact > 0.18 && previous.impact < motion.impact && t - lastImpact > 0.24) {
+          lastImpact = t
+          // Short, light taps on a scrape, longer metal resonance on harder hits.
+          const force = 0.28 + 0.72 * motion.impact
+          sound(195 * spec(g).note, 0.21 * force, 0.37 * force, 0, true)
+          sound(2604, 0.31 * force, 0.49 * force)
+          sound(602, 0.29 * force, 0.34 * force, 0.042)
         }
       } else {
-        const snow = weather(g) === '雪'
+        const snow = sky === '雪'
         const landing = motion.touchdown !== previous.touchdown
         if (landing || previous.footsteps !== motion.footsteps) {
           const accent = landing ? 1.65 : 0.78 + motion.run * 0.42
@@ -105,6 +182,17 @@ export function motor(on, speed = 0, gas = false, g = null) {
       }
     }
     const { touchdown, takeoff, gear, impact, footsteps } = motion
-    previous = { motion, touchdown, takeoff, gear, impact, footsteps, driving: g.drive }
+    previous = {
+      motion,
+      braking: motion.braking,
+      touchdown,
+      takeoff,
+      gear,
+      impact,
+      footsteps,
+      driving: g.drive,
+      walk: g.walk,
+      time: g.time,
+    }
   } else previous = null
 }

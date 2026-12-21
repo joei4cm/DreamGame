@@ -1,3 +1,5 @@
+import { tailor } from './humanFabric.js'
+import { visage } from './humanSkin.js'
 import * as T from 'three'
 
 // Reusable anatomically shaped instance meshes. Sculpt dimensions are metres in
@@ -36,81 +38,39 @@ function rings(count, n, point) {
 }
 function section(rows, power = 1, n = 20, wrinkle = 0) {
   const curve = (t) => Math.sign(t) * Math.pow(Math.abs(t), power)
-  return rings(rows.length, n, (j, a) => {
-    const [y, w, d, z = 0, ao = 1] = rows[j]
+
+  const cloth = rows.length >= 16
+  const count = cloth ? rows.length * 2 - 1 : rows.length
+  return rings(count, cloth ? Math.max(22, n) : n, (index, a) => {
+    const j = cloth ? index * 0.5 : index
+    const left = rows[Math.floor(j)],
+      right = rows[Math.ceil(j)]
+    const mix = (i, fallback = 0) => ((left[i] ?? fallback) + (right[i] ?? fallback)) * 0.5
+    const y = mix(0),
+      w = mix(1),
+      d = mix(2),
+      z = mix(3),
+      ao = mix(4, 1)
+
     const roll = sin(3 * a - 0.8 * j) * cos(5 * a + 0.26 * j)
-    const fold = wrinkle * (0.75 * sin(6 * a + 0.4 * j) + 0.55 * roll)
-    const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 1.76)
+    const sleeves = cloth && rows[0][0] < 0
+    const bias = sleeves
+      ? 0.2 + 0.8 * Math.exp(-((Math.abs(y) - 0.3) ** 2) / 0.014)
+      : 0.17 + 0.83 * Math.exp(-((y - 1.09) ** 2) / 0.03)
+    const bunch = cloth
+      ? bias *
+        (sin(y * 105 + sin(a * 3) * 2.9 + cos(a * 4 + 27 * y)) +
+          sin(y * 84 + 3.6 * sin(a * 2) + cos(y * 11)) * 0.76)
+      : 0
+    const fold = wrinkle * (0.72 * sin(6 * a + 0.4 * j) + 0.55 * roll + bunch * (sleeves ? 1.2 : 0.88))
+    const seam = sleeves ? 0.23 * Math.pow(Math.abs(sin(a)), 115) : 0
+    const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 2.03 + 0.14 * bunch - seam)
     return [
       0.5 * w * curve(sin(a)) * (1 + fold),
-      y + 0.026 * wrinkle * roll,
+      y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.011 * sin(3 * a + j * 0.3) : 0),
       z + 0.5 * d * curve(cos(a)) * (1 + fold),
       shade,
     ]
-  })
-}
-const dome = [
-  [1.499, 0.045, 0.056, 0.067],
-  [1.51, 0.087, 0.1, 0.046],
-  [1.523, 0.12, 0.132, 0.031],
-  [1.543, 0.141, 0.158, 0.015],
-  [1.56, 0.149, 0.176, 0.005],
-  [1.578, 0.157, 0.189, 0.002],
-  [1.601, 0.167, 0.2, -0.004],
-  [1.625, 0.17, 0.208, -0.009],
-  [1.65, 0.174, 0.212, -0.009],
-  [1.679, 0.172, 0.212, -0.01],
-  [1.71, 0.162, 0.2, -0.011],
-  [1.738, 0.126, 0.164, -0.015],
-  [1.755, 0.087, 0.122, -0.014],
-  [1.766, 0.03, 0.06, -0.016],
-]
-// Paired orbital cavities, brow, nasal bridge, alar wings, lips, chin and malar fat.
-function portrait() {
-  return rings(75, 80, (j, a) => {
-    const y = 1.499 + j * 0.0036
-    const k = Math.max(
-      1,
-      dome.findIndex((r) => r[0] >= y),
-    )
-    const lo = dome[k - 1],
-      hi = dome[k],
-      mix = (i) => lo[i] + ((hi[i] - lo[i]) * (y - lo[0])) / (hi[0] - lo[0])
-    const x = 0.5 * mix(1) * sin(a),
-      u = Math.abs(x)
-    const face = Math.max(0, cos(a))
-    const lump = (x0, y0, w, h) => Math.exp(-(((u - x0) / w) ** 2 + ((y - y0) / h) ** 2)) * face
-    const nose = lump(0, 1.607, 0.011, 0.032),
-      tip = lump(0.002, 1.588, 0.012, 0.011)
-    const wing = lump(0.013, 1.584, 0.006, 0.006),
-      nostril = lump(0.009, 1.58, 0.004, 0.0035)
-    const orbit = lump(0.033, 1.623 + 0.072 * u, 0.021, 0.014)
-    const brow = lump(0.034, 1.642, 0.028, 0.009)
-    const cheek = lump(0.045, 1.597, 0.022, 0.019)
-    const mouth = lump(0, 1.556, 0.03, 0.019),
-      lip = lump(0.007, 1.555, 0.015, 0.007)
-    const chin = lump(0, 1.52, 0.026, 0.012)
-    const z =
-      mix(3) +
-      0.5 * mix(2) * cos(a) +
-      0.017 * nose +
-      0.017 * tip +
-      0.011 * wing -
-      0.003 * nostril -
-      0.007 * orbit +
-      0.005 * brow +
-      0.007 * cheek +
-      0.009 * mouth +
-      0.004 * lip +
-      0.004 * chin
-    const shade =
-      1 -
-      0.25 * orbit -
-      0.22 * lump(0.02, 1.575, 0.009, 0.009) -
-      0.39 * nostril -
-      0.13 * lump(0.007, 1.543, 0.018, 0.004) -
-      0.13 * lip
-    return [x, y, z, shade, shade - 0.095 * cheek - 0.22 * lip, shade - 0.08 * cheek - 0.12 * lip]
   })
 }
 function hair(long) {
@@ -120,22 +80,82 @@ function hair(long) {
       h = sin(a)
     const fringe = 0.006 * sin(7 * a) + 0.004 * sin(17 * a) + 0.011 * h
     const y0 =
-      1.632 + 0.055 * f + 0.021 * Math.max(f, 0) + fringe - (long ? 0.185 : 0.035) * Math.max(0, -f)
+      1.632 +
+      0.055 * f +
+      0.021 * Math.max(f, 0) +
+      fringe +
+      (long ? 0 : 0.014) -
+      (long ? 0.165 : 0.005) * Math.max(0, -f)
     const y = y0 + (1.79 - y0) * sin(v * 1.56)
     const wave = cos(a * 24 - v * 4 + sin(a * 6))
     const radius = Math.sqrt(Math.max(0.002, 1 - (Math.max(0, y - 1.671) / 0.119) ** 2))
     const strand = radius * (1 + 0.034 * wave + 0.018 * cos(a * 9 + v * 4) + 0.09 * sin(v * Math.PI))
+    const back = Math.max(0, -f)
+    const nape = 0.78 + 0.25 * Math.min(1, v * 4)
+    const brim = Math.max(0, Math.min(1, (y - 1.655) * 22))
+    const bend = long ? 1 : f < 0 ? nape - 0.22 * brim : 0.68 + 0.32 * v
     const tint = 0.82 + 0.25 * wave + 0.12 * sin(a * 7 + v * 3)
     return [
-      h * 0.096 * strand - v * 0.019,
+      h * (long ? 0.097 : 0.089) * strand * (long ? 1 : 0.8 + 0.2 * Math.min(1, v * 4)) - v * 0.019,
       y,
-      -0.014 + f * 0.118 * strand - 0.049 * (long ? 1 : 0) * Math.max(-f, 0) * (1 - v),
+      -0.014 + f * 0.115 * strand * bend - 0.049 * (long ? 1 : 0) * back * (1 - v),
       tint,
     ]
   })
 }
+
+// Raised folded lapels, tied edges and an irregular knit tail. Each collar
+// has mirrored topology rather than a negative scale so back faces stay hidden.
+function lapel(side) {
+  const rows = [
+    [1.19, 0.013, 0.003, 0.173],
+    [1.217, 0.027, 0.014, 0.177],
+    [1.282, 0.063, 0.036, 0.17],
+    [1.345, 0.108, 0.058, 0.156],
+    [1.354, 0.097, 0.042, 0.159],
+    [1.362, 0.082, 0.032, 0.161],
+    [1.362, 0.098, 0.057, 0.166],
+    [1.389, 0.102, 0.072, 0.148],
+    [1.422, 0.095, 0.063, 0.104],
+    [1.451, 0.096, 0.048, 0.057],
+    [1.472, 0.097, 0.034, 0.004],
+    [1.485, 0.094, 0.023, -0.056],
+    [1.477, 0.073, 0.019, -0.092],
+  ]
+  return rings(rows.length, 24, (i, a) => {
+    const [y, x, width, z] = rows[i],
+      dx = sin(a) * width
+    const ridge = cos(a)
+    const ao = 0.75 + 0.23 * ridge + 0.08 * sin(5 * a + i * 0.22)
+    return [
+      side * x + dx,
+      y - 0.25 * side * dx,
+      z + 0.018 * ridge - dx * side * 0.46 + 0.011 * ridge * ridge,
+      ao,
+    ]
+  })
+}
+function knit() {
+  return rings(24, 32, (j, a) => {
+    const y = (j / 23 - 1) * 0.39
+    const x = 0.052 * sin(a) + 0.014 * sin(y * 19)
+    const z =
+      0.073 * Math.max(0, 1 + y * 9) ** 2 +
+      0.015 * cos(a) +
+      0.004 * sin(4 * a + y * 9) +
+      0.018 * sin(y * 16)
+    const tint = j === 2 || j === 4 || j === 5 ? 1.91 : 0.97 + 0.17 * sin(4 * a + y * 9)
+    return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
+  })
+}
 export const humanShapes = {
-  portrait: portrait(),
+  visageM: visage(false, 0),
+  visageF: visage(true, 0),
+  visageMature: visage(false, 0.61),
+  visageElder: visage(true, 0.78),
+  lapelL: lapel(-1),
+  lapelR: lapel(1),
+  scarfTail: knit(),
   croppedHair: hair(false),
   longHair: hair(true),
   overcoat: section(
@@ -165,7 +185,7 @@ export const humanShapes = {
     ],
     0.88,
     32,
-    0.035,
+    0.043,
   ),
   sleeve: section(
     [
@@ -212,7 +232,7 @@ export const humanShapes = {
     ],
     0.89,
     16,
-    0.035,
+    0.043,
   ),
   boot: section(
     [
@@ -288,10 +308,10 @@ export const humanShapes = {
   ),
   flatCap: section(
     [
-      [1.667, 0.194, 0.225, -0.01, 0.54],
-      [1.68, 0.203, 0.234, -0.012, 0.62],
-      [1.689, 0.21, 0.248, -0.008],
-      [1.697, 0.226, 0.273, 0.005],
+      [1.667, 0.194, 0.258, -0.018, 0.54],
+      [1.68, 0.203, 0.265, -0.017, 0.62],
+      [1.689, 0.21, 0.274, -0.011],
+      [1.697, 0.226, 0.283, -0.002],
       [1.709, 0.224, 0.281, 0.016],
       [1.731, 0.217, 0.26, 0.019],
       [1.752, 0.18, 0.211, 0.011],
@@ -303,3 +323,5 @@ export const humanShapes = {
     0.023,
   ),
 }
+
+tailor(humanCloth, humanShapes)

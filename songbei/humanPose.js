@@ -108,8 +108,8 @@ export function armPose(s, gesture, time, step, walk, run, tuck, down, vault, ai
   const t = time
   const pump = -s * walk * sin(step + 0.17) * (1 - tuck) - s * tuck * 0.66
   const bend = abs(pump)
-  const z = shoulder[2] + 0.118 + 0.35 * pump + 0.049 * run
-  const x = shoulder[0] + s * (0.055 - 0.049 * pump)
+  const z = shoulder[2] + 0.075 + 0.029 * sin(t * 0.94 + s) + 0.35 * pump + 0.049 * run
+  const x = shoulder[0] + s * (0.048 + 0.016 * cos(t * 0.57 + s) - 0.049 * pump)
   let wrist = [
     x,
     shoulder[1] - 0.538 + 0.112 * bend + 0.182 * run + 0.129 * tuck + 0.012 * cos(t * 1.8 + s),

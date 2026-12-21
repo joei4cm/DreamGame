@@ -1,3 +1,5 @@
+import { vehicleShapes } from './coachwork.js'
+import { skinMaterial } from './humanSkin.js'
 import { humanShapes, humanCloth } from './humanSculpt.js'
 import { profiles } from './profiles.js'
 import * as T from 'three'
@@ -39,6 +41,7 @@ star.closePath()
 const box = new T.BoxGeometry()
 const shapes = {
   ...profiles,
+  ...vehicleShapes,
   ...humanShapes,
   box,
   glow: box,
@@ -86,7 +89,7 @@ export function batch(scene, materials, dynamic = false) {
           mesh.dispose()
         }
         const [shape, material] = materials[type] ||
-          (humanShapes[type] && [type, humanCloth]) || [
+          (humanShapes[type] && [type, type.startsWith('visage')? skinMaterial : humanCloth]) || [
             type,
             type === 'glow' || type === 'star' ? light : matte,
           ]
@@ -95,6 +98,7 @@ export function batch(scene, materials, dynamic = false) {
         if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
           mesh.castShadow =
             !!humanShapes[type] ||
+            type.startsWith('press_') ||
             ['brick', 'box', 'round', 'pole', 'limb', 'coat', 'shell', 'head', 'roof'].includes(type)
           mesh.receiveShadow = true
         }

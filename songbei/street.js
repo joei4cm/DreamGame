@@ -1,3 +1,6 @@
+import { followRig } from './followCamera.js'
+import { entrances } from './outskirts.js'
+import { noirCar, noirTarget } from './noir.js'
 import { buildBarriers } from './barrierArt.js'
 import { industrial } from './industrial.js'
 import { drawFire } from './standoffFx.js'
@@ -80,6 +83,10 @@ export function street(canvas) {
     sun.shadow.normalBias = 0.038
     sun.shadow.bias = -0.0003
   }
+  const rig = followRig()
+  const headlight = new T.SpotLight(0xffe1ac, 0, 28, 0.49, 0.75, 1.4)
+  const tailLight = new T.PointLight(0xff2414, 0, 4.8, 1.4)
+  scene.add(headlight, headlight.target, tailLight)
   const art = surfaces()
   const leaves = new T.MeshLambertMaterial(),
     land = new T.MeshLambertMaterial(),
@@ -129,7 +136,7 @@ export function street(canvas) {
     footprints = [],
     wheels = null,
     skid = []
-  function draw(g, menu, t, yaw, high, zoom, preview) {
+  function draw(g, menu, t, yaw, high, zoom, preview, hood = false, showcase = null) {
     if (!menu && g.inside) return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
@@ -183,7 +190,7 @@ export function street(canvas) {
     snow.material.opacity = !month ? 0.91 : 0.68
     snow.material.size = !month ? 0.16 : 0.22
     const moving = getMotion(g)
-    const suspension = !menu && g.drive ? moving : null
+    const suspension = !menu && g.drive ? { ...moving, occupied: true } : null
     const effects = t !== 0 && !menu && !high
     const aiming = !menu && !high && !g.drive && g.arms?.drawn && g.arms.free
     const delta = t - lastDraw
@@ -191,17 +198,58 @@ export function street(canvas) {
     shoulder +=
       ((aiming ? 1 : 0) - shoulder) * (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-14 * delta) : 1)
     const offset = (portrait ? 0.46 : 0.81) * shoulder
-    const fov = effects
-      ? 48 - 5 * shoulder + (g.drive ? Math.min(14, Math.abs(g.speed || 0) * 0.72) : 3 * moving.run)
-      : 48
+    const stud = menu && showcase?.mode
+    const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
+    const chase =
+      !menu && !high && g.drive && !hood ? rig(g, t, yaw, moving, portrait, zoom, entrances) : null
+    const fov = stud
+      ? 38
+      : hood
+        ? portrait
+          ? 77
+          : 69
+        : chase && effects
+          ? chase.fov
+          : effects
+            ? 48 - 5 * shoulder + 3 * moving.run
+            : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
     if (menu) {
       camera.up.set(0, 1, 0)
-      camera.position.set(-1.635, 1.25, portrait ? 6.22 : 4.17)
-      camera.lookAt(portrait ? 1.03 : 0.523, portrait ? 0.53 : 1.226, 0)
+      const pan = 0.18 * Math.sin(t * 0.25)
+      camera.position.set(-1.51 + pan, 1.28, portrait ? Math.max(6.75, 3.68 / camera.aspect) : 4.05)
+      camera.lookAt(portrait ? 0.98 : 0.13, portrait ? -0.14 : 1.12, 0)
+      if (stud) {
+        const face = stud === 1
+        const a = showcase.yaw + pan * 0.45
+        const d = (face ? (portrait ? 2.27 : 1.66) : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
+        const u = face ? 0 : car.x,
+          v = face ? 0 : car.z
+        const y = face ? 1.49 : 0.91
+        camera.position.set(u + Math.sin(a) * d, y + d * (face ? 0.075 : 0.21), v + Math.cos(a) * d)
+        camera.lookAt(u, portrait ? y - 0.085 : y, v)
+      }
+    } else if (hood) {
+      const f = Math.sin(g.angle),
+        r = Math.cos(g.angle)
+      const van = g.car.style === 'van'
+      const pickup = g.car.style === 'pickup'
+      const h = van ? 1.84 : pickup ? 1.58 : 1.52
+      const hoodOffset = van ? 2 : pickup ? 1.35 : 1.05
+      camera.up.set(0, 1, 0)
+      camera.position.set(x + f * hoodOffset, h, z + r * hoodOffset)
+      camera.lookAt(x + f * 14, 0.15, z + r * 14)
+      if (effects) camera.rotateX(moving.pitch * 0.38)
+    } else if (chase) {
+      const { distance, height, look, turn } = chase
+      const heading = g.angle + turn
+      camera.up.set(0, 1, 0)
+      camera.position.set(x + Math.sin(yaw) * distance, height, z + Math.cos(yaw) * distance)
+      camera.lookAt(x + Math.sin(heading) * look, 1.37 + chase.lean * 0.4, z + Math.cos(heading) * look)
+      if (effects) camera.rotateZ(moving.roll * 0.14)
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
@@ -227,9 +275,8 @@ export function street(canvas) {
       const bob = !g.drive && effects ? 0.47 * moving.height - 0.076 * moving.landing : 0
       camera.position.set(x + sx * distance + offset * cz, height + bob, z + cz * distance - offset * sx)
       camera.up.set(0, 1, 0)
-      const lookAhead = effects && g.drive ? Math.max(0, g.speed || 0) * 0.1 : 0
       camera.lookAt(
-        x + lookAhead * Math.sin(g.angle) + offset * cz,
+        x + offset * cz,
         high
           ? 0.3
           : T.MathUtils.lerp(
@@ -241,7 +288,7 @@ export function street(canvas) {
               3.05 * zoom,
               panorama,
             ) + bob,
-        z + lookAhead * Math.cos(g.angle) - offset * sx,
+        z - offset * sx,
       )
       if (effects && g.drive) {
         camera.rotateZ(moving.roll * 0.33)
@@ -257,7 +304,36 @@ export function street(canvas) {
           size = 3 + a * 0.722
         put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
-    const car = menu ? { x: 2.985, z: -1.23, angle: -1.112 } : g.car
+    const subject = !menu && noirCar(g)
+    const light = menu ? 0.8 : (1 - day) * (g.drive ? 1 : 0)
+    const fwdX = Math.sin(car.angle || 0),
+      fwdZ = Math.cos(car.angle || 0)
+    headlight.position.set(car.x + 2.28 * fwdX, 0.85, car.z + 2.28 * fwdZ)
+    headlight.target.position.set(car.x + 14 * fwdX, -0.15, car.z + 14 * fwdZ)
+    headlight.intensity = light * 98
+    tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
+    tailLight.intensity = light * (moving.braking ? 5 : 1.15)
+    if (!menu && !g.heat) {
+      const mark = noirTarget(g)
+      if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
+        const beat = 0.5 + 0.5 * Math.sin(t * 3)
+        put('pool', mark.x, 0.05, mark.z, 3 + beat, 3 + beat, 1, 0xffb445, 0, 0, -Math.PI / 2)
+        for (let i = 0; i < 12; i++) {
+          const a = (Math.PI * i) / 6
+          put(
+            'box',
+            mark.x + Math.sin(a) * 1.18,
+            0.073,
+            mark.z + Math.cos(a) * 1.18,
+            0.38,
+            0.02,
+            0.05,
+            0xffcc78,
+            a,
+          )
+        }
+      }
+    }
     if (!menu) {
       for (const b of buildings) {
         if (b.outer || Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
@@ -281,6 +357,8 @@ export function street(canvas) {
       if (n.hidden) continue
       const d = Math.hypot(n.x - x, n.z - z)
       if (d > 33 || (menu && d < 6)) continue
+      // Pedestrians close to the player should never obscure the portrait or the car in the showroom.
+      if (stud && Math.hypot(camera.position.x - n.x, camera.position.z - n.z) < 6) continue
       person(
         put,
         n.x,
@@ -313,7 +391,7 @@ export function street(canvas) {
           )
       }
     }
-    for (const b of [...g.traffic, ...(g.parked || [])]) {
+    for (const b of [...g.traffic, ...(g.parked || []), ...(subject ? [subject] : [])]) {
       const d = Math.hypot(b.x - x, b.z - z)
       if (d > 43 || (menu && d < 10)) continue
       const spin = (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332
@@ -328,6 +406,7 @@ export function street(canvas) {
         false,
         null,
         t,
+        d,
       )
     }
     if (!menu && g.patrol)
@@ -358,7 +437,7 @@ export function street(canvas) {
         put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
         put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
       }
-    const actor = menu ? preview : g.role,
+    const actor = menu ? (preview === 3 ? 1 : preview) : g.role,
       heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
       footprints = []
@@ -377,7 +456,7 @@ export function street(canvas) {
     } else walking *= 0.63
     const phase = menu ? 0 : moving.phase
     if (!menu && g.block.boat) skiff(put, g, t)
-    else if (!g.drive || menu) {
+    else if ((!g.drive || menu) && stud !== 2) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
       if (!month)
         for (const f of footprints) {
@@ -412,7 +491,7 @@ export function street(canvas) {
         !menu && g.patrol?.loot > 0,
         menu ? null : g,
       )
-      if (!month && t > 0)
+      if (!month && t > 0 && !stud)
         for (let j = 0; j < 3; j++) {
           const a = (t * 0.61 - j * 0.068 + 1) % 1
           if (a > 0.69) continue
@@ -460,7 +539,7 @@ export function street(canvas) {
       beacon.position.set(lamp.x, 2.06, lamp.z)
       beacon.color.setHex(Math.sin(7 * t) > 0 ? 0xff2919 : 0x226cff)
     }
-    const ownCar = !menu && cars[g.block.car].color
+    const ownCar = menu ? (preview === 3 ? cars[1].color : 0) : cars[g.block.car].color
     const v = !menu && g.drive ? g.speed || 0 : 0
     if (!wheels || menu || !g.drive || Math.hypot(wheels.x - car.x, wheels.z - car.z) > 4 || t < wheels.t) {
       wheels = { x: car.x, z: car.z, t, v, spin: 0, angle: car.angle }
@@ -522,7 +601,26 @@ export function street(canvas) {
         p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
       }
     }
-    if (!menu && car.style)
+    if (stud === 2 && showcase.index > 0) {
+      const [style, color] = [
+        ['coupe', 0x75322c],
+        ['pickup', 0x27585a],
+        ['van', 0xd8a349],
+        ['sedan', 0x26344c],
+      ][showcase.index - 1]
+      roadCar(
+        put,
+        art.sign,
+        { ...car, style, color, plate: '松 A·1996' },
+        false,
+        100,
+        0,
+        false,
+        false,
+        null,
+        t,
+      )
+    } else if (!menu && car.style)
       roadCar(put, art.sign, car, braking, g.condition, spin, alloy, v < 0, suspension, t)
     else if (police && !ownCar)
       cruiser(
@@ -554,13 +652,6 @@ export function street(canvas) {
         v < 0,
         suspension,
       )
-    if (!menu && !car.style && g.block.car === 1) {
-      const p = chassis(put, car.x, car.z, car.angle, suspension)
-      for (const s of [-1, 1]) p('box', s * 0.58, 1.56, 0, 0.07, 0.1, 2.25, 0x22232e)
-      for (const s of [-1, 1]) p('box', 0, 1.61, 0.82 * s, 1.39, 0.066, 0.096, 0x22232e)
-      p('round', 0, 1.87, 0, 1.09, 0.57, 1.36, 0x9f6238)
-      for (const s of [-1, 1]) p('box', 0, 1.89, s * 0.42, 1.11, 0.6, 0.057, 0x42272a)
-    }
     if (!menu && g.drive && month === 0) {
       const p = chassis(put, car.x, car.z, car.angle, suspension)
       for (let i = 0; i < 6; i++) {

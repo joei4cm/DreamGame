@@ -1,8 +1,9 @@
+import { deflect } from './clearance.js'
 import { barrierAt } from './barriers.js'
 import { nearestRide, enterRide } from './fleet.js'
 import { vaultStep } from './vault.js'
 import { advanceArms } from './standoff.js'
-import { stride, stepPose, bump, resetMotion, getMotion } from './motion.js'
+import { stride, stepPose, resetMotion, getMotion } from './motion.js'
 import { bounds, outdoor, roadDistance } from './outskirts.js'
 import { topSpeed, wheel } from './garage.js'
 import { followUp } from './family.js'
@@ -244,17 +245,14 @@ function advance(g, dx, dz, dt, assist, input) {
                   ? 11.6
                   : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1))
     const angle = steering?.yaw ?? Math.atan2(dx, dz)
+    const obstructed = (u, v, yaw) => {
+      if (v >= 128 && !frozen(g)) return '江岸 · 生活簿可坐船'
+      if (!walkable(u, v, g.drive)) return '街道边界'
+      const body = g.drive ? taxi({ x: u, z: v }, yaw) : walker({ x: u, z: v })
+      return blocked(g, body)
+    }
     const tryMove = (u, v) => {
-      if (v >= 128 && !frozen(g)) {
-        g.contact = '江岸 · 生活簿可坐船'
-        return false
-      }
-      if (!walkable(u, v, g.drive)) {
-        g.contact = '街道边界'
-        return false
-      }
-      const body = g.drive ? taxi({ x: u, z: v }, angle) : walker({ x: u, z: v })
-      const obstacle = blocked(g, body)
+      const obstacle = obstructed(u, v, angle)
       if (obstacle) {
         g.contact = obstacle
         return false
@@ -270,7 +268,7 @@ function advance(g, dx, dz, dt, assist, input) {
     const u = x + (dx * travel) / n,
       v = z + (dz * travel) / n
     if (!tryMove(u, v)) {
-      if (steering) bump(g)
+      if (steering) deflect(g, u - x, v - z, dt, obstructed)
       else {
         if (dx && dz && !tryMove(u, z)) tryMove(x, v)
         if (manual) {

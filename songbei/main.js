@@ -1,3 +1,6 @@
+import { chaseYaw } from './followCamera.js'
+import { getMotion } from './motion.js'
+import { noirBoard, noirHint, noirTick, noirNearby, noirTarget, noirActive } from './noir.js'
 import { curbActions, curbCaption } from './curb.js'
 import { vaultHint } from './vault.js'
 import { nearestRide, rideName } from './fleet.js'
@@ -123,7 +126,12 @@ const field = fieldControls(
     dirty = true
   },
 )
+function nightShift() {
+  if (g.inside) return message('请先出门。')
+  noirBoard(g, { popup, message, navigate, stop, dlg })
+}
 function streetJobs() {
+  if (noirActive(g)) return nightShift()
   if (g.inside || g.heat || g.block.boat || g.circuit || chasing(g)) return
   streetBoard(g, {
     popup: (...args) => {
@@ -144,7 +152,9 @@ function switchMap() {
 }
 if (!world) switchMap()
 $('#view').onclick = switchMap
-let preview = 0,
+let preview = 3,
+  hood = false,
+  released = 1,
   yaw = -0.56,
   high = false,
   orbit = null,
@@ -153,11 +163,35 @@ let preview = 0,
   arrivalZoom = false
 function toggleCamera() {
   if (flat || !world || g.inside) return
-  high = !high
-  $('#camera').textContent = high ? '街景' : '俯视'
+  if (g.drive && !high && !hood) {
+    hood = true
+    turnTo = null
+    yaw = g.angle + Math.PI
+  } else {
+    hood = false
+    high = !high
+  }
+  $('#camera').textContent = high ? '街景' : hood ? '俯视' : g.drive ? '车头' : '俯视'
   dirty = true
 }
 $('#camera').onclick = toggleCamera
+const showcase = { mode: 0, index: 0, yaw: 0, zoom: 1 }
+function exhibit(mode, index = 0) {
+  const names = mode === 1 ? roles : ['枣红旅行车', '白桦双门跑车', '林场皮卡', '面包车', '轿车']
+  index = (index + names.length) % names.length
+  Object.assign(showcase, { mode, index, yaw: mode === 1 ? -0.39 : -0.25, zoom: 1 })
+  preview = mode === 1 ? index : 3
+  $('body').classList.toggle('exhibit', !!mode)
+  for (const id of ['#previous', '#showname', '#next', '#backstage']) $(id).hidden = !mode
+  for (const id of ['#faces', '#motors']) $(id).hidden = !!mode
+  $('#showname').textContent = names[index]
+  dirty = true
+}
+$('#faces').onclick = () => exhibit(1, 1)
+$('#motors').onclick = () => exhibit(2)
+$('#previous').onclick = () => exhibit(showcase.mode, showcase.index - 1)
+$('#next').onclick = () => exhibit(showcase.mode, showcase.index + 1)
+$('#backstage').onclick = () => exhibit(0)
 const freeAim = () => role >= 0 && !g.inside && !g.drive && g.arms?.drawn && g.arms.free
 canvas.oncontextmenu = (e) => {
   if (freeAim()) e.preventDefault()
@@ -168,22 +202,39 @@ canvas.onpointerdown = (e) => {
     dirty = true
     return
   }
-  if (flat || g.inside || role < 0 || orbit) return
+  if (showcase.mode && !orbit) {
+    canvas.setPointerCapture(e.pointerId)
+    orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw: showcase.yaw, zoom: showcase.zoom }
+    return
+  }
+  if (flat || g.inside || role < 0 || orbit || (g.drive && hood)) return
   canvas.setPointerCapture(e.pointerId)
   orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw, zoom }
 }
 canvas.onpointermove = (e) => {
   if (!orbit && freeAim() && field.pointer(e, flat, world)) return
   if (orbit?.id !== e.pointerId || flat) return
+  if (showcase.mode) {
+    showcase.yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
+    showcase.zoom = clamp(orbit.zoom + ((e.clientY - orbit.y) * 1.6) / innerHeight, 0.65, 1.7)
+    dirty = true
+    return
+  }
   turnTo = null
   yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
   zoom = clamp(orbit.zoom + ((e.clientY - orbit.y) * 1.6) / innerHeight, 0.63, 1.57)
   dirty = true
 }
 canvas.onlostpointercapture = () => {
+  if (orbit && g.drive) released = -0.34
   orbit = null
 }
 canvas.onwheel = (e) => {
+  if (showcase.mode) {
+    showcase.zoom = clamp(showcase.zoom + e.deltaY * 0.001, 0.65, 1.7)
+    dirty = true
+    return
+  }
   if (flat || role < 0 || g.inside) return
   arrivalZoom = false
   zoom = clamp(zoom + e.deltaY * 0.001, 0.63, 1.57)
@@ -191,9 +242,7 @@ canvas.onwheel = (e) => {
 }
 const touch = matchMedia('(pointer: coarse)')
 const driveHint = () =>
-  touch.matches
-    ? '摇杆向上加速，向下倒车 · 下车可进店'
-    : 'W 前进 / S 倒车 · A D 转向 · F 下车 · X 收银台，I 背包'
+  touch.matches ? '左手转向 · 右侧油门和脚刹' : 'W 加速 · Shift 刹车 · C 换视角 · F 下车'
 function choose(i, reset = false, free = false) {
   persist()
   path = []
@@ -209,8 +258,12 @@ function choose(i, reset = false, free = false) {
   initGear(g)
   initArms(g)
   field.reset()
+  dashWalk = g.walk
+  dashClock = g.time
+  navSpeed = 0
   if (g.drive) yaw = g.angle + Math.PI
-  high = false
+  high = hood = false
+  released = 1
   $('#camera').textContent = '俯视'
   ignite()
   startSiren()
@@ -241,6 +294,17 @@ function choose(i, reset = false, free = false) {
   persist()
 }
 $('#roam').onclick = () => choose(1, false, true)
+for (const id of ['#roam', '#premiere']) {
+  $(id).onfocus = $(id).onpointerenter = () => {
+    preview = 3
+    dirty = true
+  }
+}
+$('#premiere').onclick = () => {
+  choose(1, false, true)
+  message('')
+  nightShift()
+}
 if (save.roam) $('#roam').firstChild.textContent = '继续自由驾驶　↗'
 for (const b of document.querySelectorAll('[data-role]')) {
   b.onfocus = b.onpointerenter = () => {
@@ -252,6 +316,8 @@ for (const b of document.querySelectorAll('[data-role]')) {
 $('#menu').onclick = () => {
   persist()
   role = -1
+  hood = high = false
+  preview = 3
   document.body.classList.remove('armed', 'hot')
   field.reset()
   motor(false)
@@ -363,7 +429,7 @@ function listen() {
   playerAlbum().open()
 }
 $('#night').onclick = listen
-const destination = (job = !chasing(g) && streetTarget(g)) =>
+const destination = (job = !chasing(g) && (noirTarget(g) || streetTarget(g))) =>
   g.circuit
     ? checkpoint(g)
     : g.heat
@@ -742,6 +808,7 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (noirNearby(g)) return nightShift()
   if (!g.inside && !g.heat && !g.circuit && !g.block.boat && !chasing(g) && streetNearby(g))
     return streetJobs()
   if (g.block.boat) return year().game('fish')
@@ -862,6 +929,8 @@ $('#car').onclick = () => {
   path = []
   goal = null
   g.speed = 0
+  hood = false
+  released = 1
   if (g.drive) {
     yaw = g.angle + Math.PI
     turnTo = null
@@ -902,7 +971,9 @@ function steer(e) {
     x = e.clientX - box.left - box.width / 2,
     z = e.clientY - box.top - box.height / 2,
     l = Math.hypot(x, z)
-  stick = l < 5 ? [0, 0] : [x / l, z / l]
+  // Retain analogue travel; a thumb at the edge gives full throttle.
+  const strength = clamp((l - 5) / (box.width * 0.34 - 5), 0, 1)
+  stick = !strength ? [0, 0] : [(x * strength) / l, (z * strength) / l]
   $('#pad i').style.transform = 'translate(' + stick[0] * 29 + 'px,' + stick[1] * 29 + 'px)'
 }
 pad.onpointerdown = (e) => {
@@ -914,6 +985,12 @@ pad.onpointermove = (e) => {
 }
 pad.onlostpointercapture = resetStick
 window.onkeydown = (e) => {
+  if (showcase.mode) {
+    if (e.key === 'Escape') exhibit(0)
+    if (e.key === 'ArrowLeft') $('#previous').click()
+    if (e.key === 'ArrowRight') $('#next').click()
+    return
+  }
   if (role < 0 || dlg.open) return
   if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(e.key)) e.preventDefault()
   const k = e.key.toLowerCase()
@@ -925,13 +1002,16 @@ window.onkeydown = (e) => {
       u: () => field.operate('reload'),
       n: () => field.operate('cycle'),
       o: streetJobs,
+      j: $('#book').onclick,
+      5: nightShift,
       ' ': () => field.operate('jump'),
       i: () => panel().bag(),
       x: () => panel().counter(),
       v: () => panel().hub(),
-      1: () => message(panel().use('kits')),
-      2: () => message(panel().use('wrench')),
-      3: () => message(panel().use('brew')),
+      1: () => message(panel().quick(1)),
+      2: () => message(panel().quick(2)),
+      3: () => message(panel().quick(3)),
+      4: () => message(panel().quick(4)),
       y: $('#almanac').onclick,
       g: $('#living').onclick,
       b: listen,
@@ -945,7 +1025,6 @@ window.onkeydown = (e) => {
       e: interact,
       m: switchMap,
       f: $('#car').onclick,
-      j: $('#book').onclick,
     })[k]?.()
 }
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase())
@@ -988,6 +1067,7 @@ function navigate(place) {
     moor(g)
     restoreStreet(g)
   }
+  if (noirTarget(g)?.manual) return message(noirHint(g))
   if (g.circuit) return message('计时赛须手动驾驶 · 点街头可放弃')
   if (!place || g.inside) return
   if (g.heat) return message('追捕中，请手动移动。')
@@ -1000,6 +1080,7 @@ function navigate(place) {
   if (goal.activity && (!path.length || dist(path.at(-1), goal) > 2.1)) path = route(g, goal)
   dirty = true
   if (path.length) {
+    turnTo = null
     $('#enter').hidden = true
     $('article').textContent = goal.name + ' · 行进中'
   }
@@ -1007,6 +1088,8 @@ function navigate(place) {
 }
 $('article').onclick = () => {
   if (g.heat) return radio()
+  const clue = noirTarget(g)
+  if (clue) return clue.manual || noirNearby(g) ? nightShift() : navigate(clue)
   if (!g.circuit && !chasing(g) && streetTarget(g))
     return streetNearby(g) ? streetJobs() : navigate(streetTarget(g))
   if (g.circuit) return panel().hub()
@@ -1064,6 +1147,8 @@ function draw() {
       high,
       zoom,
       preview,
+      role >= 0 && hood && !high && g.drive,
+      showcase,
     )
   if (role < 0) return
   if (!g.inside && !reduce.matches) skyEffects()
@@ -1178,7 +1263,8 @@ function draw() {
       if (inField || (running && pin !== active)) continue
       const selected = pin === active
       if (dist(pin, g) < 2 || (!selected && dist(pin, g) > 16)) continue
-      const [x, y, depth] = world.project(pin, 1.15)
+      const tracking = selected && pin.noir && g.noir.phase === 'tail'
+      const [x, y, depth] = world.project(pin, tracking ? 2.6 : 1.15)
       const visible =
         depth > 0 && depth <= 1 && x > 18 && x < innerWidth - 18 && y > 100 && y < innerHeight - 70
       if (!visible) {
@@ -1208,6 +1294,30 @@ function draw() {
         ctx.lineTo(9, -8)
         ctx.closePath()
         ctx.stroke()
+        ctx.fill()
+        ctx.restore()
+      } else if (tracking) {
+        // The band's green segment corresponds to the safe distance.
+        const gap = dist(pin, g)
+        ctx.save()
+        ctx.translate(clamp(x, 53, innerWidth - 53), y)
+        ctx.fillStyle = '#081b27ed'
+        ctx.beginPath()
+        ctx.roundRect(-48, -35, 96, 31, 5)
+        ctx.fill()
+        ctx.fillStyle = '#ed8762'
+        ctx.fillRect(-42, -12, 84, 4)
+        ctx.fillStyle = '#70d6ac'
+        ctx.fillRect(-28, -12, 54, 4)
+        ctx.fillStyle = '#ffedc9'
+        ctx.fillRect(-43 + 2 * clamp(gap, 0, 42), -14, 3, 8)
+        ctx.textAlign = 'center'
+        ctx.font = 'bold 13px monospace'
+        ctx.fillText('1806  ' + Math.round(gap) + ' m', 0, -18)
+        ctx.beginPath()
+        ctx.moveTo(-6, 0)
+        ctx.lineTo(0, 6)
+        ctx.lineTo(6, 0)
         ctx.fill()
         ctx.restore()
       } else {
@@ -1434,7 +1544,13 @@ function draw() {
       Math.round(dist(g, checkpoint(g))) +
       ' 米'
   } else if (g.free && !goal && !dst) $('article').textContent = '传呼台 · 城外来信 ↗'
-  if (!g.heat && !g.circuit && !running && dst?.story) {
+  const nightTarget = noirTarget(g)
+  $('article').classList.toggle('noir', !!nightTarget)
+  if (nightTarget) {
+    $('article').textContent =
+      noirHint(g) + ' · ' + nightTarget.name + ' ' + Math.round(dist(g, nightTarget)) + ' 米 ↗'
+    if (noirNearby(g)) $('#act').textContent = '夜班'
+  } else if (!g.heat && !g.circuit && !running && dst?.story) {
     $('article').textContent =
       (streetTarget(g)?.name ?? dst.name) + ' · ' + Math.round(dist(g, dst)) + ' 米 ↗'
     if (streetNearby(g)) $('#act').textContent = '委托'
@@ -1449,21 +1565,62 @@ function engine() {
   setAudible(!!g.patrol)
 }
 function panel() {
-  return dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine })
+  return dashboard(g, {
+    nightShift,
+    streetJobs,
+    popup,
+    dlg,
+    message,
+    navigate,
+    stop,
+    refreshRoom,
+    radio,
+    persist,
+    engine,
+  })
 }
 $('#bag').onclick = () => panel().bag()
 $('#counter').onclick = () => panel().counter()
 $('#hub').onclick = () => panel().hub()
-$('#brake').onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId)
-  keys.add(' ')
+for (const [id, key] of [
+  ['brake', ' '],
+  ['pedal', 'pedal'],
+  ['gas', 'gas'],
+]) {
+  const button = $('#' + id)
+  button.onpointerdown = (e) => {
+    button.setPointerCapture(e.pointerId)
+    button.classList.add('pressed')
+    keys.add(key)
+  }
+  button.onlostpointercapture = () => {
+    keys.delete(key)
+    button.classList.remove('pressed')
+  }
 }
-$('#brake').onlostpointercapture = () => keys.delete(' ')
+let dashClock = 0,
+  dashWalk = 0,
+  navSpeed = 0
 function driverHUD() {
   $('#counter').hidden = !!g.heat || !!g.drive || !!goal || !storefront(g)
   $('#dash').hidden = !g.drive
-  $('#gear').textContent = goal ? '导航' : g.speed < -0.1 ? 'R' : g.speed > 0.1 ? 'D' : 'N'
-  $('#speed').textContent = String(Math.round(Math.abs(g.speed || 0) * 3.6)).padStart(2, '0')
+  const motion = getMotion(g)
+  const time = g.time
+  if (g.drive && goal && g.walk >= dashWalk && time > dashClock)
+    navSpeed = (g.walk - dashWalk) / (time - dashClock)
+  else if (!goal) navSpeed = 0
+  dashClock = time
+  dashWalk = g.walk
+  $('#camera').textContent = high ? '街景' : g.drive && !hood ? '车头' : '俯视'
+  if (!g.drive) hood = false
+  $('#gear').textContent = goal ? '导航' : g.speed < -0.1 ? 'R' : g.speed > 0.1 ? 'D' + motion.gear : 'N'
+  $('#dash').style.setProperty('--rpm', clamp(motion.rpm / 65, 0, 100) + '%')
+  $('#dash').classList.toggle('skid', Math.abs(motion.slip) > 1.9)
+  $('#dash').classList.toggle('slowing', !!motion.braking)
+  $('#speed').textContent = String(Math.round(Math.abs(goal ? navSpeed : g.speed || 0) * 3.6)).padStart(
+    2,
+    '0',
+  )
   $('#hub').hidden = !!g.inside || !!g.block.boat || !!g.heat
   const alert = $('#wanted')
   alert.hidden = !g.patrol
@@ -1493,7 +1650,7 @@ function frame(now) {
   requestAnimationFrame(frame)
   const sound = role >= 0 && !document.hidden && !dlg.open
   setAudible(sound && (!!g.patrol || !!g.duty?.signal))
-  motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0, sound ? g : null)
+  motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0, sound ? g : null, flat ? 0 : yaw)
   if (dlg.open && dirty && !document.hidden) {
     draw()
     dirty = false
@@ -1511,9 +1668,11 @@ function frame(now) {
   let dt = Math.min(goal ? 0.56 : 0.26, (now - last) / 1000)
   last = now
   if (role >= 0) {
+    const pedal = g.drive && (keys.has('pedal') || keys.has('shift'))
+    const boost = g.drive && keys.has('gas')
     const x = stick[0] + button('d', 'arrowright') - button('a', 'arrowleft'),
-      z = stick[1] + button('s', 'arrowdown') - button('w', 'arrowup')
-    if (x || z || keys.has(' ')) {
+      z = pedal ? 0 : boost ? -1 : stick[1] + button('s', 'arrowdown') - button('w', 'arrowup')
+    if (x || z || pedal || keys.has(' ')) {
       turnTo = null
       if (chasing(g)) g.duty.follow = false
     }
@@ -1528,7 +1687,7 @@ function frame(now) {
     if (g.inside) moveRoom(g, x, z, dt)
     while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)
-      if (x || z || keys.has(' ') || jump) {
+      if (x || z || pedal || keys.has(' ') || jump) {
         path = []
         goal = null
       }
@@ -1546,10 +1705,12 @@ function frame(now) {
                 step,
                 false,
                 g.drive
-                  ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), brake: keys.has(' ') }
+                  ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), footBrake: pedal, brake: keys.has(' ') }
                   : { run: keys.has('shift') || field.sprinting(), jump: jump || keys.has(' ') },
               )
-      const tip = streetTick(g, step)
+      const wasRescuing = g.noir?.phase === 'ambulance' && noirActive(g)
+      const tip = noirTick(g, step) || streetTick(g, step)
+      if (wasRescuing && g.noir?.end === 1) nightShift()
       if (tip) {
         message(tip)
         persist()
@@ -1566,9 +1727,11 @@ function frame(now) {
         message(raceMessage)
         persist()
       }
-      if (g.drive && !flat && !orbit && !goal && !high && (x || z || Math.abs(g.speed) > 1)) {
-        const diff = g.angle + Math.PI - yaw
-        yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-10 * step))
+      if (g.drive && !flat && !high && !orbit) {
+        released += step
+        if (hood) yaw = g.angle + Math.PI
+        else if (goal || x || z || Math.abs(g.speed) > 0.25)
+          yaw = chaseYaw(yaw, g, getMotion(g), step, released)
       }
       if (g.duty && phase !== g.duty.phase) {
         const d = g.duty
@@ -1612,11 +1775,11 @@ function frame(now) {
         message(msg)
         path = []
       }
-      if (goal?.story && streetNearby(g)) {
+      if (goal?.story && (goal.noir ? noirNearby(g) : streetNearby(g))) {
         const facing = goal.arrivalYaw
         stop()
         if (!flat && !orbit && !high && facing != null) turnTo = facing
-        message('已到达路标')
+        message(noirNearby(g) ? '到达 · 按 E 或点夜班' : '已到达路标')
         persist()
         break
       }
