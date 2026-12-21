@@ -1577,3 +1577,77 @@ kbd {
     z-index: 1;
   }
 }
+#orbit {
+  position: absolute;
+  pointer-events: auto;
+  top: calc(var(--y) + 62px);
+  right: var(--x);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #c9925580;
+  border-radius: 5px;
+  background: #091420c9;
+  color: #ffde97;
+  padding: 8px 12px;
+}
+#orbit.lit {
+  background: #77511e;
+}
+.sculpt label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  padding: 12px 1px;
+  border-bottom: 1px solid #ffd08e33;
+}
+.sculpt input {
+  grid-column: 1/3;
+  width: 100%;
+  min-height: 26px;
+  accent-color: #deb377;
+  cursor: ew-resize;
+}
+.sculpt output,
+.forge b {
+  color: #f8d58f;
+}
+.forge .row > small {
+  max-width: 33%;
+}
+.forge .row {
+  padding: 10px 0;
+}
+.forge .row > button {
+  max-width: 35%;
+}
+@media (max-width: 700px) {
+  #orbit {
+    font-size: 12px;
+    top: calc(var(--y) + 48px);
+  }
+  .sculpt label {
+    padding: 5px 1px;
+  }
+}
+#hud:has(#orbit.lit) :is(#reticle, #compass, #distance, #quest, #notice, #guide, #atlas) {
+  visibility: hidden;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .bag #panel:has(.sculpt) {
+    grid-template-rows: min(31dvh, 315px) minmax(0, 1fr);
+  }
+  .sculpt {
+    padding-bottom: 8px;
+  }
+  .sculpt .relics button {
+    flex: 1;
+    padding: 7px 2px;
+  }
+  .sculpt label {
+    gap: 1px;
+  }
+  .sculpt .grid {
+    margin-top: 8px;
+  }
+}
