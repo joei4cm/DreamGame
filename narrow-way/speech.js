@@ -1,5 +1,4 @@
-// Silent dialogue. Interpolate resting, open, rounded and spread mouth
-// shapes on a finite reading timeline. No fabricated speech audio.
+// Text timing fallback for unavailable audio. The same interpolator samples dubbed lines.
 const rest = [0, 0, 0, 0]
 export function phrase(line) {
   const keys = [{ at: 0, value: rest }]

@@ -4,6 +4,14 @@
 
 ## 实机画面
 
+| 传道者 · 普通话对白 | 亚玻伦 · 剑击 |
+| --- | --- |
+| ![传道者在城门前说话](screenshots/preach.jpg) | ![击中鳞甲的火花](screenshots/clanghit.jpg) |
+
+| 将亡城 · 旧井广场 | 将亡城 · 染布市 |
+| --- | --- |
+| ![井绳和木桶](screenshots/oldwell.jpg) | ![巷子里的布摊](screenshots/dyers.jpg) |
+
 | 毁灭城 · 传道者 | 基督徒 · 倾听 |
 | --- | --- |
 | ![传道者的劝诫](screenshots/counsel.jpg) | ![反打里的基督徒](screenshots/listener.jpg) |
@@ -68,7 +76,7 @@ python3 -m http.server 5194 --directory dist
 4. J 或点按画面普攻，K 重击，Q 或鼠标右键格挡，空格闪避。H 优先使用面包，再用生命树叶。按 I 打开行囊，R 轮换武器。美宫之后才能用盾和剑，死荫幽谷中用万般祷告驱散幽影。
 5. 用 T 或双箭头图标切换战斗方式。实时模式看倒计时，在攻击落下前格挡。最后 0.24 秒成功举盾可立即反击，下一击伤害变为 2.18 倍。持剑在每次命中后 1.08 秒内续招，两次普攻后接重击会加强最后一击。回合制自动面对敌人，攻击、防御、闪避或治疗后敌方行动。格挡后反击有伤害加成，震地须闪避。亚玻伦击落剑时先拾剑。战斗失败可以重试检查点。
 6. Esc 打开菜单。一个自动存档和三个手动槽使用当前浏览器同源 localStorage，键为 `dreamgame.narrow-way.v1.0` 至 `.3`。完成目标、进入战斗、收集星印、正常退出时自动记录。新旅程会替换自动槽，手动槽保留。无痕模式、清除站点数据和浏览器权限会影响存档。无跨设备同步。
-7. 游戏右侧的地球图标可以切换中、英、日、葡、西五种文字语言。器乐、立体声外景录音和打击拟音在本地混合。对白以字幕呈现，无旁白配音。
+7. 游戏右侧的地球图标可以切换中、英、日、葡、西五种文字语言。器乐、立体声外景录音和打击拟音在本地混合。主线、路旁人物、见闻回忆与开场独白合计 109 段合成配音，约 11 分 23 秒。五种字幕共用普通话音轨。点「重听」从头播放，点继续或选择回答可跳过。
 
 ## 路旁见闻
 
@@ -101,7 +109,7 @@ python3 -m http.server 5194 --directory dist
 
 在毁灭城与传道者交谈，先停留约 7 秒。横屏开阔处从越肩双人镜头推进到面部，再切回基督徒倾听的反应。竖屏直接看近景。可随时继续。面部使用眼神、眉弓、颊部、唇角和下唇形变，配合短句停顿和听者的点头。
 
-毁灭城和浮华市集有 14 名街巷居民。他们错时出门、招手、交谈和劳作，靠近时会停步转头。夜雾、雨幕和风暴会改变路线，审判期间附近居民会围观。按旅程时间计算目标位置，读档时重新走向当前目标。任务角色保留剧情站位，便于回访。
+毁灭城和浮华市集有 16 名街巷居民。他们错时出门、招手、交谈和劳作，靠近时会停步转头。夜雾、雨幕和风暴会改变路线，审判期间附近居民会围观。按旅程时间计算目标位置，读档时重新走向当前目标。任务角色保留剧情站位，便于回访。
 
 ## 城里的炉火和野外营地
 
@@ -137,12 +145,16 @@ python3 -m http.server 5194 --directory dist
 
 ## 离开主路
 
+起点身后的老街也能探索。按 G，选「将亡城 · 旧井广场」自动走进巷子，按 E 饮水可恢复 30 生命和全部体力。再从地图前往染布市，或按 F 折返城门。将亡城和毁灭城指同一座城。
+
+沿途的 12 个地区共设置 14 处地标。旧井、染坊、瞭望塔、石堆等是为场景设计的环境细节。地图在走过的地方显露地形和附近的物资。主线和可接的见闻始终可见。靠近地标会在列表打勾并自动保存。读取没有探索记录的老存档会从当前落脚点开始绘图。
+
 按 G 或点右上角「地图」。上方是一张从毁灭城到天城的横向全程图，红点是当前位置。点击编号查看该地的等高线和道路。下方分区图朝北，点图标或任意空地设置目的地，按 F 自动步行，靠近时按 E 使用。可以隐藏主线，想继续剧情时点「追踪主线」。山崖和建筑仍会阻挡行走，可以改选附近空地。
 
 - 第一局可以先不找传道者。去手推车取两份木料，出城后向东走，到栈桥处修桥。进入忧郁沼考验后，沿修好的栈桥走到对岸也能通过考验。另一处木料在城外西边。
 - 点燃营火需要一份木料。再按 E 可休息至黎明、用药草换生命树叶，或前往其他已点燃的营火。每区都有一个营地。到泉边饮水可以恢复生命，坐长椅会让时间向前推进。
 - 在麦田收麦，用风车磨成面粉，再去面包炉烤三份面包。木料、药草、野果、麦穗用掉后不会因往返而重生。
-- 每区敲钟可定位一件旅人遗物。开箱获得补给，并永久降低本局奔跑消耗。场景互动共 93 处，均可独立于剧情使用。自动存档会记录跨区、采集、建造和传送，旧档开始时没有采集材料。
+- 每区敲钟可定位一件旅人遗物。开箱获得补给，并永久降低本局奔跑消耗。场景互动共 94 处，均可独立于剧情使用。自动存档会记录跨区、采集、建造和传送，旧档开始时没有采集材料。
 - 这条可往返的山谷沿南北方向延伸约 1.69 公里，活动宽度约 108 米。主线仍按原著顺序推进，先走到后面的地区不会自动完成故事。修桥、寻物和制作是为探索设计的可选玩法。
 
 ## 途中可以尝试的事
@@ -175,9 +187,19 @@ python3 -m http.server 5194 --directory dist
 
 ## 资源与实现
 
+### 对白、面部和动作
+
+- 30 个角色各自配置音色、音高、语速和情绪。传道者语速较缓，浮华商人语速偏快，亚玻伦和绝望巨人用低音与延迟。采用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 的通用合成声线，模型按 Apache-2.0 发布。仓库只提供合成音频、时序和生成代码。客户端按需载入 MP3，无需在设备上运行模型。
+- 重新生成时，在独立工作目录解压 [sherpa-onnx 的多语模型](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 kokoro-multi-lang-v1_1 目录。需要 Node 24、Python 3、NumPy、ONNX Runtime 和 FFmpeg。将环境变量 GAME 设为本游戏目录的绝对路径，依次执行 `python3 "$GAME/tools/voice.py" "$GAME" 0 1` 和 `python3 "$GAME/tools/assemble.py" "$GAME"`。更换声线时使用干净的工作目录以免复用旧时序。角色分配见 tools/lines.mjs。
+- dialogue.js 以 Web Audio 播放时钟定位模型导出的音素时长，用每 600 个采样点的响度控制下颌、圆唇、展唇、闭唇、眉眼与手势。游戏可在静音下继续，音频加载失败时用文本节奏。近战按伤害调整命中停顿、镜头冲量与敌人后仰。系统开启减少动态效果后会停用新加的镜头震动。
+- [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/) 的头部扫描按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 LeePerrySmith.glb 和 Infinite-Level_02_Tangent_SmoothUV.jpg。后者保存为 surfaces/skin.jpg，在模型目录用 NumPy、SciPy 和 `python3 "$GAME/tools/scan.py" "$GAME"` 生成 relief.bin，将局部深度和法线坐标拟合到已有头模，避开眼睑和唇缝。
+- [BannaFlak 提供的 Face Cap 动画](https://github.com/mrdoob/three.js/pull/22514) 来自 Three.js 示例，仓库 MIT 许可随打包脚本附带。从[对应版本的 facecap.glb](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb) 提取 6 条曲线的短片段，做淡入淡出和重定向。在素材所在目录运行 `node "$GAME/tools/facial.mjs" "$GAME/brows.json"`。角色的眨眼、皱眉和面颊运动复用这些片段，逐句节奏由合成语音驱动。
+
+### 角色与场景
+
 - 角色采用 [MakeHuman MPFB2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data) 的 CC0 头颈、眼球、手部拓扑及面部形变数据。原始网格署名为 Data Collection AB、Joel Palmius、Jonas Hauquier。使用本项目制作的皮肤贴图。衣装、武器、身体与握持手另行建模。表情由网格形变和对白节奏驱动，没有采集真人面部。
 - 重新生成 head.bin 时，在空目录放好上述版本的 3dobjs/base.obj，将 targets/macrodetails/caucasian-male-young.target.gz 解压为 caucasian-male-young。用带 NumPy 的 Python 3 运行 `python /path/to/narrow-way/tools/head.py /path/to/narrow-way/head.bin`。常规构建不需要 Python。
-- 在同一输入目录运行 `tools/hand.py` 和 `tools/features.py`，参数分别为输出的 hand.bin、features.bin 路径。后者读取 forge/ 下去掉 .target 后缀的 .gz 文件。取自同版 MPFB2 的 targets/chin、nose、eyes、eyebrows、mouth、cheek 和 asym，文件基名见脚本中的列表。
+- 在同一输入目录运行 `tools/hand.py` 和 `tools/features.py`，参数分别为输出的 hand.bin、features.bin 路径。后者读取 forge/ 下去掉 .target 后缀的 .gz 文件。取自同版 MPFB2 的 targets/chin、nose、eyes、eyebrows、mouth、cheek 、asym 和 expression/units/caucasian，文件基名见脚本中的列表。
 - [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) 的步行 02_01、跑步 02_03、剑术 02_07、02_08、02_09，对谈手势 18_08、招手 13_27、敲击 62_07、拳击架势 13_17，使用 Bruce Hahne（cgspeed）转换的 [BVH 数据与使用说明](https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871)。原数据库和转换者允许在项目中使用。把 data/002、013、018 和 062 中这九份 .bvh 放在同一个目录，在该目录用装有 NumPy 和 SciPy 的 Python 运行 `python /path/to/tools/retarget.py /path/to/capture.json`。只随包分发提取出的关节曲线。performance.js 逐人混合动作，战斗命中时点由 motion.js 控制。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - faces.webp、atlas.webp、grove.webp、sky.webp 为项目生成的面孔、九宫格材质、树木和天空纹理。近处为实时三维场景，树冠用交叉透明裁切面，远山用天空球。materials.js 合批采样材质，处理表面法线、粗糙度与湿度。cinema.js 使用场景深度做近景虚化、接触阴影和高光扩散。borough.js 负责街屋与门楼。tailor.js 处理人体关节与服装，avenger.js 负责亚玻伦的骨翼、鳞片与爪，fire.js 处理动态火烟。天气采用章节起始气象加速循环，并受剧情影响。
@@ -221,4 +243,4 @@ surfaces 下按编号保存 [Poly Haven](https://polyhaven.com/license) CC0 材�
 - tales.js 记录原著片段、触发条件和选择，dramatis.js 负责可交互角色、服饰、道具与镜头。存档以角色或物件的稳定键保存选择。添加地点时只在末尾追加，避免改变旧存档地图标记。tales.test.js 检查见闻顺序、五语文本、跨章回访、存档迁移和战斗影响。
 - combat.test.js 验证出手时机、起手存档恢复、技能与格挡的判定、动作曲线和四场演练。回归检查时，先保存旅程，再从标题进入演练，完成后确认自动档没有变化。
 - 测试覆盖窄门门扇开合、箭雨区域判定、亚玻伦吐火位置、连击和精准反击、双模式逐章通关、计时与模式切换、失剑、格挡与闪避、门禁、自动导航、星印成长、坏档和五语主线。复测时先从空档开始，完成一次对话，在菜单手动保存，重载后验证位置、视角与任务。分别用两种模式挑战亚玻伦，检查死亡后重试。用手机竖屏检查摇杆、交互、背包和存档按钮。
-- 本作是单人独立游戏，采用关节动画、六套面孔和程序生成的服装变体。speech.js 按显示文字和标点控制张口、圆唇、展唇和停顿。身体动作混合 CMU 动捕与程序动画，未使用语音对齐或真人面捕。市民只在街巷活动，建筑以内外景叙事为主，不能逐户进入。战斗采用半自动瞄准，场景以可探索的道路为中心。天城以入城观景收尾，无法在城内继续自由漫游。
+- 本作是单人独立游戏，采用关节动画、六套面孔和程序生成的服装变体。使用真人头部扫描的局部细节，身体动作混合 CMU 动捕与程序动画。没有为每个角色重新扫描全身或逐句拍摄真人表演，中文配音可能有多音字和语气偏差。市民只在街巷活动，建筑以内外景叙事为主，不能逐户进入。战斗采用半自动瞄准，场景以可探索的道路为中心。天城以入城观景收尾，无法在城内继续自由漫游。

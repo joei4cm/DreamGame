@@ -30,7 +30,9 @@ export function performanceFor(role, seed) {
     strain = 0
   return (t, ease, walk, run, motion, talk, hurt) => {
     speed += (run - speed) * ease
-    emphasis += ((talk ? amplitude : 0) - emphasis) * ease
+    const voice = motion.voice
+    const energy = voice ? (0.18 + voice.accent * 0.91) * (voice.style === 'gentle' ? 0.71 : 1) : 1
+    emphasis += ((talk ? amplitude * energy : 0) - emphasis) * ease
     strain = Math.max(hurt, strain * (1 - ease * 0.46))
     const cycle = motion.phase !== undefined ? motion.phase / (2 * Math.PI) : t * pace * 0.93 + phase
     const gait = sample('walk', cycle)
@@ -54,7 +56,7 @@ export function performanceFor(role, seed) {
     const span = clips[activity].length / 30
     const speaking =
       emphasis > 0.001 || motion.activity
-        ? sample(activity, Math.abs((((t * pace) / span + phase) % 2) - 1), false)
+        ? sample(activity, Math.abs(((((voice?.time ?? t) * pace) / span + phase) % 2) - 1), false)
         : null
     const timer = (t + phase * 9) % (3.65 + phase)
     const blink = Math.max(0, 1 - Math.abs(timer - 0.095) / 0.095)

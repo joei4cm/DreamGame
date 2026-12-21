@@ -274,9 +274,9 @@ export function createView(canvas) {
     extras = []
     if (s.c === 6 || s.c === 0) {
       const market = s.c === 6
-      for (let i = 0; i < (market ? 10 : 4); i++) {
+      for (let i = 0; i < (market ? 10 : 6); i++) {
         const x = (i % 2 ? 1 : -1) * (market ? 7 : i === 1 || i === 2 ? 2.93 : 3.57)
-        const d = market ? 9 + i * 9 : 1.45 + i * 3.61
+        const d = market ? 9 + i * 9 : i >= 4 ? -11 : 1.45 + i * 3.61
         const a = actor(['rich', 'keeper', 'friend', 'hope'][i % 4], false, false, 0, {
           portrait: {
             look: [(i * 5 + s.c / 6) % 6, 17 * (i % 5) - 34, 38 - i * 7, -13 + i * 3, 18 - i * 4, 0],
@@ -333,6 +333,7 @@ export function createView(canvas) {
       if (chapterState !== source) air(cam, 0, weather(source), 0)
     }
     if (chapterState !== source || lastChapter !== s.c) {
+      kick = weight = 0
       free = atk = swipe = injury = bolt = hit = 0
       effects.clear()
       guardWeight = gait = dodge = parryTime = 0
@@ -476,6 +477,10 @@ export function createView(canvas) {
     if (!s.finished) sunrise = 0
     friend = party === person ? null : party
   }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  let kick = 0,
+    side = 1,
+    weight = 0
   let swingSide = 1,
     force = 0
   function trigger(name, n) {
@@ -528,6 +533,11 @@ export function createView(canvas) {
         [0xffc759, 0xa3deff, 0x7edfff][n],
         n === 2 ? 1.35 : 2.26,
       )
+    }
+    if (['hit', 'hurt', 'block', 'perfect'].includes(name)) {
+      kick = 1
+      side = name === 'hurt' ? -1 : swingSide
+      weight = name === 'hit' ? Math.min(1, n / 68) : name === 'perfect' ? 0.86 : 0.48
     }
     if (name === 'hurt') injury = 1
     if (name === 'enemy') {
@@ -634,7 +644,8 @@ export function createView(canvas) {
       high = s.battle?.disarmed
     player.userData.pose(t, walk, atk, defend, injury, false, {
       ...move,
-      listening: talk,
+      listening: talk && !input.voice?.narrator,
+      voice: input.voice?.narrator && input.voice.time < input.voice.duration ? input.voice : null,
       phase,
       run,
       ready,
@@ -766,9 +777,27 @@ export function createView(canvas) {
         s.dash * 16 +
         zoom * 14
     if (input.orbit != null && !talk && !b) cam.fov = cam.aspect < 1 ? 62 : 43
+    // A fast impulse with a damped return. No random per-frame jitter.
+    kick = fade(kick, dt ? 3.94 : 0)
+    if (kick && b && !talk && !reduce.matches) {
+      const displacement = weight * kick * kick * sin((1 - kick) * 11)
+      cam.rotateX(0.024 * displacement)
+      cam.rotateZ(0.032 * side * displacement)
+      cam.translateZ(0.124 * displacement)
+    }
     cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
-    const wideShot = direct(cam, hero, closeUp || (talk && foe) ? person : null, dt, s, a, land, foe)
+    const wideShot = direct(
+      cam,
+      hero,
+      closeUp || (talk && foe) ? person : null,
+      dt,
+      s,
+      a,
+      land,
+      foe,
+      input.voice,
+    )
     sideCast(s, t, dt, input.episode, cam)
     if (input.episode) hero.visible = false
     cam.updateProjectionMatrix()
@@ -817,12 +846,26 @@ export function createView(canvas) {
         c === 1 && s.i === 1 && !talk ? clamp((s.weatherTime - (s.gateTime ?? -30)) / 3.9, 0, 1) : 1
       if (person !== party)
         point(person, c, target.x - (1 - escort) * 5.17, target.d - (1 - escort) * 14.04)
-      person.rotation.y = escort < 1 ? 2.79 : heading(s, target) * -1
-      person.userData.pose(t, escort < 1 || (b && !s.turn && r > 2.7) ? 1 : 0, swipe, 0, hit, talk, {
-        intent: b?.intent,
-        buildup: b && !b.disarmed ? (s.turn ? 0.34 : clamp(1 - b.timer / 1.06, 0, 1)) : 0,
-        web: c === 10,
-      })
+      if (b && hit) {
+        const recoil = (0.12 + 0.34 * weight) * sin(hit * Math.PI)
+        person.position.x += sin(a) * recoil
+        person.position.z -= cos(a) * recoil
+      }
+      person.rotation.y = escort < 1 ? 2.79 : heading(s, target) * -1 + side * hit * weight * 0.19
+      person.userData.pose(
+        t,
+        escort < 1 || (b && !s.turn && r > 2.7) ? 1 : 0,
+        swipe,
+        0,
+        hit,
+        input.voice?.narrator ? false : talk,
+        {
+          voice: talk && !input.voice?.narrator ? input.voice : null,
+          intent: b?.intent,
+          buildup: b && !b.disarmed ? (s.turn ? 0.34 : clamp(1 - b.timer / 1.06, 0, 1)) : 0,
+          web: c === 10,
+        },
+      )
     }
     const aimed = b?.aim
     const charge = b?.intent === 1 ? clamp(1 - b.timer, 0, 1) : 0
@@ -898,10 +941,18 @@ export function createView(canvas) {
       if (c === 1 && i === 1 && s.i === 0) {
         point(o, c, -2.17, 16.63 - opening * 1.67)
         o.rotation.y = 0.14
-        o.userData.pose(t, talk && opening < 1 ? 0.69 : 0, 0, opening, 0, talk)
+        o.userData.pose(t, talk && opening < 1 ? 0.69 : 0, 0, opening, 0, false)
         continue
       }
       if (o === person) continue
+      if (input.recall && input.recall === base.text) {
+        o.rotation.y = Math.atan2(s.x - o.position.x, -s.d - o.position.z)
+        const speaks = !input.voice?.narrator
+        o.userData.pose(t + i, 0, 0, 0, 0, speaks ? base.text : false, {
+          voice: speaks ? input.voice : null,
+        })
+        continue
+      }
       if (i < s.i && base.x === 0 && base.kind !== 'giant') {
         const x = Math.max(-1.66, o.position.x - dt * 1.85)
         point(o, c, x, base.d)

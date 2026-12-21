@@ -1,3 +1,5 @@
+import { places } from './scenery.js'
+import { vistas } from './survey.js'
 import { river, lightSky } from './river.js'
 import { west, east, edge, span, inDistrict } from './world.js'
 import { lions, oilVessel } from './tableaux.js'
@@ -161,6 +163,7 @@ export function ground(c, x, d) {
   return interior(c, x, d)
 }
 function interior(c, x, d) {
+  if (c === 0 && d < -6 && abs(x) < 21) return 0.02 * sin(x)
   const h = baseGround(c, x, d)
   // Give the outer trails gentler grades, with level foundations for camps and props.
   const a = clamp((abs(x) - 12) / 13, 0, 1)
@@ -562,7 +565,7 @@ export function scenery(root, c, lite) {
       fire(root, i * 3.24, 2.51, -15.42, 1.49)
     }
     for (const j of [-1, 1])
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 3; i++) {
         const x = j * 8.37,
           d = 10 - i * 7.37
         const o = group(city, x, 0, -d)
@@ -742,6 +745,10 @@ export function scenery(root, c, lite) {
     finish(o, id, id === 6 ? 6.3 : 2.84, pale ? 1.78 : 4.5)
   })
   bake(city)
+  const unfold = places(root, c, ground, seed(153 + c))
+  for (const v of vistas)
+    if (v.c === c && !['flock', 'vines'].includes(v.kind))
+      block.push([v.x, v.d, v.kind === 'cloth' ? 2.1 : 1.66])
   if ([0, 5, 7, 11].includes(c)) root.add(river(c, ground))
   return {
     openGate,
@@ -750,7 +757,8 @@ export function scenery(root, c, lite) {
         !(c === 1 && abs(x - 4) < 3.18 && abs(d - 75) < 0.6) &&
         !(
           c === 0 &&
-          ((d < 14 && abs(x) > 4.21) ||
+          ((d < -7.9 && abs(x) > 11.78) ||
+            (d >= -7.9 && d < 14 && abs(x) > 4.21) ||
             (abs(d - 18) < 2.44 && abs(x) > 2.48) ||
             (d > 14 && d < 22 && abs(x) > 3.22))
         ) &&
@@ -780,6 +788,7 @@ export function scenery(root, c, lite) {
       )
     },
     update(t, d) {
+      unfold(d)
       animateLions?.(t, d)
     },
   }

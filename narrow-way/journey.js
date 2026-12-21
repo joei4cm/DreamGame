@@ -1,3 +1,4 @@
+import { restoreSurvey } from './survey.js'
 import { footprint, afflict, counter, family } from './adversary.js'
 import { validMemories, availableStop } from './tales.js'
 import { sites as journeySites } from './world.js'
@@ -45,6 +46,7 @@ function gain(b, n) {
 export function start(turn = false, third = false) {
   return {
     version: 1,
+    chart: { path: [], found: [] },
     memories: {},
     look: defaults(),
     kit: kit(),
@@ -91,6 +93,7 @@ export function decode(raw) {
   if (s?.version === 1 && s.gifts === undefined) s.gifts = [0, 0, 0]
   if (
     s?.version !== 1 ||
+    !restoreSurvey(s) ||
     !Number.isInteger(s.c) ||
     !road[s.c] ||
     !Number.isInteger(s.i) ||

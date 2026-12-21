@@ -23,7 +23,7 @@ export const local = (s) => {
     detour: false,
   }
 }
-export const bounds = (s) => [-5 - s.c * span, 104 + (road.length - 1 - s.c) * span]
+export const bounds = (s) => [-14 - s.c * span, 104 + (road.length - 1 - s.c) * span]
 export const west = (c, d) => -31 + 7 * Math.sin((d + span * c) * 0.064)
 export const east = (c, d) => 30 + 9 * Math.cos((d + span * c) * 0.059)
 export const names = {
@@ -138,6 +138,8 @@ for (const [c, x, d] of [
 export const bridge = sites.find((p) => p.kind === 'bridge')
 // Append after the original site IDs so old pins and collected items remain valid.
 for (const encounter of allStops) sites.push({ ...encounter, id: sites.length })
+// The water here is drawn from the well built by scenery.js.
+add(0, 'spring', -8, -10)
 export const inDistrict = road.map((_, i) => sites.filter((p) => p.c === i))
 export const supplies = ['wood', 'herb', 'grain', 'flour']
 export function expedition() {
@@ -147,7 +149,7 @@ export function waypoint(c, u, v) {
   return {
     c,
     x: Math.min(52, Math.max(-52, u * 108 - 54)),
-    d: Math.min(c === 11 ? 104 : 126, Math.max(c === 0 ? -5 : -14, 128 - 144 * v)),
+    d: Math.min(c === 11 ? 104 : 126, Math.max(-14, 128 - 144 * v)),
   }
 }
 function validPoint(p) {
@@ -158,7 +160,7 @@ function validPoint(p) {
       Number.isFinite(p.x) &&
       Math.abs(p.x) <= 52 &&
       Number.isFinite(p.d) &&
-      p.d >= (p.c === 0 ? -5 : -14) &&
+      p.d >= -14 &&
       p.d <= (p.c === 11 ? 104 : 126))
   )
 }

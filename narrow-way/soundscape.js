@@ -148,7 +148,14 @@ export function soundscape(ctx, out, verb) {
         weapon === 2 ? 0.67 : 0.87,
         pan,
       )
-      play('impact_punch_heavy', 0.61, 0.74, pan, 0.016)
+      const weight = Math.min(1, n / 68)
+      play('impact_punch_heavy', 0.34 + 0.33 * weight, 0.97 - 0.36 * weight, pan, 0.016)
+      if (s?.c === 4) {
+        play('impact_plate_medium', 0.32 + weight * 0.11, 1.09 - weight * 0.32, -pan, 0.055)
+        play('belt_handle_1', 0.25, 0.73, 0.37, 0.125)
+      } else if (s?.c === 10) play('cloth_3', 0.34, 1.32, pan, 0.086)
+      else if (s?.c === 5)
+        for (const side of [-1, 1]) play('impact_glass_light', 0.23, 0.39 + side * 0.09, side * 0.84, 0.073)
     } else if (id === 'enemy') {
       play(
         n === 2 ? 'impact_mining' : n === 3 ? 'cloth_3' : 'knife_slice_2',

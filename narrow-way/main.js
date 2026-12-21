@@ -18,6 +18,7 @@ import {
 import { answer, locate } from './world.js'
 import { craft, missing, station, recipes, ingredients, defaults } from './craft.js'
 import { ground } from './land.js'
+import { survey, vistas } from './survey.js'
 import { atlas, supplies } from './atlas.js'
 import { waypoint, region, offset, local, used, lit, nearest, interact, sites, tracked } from './world.js'
 import { trial, refuge } from './trials.js'
@@ -50,7 +51,7 @@ import {
 } from './journey.js'
 import { route } from './routing.js'
 import { icon } from './icons.js'
-import { enable, mute, score, sound } from './sound.js'
+import { enable, mute, score, sound, say, hush, speaking } from './sound.js'
 const $ = (id) => document.getElementById(id)
 const label = (id, t) => {
   if ($(id).dataset.text !== String(t)) {
@@ -140,7 +141,15 @@ function nav() {
       round('pause', 'menu', '菜单'),
   )
 }
+let replay
+function perform(line, follow) {
+  replay = () => say(line, follow)
+  const footer = $('panel').querySelector('footer')
+  if (footer) footer.insertAdjacentHTML('afterbegin', btn('replay', '重听', 'replay', 'sound'))
+  replay()
+}
 function home() {
+  hush()
   s = null
   auto = false
   modal = ''
@@ -169,6 +178,7 @@ function clearControls() {
   drag = null
 }
 function close() {
+  hush()
   modal = ''
   $('hud').hidden = !s
   $('screen').hidden = true
@@ -176,6 +186,7 @@ function close() {
   cache = ''
 }
 function show(id, name, body, noClose = false) {
+  hush()
   $('chapter').className = ''
   clearControls()
   modal = id
@@ -222,6 +233,7 @@ function enter(state) {
     sound(s.c === 4 ? 'roar' : 'fight')
   }
   if (!s.elapsed && s.c === 0) {
+    say('我背着重担，手里拿着一本书。我当怎样行才可以得救？')
     sound('toll')
     noticeTime = 6.7
     label('notice', '我背着重担，手里拿着一本书。我当怎样行才可以得救？')
@@ -792,6 +804,7 @@ function encounter(p, mode = 'meet') {
       actions +
       '</footer>',
   )
+  if (!examine) perform(line.split('　')[0])
   $('screen').className = 'talk episode'
 }
 function recordStop(p, n, witness) {
@@ -943,6 +956,7 @@ function use() {
         past.name,
         '<p>' + past.text + '</p><footer>' + btn('recall', '继续', 'primary') + '</footer>',
       )
+      perform(past.text)
       $('screen').className = 'talk'
       return
     }
@@ -986,6 +1000,7 @@ function use() {
       '</footer>',
     q.effect === 'duel',
   )
+  perform(q.text, q.kind === 'fiend' && !s.practice ? charge : null)
 }
 function emit(id, n) {
   view.trigger(id, n)
@@ -1084,10 +1099,11 @@ function emit(id, n) {
       toast(n)
       break
     case 'hurt':
+      impact = Math.max(impact, 0.065)
       damageTime = 0.46
       break
     case 'hit':
-      impact = Math.max(impact, 0.052)
+      impact = Math.max(impact, 0.038 + Math.min(0.089, n * 0.0011))
       hitTime = 0.61
       label('speech', '− ' + n)
       break
@@ -1112,6 +1128,7 @@ function emit(id, n) {
 function doAction(id) {
   if (!id) return
   enable()
+  if (id === 'replay') return replay?.()
   if (id === 'music') {
     muted = mute()
     nav()
@@ -1167,6 +1184,15 @@ function doAction(id) {
     if (save(+id.at(-1))) close()
     else show('error', '无法写入本地存档', '<p>请检查浏览器存储权限。</p>')
     return
+  }
+  if (id.startsWith('vista')) {
+    const v = vistas[Number(id.slice(5))]
+    if (!v || modal !== 'atlas') return
+    s.pack.point = { c: v.c, x: v.x, d: v.d }
+    s.pack.pin = null
+    close()
+    save(0)
+    return doAction('guide')
   }
   if (id === 'atlas') return openAtlas()
   if (id.startsWith('district')) return openAtlas(+id.slice(8))
@@ -1233,6 +1259,7 @@ function doAction(id) {
   if (id === 'confess' && modal === 'talk') {
     close()
     resolve(s, emit, false, true)
+    say(confession)
     toast(confession)
     return
   }
@@ -1700,6 +1727,14 @@ function frame(now) {
     const x = s.x,
       d = s.d
     tick(s, dt, move, emit, view.canWalk)
+    if (!s.practice && !s.dead && !s.battle && !s.finished) {
+      const place = survey(s)
+      if (place) {
+        toast(place.name)
+        sound(place.kind === 'water' ? 'water' : 'step')
+        save(0)
+      }
+    }
     // Use displacement after collision resolution, including partial stick travel.
     const speed = Math.hypot(s.x - x, s.d - d) / Math.max(0.001, dt)
     moving = !!(move.f || move.r) && speed > 0.09
@@ -1718,6 +1753,12 @@ function frame(now) {
       }
     } else stationary = 0
     if (s.pack.point && distance(s, tracked(s)) < 2.65) {
+      const mark = s.pack.point
+      const viewPoint = vistas.find((p) => p.c === mark.c && p.x === mark.x && p.d === mark.d)
+      if (auto && viewPoint) {
+        face(s, tracked(s))
+        s.pitch = { water: -0.13, flock: -0.18, tower: 0.48, sheaves: -0.1 }[viewPoint.kind] ?? 0
+      }
       s.pack.point = null
       auto = false
       cache = ''
@@ -1734,12 +1775,23 @@ function frame(now) {
     if (w === '风暴') sound('thunder')
     oldWeather = w
   }
-  score(local(s), w, footfall, modal === 'episode' || modal === 'talk' || modal === 'recall')
+  move.voice = speaking()
+  score(
+    local(s),
+    w,
+    footfall,
+    (move.voice && move.voice.time < move.voice.duration) ||
+      modal === 'episode' ||
+      modal === 'talk' ||
+      modal === 'recall',
+  )
   $('hud').hidden = !!modal
   if (s.battle || !s.third) orbit = null
   $('orbit').hidden = !s.third || !!s.battle
   $('orbit').classList.toggle('lit', orbit !== null)
-  if (modal === 'episode') move.episode = { ...episode, line: $('panel').querySelector('p')?.textContent }
+  if (modal === 'recall') move.recall = earlier()?.text
+  if (modal === 'episode')
+    move.episode = { ...episode, voice: move.voice, line: $('panel').querySelector('p')?.textContent }
   move.orbit = orbit
   move.phase = stride
   view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true), move)

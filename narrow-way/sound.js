@@ -1,3 +1,14 @@
+import { dialogue } from './dialogue.js'
+let speech
+export function say(line, follow) {
+  speech?.speak(line, follow)
+}
+export function hush() {
+  speech?.stop()
+}
+export function speaking() {
+  return speech?.live()
+}
 import { family } from './adversary.js'
 import { soundscape, spatial } from './soundscape.js'
 let layer
@@ -36,6 +47,11 @@ export function enable() {
   send.gain.value = 0.236
   verb.connect(send).connect(out)
   layer = soundscape(ctx, out, verb)
+  speech = dialogue(ctx, out, verb, async (num) => {
+    const r = await fetch('voices/' + num + '.mp3')
+    if (!r.ok) throw Error('Dialogue missing')
+    return ctx.decodeAudioData(await r.arrayBuffer())
+  })
   const src = ctx.createBufferSource()
   src.buffer = noise
   src.loop = true
@@ -90,7 +106,7 @@ function bell(f, g, d = 0) {
 export function sound(id, weapon = 0, s = null, n) {
   if (ctx && !muted) {
     layer.effect(id, weapon, s, n)
-    if (playing && ['perfect', 'finishBlow', 'foretell', 'thunder'].includes(id)) {
+    if (playing && ['perfect', 'finishBlow', 'foretell', 'thunder', 'hit'].includes(id)) {
       const volume = playing.volume.gain,
         t = ctx.currentTime
       volume.cancelScheduledValues(t)
@@ -195,8 +211,22 @@ export function sound(id, weapon = 0, s = null, n) {
       note(280, 0.36, 0.16, 'triangle', 0.02, 0.062, 46)
 
       break
+    case 'hit': {
+      if (!s?.battle) break
+      const weight = Math.min(1, n / 68)
+      const { pan } = spatial(s, s.battle.x, s.battle.d)
+      note(176, 0.19 + 0.19 * weight, 0.29 + weight * 0.24, 'sine', 0, 0.004, 39, pan)
+      if (s.c === 5) {
+        for (const dir of [-1, 1])
+          note(460 + dir * 13, 0.72, 0.108, 'triangle', 0.031, 0.047, 165, dir * 0.7)
+      } else {
+        note(2880, 0.19, 0.34, 'air', 0, 0.003, 329, pan)
+        note(860, 0.32, 0.178, 'air', 0.04, 0.016, 66, -pan)
+        if (weapon === 1) note(1384, 0.54, 0.045, 'sine', 0.014, 0.002, 1261, -pan)
+      }
+      break
+    }
     case 'hurt':
-    case 'hit':
     case 'enemy':
     case 'fall':
     case 'fight':

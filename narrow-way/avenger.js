@@ -331,7 +331,7 @@ export function apollyon() {
     guard = 0,
     hurt = 0,
     talk,
-    { intent, buildup = 0 } = {},
+    { intent, buildup = 0, voice } = {},
   ) => {
     const lift = intent === 2 ? buildup : 0,
       breathe = intent === 1 ? buildup : 0
@@ -347,7 +347,7 @@ export function apollyon() {
     )
     head.rotation.x = 0.099 + 0.12 * wave + 0.217 * hurt
     head.rotation.y = 0.122 * cos(t * 1.7)
-    jaw.rotation.x = 0.112 + 0.36 * swing + 0.085 * wave + breathe * 0.49
+    jaw.rotation.x = (voice?.pose[0] || 0) * 0.5 + 0.112 + 0.36 * swing + 0.085 * wave + breathe * 0.49
     wings.forEach((w, i) => {
       w.rotation.y = (i ? 1 : -1) * (0.32 + 0.274 * wave + lunge * 0.79)
       w.rotation.z = (i ? 1 : -1) * (0.14 * cos(t * 3.4) + swing * 0.33 + lift * 0.61)

@@ -58,7 +58,7 @@ function dress(a, id, dye) {
   if (!hood) {
     const tall = ['mitre', 'judge', 'seal'].includes(id)
     const fabric = id === 'jug' ? linen : id === 'judge' ? ink : dye
-    const crown = group(hat, 0, 0.095, -0.018)
+    const crown = group(hat, 0, 0.068, -0.006)
     crown.rotation.z = tall ? 0 : id === 'quill' ? -0.22 : 0.13
     const brim = id === 'quill' || id === 'purse' ? 0.214 : id === 'jug' ? 0.134 : 0.162
     finish(
@@ -92,19 +92,36 @@ function dress(a, id, dye) {
     )
     mesh(crown, 'gem', brass, 0, 0.033, 0.128, 0.019, 0.025, 0.009)
     if (id === 'fur' || id === 'judge') {
-      for (let j = 0; j < 22; j++) {
-        const y = j * 0.286
-        ball(
+      finish(
+        cloth(
           crown,
-          j % 2 ? 0x473026 : 0x533629,
-          0.128 * Math.sin(y),
-          0.039,
-          0.128 * Math.cos(y),
-          0.032,
-          0.049,
-          0.029,
-        )
-      }
+          0x512f22,
+          [
+            [-0.012, 0.125, 1.04],
+            [-0.003, 0.142, 1.04],
+            [0.024, 0.146, 1.04],
+            [0.051, 0.143, 1.04],
+            [0.057, 0.114, 1.04],
+            [0.056, 0.09, 1.04],
+          ],
+          0.022,
+          54,
+        ),
+        9,
+        0.4,
+        1.36,
+      )
+      cloth(
+        crown,
+        brass,
+        [
+          [0.05, 0.141, 1.04],
+          [0.055, 0.137, 1.04],
+        ],
+        0.01,
+        54,
+      )
+      mesh(crown, 'gem', brass, 0, 0.026, 0.153, 0.015, 0.021, 0.005)
     }
     if (id === 'quill' || id === 'reed' || id === 'purse') {
       for (let j = 0; j < 17; j++) {
@@ -485,6 +502,7 @@ export function storyCast(root, c, ground, halo) {
             0,
             0,
             focus && episode.mode === 'meet' ? episode.line : false,
+            { voice: focus && episode.mode === 'meet' ? episode.voice : null },
           )
       }
       glint.visible = star.visible = (!used(s, p) || recalled) && !episode && Math.hypot(dx, dz) < 28

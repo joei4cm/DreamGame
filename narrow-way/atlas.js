@@ -1,3 +1,4 @@
+import { survey, vistas, explored, veil } from './survey.js'
 import { availableStop } from './tales.js'
 import { local, inDistrict, recovered, west, east, symbols, used, single } from './world.js'
 import { ground, path } from './land.js'
@@ -115,19 +116,22 @@ export function supplies(s) {
   )
 }
 export function atlas(s, c) {
+  survey(s)
   const pos = local(s)
   const coords = (p) => 'left:' + ((p.x + 54) / 108) * 100 + '%;top:' + ((128 - p.d) / 144) * 100 + '%'
   // Offset the three crowded street symbols without shifting their destinations.
   const symbolAt = (p) =>
     coords(
-      p.c === 0 && p.d < 12
+      p.c === 0 && p.d >= 0 && p.d < 12
         ? p.kind === 'ore'
           ? { x: 11, d: 14 }
           : { x: p.kind === 'wood' ? 11 : p.kind === 'fruit' ? -8 : -13, d: p.kind === 'fruit' ? 13 : 1 }
         : p,
     )
   const show = inDistrict[c].filter((p) =>
-    p.kind === 'tale' ? availableStop(s, p) : !single(p) || !used(s, p),
+    p.kind === 'tale'
+      ? availableStop(s, p)
+      : (!single(p) || !used(s, p)) && (s.pack.pin === p.id || used(s, p) || explored(s, c, p.x, p.d)),
   )
   const pin = (p, list) =>
     '<button data-a="pin' +
@@ -172,6 +176,8 @@ export function atlas(s, c) {
     '<div class="cartography"><div class="parchment" data-region="' +
     c +
     '" style="background-image:url(' +
+    veil(s, c) +
+    '),url(' +
     chart(c) +
     ')">' +
     show.map((p) => pin(p, false)).join('') +
@@ -184,6 +190,20 @@ export function atlas(s, c) {
     '<div class="legend"><h3>' +
     road[c].name +
     '</h3><small>▲ 你的位置　◆ 主线目标</small>' +
+    '<div class="stamps">' +
+    vistas
+      .filter((p) => p.c === c)
+      .map(
+        (p) =>
+          '<button class="outline" data-a="vista' +
+          p.id +
+          '">' +
+          (s.chart.found.includes(p.id) ? '✓ ' : '◇ ') +
+          p.name +
+          '</button>',
+      )
+      .join('') +
+    '</div>' +
     supplies(s) +
     '<div class="destinations">' +
     show.map((p) => pin(p, true)).join('') +

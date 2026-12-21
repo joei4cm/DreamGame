@@ -22,5 +22,5 @@ for (const f of [
 ])
   copyFileSync(f, 'dist/' + f)
 
-for (const dir of ['surfaces', 'score']) cpSync(dir, 'dist/' + dir, { recursive: true })
+for (const dir of ['surfaces', 'score', 'voices']) cpSync(dir, 'dist/' + dir, { recursive: true })
 localize()

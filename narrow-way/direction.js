@@ -4,7 +4,7 @@ import { smooth } from './motion.js'
 export function coverage() {
   let subject = null,
     age = 0
-  return function (cam, hero, subjectNow, dt, s, heading, land, foe) {
+  return function (cam, hero, subjectNow, dt, s, heading, land, foe, voice) {
     if (subject !== subjectNow) {
       age = 0
       subject = subjectNow
@@ -44,7 +44,13 @@ export function coverage() {
         return true
       }
     }
-    const reverse = r > 1.74 && age > 4.68 && age < 6.54
+    const reverse =
+      r > 1.74 &&
+      (voice
+        ? voice.narrator
+          ? age > 1.16 && voice.time < voice.duration
+          : voice.time > voice.duration * 0.68 && voice.time < voice.duration * 0.84
+        : age > 4.68 && age < 6.54)
     const point = reverse ? v : p
     const drift = smooth(1.16, 4.68, age)
     const distance = (tall ? 1.32 : 1.235) - 0.22 * drift + (reverse ? 0.13 : 0)

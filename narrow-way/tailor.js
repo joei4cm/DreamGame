@@ -678,7 +678,8 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     }
     listen = motion.listening ? listen + Math.min(0.1, Math.max(0, t - prev)) : 0
     const reaction = listen ? Math.exp(-(((listen - 5.43) / 0.265) ** 2)) : 0
-    const pose = keys ? expression(keys, t - start) : null
+    const voice = motion.voice
+    const pose = voice ? voice.pose : keys ? expression(keys, t - start) : null
     const ease = 1 - Math.exp(-Math.max(0, t - prev) * 8)
     prev = t
     nod += ((pose?.[3] ?? 0) - nod) * ease
@@ -695,12 +696,14 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       run = 0,
       ready = 0,
     } = motion
-    const active = !!talk && (!keys || t - start < keys.at(-1).at + 0.16)
+    const active = voice
+      ? voice.time > 0 && voice.time < voice.duration
+      : !!talk && (!keys || t - start < keys.at(-1).at + 0.16)
     const performance = acting(t, ease, walk, run, motion, active || !!motion.activity, hurt)
     const { gait, attack: cut, speaking, emphasis } = performance
     const sword = hero && weapon === 1 && cut
     const blend = sword ? power * 0.62 : 0
-    express(face, look, performance, pose, role, ready, power, t)
+    express(face, look, performance, pose, role, ready, power, t, voice)
     if (reaction) {
       face.morphTargetInfluences[9] += 0.32 * reaction
       face.morphTargetInfluences[12] += 0.27 * reaction
@@ -711,7 +714,7 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     const slam = hero && weapon === 0 && motion.skill
     const brace = hero && weapon === 1 && motion.skill ? reach : 0
     const gesture = hero ? 0 : Math.sin(attack * Math.PI)
-    const accent = active ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
+    const accent = voice ? voice.accent : active ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
     const crouch = (slam ? 0.196 * reach : 0) + 0.099 * dodge + 0.047 * guard + 0.044 * wind + 0.038 * ready
     const twist =
       gait[2] * walk * 0.74 +

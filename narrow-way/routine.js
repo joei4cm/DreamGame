@@ -3,7 +3,7 @@ const tasks = ['craft', 'beckon', 'speak', 'brace']
 export function errand(c, i, station, elapsed, weather, trial) {
   const market = c === 6,
     side = i % 2 ? 1 : -1
-  const lane = market ? 6.1 : 2.53,
+  const lane = market ? 6.1 : station < 0 ? 5 : 2.53,
     step = market ? 6.6 : 2.13
   const time = (elapsed + i * 7.17) % (34 + (i % 3) * 3)
   const dark = weather === '夜雾'
