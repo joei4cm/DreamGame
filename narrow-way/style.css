@@ -1886,3 +1886,34 @@ kbd {
   border-radius: 50%;
   filter: drop-shadow(0 0 4px var(--tint));
 }
+.stamps {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.stamps button {
+  font-size: 13px;
+  padding: 6px 9px;
+  min-height: 33px;
+}
+.talk .replay {
+  background: transparent;
+  border: 0;
+  color: #f5d9a1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  gap: 0.35em;
+  font-size: 14px;
+  box-shadow: none;
+  padding: 3px 9px;
+}
+.talk .replay:hover {
+  color: white;
+}
+.talk .replay svg {
+  width: 17px;
+  height: 17px;
+}
