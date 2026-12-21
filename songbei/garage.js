@@ -10,6 +10,29 @@ export const stock = {
     'M21 4a8 8 0 0 0-9 10L3 23l6 6 9-10a8 8 0 0 0 10-9l-6 5-5-5Z',
   ],
   brew: ['桔子汽水', '补给', 3, '20 秒步行提速', 'M13 3h6v7l4 6v13H9V16l4-6ZM9 18h14M9 24h14M12 6h8'],
+  pistol: ['手枪', 'weapon', 0, '八发 · 轻便', 'M3 10h25v6H15l-2 4H9l-1 6H3l2-12H3zM10 16l-1 4M23 10V7'],
+  coach: [
+    '双管猎枪',
+    'weapon',
+    26,
+    '近距离威力大 · 两发',
+    'M2 21l7-8h5l15-7v4l-16 8H9l-6 7zM12 18v3h4l1-5',
+  ],
+  ammo: [
+    '弹药盒',
+    '补给',
+    5,
+    '备用弹药 +12',
+    'M3 13h26v14H3zM7 13V8l2-4 2 4v5m4 0V8l2-4 2 4v5m4 0V8l2-4 2 4v5M6 22h20',
+  ],
+  vest: [
+    '防弹背心',
+    'armor',
+    19,
+    '吸收枪伤 · 护甲 70',
+    'M10 4H6v7l-3 4v12h26V15l-3-4V4h-4l-6 7zM10 16h12v7H10z',
+  ],
+  plates: ['护甲衬板', '补给', 7, '修补护甲 +40', 'M8 6h16l3 7v12H5V13zM10 11h12M10 16h12M10 21h12'],
   wind: [
     '运动服',
     'coat',
@@ -47,7 +70,7 @@ export const stock = {
     'M3 5v24M3 6h25v15H3ZM10 6v15M20 6v15M3 13h25',
   ],
 }
-export const slots = { coat: '穿戴', motor: '改装', tires: '轮胎' }
+export const slots = { weapon: '武器', armor: '防具', coat: '穿戴', motor: '改装', tires: '轮胎' }
 // Start in the curb lane, far enough from the lamp posts for the front
 // bumper to clear them. The passenger door still opens onto the restaurant.
 export function startRoam(g) {
@@ -78,9 +101,21 @@ export function applyGear(g, id) {
   if (slots[kind]) {
     const worn = g.gear.wear[kind] === id
     g.gear.wear[kind] = worn ? null : id
+    if (kind === 'weapon' && g.arms) {
+      g.arms.drawn = false
+      g.arms.loadUntil = 0
+      g.arms.reload = 0
+    }
     return (worn ? '已卸下' : '已装备') + name
   }
-  if (id === 'kits') {
+  if (id === 'ammo') {
+    if (!g.arms || g.arms.reserve >= 60) return '备用弹药已满'
+    g.arms.reserve = Math.min(60, g.arms.reserve + 12)
+  } else if (id === 'plates') {
+    if (!owned(g, 'vest')) return '需要防弹背心'
+    if (!g.arms || g.arms.armor >= 100) return '护甲完好'
+    g.arms.armor = Math.min(100, g.arms.armor + 40)
+  } else if (id === 'kits') {
     if (g.hp >= 100) return '健康已满'
     g.hp = Math.min(100, g.hp + 35)
   } else if (id === 'wrench') {
@@ -182,18 +217,4 @@ export function topSpeed(g, rain, speed) {
   const wear = g.gear?.wear
   return speed * (rain && wear?.tires !== 'wheels' ? 0.74 : 1) * (wear?.motor === 'race' ? 1.18 : 1)
 }
-// Angles in town coordinates. Negative velocity backs up without flipping the car.
-export function wheel(g, input, dt, max) {
-  const { gas, turn, brake } = input
-  const old = g.speed || 0
-  const target = brake ? 0 : gas > 0 ? max * gas : max * gas * 0.42
-  const slowing = old * gas < 0 || brake
-  const change =
-    dt * (slowing ? (brake ? 30 : 20) * (g.gear?.wear.tires === 'wheels' ? 1.32 : 1) : gas ? 10 : 6)
-  g.speed = Math.max(-max, Math.min(max, old + Math.max(-change, Math.min(change, target - old))))
-  const v = Math.abs(g.speed)
-  const steer =
-    2.46 * Math.min(1, v / 2.3) * (brake ? 1.36 : 1) * (g.gear?.wear.tires === 'slick' ? 1.17 : 1)
-  const yaw = g.angle - (turn * dt * steer * Math.sign(g.speed)) / (1 + v * 0.029)
-  return { dx: Math.sin(yaw) * g.speed, dz: Math.cos(yaw) * g.speed, yaw }
-}
+export { drive as wheel } from './motion.js'

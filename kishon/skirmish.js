@@ -12,7 +12,7 @@ export function chooseForces(chapter, side, launch) {
   const ranks = [presets[0].slice(), presets[1].slice()]
   const labels = [chapter.blue || '以色列', chapter.army]
   const options = Object.keys(projects)
-    .filter((k) => troop[k])
+    .filter((k) => troop[k] && !['carrier', 'scout'].includes(k))
     .map((k) => '<option value="' + k + '">' + troop[k].name + '</option>')
     .join('')
   content.innerHTML =
@@ -27,9 +27,7 @@ export function chooseForces(chapter, side, launch) {
           (side === s ? ' · 我方' : ' · 电脑') +
           '</b>' +
           ['混编', '车阵', '弓阵']
-            .map(
-              (name, i) => '<button data-team="' + s + '" data-preset="' + i + '">' + name + '</button>',
-            )
+            .map((name, i) => '<button data-team="' + s + '" data-preset="' + i + '">' + name + '</button>')
             .join('') +
           '<div>' +
           ranks[s]

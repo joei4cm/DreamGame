@@ -195,11 +195,12 @@ export function showcase(renderer) {
         s.freed,
         s.bag.includes(4),
         s.look[0],
+        s.pack.dye,
         s.kit.staff,
         s.kit.armor,
         s.kit.socket,
       ].join()
-    const person = close || id === 'Hero' || id === 'R2'
+    const person = close || id === 'Dye' || id === 'Hero' || id === 'R2'
     if (key !== k) {
       key = k
       age = 0
@@ -224,6 +225,13 @@ export function showcase(renderer) {
       width = Math.max(size.x, size.z) * scale
       holder.scale.setScalar(scale)
       holder.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-scale)
+      if (id === 'Dye') {
+        holder.scale.setScalar(1.58)
+        holder.position.set(0, -1.14 * 1.58, 0)
+        width = 1.36
+        root.userData.weapon.visible = false
+        if (root.userData.shield) root.userData.shield.visible = false
+      }
       if (close) {
         holder.scale.setScalar(4.65)
         holder.position.set(0, -1.638 * 4.65, 0)

@@ -49,7 +49,7 @@ export function coverage() {
       (voice
         ? voice.narrator
           ? age > 1.16 && voice.time < voice.duration
-          : voice.time > voice.duration * 0.68 && voice.time < voice.duration * 0.84
+          : voice.time > voice.cue - 0.08 && voice.time < voice.cue + Math.min(0.92, voice.duration * 0.16)
         : age > 4.68 && age < 6.54)
     const point = reverse ? v : p
     const drift = smooth(1.16, 4.68, age)
@@ -61,7 +61,7 @@ export function coverage() {
     if (!land.canWalk(x, -z)) return false
     hero.visible = reverse
     cam.position.set(x, point.y + 1.65 + (reverse ? -0.035 : 0.028 * drift), z)
-    const shift = tall ? 0 : sign * 0.086
+    const shift = tall ? 0 : sign * (0.092 + 0.027 * drift)
     cam.lookAt(
       point.x + dx * shift,
       point.y + (tall ? 1.435 : 1.543) - (reverse ? 0.044 : 0),

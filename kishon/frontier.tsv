@@ -1,0 +1,32 @@
+拓营争霸	Base conquest	本陣争奪	Conquista	Conquista
+建营 · 采集 · 侦察 · 破敌	Build · Gather · Scout · Conquer	建設・採集・偵察・攻略	Construir · Colher · Explorar · Vencer	Construir · Recolectar · Explorar · Vencer
+剧情战役	Campaign	物語戦役	Campanha	Campaña
+大营	HQ	本陣	Base	Base
+粮仓	Depot	倉庫	Armazém	Almacén
+马厩	Stables	厩舎	Estábulo	Establo
+辎重	Haulers	輸送隊	Carretas	Carros
+斥候	Scout	斥候	Batedor	Explorador
+返营	Delivery	帰還中	Entrega	Entrega
+待命	Idle	待機	Livre	Libre
+运粮	Food	食料	Comida	Comida
+伐木	Wood	木材	Madeira	Madera
+侦察	Scout	偵察	Explorar	Explorar
+建造兵营	Build barracks	兵舎を建設	Erga o quartel	Construye un cuartel
+攻破大营	Destroy HQ	本陣を破壊	Destruir base	Destruir base
+攻破敌军大营	Destroy the enemy HQ	敵本陣を破壊	Destrua a base inimiga	Destruye la base enemiga
+破营	Siege	攻略	Cerco	Asedio
+集结四队	Field four squads	4部隊を集結	Junte 4 tropas	Reúne 4 tropas
+已达征调上限	Hauler limit reached	輸送隊上限	Limite de carretas	Límite de carros
+需建成马厩	Build stables first	厩舎が必要	Requer estábulo	Requiere establo
+辎重已出发，建造兵营并派斥候探路。	Haulers are moving. Build barracks and send your scout.	輸送開始。兵舎を建て、斥候を送りましょう。	Carretas a caminho. Erga o quartel e envie o batedor.	Carros en marcha. Construye el cuartel y envía al explorador.
+点田庄或林场，自动往返采集。	Tap a farm or forest to start hauling.	農場か森をタップして自動輸送。	Toque na fazenda ou floresta para transportar.	Toca la granja o el bosque para transportar.
+快速探索，侦察范围 26。	Fast exploration. Sight 26.	高速偵察。視界26。	Exploração rápida. Visão 26.	Exploración rápida. Visión 26.
+需要兵营。建成后可训练战车。	Requires barracks. Unlocks chariots.	兵舎が必要。戦車を解放。	Requer quartel. Libera carros de guerra.	Requiere cuartel. Desbloquea carros de guerra.
+辎重就近交货，缩短运输路线。	A closer drop-off for haulers.	輸送距離を短縮。	Entrega mais próxima.	Entrega más cercana.
+选辎重再点田庄或林场，送回大营或粮仓后入账。	Select haulers and tap a farm or forest. Cargo counts on delivery to HQ or a depot.	輸送隊で農場か森を指定。本陣か倉庫で荷下ろし。	Selecione carretas e toque na fazenda ou floresta. Entregue na base ou armazém.	Selecciona carros y toca la granja o el bosque. Entrega en la base o el almacén.
+请先征调辎重	Recruit haulers first	先に輸送隊を招集	Recrute carretas primeiro	Recluta carros primero
+长按编队，轻点召回	Hold to assign, tap to recall	長押しで登録、タップで選択	Segure para salvar, toque para selecionar	Mantén para guardar, toca para seleccionar
+攻破敌军大营。两队辎重已出发，送达才结算。粮仓缩短运输路线，兵营解锁军队，马厩解锁战车。斥候能发现远处的敌军。	Destroy the enemy HQ. Two haulers are already gathering. Deliver to earn supplies. Depots shorten trips, barracks unlock troops, stables unlock chariots. Scouts spot distant enemies.	敵本陣を破壊。輸送隊2隊が出発済み。到着時に資源を獲得。倉庫で輸送を短縮。兵舎で兵、厩舎で戦車を解放。斥候は遠くの敵を発見。	Destrua a base rival. Duas carretas já coletam. A entrega rende recursos. Armazéns encurtam viagens. Quartéis liberam tropas, estábulos liberam carros de guerra. Batedores veem longe.	Destruye la base rival. Dos carros ya recolectan. Ganas recursos al entregar. Almacenes acortan viajes. Cuarteles habilitan tropas y establos, carros de guerra. Exploradores ven más lejos.
+点营务管理工坊、集结点与队列。长按编队键保存，轻点召回，双击定位。小地图右键行军。	Open camp to manage workshop, rally and queue. Hold group to assign, tap to recall, double-tap to focus. Right-click the minimap to march.	営地で工房・集合地点・待ち列を管理。編隊キー長押しで保存、タップで選択、二度押しで移動。小地図を右クリックで行軍。	Abra o acampamento para gerir oficina, reunião e fila. Segure para criar grupo, toque para selecionar, dois toques para focar. Clique direito no minimapa para marchar.	Abre el campamento para taller, reunión y cola. Mantén para crear grupo, toca para seleccionar, dos toques para enfocar. Clic derecho en el minimapa para marchar.
+已加入征募队列。	 queued.	を予約しました。	 na fila.	 en cola.
+大营遇袭	HQ under attack	本陣が攻撃中	Base sob ataque	Base bajo ataque

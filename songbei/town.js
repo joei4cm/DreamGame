@@ -1,3 +1,6 @@
+import { advanceArms } from './standoff.js'
+import { stride, stepPose, bump, resetMotion, getMotion } from './motion.js'
+import { bounds, outdoor } from './outskirts.js'
 import { topSpeed, wheel } from './garage.js'
 import { followUp } from './family.js'
 import { cityTalk } from './residents.js'
@@ -108,14 +111,10 @@ export function nearest(g) {
   const id = pins.findIndex((p) => dist(g, p) < 5.4)
   return id
 }
-export function walkable(x, z, driving = false) {
-  const axis = (v) => Math.abs(v - Math.round(v / 40) * 40)
-  const limit = driving ? 8.48 : 11.5
-  if (Math.abs(x) >= 77 || z <= -77 || z >= (driving ? 126 : 155)) return false
-  return z >= 120 || axis(x) < limit || axis(z) < limit
-}
+export const walkable = outdoor
 // Older saves can place the centre of a car on the doorstep. Project it back to the curb.
 export function parkAtCurb(point) {
+  if (Math.abs(point.x) > 80 || point.z < -80) return { x: point.x, z: point.z }
   const dx = point.x - Math.round(point.x / 40) * 40,
     dz = point.z - Math.round(point.z / 40) * 40
   const { x, z } = point
@@ -125,10 +124,11 @@ export function parkAtCurb(point) {
 // Preserve the direction of the parked car, and step out onto the open side.
 export function changeSeat(g) {
   if (g.inside || g.block.boat) return false
+  if (!g.drive && dist(g, g.car) > 4) return false
   g.speed = 0
+  resetMotion(g)
   g.runup = 0
   if (!g.drive) {
-    if (dist(g, g.car) > 4) return false
     Object.assign(g, { x: g.car.x, z: g.car.z, angle: g.car.angle ?? 0, drive: true })
     return true
   }
@@ -189,6 +189,7 @@ export function surrender(g) {
 }
 function advance(g, dx, dz, dt, assist, input) {
   g.time += dt
+  advanceArms(g, dt, walkable)
   g.minutes += dt * 2
   const warning = checkRiver(g)
   if (warning) return warning
@@ -203,11 +204,18 @@ function advance(g, dx, dz, dt, assist, input) {
     return
   }
   encounter(g)
-  const limit = g.drive ? topSpeed(g, weather(g) === '雷雨', cars[g.block.car].speed) : 0
-  const steering = input && g.drive ? wheel(g, input, dt, limit) : null
+  const sky = g.drive ? weather(g) : ''
+  const limit = g.drive ? topSpeed(g, sky === '雷雨', cars[g.block.car].speed) : 0
+  const steering = input && g.drive ? wheel(g, input, dt, limit, sky) : null
   if (steering) ({ dx, dz } = steering)
-  else if (g.gear) g.speed = 0
+  else if (g.gear) {
+    g.speed = 0
+    if (g.drive) resetMotion(g)
+  }
+  const manual = input && !g.drive && !assist
+  if (manual) ({ dx, dz } = stride(g, dx, dz, dt, input, g.z >= 128))
   const n = Math.hypot(dx, dz)
+  if (n <= 0.01 && !g.drive) stepPose(g, 0, dt, manual)
   g.contact = ''
   if (n <= 0.01 || assist) g.runup = 0
   if (n > 0.01) {
@@ -215,17 +223,19 @@ function advance(g, dx, dz, dt, assist, input) {
       z = g.z,
       len =
         dt *
-        (g.drive
-          ? steering
-            ? n
-            : limit
-          : g.hp < 40
-            ? 4
-            : g.hp < 70
-              ? 6
-              : g.z >= 128
-                ? 11.6
-                : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1))
+        (manual
+          ? n
+          : g.drive
+            ? steering
+              ? n
+              : limit
+            : g.hp < 40
+              ? 4
+              : g.hp < 70
+                ? 6
+                : g.z >= 128
+                  ? 11.6
+                  : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1))
     const angle = steering?.yaw ?? Math.atan2(dx, dz)
     const tryMove = (u, v) => {
       if (v >= 128 && !frozen(g)) {
@@ -250,11 +260,19 @@ function advance(g, dx, dz, dt, assist, input) {
     const u = x + (dx * len) / n,
       v = z + (dz * len) / n
     if (!tryMove(u, v)) {
-      if (steering) g.speed = 0
-      else if (dx && dz && !tryMove(u, z)) tryMove(x, v)
+      if (steering) bump(g)
+      else {
+        if (dx && dz && !tryMove(u, z)) tryMove(x, v)
+        if (manual) {
+          const pose = getMotion(g)
+          if (g.x === x) pose.vx = 0
+          if (g.z === z) pose.vz = 0
+        }
+      }
     }
     if (!g.drive) g.angle = angle
     const moved = Math.hypot(g.x - x, g.z - z)
+    if (!g.drive) stepPose(g, moved, dt, manual)
     g.walk += moved
     if (!moved && g.contact && !assist) {
       const msg = impact(g, g.drive ? taxi({ x: u, z: v }, angle) : walker({ x: u, z: v }))
@@ -377,15 +395,21 @@ export function action(g, id, op) {
   return '门口扫干净了，街坊记下了你的人情。'
 }
 // A one-metre grid leaves room to turn. Keep static clearance separate from moving traffic.
-const size = 233,
-  cells = 155 * size,
-  encode = (x, z) => (x + 77) * size + z + 77
-const decode = (i) => ({ x: Math.floor(i / size) - 77, z: (i % size) - 77 })
+const { west, east, north, south } = bounds
+const size = south - north + 1,
+  cells = (east - west + 1) * size,
+  encode = (x, z) => (x - west) * size + z - north
+const decode = (i) => ({ x: Math.floor(i / size) + west, z: (i % size) + north })
 const masks = [new Int8Array(cells), new Int8Array(cells)]
 export function route(from, to, detour = false) {
   const drive = !!from.drive,
     mask = masks[+drive]
-  const start = encode(clamp(Math.round(from.x), -76, 76), clamp(Math.round(from.z), -76, 154))
+  // Store-to-store commuters stay in the city grid even when a curb is blocked.
+  const inner = Math.abs(from.x) <= 80 && from.z >= -80 && Math.abs(to.x) <= 80 && to.z >= -80
+  const start = encode(
+    clamp(Math.round(from.x), west + 1, east - 1),
+    clamp(Math.round(from.z), north + 1, south - 1),
+  )
   // Closest reachable bay to the real entrance wins, even when a tree blocks the curb.
   const prev = new Int32Array(cells).fill(-1),
     queue = [start]
@@ -396,10 +420,14 @@ export function route(from, to, detour = false) {
     for (const actor of [...from.people, ...from.traffic]) {
       if (actor.hidden) continue
       const reach = (actor.r || 2.55) + (drive ? 2.58 : 0.68)
-      for (let x = Math.max(-76, Math.ceil(actor.x - reach)); x <= Math.min(76, actor.x + reach); x++)
+      for (
+        let x = Math.max(west + 1, Math.ceil(actor.x - reach));
+        x <= Math.min(east - 1, actor.x + reach);
+        x++
+      )
         for (
-          let z = Math.max(-76, Math.ceil(actor.z - reach));
-          z <= Math.min(154, actor.z + reach);
+          let z = Math.max(north + 1, Math.ceil(actor.z - reach));
+          z <= Math.min(south - 1, actor.z + reach);
           z++
         ) {
           const k = encode(x, z)
@@ -416,8 +444,9 @@ export function route(from, to, detour = false) {
     for (const delta of [1, -1, size, -size]) {
       const k = a + delta
       if (prev[k] !== -1) continue
-      const p = decode(k),
-        body = walker(p, drive ? 2.58 : 0.68)
+      const p = decode(k)
+      if (inner && (Math.abs(p.x) > 80 || p.z < -80)) continue
+      const body = walker(p, drive ? 2.58 : 0.68)
       if (!mask[k]) mask[k] = walkable(p.x, p.z, drive) && !solid(body) ? 1 : -1
       if (mask[k] < 0 || (p.z >= 128 && from.minutes != null && !frozen(from))) continue
       if (parked && dist(p, parked) < 4 && overlap(walker(p, 0.692), parked)) continue

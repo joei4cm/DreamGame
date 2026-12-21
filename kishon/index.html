@@ -44,7 +44,9 @@
           <button id="index"></button>
           <button id="level"></button><button id="skirmish">自由遭遇战</button>
         </div>
-        <button class="gold" id="enter">进入战役 <span>⟶</span></button>
+        <div class="launch">
+  <button class="gold" id="frontier">拓营争霸 <span>⟶</span><small>建营 · 采集 · 侦察 · 破敌</small></button>
+  <button id="enter">剧情战役</button></div>
         <button id="resume" hidden></button>
       </div>
       <div id="place"></div>
@@ -77,7 +79,12 @@
       <div id="notice"></div>
       <div id="box" hidden></div>
       <div id="objective"></div>
-      <div id="resource">
+      <div id="quick" hidden>
+  <div id="builds"></div>
+  <div id="harvest"><button id="harvestFood">运粮</button><button id="harvestWood">伐木</button><button id="scout">侦察</button></div>
+  <div id="groups"></div>
+</div>
+<div id="resource">
         <button id="base" aria-expanded="false">营务</button>
         <span id="flow"></span>
         <button id="orders" hidden></button>

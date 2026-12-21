@@ -54,15 +54,7 @@ function iceSheet(scene, rand) {
     c.lineWidth = i < 2 ? 0.22 : 0.055
     c.beginPath()
     const d = i < 2 ? i * 4 : rand() * 6 - 1
-    c.ellipse(
-      -13.5,
-      140,
-      20 - d,
-      12 - d,
-      0,
-      i < 2 ? 0 : rand() * pi,
-      i < 2 ? pi * 2 : pi + rand() * pi,
-    )
+    c.ellipse(-13.5, 140, 20 - d, 12 - d, 0, i < 2 ? 0 : rand() * pi, i < 2 ? pi * 2 : pi + rand() * pi)
     c.stroke()
   }
   c.textAlign = 'center'
@@ -80,6 +72,19 @@ function iceSheet(scene, rand) {
   )
   mesh.rotation.x = -pi / 2
   mesh.position.set(2.4, 0.012, 166.4)
+  // Keep the surveyed rink texture aligned, extend only the generic frozen surface.
+  const wings = []
+  for (const side of [-1, 1]) {
+    const wing = new T.Mesh(
+      new T.PlaneGeometry(154, 76.8),
+      new T.MeshPhongMaterial({ color: 0x789bab, shininess: 35 }),
+    )
+    wing.position.set(2.4 + side * 179.4, 0.012, 166.4)
+    wing.rotation.x = -pi / 2
+    scene.add(wing)
+    wings.push(wing)
+  }
+  mesh.userData.wings = wings
   scene.add(mesh)
   return mesh
 }
@@ -91,7 +96,7 @@ export function riverBank(scene, art) {
   const block = batch(scene, art.materials)
   const { put } = block
   // Riveted through-truss bridge, with snow on the upper chords.
-  for (let x = -96; x < 100; x += 16) {
+  for (let x = -224; x < 224; x += 16) {
     put('box', x, 2.92, 165, 2.7, 5.9, 5.2, 0x746e6a)
     put('box', x, 5.6, 165, 3.25, 0.64, 6, 0xb6b3a1)
     put('box', x + 8, 6, 165, 16, 0.62, 4.9, iron)
@@ -120,7 +125,7 @@ export function riverBank(scene, art) {
     }
   }
   for (let i = 0; i < 96; i++) {
-    const x = rand() * 200 - 100,
+    const x = rand() * 464 - 232,
       z = 184 + rand() * 8,
       h = 3 + rand() * 8
     put('tip', x, 2 + h / 2, z, h * 0.56, h, h * 0.56, 0x19423e)
@@ -138,6 +143,7 @@ export function riverBank(scene, art) {
   flags.flush()
   return (enabled, g, t) => {
     ice.visible = enabled && frozen(g)
+    for (const wing of ice.userData.wings) wing.visible = ice.visible
     flags.show(ice.visible)
     water(enabled && !ice.visible, t)
     block.show(enabled)
@@ -145,10 +151,10 @@ export function riverBank(scene, art) {
 }
 
 function train(put, t, playerX) {
-  const lead = ((t * 7 + 116) % 290) - 97
+  const lead = ((t * 7 + 232) % 545) - 224
   for (let j = 0; j < 8; j++) {
     const x = lead - j * 11
-    if (Math.abs(x - playerX) > 70 || Math.abs(x) > 105) continue
+    if (Math.abs(x - playerX) > 70 || Math.abs(x) > 224) continue
     put('round', x, 8.12, 165, 10.65, 2.64, 3.17, j ? 0x184737 : 0x872519)
     put('box', x, 8.02, 163.39, 10.42, 0.19, 0.04, amber)
     put('round', x, 9.46, 165, 10.56, 0.42, 3.1, 0xc2d4dc)
@@ -175,17 +181,7 @@ function stalls(put, sign, t, open) {
       p('box', 0, 1.61, 1.8, 3.9, 1.4, 0.94, 0x5a675d)
       continue
     }
-    sign(
-      p,
-      s < 0 ? '冻梨 · 三元一袋' : '冰 糖 葫 芦',
-      0,
-      0.52,
-      2.27,
-      2.5,
-      0.58,
-      '#962312',
-      '#fff8dc',
-    )
+    sign(p, s < 0 ? '冻梨 · 三元一袋' : '冰 糖 葫 芦', 0, 0.52, 2.27, 2.5, 0.58, '#962312', '#fff8dc')
     person(p, 0.78, 0.67, 0, s < 0 ? 3 : 4, 0, t, true, 0)
     for (let i = 0; i < 13; i++) {
       const x = (i - 6) * 0.275
@@ -229,17 +225,7 @@ export function onRiver(g, put, sign, t) {
         const a = t * (0.4 + i * 0.041) + i * 1.24,
           x = -13.5 + 12 * Math.sin(a),
           z = 140 + 5 * Math.cos(a)
-        person(
-          put,
-          x,
-          z,
-          Math.atan2(12 * Math.cos(a), -5 * Math.sin(a)),
-          i + 1,
-          t * 4 + i,
-          t,
-          true,
-          0.62,
-        )
+        person(put, x, z, Math.atan2(12 * Math.cos(a), -5 * Math.sin(a)), i + 1, t * 4 + i, t, true, 0.62)
         put('shade', x, 0.024, z, 2, 2, 1, 0x162330, 0, 0, -pi / 2)
       }
   }
@@ -283,7 +269,7 @@ function riverSurface(scene) {
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(8, 4)
   const water = new T.Mesh(
-    new T.PlaneGeometry(204.8, 76.8, 128, 64),
+    new T.PlaneGeometry(512, 76.8, 128, 64),
     new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x93e9e1, emissive: 0x021921 }),
   )
   water.rotation.x = -pi / 2
@@ -318,17 +304,7 @@ export function skiff(put, g, t) {
     const wake = Math.max(0, 1 - (g.time - (g.block.wake ?? -2)) * 1.6)
     for (let j = 0; j < 14 && wake > 0; j++) {
       const a = (t * 0.68 + j / 14) % 1
-      p(
-        'rock',
-        s * (0.99 + a * 1.8),
-        0.175,
-        -1 - a * 6,
-        0.17 * (1 - a) * wake,
-        0.07,
-        0.56,
-        snow,
-        0.32 * -s,
-      )
+      p('rock', s * (0.99 + a * 1.8), 0.175, -1 - a * 6, 0.17 * (1 - a) * wake, 0.07, 0.56, snow, 0.32 * -s)
     }
   }
   for (let i = 0; i < 9; i++)
@@ -347,17 +323,7 @@ export function skiff(put, g, t) {
   p('box', 0, 0.88 + bob, 1.27, 1.7, 0.11, 0.41, 0x764d35)
   p('pole', 0, 1.03 + bob, -2.06, 0.074, 1.75, 0.074, iron)
   p('glow', 0, 1.91 + bob, -2.06, 0.14, 0.15, 0.14, amber)
-  person(
-    (type, x, y, z, ...rest) => p(type, x, y + 0.6 + bob, z, ...rest),
-    0,
-    0,
-    0,
-    g.role,
-    0,
-    t,
-    true,
-    0,
-  )
+  person((type, x, y, z, ...rest) => p(type, x, y + 0.6 + bob, z, ...rest), 0, 0, 0, g.role, 0, t, true, 0)
 }
 
 // A separate channel between the playable water and the rail bridge.
@@ -379,16 +345,7 @@ function ferry(put, g, t) {
   p('box', 0, 2.15 + bob, 3.66, 1.92, 0.91, 0.06, iron)
   for (const side of [-1, 1]) {
     for (let j = 0; j < 6; j++)
-      p(
-        'box',
-        side * 1.16,
-        2.11 + bob,
-        j * 1.05 - 2.42,
-        0.05,
-        0.9,
-        0.82,
-        hour(g) > 18 ? amber : 0x265864,
-      )
+      p('box', side * 1.16, 2.11 + bob, j * 1.05 - 2.42, 0.05, 0.9, 0.82, hour(g) > 18 ? amber : 0x265864)
     for (let j = -1; j <= 1; j++)
       p('wheel', side * 1.31, 0.9 + bob, j * 2.95, 0.69, 0.69, 0.81, iron, pi / 2)
     for (let i = 0; i < 19; i++) {

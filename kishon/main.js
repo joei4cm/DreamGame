@@ -1,3 +1,4 @@
+import { assign, isCarrier, hq, scouting } from './frontier.js'
 import { create, tick, flag, command, rally, blowHorn, dodge, clamp, troop } from './battle.js'
 import { chooseForces } from './skirmish.js'
 import { chapters, campaignOrder } from './chapters.js'
@@ -25,13 +26,26 @@ let difficulty = 0,
   groups = {},
   sweep = false,
   boxing = false,
-  lastSave = 0
-const mini = atlas(el('atlas'), (x, z) => {
-  mapMode()
-  cx = clamp(x, -36, 36)
-  cz = clamp(z, -21, 21)
-  zoom = Math.max(zoom, 1.8)
-})
+  lastSave = 0,
+  visible,
+  hover,
+  lastChoice,
+  lastGroup
+const panKeys = new Set()
+const mini = atlas(
+  el('atlas'),
+  (x, z) => {
+    mapMode()
+    cx = clamp(x, -36, 36)
+    cz = clamp(z, -21, 21)
+    zoom = Math.max(zoom, 1.8)
+  },
+  (x, z) => {
+    mapMode()
+    if (logistics.placing) logistics.build({ x, z })
+    else if (focus()) march({ x, z }, false)
+  },
+)
 const logistics = quarter(
   say,
   () => {
@@ -64,8 +78,7 @@ const play = (s) => {
   if (!muted) call(s)
 }
 const now = () => performance.now() / 1000
-const duration = (t) =>
-  [Math.floor(t / 60), Math.floor(t % 60)].map((n) => ('0' + n).slice(-2)).join(':')
+const duration = (t) => [Math.floor(t / 60), Math.floor(t % 60)].map((n) => ('0' + n).slice(-2)).join(':')
 const ours = () => g.units.filter((u) => u.hp && u.s === side)
 const focus = () => ours().find((u) => selected.includes(u.id)) || ours()[0]
 function say(s, n = 3) {
@@ -149,9 +162,7 @@ el('level').onclick = () => {
   el('level').textContent = '难度 · ' + difficultyNames[difficulty]
 }
 el('chapters').innerHTML = campaignOrder
-  .map(
-    (i) => '<button data-chapter="' + i + '"><i>' + roman[i] + '</i>' + chapters[i].title + '</button>',
-  )
+  .map((i) => '<button data-chapter="' + i + '"><i>' + roman[i] + '</i>' + chapters[i].title + '</button>')
   .join('')
 for (const b of el('chapters').children) b.onclick = () => menu(+b.dataset.chapter)
 const relative = (delta) =>
@@ -201,6 +212,7 @@ function menu(i) {
   choose(side)
 }
 function objective() {
+  if (g?.frontier) return '拓营争霸 · 攻破敌军大营'
   if (g?.skirmish) return '自由遭遇战 · 击溃敌军或独占敌旗 8 秒'
   if (chapter === 26) return c.objective[side]
   return (c.objective?.[side] ? c.objective[side] + '　亦可' : '') + '击溃敌军或独占敌旗 8 秒'
@@ -260,7 +272,7 @@ function film(end = false) {
   if (end && g.skirmish) {
     $('blockquote').textContent = ''
     el('ref').textContent = ''
-    el('mission').textContent = '自由遭遇战 · ' + c.place
+    el('mission').textContent = (g.frontier ? '拓营争霸' : '自由遭遇战') + ' · ' + c.place
     el('narrative').textContent =
       '我军累计出阵 ' +
       g.units.filter((u) => u.s === side).length +
@@ -278,8 +290,12 @@ function film(end = false) {
   el('begin').onclick = end ? () => menu(relative(1)) : () => start()
   play(end ? 'end' : 'start')
 }
+el('frontier').onclick = () => {
+  play('start')
+  start(null, null, true)
+}
 el('enter').onclick = () => film()
-el('again').onclick = () => start(null, g.skirmish)
+el('again').onclick = () => start(null, g.skirmish, g.frontier)
 function nextClip() {
   const clip = clips[++clipIndex]
   if (!clip) {
@@ -327,14 +343,20 @@ function resetCamera() {
   zoom = 1
   changed = true
 }
-function start(saved, skirmish) {
+function start(saved, skirmish, frontier) {
   resetCamera()
-  g = saved || create(side, Math.random, chapter, { difficulty, skirmish })
+  g = saved || create(side, Math.random, chapter, { difficulty, skirmish, frontier })
+  hover = null
+  lastGroup = lastChoice = null
+  panKeys.clear()
+  document.body.classList.toggle('frontier', !!g.frontier)
+  if (g.frontier) homeBase()
   groups = g.groups || {}
   g.groups = groups
   lastSave = g.time
   checkpoint(g)
-  roster = ''
+  el('objective').classList.remove('alert')
+  roster = null
   sweep = false
   boxing = false
   el('box').hidden = true
@@ -349,6 +371,10 @@ function start(saved, skirmish) {
   autoDuel = true
   down = null
   selected = g.duel ? [ours()[0].id] : ours().map((u) => u.id)
+  if (g.frontier)
+    selected = ours()
+      .filter((u) => u.kind === 'scout')
+      .map((u) => u.id)
   el('speed').textContent = '1×'
   el('balance').innerHTML = '<div><span></span><b></b></div>'.repeat(2)
   update()
@@ -399,10 +425,15 @@ function historyPanel(exit = false) {
     '。' +
     (g.skirmish ? '' : c.tip) +
     '</p>' +
+    (g.frontier
+      ? '<p>攻破敌军大营。两队辎重已出发，送达才结算。粮仓缩短运输路线，兵营解锁军队，马厩解锁战车。斥候能发现远处的敌军。</p>'
+      : '') +
     '<p>点兵牌选队，按住 Shift 可加选。点地面行军，点敌军集火。坚守原地迎敌，出击自动寻敌，夺旗直奔敌营。振军让全军加速、增强攻击 7 秒并重整阵形，冷却 27 秒。坡度影响行军，高地增加远程射程。</p>' +
     '<p>左拖框选，右拖移动镜头。触屏拖动平移，点「框选」后拖动选兵。滚轮缩放，随军跟拍选中部队，点战场返回俯视。Shift 或 Ctrl 加数字绑定编队，数字召回，A 全选，空格暂停，暂停中仍可下令。</p>' +
     '<h3>调兵与后勤</h3><p>点「横阵」切换楔阵、纵列。「推进」再点地面，部队会沿途接战。按住 Shift 连点地面排队行军。高处增加伤害和射程，近战绕后提高 38% 伤害。普通部队在己方营旗附近休整，脱战 6 秒后恢复生命。</p>' +
-    '<p>派一队在田庄或林场独占 4 秒，额外生产粮草或木材。敌军可夺回。按 B 或点「营务」征募新兵，在本营或己方部队附近点地建兵营和箭塔。建成兵营可招募高级兵种，加快征募速度。集结点指定新兵去向。全军上限 11 队。点敌方建筑可摧毁它。</p>' +
+    (g.frontier
+      ? '<p>点营务管理工坊、集结点与队列。长按编队键保存，轻点召回，双击定位。小地图右键行军。</p>'
+      : '<p>派一队在田庄或林场独占 4 秒，额外生产粮草或木材。敌军可夺回。按 B 或点「营务」征募新兵，在本营或己方部队附近点地建兵营和箭塔。建成兵营可招募高级兵种，加快征募速度。集结点指定新兵去向。全军上限 11 队。点敌方建筑可摧毁它。</p>') +
     '<h3>双方兵种</h3><p>' +
     [...new Set(g.units.map((u) => u.kind))]
       .map((k) => '<b>' + troop[k].name + '</b>　' + troop[k].tip)
@@ -440,7 +471,7 @@ function historyPanel(exit = false) {
     }
     el('retry').onclick = () => {
       dlg.close()
-      start(null, g.skirmish)
+      start(null, g.skirmish, g.frontier)
     }
   }
   dlg.showModal()
@@ -452,8 +483,76 @@ function select(id, add = false) {
   const u = g.units[id]
   if (!u.hp || u.s !== side || (g.duel && !u.hero)) return
   selected = add ? (selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]) : [id]
+  if (!add && lastChoice?.id === id && now() - lastChoice.time < 0.42) {
+    selected = ours()
+      .filter((v) => v.kind === u.kind && (!g.duel || v.hero))
+      .map((v) => v.id)
+    center(u)
+  }
+  lastChoice = { id, time: now() }
   say(u.name + ' · ' + u.tip + (u.bonus > 1 ? '　高处射程 +' + u.bonus.toFixed(1) : ''))
   play('step')
+}
+function center(p) {
+  if (!p) return
+  mapMode()
+  cx = p.x
+  cz = p.z
+  zoom = Math.max(zoom, 1.74)
+}
+function homeBase() {
+  mapMode()
+  zoom = innerWidth < innerHeight ? 1.58 : 1.86
+  cx = (side ? 1 : -1) * (innerWidth < innerHeight ? 20 : 17)
+  cz = 0
+}
+function assignWork(kind) {
+  const teams = ours().filter(isCarrier)
+  const pick = teams.filter((u) => selected.includes(u.id))
+  const idle = teams.find((u) => u.resource == null)
+  const chosen = pick.length
+    ? pick
+    : [idle || teams.find((u) => g.sites[u.resource].kind !== kind) || teams[0]].filter(Boolean)
+  if (!chosen.length) {
+    say('请先征调辎重')
+    return
+  }
+  for (const u of chosen) assign(g, u, kind)
+  selected = chosen.map((u) => u.id)
+  center(chosen[0])
+  say(kind === 'farm' ? '运粮' : '伐木')
+}
+el('harvestFood').onclick = () => assignWork('farm')
+el('harvestWood').onclick = () => assignWork('timber')
+el('scout').onclick = () => {
+  const scout = ours().find((u) => u.kind === 'scout')
+  if (!scout) {
+    el('plans').querySelector('[data-key="scout"]').click()
+    return
+  }
+  select(scout.id)
+  center(scout)
+}
+function group(key, save) {
+  if (save) {
+    groups[key] = selected.slice()
+    say('编队 ' + key + ' · 已编入 ' + selected.length + ' 队')
+  } else if (groups[key]?.some((id) => g.units[id]?.hp)) {
+    selected = groups[key].filter((id) => g.units[id]?.hp)
+    if (lastGroup?.key === key && now() - lastGroup.time < 0.5) center(focus())
+    say('编队 ' + key + ' · 剩余 ' + selected.length + ' 队')
+  } else if (g.frontier && selected.length && +key <= 4) group(key, true)
+  else el('units').children[+key - 1]?.click()
+  lastGroup = { key, time: now() }
+}
+for (const key of ['1', '2', '3', '4']) {
+  const b = document.createElement('button')
+  b.title = '长按编队，轻点召回'
+  b.textContent = key
+  let since
+  b.onpointerdown = () => (since = now())
+  b.onclick = (e) => group(key, e.shiftKey || e.ctrlKey || now() - since > 0.46)
+  el('groups').appendChild(b)
 }
 function issue(order, label) {
   if (!selected.length) {
@@ -486,16 +585,18 @@ el('mini').onclick = () => {
 }
 el('all').onclick = () => {
   selected = ours()
-    .filter((u) => !g.duel || u.hero)
+    .filter((u) => !isCarrier(u) && (!g.duel || u.hero))
     .map((u) => u.id)
   say('已选中 ' + selected.length + ' 支部队')
 }
 el('hold').onclick = () => issue({ type: 'hold' }, '坚守阵地')
 el('advance').onclick = () => issue(null, '自主迎敌')
 el('raid').onclick = () =>
-  chapter === 26 && !g.skirmish
-    ? issue({ type: 'move', x: -6, z: 0 }, '岸口')
-    : issue({ type: 'move', ...flag(1 - side), raid: true }, '直取敌营 · 独占战旗 8 秒')
+  g.frontier
+    ? issue({ type: 'siege', id: hq(g, 1 - side).id }, '攻破大营')
+    : chapter === 26 && !g.skirmish
+      ? issue({ type: 'move', x: -6, z: 0 }, '岸口')
+      : issue({ type: 'move', ...flag(1 - side), raid: true }, '直取敌营 · 独占战旗 8 秒')
 el('rally').onclick = () => {
   if (!g.skirmish && blowHorn(g)) {
     say('号令已下 · 破瓶举火')
@@ -536,15 +637,39 @@ function magnify(f) {
   mapMode()
   zoom = clamp(zoom * f, 0.8, 3.5)
 }
+el('objective').onclick = () => {
+  if (g.frontier) homeBase()
+}
 el('plus').onclick = () => magnify(1.27)
 el('minus').onclick = () => magnify(1 / 1.27)
 el('home').onclick = () => {
   mapMode()
   resetCamera()
 }
-canvas.onwheel = (e) => {
-  if (mode === 'play') magnify(e.deltaY < 0 ? 1.14 : 0.88)
+function zoomAt(x, y, factor) {
+  const p = !camera && view.point(x, y)
+  const before = zoom
+  magnify(factor)
+  if (p) {
+    cx = clamp(cx + (p.x - cx) * (1 - before / zoom), -36, 36)
+    cz = clamp(cz + (p.z - cz) * (1 - before / zoom), -21, 21)
+  }
 }
+let span = 0
+canvas.onwheel = (e) => {
+  if (mode !== 'play') return
+  e.preventDefault()
+  zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.18 : 1 / 1.18)
+}
+canvas.ontouchmove = (e) => {
+  if (mode !== 'play' || e.touches.length !== 2) return
+  const [a, b] = e.touches
+  const size = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+  canvas.onpointercancel()
+  if (span && size) zoomAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, size / span)
+  span = size
+}
+canvas.ontouchend = canvas.ontouchcancel = () => (span = 0)
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
   if (mode !== 'play' || !e.isPrimary) return
@@ -553,6 +678,8 @@ canvas.onpointerdown = (e) => {
   down = { x: e.clientX, y: e.clientY, cx, cz, moved: false, selectBox }
 }
 canvas.onpointermove = (e) => {
+  hover = { x: e.clientX, y: e.clientY }
+  if (logistics.placing) changed = true
   if (!down || camera || mode !== 'play' || !e.isPrimary) return
   const dx = e.clientX - down.x,
     dz = e.clientY - down.y
@@ -619,27 +746,39 @@ canvas.onpointerup = (e) => {
         return (a - x) * (a - start.x) <= 0 && (b - y) * (b - start.y) <= 0 && (!g.duel || u.hero)
       })
       .map((u) => u.id)
+    if (!e.shiftKey && ids.some((id) => !isCarrier(g.units[id])))
+      for (let i = ids.length - 1; i >= 0; i--) if (isCarrier(g.units[ids[i]])) ids.splice(i, 1)
     if (ids.length) selected = e.shiftKey ? [...new Set(selected.concat(ids))] : ids
     say(ids.length ? '已选 ' + selected.length + ' 队' : '框内没有我军')
     return
   }
   const p = view.point(x, y)
   if (logistics.placing) {
+    if (e.button === 2) {
+      logistics.cancel()
+      return
+    }
     if (p) logistics.build(p)
     return
   }
-  if (!focus()) return
+  if (!focus()) {
+    logistics.open(true)
+    return
+  }
   if (sweep && p) {
     march(p, e.shiftKey)
     return
   }
-  const u = fx.pins
-    .map((p) => [
-      Math.abs(p.a - x) < p.w / 2 + 4 && Math.abs(p.b - y) < 13 ? 0 : Math.hypot(p.x - x, p.y - y),
-      g.units[p.id],
-    ])
-    .filter(([d]) => d < 20)
-    .sort((a, b) => a[0] - b[0])[0]?.[1]
+  const sign = fx.sitePins.find((l) => Math.abs(l.a - x) < l.w * 0.5 + 4 && Math.abs(l.b - y) < 11)
+  const u =
+    !sign &&
+    fx.pins
+      .map((p) => [
+        Math.abs(p.a - x) < p.w / 2 + 4 && Math.abs(p.b - y) < 13 ? 0 : Math.hypot(p.x - x, p.y - y),
+        g.units[p.id],
+      ])
+      .filter(([d]) => d < 20)
+      .sort((a, b) => a[0] - b[0])[0]?.[1]
   if (g.duel && u && !u.hero) {
     say('勇士对阵期间，主力待命')
     return
@@ -656,14 +795,20 @@ canvas.onpointerup = (e) => {
     if (p) march(p, e.shiftKey)
     return
   }
-  const target = g.sites.find((site) => {
-    const [a, b] = view.screen(site.x, site.z, 2)
-    return (
-      site.hp && (Math.hypot(a - x, b - y) < 19 || (p && Math.hypot(p.x - site.x, p.z - site.z) < 2.7))
-    )
-  })
+  const target = sign
+    ? g.sites[sign.id]
+    : visible.sites.find((site) => {
+        const [a, b] = view.screen(site.x, site.z, 2)
+        return (
+          site.hp && (Math.hypot(a - x, b - y) < 19 || (p && Math.hypot(p.x - site.x, p.z - site.z) < 2.7))
+        )
+      })
   if (target) {
     if (isResource(target)) {
+      if (selected.some((id) => isCarrier(g.units[id]))) {
+        issue({ type: 'gather', id: target.id }, target.kind === 'farm' ? '运粮' : '伐木')
+        return
+      }
       march({ x: target.x, z: target.z }, e.shiftKey, '进驻' + structures[target.kind] + ' · 独占 4 秒')
     } else if (target.s === side) logistics.open(true)
     else issue({ type: 'siege', id: target.id }, '攻打' + structures[target.kind])
@@ -673,6 +818,19 @@ canvas.onpointerup = (e) => {
 }
 onkeydown = (e) => {
   if (mode !== 'play' || $('dialog').open) return
+  if (e.code.startsWith('Arrow')) {
+    panKeys.add(e.code)
+    e.preventDefault()
+    mapMode()
+    return
+  }
+  if (e.repeat) return
+  if (e.code === 'KeyH') homeBase()
+  if (e.code === 'KeyF') center(focus())
+  if (e.code === 'KeyS') el('hold').click()
+  if (e.code === 'KeyQ') el('sweep').click()
+  if (e.code === 'KeyD') el('raid').click()
+  if (e.code === 'KeyR') el('rally').click()
   if (e.code === 'Space') {
     e.preventDefault()
     el('pause').click()
@@ -687,16 +845,11 @@ onkeydown = (e) => {
   }
   if (+e.key) {
     e.preventDefault()
-    if (e.ctrlKey || e.metaKey || e.shiftKey) {
-      groups[e.key] = selected.slice()
-      say('编队 ' + e.key + ' · 已编入 ' + selected.length + ' 队')
-    } else if (groups[e.key]) {
-      const team = groups[e.key].filter((id) => g.units[id]?.hp)
-      if (team.length) selected = team
-      say('编队 ' + e.key + ' · 剩余 ' + team.length + ' 队')
-    } else el('units').children[+e.key - 1]?.click()
+    group(e.key, e.ctrlKey || e.metaKey || e.shiftKey)
   }
 }
+onkeyup = (e) => panKeys.delete(e.code)
+onblur = () => panKeys.clear()
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play' && !paused) el('pause').click()
 })
@@ -715,7 +868,29 @@ function update() {
   el('shape').textContent = shapes[g.formation]
   el('sweep').classList.toggle('on', sweep)
   el('objective').textContent = g.mission?.status || ''
-  mini(g, selected, cx, cz, zoom, view.span())
+  visible = scouting(g)
+  if (g.frontier) {
+    for (const b of el('groups').children) {
+      const ids = groups[b.textContent]?.filter((id) => g.units[id]?.hp) || []
+      b.classList.toggle(
+        'on',
+        ids.length > 0 && ids.length === selected.length && ids.every((id) => selected.includes(id)),
+      )
+      b.dataset.count = ids.length || '+'
+    }
+    const trained = g.sites.some((p) => p.s === side && p.kind === 'barracks' && p.hp && p.progress === 1)
+    const soldiers = ours().filter((u) => !isCarrier(u)).length
+    const danger = g.time - hq(g, side).hit < 4
+    el('objective').classList.toggle('alert', danger)
+    el('objective').textContent = danger
+      ? '大营遇袭'
+      : !trained
+        ? '建造兵营'
+        : soldiers < 4
+          ? '集结四队'
+          : '攻破大营'
+  }
+  mini(visible, selected, cx, cz, zoom, view.span())
   const e = g.events.at(-1)
   if (seen !== g.events.length) {
     seen = g.events.length
@@ -754,7 +929,7 @@ function update() {
   el('rally').classList.toggle('ready', (evade || horn) && !el('rally').disabled)
   document.body.classList.toggle('cinema', !!camera)
   el('raid').disabled = g.duel
-  el('raid').textContent = chapter === 26 && !g.skirmish ? '岸口' : '夺旗'
+  el('raid').textContent = g.frontier ? '破营' : chapter === 26 && !g.skirmish ? '岸口' : '夺旗'
   el('rally').textContent = horn
     ? '吹角' + Math.ceil(g.horn - g.time)
     : evade
@@ -775,11 +950,14 @@ function update() {
   }
   for (const s of [0, 1]) {
     const army = g.units.filter((u) => u.s === s)
-    const strength = army.reduce((a, u) => a + u.hp, 0) / army.reduce((a, u) => a + u.max, 0)
+    const fort = g.frontier && hq(g, s)
+    const strength = fort
+      ? fort.hp / fort.max
+      : army.reduce((a, u) => a + u.hp, 0) / army.reduce((a, u) => a + u.max, 0)
     const team = el('balance').children[s]
     const caption =
       (s ? c.army : c.blue || '以色列') +
-      (s === side ? ' · 我方' : '') +
+      (g.frontier ? ' · 大营' : s === side ? ' · 我方' : '') +
       ' ' +
       Math.ceil(strength * 100) +
       '%'
@@ -790,7 +968,7 @@ function update() {
   for (const [id, match] of [
     ['hold', (o) => o?.type === 'hold'],
     ['advance', (o) => !o],
-    ['raid', (o) => o?.raid],
+    ['raid', (o) => o?.raid || (g.frontier && o?.type === 'siege' && o.id === hq(g, 1 - side).id)],
   ]) {
     el(id).classList.toggle('issued', !g.duel && orders.length > 0 && orders.every(match))
   }
@@ -805,13 +983,17 @@ function update() {
         ? '点地选址 · 点营务取消'
         : sweep
           ? '点地推进 · 沿途接战'
-          : g.time < 14
-            ? '派兵占田庄林场 · 点营务建造征兵'
-            : selected.length +
-              ' 队 · ' +
-              Math.round(metres(chapter, focus()?.x || 0, focus()?.z || 0)) +
-              ' 米 · ' +
-              (focus()?.bonus > 1 ? '高地射程 +' + focus().bonus.toFixed(1) : '点地行军 · 点敌集火')
+          : g.frontier
+            ? isCarrier(focus() || {})
+              ? '点田庄或林场，自动往返采集。'
+              : '点地行军 · 点敌集火'
+            : g.time < 14
+              ? '派兵占田庄林场 · 点营务建造征兵'
+              : selected.length +
+                ' 队 · ' +
+                Math.round(metres(chapter, focus()?.x || 0, focus()?.z || 0)) +
+                ' 米 · ' +
+                (focus()?.bonus > 1 ? '高地射程 +' + focus().bonus.toFixed(1) : '点地行军 · 点敌集火')
   const capture = g.capture.findIndex((n) => n > 0)
   el('msg').textContent = paused
     ? now() < until
@@ -826,7 +1008,7 @@ function update() {
           : camera
             ? '随军视角 · 点战场返回俯视'
             : prompt
-  const recent = g.time - e.time < (e.id === 0 && chapter === 2 ? 3 : 4.9)
+  const recent = !g.frontier && g.time - e.time < (e.id === 0 && chapter === 2 ? 3 : 4.9)
   const banner = recent
     ? '<strong>' +
       e.title +
@@ -872,13 +1054,21 @@ function frame() {
   }
   if (
     !changed &&
-    ((mode === 'play' && paused) ||
+    ((mode === 'play' && paused && !panKeys.size) ||
       (view.software && mode !== 'play' && mode !== 'memory' && (camera !== 'fly' || age > 11)))
   ) {
     last = t
     return
   }
   const diff = t - last
+  if (mode === 'play' && panKeys.size && !camera) {
+    const dx = +panKeys.has('ArrowRight') - panKeys.has('ArrowLeft'),
+      dy = +panKeys.has('ArrowDown') - panKeys.has('ArrowUp')
+    const rate = (Math.min(0.13, diff) * 32) / zoom
+    cx = clamp(cx + rate * (innerWidth < innerHeight ? -dy : dx), -36, 36)
+    cz = clamp(cz + rate * (innerWidth < innerHeight ? dx : dy), -21, 21)
+    changed = true
+  }
   if (!changed && diff < (view.software ? 0.19 : mode === 'menu' ? 0.031 : 0.015)) return
   last = t
   if (!paused || mode !== 'play') {
@@ -907,7 +1097,8 @@ function frame() {
     } else update()
   }
   const progress = camera === 'fly' ? Math.min(1, age / 11) : Math.sin(0.24 * age)
-  view.draw(g, { cx, cz, zoom, time: animTime, shot: camera, progress, focus: focus() })
+  const display = mode === 'play' ? visible : g
+  view.draw(display, { cx, cz, zoom, time: animTime, shot: camera, progress, focus: focus() })
   const bounds =
     mode === 'play' && !camera
       ? {
@@ -920,7 +1111,11 @@ function frame() {
           bottom: el('msg').getBoundingClientRect().top,
         }
       : null
-  fx.draw(g, animTime, selected, !camera, zoom, bounds)
+  const preview =
+    !camera && mode === 'play' && hover && logistics.project
+      ? { kind: logistics.project, p: view.point(hover.x, hover.y) }
+      : null
+  fx.draw(display, animTime, selected, !camera, zoom, bounds, preview)
   changed = false
 }
 menu(0)

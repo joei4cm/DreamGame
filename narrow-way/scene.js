@@ -1,3 +1,4 @@
+import { retreat } from './retreat.js'
 import { colors, family } from './adversary.js'
 import { routine } from './routine.js'
 import { coverage } from './direction.js'
@@ -250,7 +251,7 @@ export function createView(canvas) {
   function settle(s) {
     clear(residents)
     sideCast = storyCast(residents, s.c, ground, halo)
-    departing = null
+    person = departing = null
     chapterState = s.source || s
     const inhabit = (kind, x, d) => {
       const a = actor(kind)
@@ -369,6 +370,7 @@ export function createView(canvas) {
         s.battle?.disarmed,
         s.finished,
         s.look,
+        s.pack.dye,
         s.kit.staff,
         s.kit.armor,
         s.kit.socket,
@@ -380,6 +382,7 @@ export function createView(canvas) {
       s.freed,
       s.bag.includes(4),
       s.look,
+      s.pack.dye,
       s.kit.staff,
       s.kit.armor,
       s.kit.socket,
@@ -484,6 +487,7 @@ export function createView(canvas) {
   let swingSide = 1,
     force = 0
   function trigger(name, n) {
+    if (name === 'drawWater') land.drawWater?.(t)
     if (name === 'windup') name = n
     const at = hero.position.clone()
     const eye = cam.getWorldDirection(new T.Vector3())
@@ -518,7 +522,14 @@ export function createView(canvas) {
       effects.burst('dust', at, 0xd9ba8a, 0.45)
     }
     if (name === 'finishBlow') force = 1
-    if (name === 'won' && person) person.userData.flying = true
+    if (name === 'won' && person) {
+      person.userData.flying = true
+      person.userData.exit = retreat(person, encounter.kind === 'fiend', effects.burst)
+      if (original.practice) {
+        departing = person
+        ascent = 0
+      }
+    }
     if (Object.hasOwn(duration, name)) {
       action = name
       age = 0
@@ -624,7 +635,7 @@ export function createView(canvas) {
     )
     firelight.intensity = hearth ? 7 + 1.3 * sin(t * 11) + 0.81 * sin(t * 17) : 0
     if (hearth) point(firelight, c, hearth.x, hearth.d - (hearth.kind === 'oven' ? 1.1 : 0), 1.14)
-    land.update(t, s.d)
+    land.update(t, s.d, s)
     for (const [id, district] of districts) district.updateProps({ ...s, d: s.d + (s.c - id) * span }, t)
     const opening = land.openGate?.(dt, !!talk || s.i > 0 || !!s.source || s.d > 14)
     net.visible = c === 10 && (s.i === 1 || !!b?.bound)
@@ -645,6 +656,7 @@ export function createView(canvas) {
     player.userData.pose(t, walk, atk, defend, injury, false, {
       ...move,
       listening: talk && !input.voice?.narrator,
+      partner: talk && !input.voice?.narrator ? input.voice : null,
       voice: input.voice?.narrator && input.voice.time < input.voice.duration ? input.voice : null,
       phase,
       run,
@@ -841,7 +853,7 @@ export function createView(canvas) {
       lantern.position.x += 0.49
     }
     lantern.intensity = closeUp ? 4.7 : 3.25
-    if (person) {
+    if (person && !person.userData.flying) {
       const escort =
         c === 1 && s.i === 1 && !talk ? clamp((s.weatherTime - (s.gateTime ?? -30)) / 3.9, 0, 1) : 1
       if (person !== party)
@@ -861,6 +873,8 @@ export function createView(canvas) {
         input.voice?.narrator ? false : talk,
         {
           voice: talk && !input.voice?.narrator ? input.voice : null,
+          listening: talk && input.voice?.narrator,
+          partner: talk && input.voice?.narrator ? input.voice : null,
           intent: b?.intent,
           buildup: b && !b.disarmed ? (s.turn ? 0.34 : clamp(1 - b.timer / 1.06, 0, 1)) : 0,
           web: c === 10,
@@ -869,7 +883,7 @@ export function createView(canvas) {
     }
     const aimed = b?.aim
     const charge = b?.intent === 1 ? clamp(1 - b.timer, 0, 1) : 0
-    furnace.visible = !!person && q.kind === 'fiend'
+    furnace.visible = !!person && !person.userData.flying && q.kind === 'fiend'
     if (furnace.visible) {
       const pos = person.userData.muzzle.getWorldPosition(new T.Vector3())
       furnace.position.copy(pos)
@@ -894,14 +908,17 @@ export function createView(canvas) {
     }
     if (departing) {
       ascent += dt
-      departing.position.y += dt * (2 + ascent * 3)
-      departing.position.z -= dt * 6
-      if (c === 6) {
+      let gone = false
+      if (departing.userData.exit) gone = departing.userData.exit(ascent, t)
+      else {
+        departing.position.y += dt * (2 + ascent * 3)
+        departing.position.z -= dt * 6
         chariot.position.copy(departing.position)
         chariot.position.y -= 0.195
-      } else departing.rotation.y += dt * 0.86
-      departing.userData.pose(t, 0, 0.36)
-      if (ascent > 5) {
+        departing.userData.pose(t, 0, 0.36)
+        gone = ascent > 5
+      }
+      if (gone && !s.practice) {
         clear(departing)
         residents.remove(departing)
         departing = null

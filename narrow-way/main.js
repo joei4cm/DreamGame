@@ -15,7 +15,7 @@ import {
   confessionHint,
   response,
 } from './tales.js'
-import { answer, locate } from './world.js'
+import { dyes, answer, locate } from './world.js'
 import { craft, missing, station, recipes, ingredients, defaults } from './craft.js'
 import { ground } from './land.js'
 import { survey, vistas } from './survey.js'
@@ -88,6 +88,7 @@ let s,
   modal = '',
   noticeTime = 0,
   hitTime = 0,
+  victory = 0,
   impact = 0,
   damageTime = 0,
   muted = false,
@@ -224,7 +225,7 @@ function enter(state) {
   close()
   $('home').hidden = true
   $('hud').hidden = false
-  impact = hitTime = damageTime = noticeTime = 0
+  victory = impact = hitTime = damageTime = noticeTime = 0
   nav()
   save(0)
   if (!s.practice) introTitle()
@@ -490,6 +491,31 @@ function dragModel() {
     start = e.clientX
   }
 }
+let swatch = 0
+function dyer() {
+  swatch = s.pack.dye || 0
+  show(
+    'bag',
+    '染制披风',
+    '<div id="model"><div id="subject"></div><b id="modelLabel">基督徒</b><small>拖动旋转</small></div><div class="inventory workshop"><p>挑一块布，看看披风穿在身上的样子。</p><div class="cloth-picks">' +
+      dyes
+        .map(([name, tint], i) =>
+          btn(
+            'pigment' + i,
+            '<i style="--silk:#' + (tint || 0x927963).toString(16) + '"></i><span>' + name + '</span>',
+            'outline' + (swatch === i ? ' sel' : ''),
+          ),
+        )
+        .join('') +
+      '</div><div class="grid">' +
+      btn('close', '取消') +
+      btn('dyeSave', '染制披风', 'primary') +
+      '</div></div>',
+  )
+  exhibit = 'Dye'
+  angle = -0.18
+  dragModel()
+}
 function faceEdit(look = s.look) {
   draft = [...look]
   show(
@@ -619,6 +645,7 @@ function gather(p, action) {
     face(s, locate(s, p))
     return encounter(p)
   }
+  if (p.kind === 'dye' && action === undefined) return dyer()
   if (p.kind === 'oven' && !action)
     return show(
       'oven',
@@ -631,6 +658,8 @@ function gather(p, action) {
   const msg = interact(s, p, action)
   if (!msg) return
   close()
+  if (p.kind === 'spring' && p.c === 0) view.trigger('drawWater')
+  if (p.kind === 'dye') view.stage(s)
   toast(msg)
   sound(
     msg.startsWith('需要') || msg.startsWith('先')
@@ -1004,6 +1033,7 @@ function use() {
 }
 function emit(id, n) {
   view.trigger(id, n)
+  if (id === 'won' && s.practice) victory = 1.56
   if (id === 'foretell' || id === 'guard') sound(id, s.weapon, s, n)
   if (id === 'enemy' && s.turn) sound('foretell', s.weapon, s, n)
   if (id === 'windup' || id === 'skill') sound(id === 'windup' ? n : id, s.weapon, s, n)
@@ -1239,6 +1269,16 @@ function doAction(id) {
     s.third = true
     orbit = orbit === null ? Math.PI : null
     return
+  }
+  if (modal === 'bag' && exhibit === 'Dye') {
+    if (id.startsWith('pigment')) {
+      swatch = Number(id.slice(7))
+      document
+        .querySelectorAll('.cloth-picks button')
+        .forEach((el, i) => el.classList.toggle('sel', i === swatch))
+      return
+    }
+    if (id === 'dyeSave') return gather(nearest(s), swatch)
   }
   if (id.startsWith('inspect')) return displayGear(id.slice(7))
   if (id === 'bag') return bag()
@@ -1710,12 +1750,21 @@ function frame(now) {
   if (modal === 'bag') {
     $('hud').hidden = true
     view.inspect(
-      exhibit === 'Face' ? { ...s, look: draft } : s,
+      exhibit === 'Face'
+        ? { ...s, look: draft }
+        : exhibit === 'Dye'
+          ? { ...s, pack: { ...s.pack, dye: swatch } }
+          : s,
       dt,
       exhibit,
       angle,
       $('subject').getBoundingClientRect(),
     )
+    return
+  }
+  if (modal === 'result' && s.practice && victory > 0) {
+    victory -= dt
+    view.draw(s, dt, false, false)
     return
   }
   if (modal && modal !== 'episode' && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return

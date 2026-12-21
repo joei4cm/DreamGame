@@ -1,7 +1,12 @@
+import { isCarrier, encamp, assign, haul, frontierOnly, hq, vision, seen } from './frontier.js'
 import { supplyStep, warCouncil } from './command.js'
 // The same costs, training queue and construction restrictions apply to both armies.
 import { clamp, height, wet, width } from './terrain.js'
 export const projects = {
+  carrier: [35, 0, 7],
+  scout: [31, 0, 6],
+  storehouse: [0, 30, 7],
+  stable: [25, 48, 9],
   spear: [44, 0, 9],
   sling: [38, 8, 8],
   javelin: [50, 12, 10],
@@ -12,8 +17,17 @@ export const projects = {
   barracks: [0, 42, 8],
   tower: [10, 55, 10],
 }
-export const structures = { farm: '田庄', timber: '林场', tower: '箭塔', barracks: '兵营' }
+export const structures = {
+  hq: '大营',
+  storehouse: '粮仓',
+  stable: '马厩',
+  farm: '田庄',
+  timber: '林场',
+  tower: '箭塔',
+  barracks: '兵营',
+}
 export const maxArmy = 11
+export const capacity = (g) => (g.frontier ? 14 : maxArmy)
 const d = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
 const camp = (s) => ({ x: s ? 31 : -31, z: 0 })
 const army = (g, s) => g.units.filter((u) => u.s === s && u.hp > 0)
@@ -34,6 +48,7 @@ export function setup(g, options) {
       g.sites.push({ kind, x, z, id: g.sites.length, s: null, captor: null, progress: 0, hp: 1, max: 1 })
     }
   }
+  if (options.frontier) encamp(g)
   g.nextPlan = [9, 3, 1][g.difficulty]
   g.round = 0
   g.formation = 'line'
@@ -41,6 +56,11 @@ export function setup(g, options) {
 }
 export function income(g, s) {
   const focus = g.stores[s].depot?.focus || 0
+  if (g.frontier)
+    return [
+      (1.1 + 0.24 * built(g, s, 'farm').length) * (1 + 0.35 * focus),
+      (0.55 + 0.15 * built(g, s, 'timber').length) * (1 - 0.35 * focus),
+    ]
   return [
     (1.55 + 1.45 * built(g, s, 'farm').length) * (1 + 0.35 * focus),
     (0.8 + 1.05 * built(g, s, 'timber').length) * (1 - 0.35 * focus),
@@ -54,6 +74,14 @@ function report(g, s, text) {
 export function valid(g, s, kind, at) {
   const a = g.stores[s]
   if (g.winner !== null || !projects[kind]) return '不可用'
+  if (!g.frontier && frontierOnly.includes(kind)) return '不可用'
+  if (g.frontier) {
+    if (!['carrier', 'scout', 'barracks', 'tower', 'storehouse'].includes(kind) && !certified(g, s).length)
+      return '需建成兵营'
+    if (kind === 'cart' && !built(g, s, 'stable').some((p) => p.progress === 1)) return '需建成马厩'
+    if (kind === 'carrier' && army(g, s).filter(isCarrier).length + a.queue.filter(isCarrier).length >= 4)
+      return '已达征调上限'
+  }
   if (g.duel) return '勇士对阵结束后可调度'
   const [food, wood] = projects[kind]
   if (structures[kind]) {
@@ -68,8 +96,9 @@ export function valid(g, s, kind, at) {
       if (d(at, camp(s)) > 14 && !army(g, s).some((u) => d(at, u) <= 7)) return '需要靠近己方部队或营地'
     }
   } else {
-    if (!['spear', 'sling', 'javelin'].includes(kind) && !certified(g, s).length) return '需建成兵营'
-    if (army(g, s).length + a.queue.length >= maxArmy) return '军队已满'
+    if (!['carrier', 'scout', 'spear', 'sling', 'javelin'].includes(kind) && !certified(g, s).length)
+      return '需建成兵营'
+    if (army(g, s).length + a.queue.length >= capacity(g)) return '军队已满'
     if (a.queue.length >= 4) return '征募队列已满'
   }
   return a.food < food ? '粮草不足' : a.wood < wood ? '木材不足' : ''
@@ -118,12 +147,34 @@ function supply(g, s, dt, spawn) {
   const line = certified(g, s)
   const task = a.queue[0]
   if (!task) return
+  if (
+    g.frontier &&
+    !['scout', 'carrier'].includes(task.kind) &&
+    (!line.length || (task.kind === 'cart' && !built(g, s, 'stable').some((p) => p.progress === 1)))
+  )
+    return
   task.left -= elapsed * (1 + line.length * 0.32)
   if (task.left > 0) return
   a.queue.shift()
-  const at = line.at(-1) || camp(s)
+  const at =
+    isCarrier(task) || task.kind === 'scout'
+      ? camp(s)
+      : g.frontier && task.kind === 'cart'
+        ? built(g, s, 'stable').find((p) => p.progress === 1)
+        : line.at(-1) || camp(s)
   const u = spawn(g, s, task.kind, at.x + (s ? -1 : 1) * 2, at.z)
-  if (a.point) u.order = { type: 'move', ...a.point }
+  if (isCarrier(u)) {
+    const loads = army(g, s)
+      .filter(isCarrier)
+      .map((v) => g.sites[v.resource]?.kind)
+    assign(
+      g,
+      u,
+      loads.filter((k) => k === 'farm').length > loads.filter((k) => k === 'timber').length
+        ? 'timber'
+        : 'farm',
+    )
+  } else if (a.point) u.order = { type: 'move', ...a.point }
   report(g, s, u.name + '到达战场')
 }
 function develop(g, p, dt, active) {
@@ -153,11 +204,7 @@ function develop(g, p, dt, active) {
       p.s = who
       p.progress = 1
       p.captor = null
-      report(
-        g,
-        p.s,
-        '已占领' + structures[p.kind] + ' · ' + (p.kind === 'farm' ? '获得粮草' : '获得木材'),
-      )
+      report(g, p.s, '已占领' + structures[p.kind] + ' · ' + (p.kind === 'farm' ? '获得粮草' : '获得木材'))
       g.effects.push({ kind: 'rally', x: p.x, z: p.z, time: g.time })
     }
     return
@@ -191,7 +238,66 @@ function develop(g, p, dt, active) {
 const moveTo = (u, p) => {
   u.order = { type: 'move', x: p.x, z: p.z }
 }
+function frontierPlan(g, s, rally) {
+  const a = g.stores[s],
+    p = g.difficulty,
+    sign = s ? 1 : -1
+  const home = hq(g, s),
+    workers = army(g, s).filter(isCarrier)
+  const field = army(g, s).filter((u) => !isCarrier(u))
+  const lights = vision(g, s)
+  const foes = army(g, 1 - s)
+    .filter((u) => seen(lights, u))
+    .sort((a, b) => d(a, home) - d(b, home))
+  const threat = foes.find((u) => d(u, home) < 19)
+  g.round++
+  g.nextPlan = g.time + [6, 4, 3][p]
+  const construct = (kind, x, z) => {
+    if (built(g, s, kind).length) return
+    for (const point of [
+      { x: x * sign, z },
+      { x: x * sign, z: -z },
+      { x: 32 * sign, z },
+      { x: 32 * sign, z: -6 },
+      { x: 31 * sign, z: 13 },
+    ])
+      if (!invest(g, s, kind, point)) break
+  }
+  construct('barracks', 26, 8)
+  if (!a.queue.length) {
+    if (workers.length < 2 || (workers.length < 3 && p && field.length >= 2)) invest(g, s, 'carrier')
+    else if (certified(g, s).length) {
+      const desired = foes.some((u) => u.kind === 'cart')
+        ? 'spear'
+        : ['spear', 'bow', 'guard', 'axe', 'cart', 'javelin'][field.length % 6]
+      if (invest(g, s, desired)) invest(g, s, 'spear')
+    }
+  }
+  if (g.time > 22) construct('tower', 21, -4)
+  if (g.time > 34) construct('storehouse', 21, 12)
+  if (g.time > 40) construct('stable', 31, -8)
+  if (p && a.food > 100 && a.wood > 40) warCouncil(g, s, field, foes)
+  if (foes.length && p) rally(g, s)
+  if (g.time >= [88, 60, 44][p] && field.length >= [3, 3, 2][p]) a.offensive = true
+  if (!field.length) a.offensive = false
+  for (const [i, u] of field.entries()) {
+    if (threat) {
+      u.order = { type: 'attack', id: threat.id }
+      continue
+    }
+    if (a.offensive) {
+      const post = g.sites.find((p) => p.structure && p.hp && p.s !== s && d(u, p) < 10)
+      const foe = foes.find((v) => d(v, u) < 13)
+      u.order = foe ? { type: 'attack', id: foe.id } : { type: 'siege', id: (post || hq(g, 1 - s)).id }
+    } else if (u.kind === 'scout' && g.time > 18) {
+      const v = g.sites.find((v) => isResource(v) && v.s !== s && v.x * sign < 0 && v.kind === 'farm')
+      if (v) u.order = { type: 'move', x: v.x, z: v.z, fight: true }
+    } else if (u.order?.type !== 'move' && d(home, u) > 17) moveTo(u, home)
+    else if (g.round === 1 || d(home, u) < 5) moveTo(u, { x: sign * 22, z: i % 2 ? 6 : -6 })
+  }
+}
 function think(g, s, rally) {
+  if (g.frontier) return frontierPlan(g, s, rally)
   const troops = army(g, s),
     foes = army(g, 1 - s),
     post = camp(s),
@@ -248,13 +354,7 @@ function think(g, s, rally) {
   const vulnerable = foes.filter((v) => v.hp < 0.5 * v.max)
   const siege = built(g, 1 - s, 'tower')
   for (const u of reserves) {
-    if (
-      policy === 2 &&
-      u.hp < 0.22 * u.max &&
-      reserves.length > 3 &&
-      !threats.length &&
-      d(u, post) < 19
-    ) {
+    if (policy === 2 && u.hp < 0.22 * u.max && reserves.length > 3 && !threats.length && d(u, post) < 19) {
       moveTo(u, post)
       continue
     }
@@ -281,6 +381,7 @@ function think(g, s, rally) {
 export function strategy(g, dt, active, spawn, rally) {
   if (g.duel) return
   for (const p of g.sites) develop(g, p, dt, active)
+  if (g.frontier) for (const u of active) haul(g, u, dt)
   for (const s of [0, 1]) supply(g, s, dt, spawn)
   if (g.nextPlan <= g.time) think(g, 1 - g.side, rally)
   for (const u of active)

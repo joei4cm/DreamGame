@@ -1,3 +1,4 @@
+import { dyes } from './world.js'
 import { performanceFor } from './performance.js'
 import { expressionKeys, express, skin } from './visage.js'
 let individual = 0
@@ -381,7 +382,9 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     hero = role === 'hero',
     sage = role === 'sage',
     giant = role === 'giant'
-  const c = hero ? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2) : (state?.portrait?.dye ?? base)
+  const c = hero
+    ? (dyes[state?.pack?.dye]?.[1] ?? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2))
+    : (state?.portrait?.dye ?? base)
   let look = hero ? state?.look : state?.portrait?.look
   const face = portrait(head, look?.[0] ?? id, role, state?.portrait?.hair ?? hair, c)
   const acting = performanceFor(role, hero ? 0 : individual++)
@@ -677,7 +680,11 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       start = t
     }
     listen = motion.listening ? listen + Math.min(0.1, Math.max(0, t - prev)) : 0
-    const reaction = listen ? Math.exp(-(((listen - 5.43) / 0.265) ** 2)) : 0
+    const reaction = motion.partner
+      ? motion.partner.reaction || 0
+      : listen
+        ? Math.exp(-(((listen - 5.43) / 0.265) ** 2))
+        : 0
     const voice = motion.voice
     const pose = voice ? voice.pose : keys ? expression(keys, t - start) : null
     const ease = 1 - Math.exp(-Math.max(0, t - prev) * 8)
@@ -696,6 +703,10 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       run = 0,
       ready = 0,
     } = motion
+    const lift = voice?.raise || 0,
+      turn = voice?.turn || 0,
+      breath = voice?.pause || 0,
+      emphasisPose = voice?.gesture || 0
     const active = voice
       ? voice.time > 0 && voice.time < voice.duration
       : !!talk && (!keys || t - start < keys.at(-1).at + 0.16)
@@ -703,7 +714,7 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     const { gait, attack: cut, speaking, emphasis } = performance
     const sword = hero && weapon === 1 && cut
     const blend = sword ? power * 0.62 : 0
-    express(face, look, performance, pose, role, ready, power, t, voice)
+    express(face, look, performance, pose, role, ready, power, t, voice, motion.partner, ease)
     if (reaction) {
       face.morphTargetInfluences[9] += 0.32 * reaction
       face.morphTargetInfluences[12] += 0.27 * reaction
@@ -721,12 +732,15 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       (cut ? cut[2] * blend : 0) +
       (speaking ? speaking[2] * emphasis * 0.42 : 0) +
       0.018 * Math.sin(t) +
+      turn * 0.082 +
       0.15 * ready -
       swing * (book ? 0.19 : 0.72) +
       guard * 0.21
     const lean =
       (slam ? 0.21 * reach : 0) +
       0.09 * gesture +
+      0.023 * emphasisPose -
+      0.021 * breath +
       (burden ? 0.128 : 0.009) +
       walk * (0.056 + 0.14 * run) +
       0.36 * dodge +
@@ -741,13 +755,21 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     // Rotate about the waist rather than orbiting the character's feet.
     body.position.set(
       sideStep * 0.078,
-      0.006 * Math.sin(2.4 * t) + walk * (gait[0] + 0.022) - crouch,
+      0.006 * Math.sin(2.4 * t) + breath * 0.009 + walk * (gait[0] + 0.022) - crouch,
       -Math.sin(lean) * 0.92 + reach * 0.126,
     )
     head.rotation.set(
-      -lean * 0.65 + 0.016 * Math.sin(t * 2) + nod * 0.084 + 0.116 * reaction,
-      -twist * 0.84 + (motion.glance || 0) + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
-      sideStep * 0.09 + Math.sin(t * 1.6 + performance.phase) * 0.045 * emphasis,
+      -lean * 0.65 +
+        0.016 * Math.sin(t * 2) +
+        nod * 0.072 +
+        0.116 * reaction -
+        lift * 0.111 +
+        breath * 0.047,
+      -twist * 0.84 + turn * 0.097 + (motion.glance || 0) + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
+      sideStep * 0.09 -
+        0.049 * turn +
+        0.064 * lift +
+        Math.sin(t * 1.6 + performance.phase) * 0.045 * emphasis,
     )
     for (const { arm, elbow, leg, shin, sign, tool, buckler } of limbs) {
       const wave = step * sign
@@ -769,9 +791,9 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       if (!hero) {
         // The keeper reaches for the gate. The guide points ahead and Hope offers a hand.
         const present = sign > 0 ? guard || accent * (sage ? 0.47 : role === 'hope' ? 0.55 : 0.22) : gesture
-        arm.rotation.x -= present * 1.08
+        arm.rotation.x -= present * 1.08 + (sign < 0 ? 0.49 * emphasisPose : 0)
         arm.rotation.z += sign * (0.28 * present + (role === 'angel' ? 0.42 : 0))
-        elbow.rotation.x -= 0.42 * present
+        elbow.rotation.x -= 0.42 * present + (sign < 0 ? 0.67 * emphasisPose : 0)
         if (giant) arm.rotation.z += sign * 0.2
       }
       if (tool) {

@@ -285,9 +285,17 @@ export function sound(id, weapon = 0, s = null, n) {
       note(138, 1.91, 0.57, 'air', 0, 0.07, 42)
       note(84, 2, 0.25, 'sine', 0.15, 0.19, 27)
       break
+    case 'won':
+      if (s?.c === 4) {
+        for (let i = 0; i < 4; i++) {
+          note(678, 0.45, 0.23 / (i + 1), 'air', i * 0.48, 0.086, 74, 0.19 * i)
+          note(98, 0.42, 0.11 / (i + 1), 'sine', i * 0.48, 0.04, 41)
+        }
+      } else note(320, 1.43, 0.08, 'air', 0, 0.16, 3250, -0.25)
+      ;[147, 220, 293.66, 440, 587, 740].forEach((f, i) => bell(f, 0.08, 0.21 + i * 0.154))
+      break
     case 'end':
     case 'free':
-    case 'won':
     case 'seal':
 
     case 'chapter':

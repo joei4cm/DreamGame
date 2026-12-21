@@ -112,7 +112,8 @@ export function pavement(scene) {
     c.putImageData(pixels, 0, 0)
   })
   map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(5, 7)
+  map.repeat.set(4, 5.2)
+  map.offset.set(0.5, 0.3)
   const asphalt = new T.MeshPhongMaterial({ map, specular: 0x273443, shininess: 13 })
   asphalt.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -126,8 +127,8 @@ export function pavement(scene) {
     `,
     )
   }
-  const street = new T.Mesh(new T.PlaneGeometry(200, 280), asphalt)
-  street.position.z = 40
+  const street = new T.Mesh(new T.PlaneGeometry(160, 208), asphalt)
+  street.position.z = 24
   street.receiveShadow = true
   street.rotation.x = -Math.PI / 2
   scene.add(street)
@@ -224,8 +225,7 @@ export function surfaces() {
       g.addColorStop(1, '#60483600')
       rect(c, g, x, y, rand() * 11, rand() * 202)
     }
-    for (let i = 0; i < 9000; i++)
-      rect(c, '#42281b16', rand() * 512, rand() * 512, rand() * 7, rand() * 4)
+    for (let i = 0; i < 9000; i++) rect(c, '#42281b16', rand() * 512, rand() * 512, rand() * 7, rand() * 4)
   })
   brick.wrapS = brick.wrapT = T.RepeatWrapping
   const wall = new T.MeshLambertMaterial({ map: brick })
@@ -283,8 +283,7 @@ export function surfaces() {
         )
         if (lit) {
           for (let i = 0; i < 15; i++) rect(c, '#92392024', rand() * w, 0, rand() * 20, 224)
-          for (let i = 0; i < 12; i++)
-            rect(c, '#4120357a', rand() * w, 150 + rand() * 22, rand() * 22, 96)
+          for (let i = 0; i < 12; i++) rect(c, '#4120357a', rand() * w, 150 + rand() * 22, rand() * 22, 96)
           rect(c, '#fffbda', 56, 64, 80, 9)
         } else {
           c.fillStyle = '#d3f5ff19'

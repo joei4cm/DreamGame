@@ -31,14 +31,17 @@ test('车身连续接触只结算一次，导航刹车与浮点尾帧不扣血',
   const g = quiet()
   update(g, 1, 0, 0.3)
   assert.equal(g.condition, 100)
-  update(g, 1, 0, 5, true)
+  // The western avenue is open now. Test the old town wall near the restaurant.
+  update(g, 1, 0, 0.7, true)
   assert.equal(g.condition, 100)
-  update(g, -1, 0, 11)
+  update(g, 0, 1, 1)
   assert.equal(g.condition, 69)
   assert.equal(g.hp, 82)
-  update(g, -1, 0, 3)
+  const stop = g.z
+  update(g, 0, 1, 3)
   assert.equal(g.condition, 69)
-  assert.ok(g.x >= -77)
+  assert.ok(stop > 8 && stop < 9)
+  assert.equal(g.z, stop)
 })
 test('撞伤街坊，下车救助降级，投案后存档保留车损', () => {
   const g = quiet()

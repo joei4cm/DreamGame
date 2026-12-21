@@ -1,3 +1,4 @@
+import { shade } from './frontier.js'
 import { flag } from './battle.js'
 import { height, wet, width } from './terrain.js'
 import { color } from './effects.js'
@@ -25,26 +26,41 @@ function relief(chapter, portrait) {
   }
   return canvas
 }
-export function atlas(canvas, focus) {
+export function atlas(canvas, focus, order) {
   let map, index
   const ctx = canvas.getContext('2d')
-  canvas.onclick = (e) => {
+  canvas.oncontextmenu = (e) => e.preventDefault()
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    locate(e, e.button === 2 ? order : focus)
+  }
+  canvas.onpointermove = (e) => {
+    if (e.buttons === 1) locate(e, focus)
+  }
+  function locate(e, apply) {
     if (!map) return
     const a = e.offsetX / canvas.clientWidth,
       b = e.offsetY / canvas.clientHeight
     const portrait = map.height > map.width
-    focus(portrait ? 40 - b * 80 : a * 80 - 40, portrait ? a * 48 - 24 : b * 48 - 24)
+    apply(portrait ? 40 - b * 80 : a * 80 - 40, portrait ? a * 48 - 24 : b * 48 - 24)
   }
+  const mist = document.createElement('canvas'),
+    fog = mist.getContext('2d')
   return (g, ids, cx, cz, zoom, span) => {
     if (!canvas.offsetWidth) return
     const portrait = innerWidth < innerHeight
     if (!map || g.chapter !== index || map.height > map.width !== portrait) {
       map = relief((index = g.chapter), portrait)
-      canvas.width = map.width
-      canvas.height = map.height
+      mist.width = canvas.width = map.width
+      mist.height = canvas.height = map.height
     }
     ctx.drawImage(map, 0, 0)
     const point = ({ x, z }) => (portrait ? [72 + z * 3, 120 - x * 3] : [120 + x * 3, 72 + z * 3])
+    if (g.lamps) {
+      fog.clearRect(0, 0, map.width, map.height)
+      shade(fog, g.lamps, point, 3, portrait, true)
+      ctx.drawImage(mist, 0, 0)
+    }
     for (const s of [0, 1]) {
       const [x, y] = point(flag(s))
       ctx.strokeStyle = color[s]

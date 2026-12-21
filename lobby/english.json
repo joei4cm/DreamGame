@@ -54,9 +54,11 @@
   "kishon": {
     "title": "Song of the Kishon",
     "subtitle": "Chronicles of the Valley",
-    "description": "Protect the Red Sea crossing or command a chariot charge. Explore 27 battlefields, train armies and put your commander’s talents to work.",
+    "description": "Start with an HQ, two hauling crews and one scout. Secure supplies, train an army and breach the enemy camp. Or play through 27 campaign battles.",
     "tags": ["Real-time strategy", "3D", "Solo", "Campaign"],
     "instructions": [
+      "Start Base conquest. Send the scout ahead and place your barracks near home. Use Camp on phones. Haulers gather food and wood and deliver them to your camp.",
+      "A selects combat units. Press Q then click the ground to attack on the move. H returns the camera home. D targets the enemy HQ. Destroy it to win.",
       "Choose a chapter and side. Rout the enemy, hold their flag alone for eight seconds or complete the chapter objective. Set up both armies in Skirmish.",
       "Drag with the left mouse button to select and the right to pan. On touchscreens use Box select first. Tap ground to move or enemies to focus fire. Issue orders while paused.",
       "Hold a farm or forest alone for four seconds to gain resources. Use Camp to recruit, build barracks and raise towers. Attack from high ground for range or flank for extra damage.",
@@ -100,10 +102,12 @@
   "songbei": {
     "title": "Songbei, 1996",
     "subtitle": "Four seasons in northeast China",
-    "description": "Tune a station wagon, solve six mysteries as a police officer, or put down roots with a shop and a family.",
+    "description": "Pick up a page outside the dumpling house. Race to the last ferry or drive uphill to the coal yard. Neighbors remember your choices.",
     "tags": ["Open city", "Free driving", "2D / 3D", "Solo"],
     "instructions": [
       "Start in Free Drive. W accelerates, S brakes or reverses, A/D steer and Space applies the handbrake. On mobile push the stick up or diagonally. Press F or tap to get in or out.",
+      "O opens the pager. Tap the objective to navigate out of town. Press E on arrival. You can also pick a landmark on the map with M.",
+      "On foot hold Shift to run and press Space to jump. Use I to equip weapons and armor. Z draws or holsters, K fires, N cycles targets and U reloads. Gunfire attracts patrols.",
       "You start outside the dumpling house. On foot use the register or X for supplies or a robbery. Avoid the search to keep the loot. A red notice lets you return stolen cash or surrender.",
       "I opens inventory and upgrades. Use 1 for first aid, 2 for repairs and 3 for soda. V opens street activities. Beat three time trials to unlock racing tires.",
       "Tap the radar or press M for the map. Mint marks shops, blue P marks parking and red lanterns mark stories. Pan and pinch to zoom, or use the crosshair to follow.",

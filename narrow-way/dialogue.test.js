@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Group } from 'three'
+import { retreat } from './retreat.js'
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { script, delivery, dialogue } from './dialogue.js'
@@ -98,4 +100,59 @@ test('the well replenishes the traveler, and each landmark has map translations'
   assert.equal(s.sp, 100)
   const names = loadRows('.').map((r) => r[0])
   for (const v of vistas) assert.ok(names.includes(v.name))
+})
+
+test('questions and listening gestures follow the recorded pause and reaction cue', () => {
+  const track = delivery(
+    Object.values(script).find((row) => row[4].includes('?') && (row[6].length * 600) / row[3] > 4),
+  )
+  assert.ok(track.sample(track.cue + 0.23).reaction > 0.8)
+  let raise = 0
+  for (let t = 0.01; t < track.duration; t += 0.02) raise = Math.max(raise, track.sample(t).raise)
+  assert.ok(raise > 0.65)
+})
+test('a dye preview only persists on commit, survives loading and rejects invalid dyes', () => {
+  const s = start()
+  Object.assign(s, { x: 5.6, d: -10 })
+  const p = nearest(s)
+  assert.equal(p.kind, 'dye')
+  interact(s, p)
+  assert.equal(s.pack.dye, undefined)
+  interact(s, p, 2)
+  assert.equal(decode(JSON.stringify(s)).pack.dye, 2)
+  interact(s, p, 0)
+  assert.equal(s.pack.dye, 0)
+  s.pack.dye = -1
+  assert.throws(() => decode(JSON.stringify(s)))
+})
+test('grape harvest belongs to its actual district and cannot be repeated', () => {
+  const s = start()
+  for (const v of vistas.filter((v) => v.kind === 'vines')) {
+    Object.assign(s, { x: v.x, d: v.d + span * v.c, hp: 57, sp: 45 })
+    const p = nearest(s)
+    assert.equal(p.kind, 'vine')
+    interact(s, p)
+    assert.equal(s.hp, 75)
+    assert.equal(s.sp, 100)
+    interact(s, p)
+    assert.equal(s.hp, 75)
+  }
+})
+
+test('the enemy retreats from its actual combat position and leaves the next story actor alone', () => {
+  for (const dragon of [true, false]) {
+    const actor = new Group(),
+      bursts = []
+    actor.position.set(2, 0, 37)
+    actor.userData.pose = () => {}
+    const move = retreat(actor, dragon, (kind) => bursts.push(kind))
+    move(0, 0)
+    assert.deepEqual(actor.position.toArray(), [2, 0, 37])
+    for (let t = 0.09; t < 1.4; t += 0.09) move(t, t)
+    assert.ok(actor.position.y > 1)
+    assert.ok(actor.position.z < 36)
+    assert.equal(bursts.filter((s) => s === 'slam').length, 1)
+    assert.ok(bursts.includes(dragon ? 'hit' : 'prayer'))
+    assert.ok(move(4, 4))
+  }
 })

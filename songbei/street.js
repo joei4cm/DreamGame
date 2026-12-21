@@ -1,3 +1,6 @@
+import { industrial } from './industrial.js'
+import { drawFire } from './standoffFx.js'
+import { getMotion } from './motion.js'
 import { season, weather, festival } from './seasons.js'
 import { riverBank, onRiver, skiff } from './waterfront.js'
 import { cars } from './living.js'
@@ -11,7 +14,7 @@ import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
-import { person, sedan, cruiser } from './models.js'
+import { person, sedan, cruiser, chassis } from './models.js'
 import { interior } from './interior.js'
 
 export function street(canvas) {
@@ -90,6 +93,7 @@ export function street(canvas) {
   })
   const drawRoom = interior(art)
   const road = pavement(scene)
+  const showIndustrial = industrial(scene, art, road, software || innerWidth < 760)
   const nightFog = new T.Color('#375465'),
     dayFog = new T.Color('#c3cbd2'),
     orange = new T.Color('#eda07f')
@@ -174,7 +178,10 @@ export function street(canvas) {
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
     snow.material.opacity = !month ? 0.91 : 0.68
     snow.material.size = !month ? 0.16 : 0.22
-    const fov = !menu && !high && g.drive ? 48 + Math.min(14, Math.abs(g.speed || 0) * 0.72) : 48
+    const moving = getMotion(g)
+    const suspension = !menu && g.drive ? moving : null
+    const effects = t !== 0 && !menu && !high
+    const fov = effects ? 48 + (g.drive ? Math.min(14, Math.abs(g.speed || 0) * 0.72) : 3 * moving.run) : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -195,27 +202,36 @@ export function street(canvas) {
       }
       for (let i = 0.3; i < distance; i += 0.25) {
         const edge = (n) => Math.abs(n - Math.round(n / 40) * 40)
-        if (z + i * cz < 128 && edge(x + i * sx) > 11.28 && edge(z + i * cz) > 11.28) {
+        const cx = x + i * sx,
+          czPos = z + i * cz
+        if (Math.abs(cx) <= 80 && czPos >= -80 && czPos < 120 && edge(cx) > 11.28 && edge(czPos) > 11.28) {
           height += Math.sqrt(distance * distance - i * i)
           distance = Math.max(0.1, i - 0.3)
           break
         }
       }
-      camera.position.set(x + sx * distance, height, z + cz * distance)
+      const bob = !g.drive && effects ? 0.47 * moving.height - 0.076 * moving.landing : 0
+      camera.position.set(x + sx * distance, height + bob, z + cz * distance)
       camera.up.set(0, 1, 0)
+      const lookAhead = effects && g.drive ? Math.max(0, g.speed || 0) * 0.1 : 0
       camera.lookAt(
-        x,
+        x + lookAhead * Math.sin(g.angle),
         high
           ? 0.3
           : T.MathUtils.lerp(
               Math.min(1.795, zoom * (g.drive ? 1.361 : 1.637)) * (portrait ? 0.937 : 1),
               3.05 * zoom,
               panorama,
-            ),
-        z,
+            ) + bob,
+        z + lookAhead * Math.cos(g.angle),
       )
+      if (effects && g.drive) {
+        camera.rotateZ(moving.roll * 0.33)
+        camera.rotateX(moving.pitch * 0.21 + moving.impact * 0.018 * Math.sin(15 * moving.impact))
+      }
     }
     // Past the fog line only the industrial skyline remains visible.
+    showIndustrial(put, x, z, t, yaw)
     for (const b of blocks) b.block.show(Math.hypot(x - b.x, z - b.z) < (software ? 71 : 93))
     for (const v of vents)
       for (let i = 0; i < 9; i++) {
@@ -230,20 +246,8 @@ export function street(canvas) {
         const angle = b.face > 0 ? 0 : Math.PI
         const front = b.z + b.face * 0.51
         put('box', b.x, 1.36, front, 1.96, 2.73, 0.09, 0x485462)
-        for (let j = 0; j < 12; j++)
-          put('box', b.x, 0.15 + j * 0.218, front, 1.97, 0.023, 0.115, 0x1e2434)
-        art.sign(
-          put,
-          '休 息',
-          b.x,
-          1.58,
-          front + b.face * 0.075,
-          1.27,
-          0.57,
-          '#793426',
-          '#fff3c4',
-          angle,
-        )
+        for (let j = 0; j < 12; j++) put('box', b.x, 0.15 + j * 0.218, front, 1.97, 0.023, 0.115, 0x1e2434)
+        art.sign(put, '休 息', b.x, 1.58, front + b.face * 0.075, 1.27, 0.57, '#793426', '#fff3c4', angle)
       }
       const site = pins[stopAt(g)[0]]
       const pulse = 0.5 + 0.5 * Math.sin(t * 3)
@@ -251,17 +255,7 @@ export function street(canvas) {
       if (event === 'steam') {
         for (let i = 0; i < 10; i++) {
           const a = (t * 0.7 + i * 0.1) % 1
-          put(
-            'mist',
-            pins[13].x + a,
-            0.25 + a * 3,
-            pins[13].z,
-            0.6 + 2 * a,
-            0.6 + 2 * a,
-            1,
-            0xfcfcff,
-            yaw,
-          )
+          put('mist', pins[13].x + a, 0.25 + a * 3, pins[13].z, 0.6 + 2 * a, 0.6 + 2 * a, 1, 0xfcfcff, yaw)
         }
       }
     }
@@ -325,18 +319,34 @@ export function street(canvas) {
           heading = Math.atan2(next.x - p.x, next.z - p.z)
         const light = Math.sin(9 * t) > 0 ? 0x3989ff : 0xfe2719
         if (p.cruiser) cruiser(put, art.sign, p, t)
-        else person(put, p.x, p.z, heading, 0, t * 9, t, true, p.path.length ? 1 : 0)
+        else
+          person(
+            put,
+            p.x,
+            p.z,
+            p.arms?.drawn ? (p.arms.angle ?? heading) : heading,
+            0,
+            t * 9,
+            t,
+            true,
+            p.path.length ? 1 : 0,
+            false,
+            0,
+            null,
+            false,
+            p,
+          )
         put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
         put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
       }
     const actor = menu ? preview : g.role,
-      heading = menu ? -0.388 : g.angle
+      heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
       footprints = []
       walking = 0
     } else if (previous !== g.walk) {
       walking = 1
-      if (Math.floor(g.walk / 1.2) !== Math.floor(previous / 1.2)) {
+      if (!moving.height && Math.floor(g.walk / 1.2) !== Math.floor(previous / 1.2)) {
         const side = Math.floor(g.walk / 1.2) % 2 ? 0.131 : -0.131
         footprints.push({
           x: x + side * Math.cos(heading),
@@ -346,7 +356,7 @@ export function street(canvas) {
         })
       }
     } else walking *= 0.63
-    const phase = g.walk * (z >= 128 ? 0.48 : 2.62)
+    const phase = menu ? 0 : moving.phase
     if (!menu && g.block.boat) skiff(put, g, t)
     else if (!g.drive || menu) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
@@ -376,11 +386,12 @@ export function street(canvas) {
         phase,
         t,
         true,
-        walking,
+        menu ? walking : moving.pace,
         !menu && g.hp < 70,
         0,
         !menu && g.gear?.wear?.coat,
         !menu && g.patrol?.loot > 0,
+        menu ? null : g,
       )
       if (!month && t > 0)
         for (let j = 0; j < 3; j++) {
@@ -420,7 +431,10 @@ export function street(canvas) {
     bank(!menu && z > 48, g, t)
     if (!menu && z > 48) onRiver(g, put, art.sign, t)
     lanterns(g, put, art.sign, t, menu, day)
-    if (!menu) crimeScene(g, put, art.sign, t)
+    if (!menu) {
+      crimeScene(g, put, art.sign, t)
+      drawFire(g, put, art.sign, t)
+    }
     const lamp = flash ? car : !menu && g.patrol?.cruiser ? g.patrol : null
     beacon.intensity = lamp ? 24 : 0
     if (lamp) {
@@ -429,23 +443,21 @@ export function street(canvas) {
     }
     const ownCar = !menu && cars[g.block.car].color
     const v = !menu && g.drive ? g.speed || 0 : 0
-    if (
-      !wheels ||
-      menu ||
-      !g.drive ||
-      Math.hypot(wheels.x - car.x, wheels.z - car.z) > 4 ||
-      t < wheels.t
-    ) {
+    if (!wheels || menu || !g.drive || Math.hypot(wheels.x - car.x, wheels.z - car.z) > 4 || t < wheels.t) {
       wheels = { x: car.x, z: car.z, t, v, spin: 0, angle: car.angle }
       skid = []
     }
     const dx = car.x - wheels.x,
       dz = car.z - wheels.z,
       dist = Math.hypot(dx, dz)
-    const braking = !menu && g.drive && (!!g.contact || Math.abs(v) < Math.abs(wheels.v) - 0.03)
+    const braking = !menu && g.drive && (!!g.contact || moving.braking)
     const turn = Math.abs(Math.sin(car.angle - wheels.angle))
     const spin = wheels.spin + (dx * Math.sin(car.angle) + dz * Math.cos(car.angle)) / 0.332
-    if (dist > 0.025 && Math.abs(wheels.v) > 6 && (braking || turn > 0.9 * (t - wheels.t))) {
+    if (
+      dist > 0.025 &&
+      Math.abs(wheels.v) > 6 &&
+      (braking || Math.abs(moving.slip) > 1.4 || turn > 0.9 * (t - wheels.t))
+    ) {
       for (const s of [-1, 1]) {
         const point = (p) => [
           p.x - Math.sin(p.angle) * 1.401 + s * Math.cos(p.angle) * 0.835,
@@ -485,14 +497,26 @@ export function street(canvas) {
     }
     const alloy = !menu && g.gear?.wear?.tires === 'slick'
     if (!menu && g.gear?.wear?.motor === 'guard') {
-      const p = local(put, car.x, car.z, car.angle)
+      const p = chassis(put, car.x, car.z, car.angle, suspension)
       for (const s of [-1, 1]) {
         p('box', s * 0.526, 0.552, 2.34, 0.082, 0.36, 0.089, 0x24262b)
         p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
       }
     }
     if (police && !ownCar)
-      cruiser(put, art.sign, car, t, flash, menu ? 100 : g.condition, braking, spin, alloy, v < 0)
+      cruiser(
+        put,
+        art.sign,
+        car,
+        t,
+        flash,
+        menu ? 100 : g.condition,
+        braking,
+        spin,
+        alloy,
+        v < 0,
+        suspension,
+      )
     else
       sedan(
         put,
@@ -507,16 +531,17 @@ export function street(canvas) {
         spin,
         alloy,
         v < 0,
+        suspension,
       )
     if (!menu && g.block.car === 1) {
-      const p = local(put, car.x, car.z, car.angle)
+      const p = chassis(put, car.x, car.z, car.angle, suspension)
       for (const s of [-1, 1]) p('box', s * 0.58, 1.56, 0, 0.07, 0.1, 2.25, 0x22232e)
       for (const s of [-1, 1]) p('box', 0, 1.61, 0.82 * s, 1.39, 0.066, 0.096, 0x22232e)
       p('round', 0, 1.87, 0, 1.09, 0.57, 1.36, 0x9f6238)
       for (const s of [-1, 1]) p('box', 0, 1.89, s * 0.42, 1.11, 0.6, 0.057, 0x42272a)
     }
     if (!menu && g.drive && month === 0) {
-      const p = local(put, car.x, car.z, car.angle)
+      const p = chassis(put, car.x, car.z, car.angle, suspension)
       for (let i = 0; i < 6; i++) {
         const a = (t * 0.965 + i / 6) % 1
         p(

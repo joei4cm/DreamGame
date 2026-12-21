@@ -1,3 +1,4 @@
+import { landmarks, roadInk, yards } from './outskirts.js'
 import { localized } from '../languages/display.js'
 // Local street atlas. Coordinates agree with the collision grid, including the
 // northern edge of the river. The plate is static; routes and all markers are live.
@@ -23,7 +24,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const clock = () => (reduce.matches ? 0 : performance.now() / 1000)
 let magnification = 1,
   cx = 0,
-  cz = 36,
+  cz = -14,
   squelch = 0,
   pan,
   tracking = false
@@ -85,28 +86,26 @@ function north(c, x, y, n) {
 function fit() {
   magnification = 1
   cx = 0
-  cz = 36
+  cz = -14
   tracking = false
 }
 export function atlas() {
   const w = innerWidth,
     h = innerHeight,
     small = h < 500
-  const k =
-    Math.min((w - 15) / 160, Math.max(1.13, (h - (small ? 94 : w < 365 ? 232 : 160)) / 232)) *
-    magnification
-  const sx = Math.min(((w - 15) / 160) * magnification, k * (small ? 2.12 : 1.5))
+  const k = Math.min((w - 22) / 385, (h - (small ? 100 : 157)) / 351) * magnification
+  const sx = Math.min(((w - 24) / 408) * magnification, k * 1.12)
   const mid = h / 2 + (small ? 18 : w < 365 ? 20 : 12)
   return { X: (x) => w / 2 + (x - cx) * sx, Y: (z) => mid + (z - cz) * k, k, sx, mid }
 }
 function setZoom(f, x = innerWidth / 2, y = innerHeight / 2) {
   const { sx, k, mid } = atlas()
   const old = magnification
-  magnification = clamp(f, 1, 4)
+  magnification = clamp(f, 1, 7)
   if (magnification === 1) return fit()
   const a = 1 - old / magnification
-  cx = clamp(cx + ((x - innerWidth / 2) * a) / sx, -77, 77)
-  cz = clamp(cz + ((y - mid) * a) / k, -77, 155)
+  cx = clamp(cx + ((x - innerWidth / 2) * a) / sx, -208, 208)
+  cz = clamp(cz + ((y - mid) * a) / k, -196, 155)
 }
 function gesture() {
   const [a, b] = touches.values()
@@ -140,8 +139,8 @@ export function bindAtlas(canvas, enabled, redraw) {
     if (to.d && pan.d) setZoom((magnification * to.d) / pan.d, to.x, to.y)
     const { k, sx } = atlas()
     if (magnification > 1) {
-      cx = clamp(cx + (pan.x - to.x) / sx, -77, 77)
-      cz = clamp(cz + (pan.y - to.y) / k, -77, 155)
+      cx = clamp(cx + (pan.x - to.x) / sx, -208, 208)
+      cz = clamp(cz + (pan.y - to.y) / k, -196, 155)
     }
     tracking = false
     pan = to
@@ -166,13 +165,13 @@ function base(g) {
     key = [day, s, ice].join()
   if (key === plateKey) return plate
   plateKey = key
-  const density = 8
+  const density = 5
   plate ??= document.createElement('canvas')
-  plate.width = 276 * density
-  plate.height = 340 * density
+  plate.width = 512 * density
+  plate.height = 444 * density
   const c = plate.getContext('2d')
   c.scale(density, density)
-  c.translate(138, 128)
+  c.translate(256, 232)
   let seed = 1583
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const patch = ['#6c8790', '#416859', '#356650', '#866453'][s]
@@ -184,22 +183,41 @@ function base(g) {
   pool.addColorStop(0.55, '#182d3b')
   pool.addColorStop(1, '#0a1928')
   c.fillStyle = pool
-  c.fillRect(-140, -130, 280, 350)
-  // Faded factory yards, groups of pines and rail sidings beyond the boundary.
-  for (let i = 0; i < 1550; i++) {
-    const x = rand() * 266 - 133,
-      z = rand() * 240 - 116
+  c.fillRect(-256, -232, 512, 444)
+  // Cross-hatched industrial plots and wooded slopes frame the old street grid.
+  for (let i = 0; i < 4600; i++) {
+    const x = rand() * 505 - 252,
+      z = rand() * 362 - 232
     if (Math.abs(x) < 80 && z > -80) continue
-    circle(c, x, z, 1 + rand() * 2, rand() < 0.5 ? '#304e54' : '#233e49')
+    if (z < -105 || Math.abs(x) > 181) {
+      circle(c, x, z, 1 + rand() * 3, rand() < 0.5 ? '#304e54' : '#233e49')
+      if (i % 5 === 0) {
+        c.beginPath()
+        c.moveTo(x - 1, z + 1.2)
+        c.lineTo(x, z - 1.8)
+        c.lineTo(x + 1, z + 1.2)
+        paint(c, tree)
+      }
+    } else if (i % 4 === 0) box(c, x, z, 3 + rand() * 7, 3 + rand() * 6, 0.34, '#485d65', '#243445', 0.46)
   }
-  for (const x of [-105, 93])
-    for (let i = 0; i < 9; i++) {
-      const z = -100 + i * 26
-      for (let j = 0; j < 5; j++)
-        box(c, x + Math.floor(j / 3) * 10, z + (j % 3) * 7, 7, 5, 0.4, '#1d3346', '#30495a', 0.5)
+  for (let j = 0; j < 9; j++) {
+    c.beginPath()
+    for (let x = -240; x <= 240; x += 1) {
+      const z = -211 + j * 4 + Math.sin(x * 0.07 + j * 0.26) * 5 + Math.cos(x * 0.03) * 9
+      c.lineTo(x, z)
     }
-  box(c, -77.5, -77.5, 155, 206, 2, '#182a38', '#aec5c670', 0.4)
-  // Carriageways are 14 m wide. Outer streets stop at the playable boundary.
+    paint(c, null, '#7cd0ab4a', 0.35)
+  }
+  roadInk(c, road, '#486565', 1.8)
+  for (const y of yards) {
+    c.save()
+    c.translate(y.x, y.z)
+    c.rotate(-y.angle)
+    box(c, -11, -7, 22, 14, 1.2, '#735945', '#ebc788', 0.63)
+    box(c, -9, -5, 18, 4, 0.33, '#c0a673')
+    c.restore()
+  }
+  box(c, -80, -80, 160, 208, 0, '#182a38')
   c.save()
   c.clip()
   for (const x of [-80, -40, 0, 40, 80]) box(c, x - 8.5, -80, 17, 210, 0, pavement)
@@ -291,8 +309,7 @@ function base(g) {
           )
       }
       box(c, x + 0.9, z + 0.8, b.big ? 3.3 : 1.7, 1.55, 0.18, '#2c4454', '#f2eed494', 0.15)
-      for (let j = 0; j < 3; j++)
-        box(c, x + w - 1.4 - j * 1.1, z + h - 1.5, 0.65, 0.67, 0.1, '#d9dec597')
+      for (let j = 0; j < 3; j++) box(c, x + w - 1.4 - j * 1.1, z + h - 1.5, 0.65, 0.67, 0.1, '#d9dec597')
     }
   }
   c.restore()
@@ -300,14 +317,14 @@ function base(g) {
   water.addColorStop(0, ice ? '#326b86' : '#0c636f')
   water.addColorStop(0.4, ice ? '#164966' : '#0e4157')
   water.addColorStop(1, '#081a2b')
-  box(c, -140, 127, 280, 89, 0, water)
+  box(c, -256, 127, 512, 89, 0, water)
   for (let j = 0; j < 700; j++) {
-    const x = rand() * 268 - 134,
+    const x = rand() * 512 - 256,
       z = 127 + rand() * 60
     line(c, x, z, x + rand() * 5, z + 0.1, '#ceeffb33', 0.21)
     if (ice && j % 6 === 0) line(c, x, z, x + 2.1, z + 2.8, '#bcd7f52c', 0.14)
   }
-  line(c, -140, 127, 140, 127, '#aecfc9', 0.55)
+  line(c, -256, 127, 256, 127, '#aecfc9', 0.55)
   if (ice) {
     c.beginPath()
     c.ellipse(-14, 140, 20, 10, 0, 0, tau)
@@ -315,12 +332,12 @@ function base(g) {
   }
   for (let j = 0; j < 3; j++)
     box(c, 49 + j * 6, 127, 2.4, 6 + (j % 2) * 3, 0.25, '#bd9365', '#573f39', 0.36)
-  // The railway curves past the station on the east bank.
+  // Rails skirt the cargo yard and cross the river on the trestle.
   c.beginPath()
-  c.moveTo(89, -130)
-  c.lineTo(89, 126)
-  c.quadraticCurveTo(89, 165, 56, 165)
-  c.lineTo(-138, 165)
+  c.moveTo(208, -204)
+  c.bezierCurveTo(155, -100, 218, -4, 201, 92)
+  c.quadraticCurveTo(194, 165, 141, 165)
+  c.lineTo(-254, 165)
   paint(c, null, '#0a1422', 4.3)
   paint(c, null, '#8395a4', 2.7)
   c.setLineDash([0.72, 0.92])
@@ -527,6 +544,8 @@ function streets(c, selected) {
   const rows = new Map()
   c.font = '600 ' + px + 'px "Noto Sans CJK SC",sans-serif'
   for (const [i, p] of pins.entries()) {
+    const chosen = p === selected || buildings[selected?.key]?.id === i
+    if (k < 1.45 && !chosen && ![0, 4, 7, 14, 16, 21].includes(i)) continue
     const name = full ? p.name : short[i]
     const row = Math.round(p.z / 10)
     const x = X(p.x),
@@ -536,9 +555,16 @@ function streets(c, selected) {
     const on = p === selected || buildings[selected?.key]?.id === i
     const a = x,
       b = y + (p.z === 89 || p.z < 0 ? -1 : 1) * Math.min(21, Math.max(9, k * 5.5))
-    rows
-      .get(row)
-      .push({ i, x, y, a, b, name, on, w: c.measureText(localized(name)).width + margin * 2 + (tiny ? 0 : 16) })
+    rows.get(row).push({
+      i,
+      x,
+      y,
+      a,
+      b,
+      name,
+      on,
+      w: c.measureText(localized(name)).width + margin * 2 + (tiny ? 0 : 16),
+    })
   }
   const labels = []
   for (const row of rows.values()) {
@@ -610,15 +636,7 @@ function doors(c, g, selected, parcel) {
         x,
         y,
         size,
-        on
-          ? gold
-          : shop
-            ? mint
-            : !isOpen
-              ? '#746d6e'
-              : g.visited.includes(b.key)
-                ? '#b4dec2'
-                : '#d6c7a6',
+        on ? gold : shop ? mint : !isOpen ? '#746d6e' : g.visited.includes(b.key) ? '#b4dec2' : '#d6c7a6',
         ink,
         0.96,
       )
@@ -655,17 +673,17 @@ function underlay(c, g, t) {
     h = innerHeight
   c.fillStyle = '#102030'
   c.fillRect(0, 0, w, h)
-  c.drawImage(base(g), X(-138), Y(-128), 276 * sx, 340 * k)
+  c.drawImage(base(g), X(-256), Y(-232), 512 * sx, 444 * k)
   // Fade the plate into a survey grid outside the playable edges.
   for (const side of [-1, 1]) {
-    const fade = c.createLinearGradient(X(77 * side), 0, X(134 * side), 0)
+    const fade = c.createLinearGradient(X(204 * side), 0, X(254 * side), 0)
     fade.addColorStop(0, '#10203000')
     fade.addColorStop(1, '#102030')
     c.fillStyle = fade
-    c.fillRect(X(77 * side), 0, w * side, h)
+    c.fillRect(X(204 * side), 0, w * side, h)
   }
   for (const z of [-1, 1]) {
-    const y = Y(z < 0 ? -86 : 170)
+    const y = Y(z < 0 ? -192 : 170)
     const fade = c.createLinearGradient(0, y, 0, y + z * k * 40)
     fade.addColorStop(0, '#10203000')
     fade.addColorStop(1, '#102030')
@@ -675,7 +693,7 @@ function underlay(c, g, t) {
   for (let x = X(0) % 48; x < w; x += 48) line(c, x, 0, x, h, '#bce6ef0a')
   for (let y = Y(0) % 48; y < h; y += 48) line(c, 0, y, w, y, '#bce6ef0a')
   // A crossing train and the seasonal rink echo the 3D waterfront.
-  const a = ((t * 9) % 237) - 112
+  const a = ((t * 7 + 232) % 545) - 224
   for (let i = 0; i < 5; i++) {
     const x = X(a - i * 9)
     box(c, x, Y(165) - 1.25 * k, 8 * sx, k * 2.5, 1, '#345e58', ink)
@@ -705,7 +723,7 @@ function controls(c, g, { role, goal }) {
   if (role < 0) return
   const w = innerWidth,
     h = innerHeight,
-    d = atlas().X(-79),
+    d = atlas().X(-203),
     roomy = d > 227 && h > 554 && magnification === 1,
     small = h < 500
   const drawButton = (x, y, w, h, action) => {
@@ -760,20 +778,36 @@ function controls(c, g, { role, goal }) {
     drawButton(bx, by, 34, 34, () => {
       if (magnification > 1) fit()
       else {
-        magnification = 2.4
+        magnification = 3.3
         tracking = true
       }
     })
     glyph(c, 'locate', bx, by, magnification > 1 ? gold : paper, 1.15)
   }
 }
-let lastActor
+let lastActor,
+  inStandoff = false,
+  autoZoom = false
 export function drawMap(c, g, state) {
   hits.length = 0
   if (lastActor !== g) {
     fit()
     lastActor = g
+    inStandoff = autoZoom = false
   }
+  // The all-city view compresses a street to a few pixels. Move in once,
+  // then let a pinch, drag or locate tap override the combat camera.
+  const aiming = !!(g.heat && g.arms?.drawn && !g.drive)
+  if (aiming && !inStandoff && magnification === 1) {
+    magnification = clamp(5 / atlas().k, 1.4, 5.6)
+    tracking = autoZoom = true
+  }
+  if (autoZoom && !tracking) autoZoom = false
+  if (!aiming && autoZoom) {
+    fit()
+    autoZoom = false
+  }
+  inStandoff = aiming
   if (tracking) {
     cx = g.x
     cz = g.z
@@ -791,11 +825,33 @@ export function drawMap(c, g, state) {
   traffic(c, g, k)
   route(c, g, state.path, t)
   c.restore()
-  doors(c, g, selected, state.parcel)
+  if (k > 1.28) doors(c, g, selected, state.parcel)
   streets(c, selected)
   if (state.role >= 0) {
     if (selected) pulse(c, X(selected.x), Y(selected.z), t, gold)
-    if (!running) storyLights(c, g, state.focus)
+    if (!running && k > 1.28) storyLights(c, g, state.focus)
+    const w = innerWidth,
+      h = innerHeight
+    for (const point of landmarks) {
+      const x = X(point.x),
+        y = Y(point.z)
+      const on = selected?.name === point.name
+      const size = k < 1.3 ? 11 : 13
+      c.font = '600 ' + size + 'px sans-serif'
+      const width = Math.min(Math.max(65, c.measureText(localized(point.name)).width + 22), w * 0.31)
+      const u = clamp(x, width / 2 + 3, w - width / 2 - 3)
+      if (x < 0 || x > w || y < 0 || y > h) continue
+      circle(c, x, y, 5, on ? gold : '#fa9468', ink, 1.6)
+      const v = y + (point.id === 1 ? 19 : -19)
+      box(c, u - width / 2, v - 11, width, 22, 5, on ? gold : '#1a292ff4', on ? '#efe7af' : '#bf8566', 1)
+      c.save()
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillStyle = on ? ink : '#ffe3c5'
+      c.fillText(localized(point.name), u, v, width - 8)
+      c.restore()
+      spot(u, (y + v) / 2, width, 38, ({ navigate }) => navigate(point))
+    }
     if (!g.drive) car(c, X(g.car.x), Y(g.car.z), g, t)
     if (active(g)) {
       const p = scene(g)
@@ -821,7 +877,21 @@ export function drawMap(c, g, state) {
         glyph(c, 'car', X(f.x), Y(f.z), '#ff6946', 1.4)
       }
     }
-    for (const p of chaseUnits(g)) siren(c, X(p.x), Y(p.z), t, !p.cruiser)
+    for (const r of g.traces ?? []) {
+      const age = g.time - r.time
+      if (age < 0 || age > 0.3) continue
+      c.save()
+      c.globalAlpha = 1 - age / 0.3
+      line(c, X(r.src.x), Y(r.src.z), X(r.x), Y(r.z), r.enemy ? '#ff704f' : '#ffdf81', 2)
+      c.restore()
+    }
+    for (const p of chaseUnits(g)) {
+      siren(c, X(p.x), Y(p.z), t, !p.cruiser)
+      if (p.aim) {
+        line(c, X(p.x), Y(p.z), X(p.aim.x), Y(p.aim.z), '#ff715983', 1)
+        circle(c, X(p.aim.x), Y(p.aim.z), Math.max(6, k * 1.4), '#ff492326', '#ff6f65', 1.5)
+      }
+    }
     player(c, X(g.x), Y(g.z), Math.atan2(Math.sin(g.angle) * sx, Math.cos(g.angle) * k), g.drive)
     if (g.block.boat) glyph(c, 'water', X(g.x), Y(g.z) - 17, paper)
     if (g.meeting && !g.heat) {
@@ -883,9 +953,13 @@ export function radar(c, g, state) {
   c.rotate(yaw)
   c.scale(scale, scale)
   c.translate(-g.x, -g.z)
-  c.drawImage(base(g), -138, -128, 276, 340)
+  c.drawImage(base(g), -256, -232, 512, 444)
   route(c, g, path, t)
   c.restore()
+  for (const point of landmarks) {
+    const [u, v] = local(point)
+    if (Math.hypot(u, v) < r - 4) circle(c, u, v, 3.5, '#ff9963', ink, 1)
+  }
   for (const b of stores) {
     const [u, v] = local(b.approach)
     if (Math.hypot(u, v) < r - 5 && offer(g, b).available) circle(c, u, v, 2.6, mint, ink, 0.9)

@@ -1,3 +1,4 @@
+import { streetSet } from './streetSet.js'
 import { local } from './geometry.js'
 import { person, sedan } from './models.js'
 import { active, file, scene, points, range } from './police.js'
@@ -26,19 +27,7 @@ function exhibit(put, kind, elevation = 0) {
     p('round', 0, 0.207, 0.293, 0.234, 0.043, 0.065, brass)
   } else if (kind === 'wire') {
     for (let j = 0; j < 6; j++)
-      p(
-        'wheel',
-        0,
-        0.046 + j * 0.052,
-        0,
-        0.48,
-        0.48,
-        0.83,
-        j % 2 ? 0xb76c41 : 0xdc944f,
-        0,
-        0,
-        Math.PI / 2,
-      )
+      p('wheel', 0, 0.046 + j * 0.052, 0, 0.48, 0.48, 0.83, j % 2 ? 0xb76c41 : 0xdc944f, 0, 0, Math.PI / 2)
     p('box', 0.29, 0.055, 0.21, 0.36, 0.05, 0.055, 0xb76c41)
   } else if (kind === 'key') {
     p('wheel', -0.16, 0.073, 0, 0.25, 0.25, 1.3, brass, 0, 0, Math.PI / 2)
@@ -52,13 +41,13 @@ function exhibit(put, kind, elevation = 0) {
     for (const s of [-1, 1]) p('box', 0, 0.068, 0.32 * s, 0.18, 0.047, 0.28, 0x6b4431)
   } else {
     p('box', 0, 0.055, 0, 0.48, 0.039, 0.651, ivory)
-    for (let j = 0; j < 6; j++)
-      p('box', 0, 0.08, j * 0.055 - 0.19, 0.36 - j * 0.016, 0.009, 0.017, ink)
+    for (let j = 0; j < 6; j++) p('box', 0, 0.08, j * 0.055 - 0.19, 0.36 - j * 0.016, 0.009, 0.017, ink)
     p('pole', 0.092, 0.08, 0.202, 0.12, 0.015, 0.12, 0xb33627)
   }
 }
 
 export function crimeScene(g, put, sign, t) {
+  streetSet(g, put, sign, t)
   if (!active(g)) return
   const d = g.duty,
     site = scene(g),
@@ -141,8 +130,7 @@ export function crimeScene(g, put, sign, t) {
     exhibit(p, f.items[i][0])
     if (d.phase !== 'act') {
       const color = d.seen.includes(i) ? 0x369b91 : 0xffbc28
-      for (const s of [-1, 1])
-        p('box', -0.57, 0.181, 0.076 * s, 0.34, 0.365, 0.027, color, 0, 0, s * 0.43)
+      for (const s of [-1, 1]) p('box', -0.57, 0.181, 0.076 * s, 0.34, 0.365, 0.027, color, 0, 0, s * 0.43)
       sign(
         p,
         '' + (i + 1),
@@ -168,7 +156,6 @@ export function crimeScene(g, put, sign, t) {
   for (let j = 0; j < 2; j++) {
     const y = 0.94 - j * 0.32
     p('box', 0, y, 0, 7.5, 0.115, 0.015, 0xffbe30)
-    for (let k = 0; k < 24; k++)
-      p('box', -3.53 + k * 0.307, y, 0, 0.112, 0.147, 0.026, ink, 0, -0.59)
+    for (let k = 0; k < 24; k++) p('box', -3.53 + k * 0.307, y, 0, 0.112, 0.147, 0.026, ink, 0, -0.59)
   }
 }

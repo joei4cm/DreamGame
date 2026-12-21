@@ -1,6 +1,7 @@
 // Small, batched tableaux. Leave lanes open so the city square is explorable on foot.
 import { mesh, group, box, ball, rod, line, bake } from './forms.js'
 import { finish } from './materials.js'
+import { inDistrict, used } from './world.js'
 import { vistas } from './survey.js'
 import { cottage } from './borough.js'
 const wood = 0x966748,
@@ -13,6 +14,7 @@ function stone(p, ...a) {
   return finish(box(p, rock, ...a), 10, 1.8)
 }
 function canopy(p, stall) {
+  const grapes = stall ? null : group()
   for (const i of [-1, 1])
     for (const j of [-1, 1]) {
       beam(p, i * 1.82, 1.19, j * 1.13, 0.115, 3.19, 0.115)
@@ -63,7 +65,7 @@ function canopy(p, stall) {
       if (i % 2)
         for (let j = 0; j < 9; j++)
           ball(
-            p,
+            grapes,
             0x462a51,
             x + 0.09 * Math.cos(j * 2),
             2.66 - j * 0.048,
@@ -73,6 +75,7 @@ function canopy(p, stall) {
     }
   }
   if (stall) beam(p, 0, 0.64, 0.47, 4, 0.79, 1.37)
+  return grapes
 }
 function well(p) {
   for (let j = 0; j < 3; j++)
@@ -88,45 +91,117 @@ function well(p) {
   finish(rod(p, wood, 0, 1.98, 0, 0.138, 3.23), 1, 0.8).rotation.z = Math.PI / 2
   for (let i = 0; i < 11; i++)
     mesh(p, 'ring', 0xdbc28a, (i - 5) * 0.045, 1.98, 0, 0.17).rotation.y = Math.PI / 2
-  rod(p, wood, 0.18, 1.58, 0.15, 0.022, 0.88)
-  finish(rod(p, wood, 0.18, 1.02, 0.15, 0.21, 0.35), 1, 0.43)
-  rod(p, 0x302119, 0.18, 1.201, 0.15, 0.182, 0.014)
-  mesh(p, 'ring', iron, 0.18, 1.18, 0.15, 0.214)
-  for (let j = 0; j < 9; j++)
-    mesh(p, 'ring', 0x326667, 0.14, 0.714, 0.12, 0.11 + j * 0.076, 0.11 + j * 0.076, 0.045).rotation.x =
-      Math.PI / 2
-  for (const h of [0.9, 1.15]) mesh(p, 'ring', iron, 0.18, h, 0.15, 0.215).rotation.x = Math.PI / 2
+}
+// Moving parts are batched separately from the stonework and trellis.
+function windlass(o) {
+  const bucket = group(o, 0.18, 1.02, 0.15)
+  finish(rod(bucket, wood, 0, 0, 0, 0.21, 0.35), 1, 0.43)
+  rod(bucket, 0x2c6d72, 0, 0.177, 0, 0.184, 0.012)
+  for (const h of [-0.135, 0.134]) mesh(bucket, 'ring', iron, 0, h, 0, 0.215).rotation.x = Math.PI / 2
+  mesh(bucket, 'ring', iron, 0, 0.145, 0, 0.209)
+  bake(bucket)
+  const rope = rod(o, 0xb68e58, 0.18, 1.58, 0.15, 0.015, 0.88)
+  const waves = Array.from({ length: 3 }, () => {
+    const r = mesh(o, 'ring', 0x4b8c8c, 0.18, 0.714, 0.15, 0.3)
+    r.rotation.x = Math.PI / 2
+    return r
+  })
+  let draw = -10
+  o.userData.draw = (t) => (draw = t)
+  return (t) => {
+    const a = t - draw
+    const pulse = (t, w) => Math.exp(-((t / w) ** 2))
+    const lift = -0.37 * pulse(a - 0.251, 0.15) + 0.42 * pulse(a - 1.01, 0.48)
+    bucket.position.y = 1.02 + lift
+    bucket.rotation.z = (0.02 + 0.18 * pulse(a - 0.87, 0.5)) * Math.sin(a * 6)
+    const length = 0.62 - lift
+    rope.scale.y = length
+    rope.position.y = 1.98 - length * 0.5
+    waves.forEach((r, i) => {
+      const f = (t * 0.74 + i / 3) % 1,
+        radius = 0.18 + 0.57 * f
+      r.scale.set(radius, radius, 0.04)
+      r.visible = f < 0.925
+    })
+  }
+}
+function flock(o, c, v, ground) {
+  const sheep = []
+  for (let i = 0; i < 6; i++) {
+    const x = Math.cos(i * 2.4) * 1.63,
+      z = Math.sin(i * 2.4) * 1.41
+    const animal = group(o, x, ground(c, v.x + x, v.d - z) - o.position.y + 0.57, z)
+    animal.rotation.y = i * 1.71
+    const coat = group(animal)
+    for (const a of [-0.145, 0.145])
+      for (const b of [-0.27, 0.27]) {
+        rod(coat, iron, a, -0.34, b, 0.04, 0.5)
+        rod(coat, 0xd5c3a1, a, -0.226, b, 0.078, 0.24)
+      }
+    finish(ball(coat, 0xf5ead2, 0, 0, 0, 0.335, 0.315, 0.5), 9, 0.22)
+    for (let j = 0; j < 19; j++) {
+      const a = j * 2.4,
+        b = ((j % 5) - 2) * 0.15
+      finish(
+        mesh(coat, 'rock', 0xe9d9b8, 0.22 * Math.cos(a), 0.205 * Math.sin(a), b, 0.154, 0.141, 0.172),
+        9,
+        0.28,
+      )
+    }
+    ball(coat, 0xe2d1b1, 0, -0.025, -0.48, 0.067, 0.15, 0.068).rotation.x = 0.52
+    bake(coat)
+    const head = group(animal, 0, 0.1, 0.32)
+    finish(ball(head, 0x40332a, 0, 0.02, 0.22, 0.155, 0.168, 0.212), 8, 0.32)
+    ball(head, 0xe9d8c3, 0, 0.131, 0.162, 0.172, 0.106, 0.158)
+    ball(head, 0x302522, 0, -0.045, 0.381, 0.087, 0.072, 0.064)
+    for (const j of [-1, 1]) {
+      ball(head, iron, j * 0.184, 0.07, 0.13, 0.129, 0.044, 0.066).rotation.z = -0.34 * j
+      ball(head, 0x201c15, j * 0.118, 0.058, 0.331, 0.027)
+      ball(head, 0xf6dca6, j * 0.123, 0.065, 0.35, 0.009)
+    }
+    bake(head)
+    sheep.push({ animal, head })
+  }
+  return (t, s) => {
+    const dx = s.x - v.x,
+      dz = v.d - s.d
+    const near = Math.hypot(dx, dz) < 5
+    sheep.forEach(({ animal, head }, i) => {
+      const graze = Math.min(1, Math.max(0, 0.5 + 0.96 * Math.sin(t * 0.86 + i * 7.13)))
+      head.rotation.x = near ? -0.36 + 0.06 * Math.sin(t * 3 + i) : 1.18 * graze
+      head.position.y = 0.1 - (near ? 0 : graze * 0.28)
+      head.rotation.y = 0.24 * Math.cos(t * 0.63 + i)
+      const target = near ? Math.atan2(dx - animal.position.x, dz - animal.position.z) : i * 1.71
+      const a = target - animal.rotation.y
+      animal.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * 0.074
+    })
+  }
 }
 function landmark(p, kind) {
   if (kind === 'water') return well(p)
   if (['cloth', 'vines'].includes(kind)) return canopy(p, kind === 'cloth')
   if (kind === 'flock') {
-    for (let i = 0; i < 6; i++) {
-      const sheep = group(p, Math.cos(i * 2.4) * 1.55, 0.67, Math.sin(i * 2.4) * 1.43)
-      sheep.rotation.y = i * 1.71
-      for (const x of [-0.16, 0.16])
-        for (const z of [-0.33, 0.33]) rod(sheep, iron, x, -0.38, z, 0.043, 0.64)
-      ball(sheep, 0xe8ded1, 0, 0, 0, 0.38, 0.35, 0.62)
-      ball(sheep, iron, 0, 0.09, 0.56, 0.19, 0.21, 0.23)
-      for (const j of [-1, 1]) ball(sheep, iron, j * 0.21, 0.17, 0.52, 0.11, 0.051, 0.04)
-    }
     for (let i = -2; i <= 2; i++) beam(p, i, 0.48, -2.3, 0.1, 1.37, 0.1)
     for (const h of [0.45, 0.91]) beam(p, 0, h, -2.3, 4.36, 0.09, 0.08)
   } else if (kind === 'sheaves') {
     for (let j = 0; j < 5; j++) {
       const sheaf = group(p, Math.sin(j * 5) * 1.7, 0, Math.cos(j * 5))
-      for (let i = 0; i < 15; i++) {
+      // Stalks cross at the binding, fanning out again above it.
+      for (let i = 0; i < 51; i++) {
         const a = i * 2.4
-        line(
-          sheaf,
-          0xd9a44a,
-          [0.45 * Math.sin(a), 0, 0.45 * Math.cos(a)],
-          [0, 1.76 + 0.15 * Math.sin(i), 0],
-          0.106,
-          0.055,
-        )
+        const x = Math.sin(a),
+          z = Math.cos(a)
+        const r = 0.43 * Math.sqrt((i + 0.5) / 51),
+          h = 1.32 + 0.14 * Math.sin(i * 42)
+        const straw = [0xe5bd72, 0xb5843e, 0xda9d43, 0xf3d68a][i % 4]
+        const p = [x * r * 0.41, 0.7, z * r * 0.41],
+          q = [x * r * 0.85, h, z * r * 0.85]
+        line(sheaf, straw, [x * r * 0.94, 0, z * r * 0.94], p, 0.03)
+        line(sheaf, straw, p, q, 0.024)
+        line(sheaf, straw, q, [x * r * 0.91, h + 0.147, z * r * 0.91], 0.036, 0.004, 5)
       }
-      mesh(sheaf, 'ring', wood, 0, 0.76, 0, 0.33).rotation.x = Math.PI / 2
+      for (const y of [0.65, 0.695, 0.74])
+        mesh(sheaf, 'ring', wood, 0, y, 0, 0.209).rotation.x = Math.PI / 2
     }
   } else if (kind === 'cairn') {
     for (let i = 0; i < 8; i++)
@@ -156,9 +231,23 @@ export function places(root, c, ground, seed) {
     .map((v) => {
       const o = group(root, v.x, ground(c, v.x, v.d), -v.d)
       if (v.kind === 'cloth' && c === 0) o.rotation.y = -Math.PI / 2
-      landmark(o, v.kind)
+      const grapes = landmark(o, v.kind)
       bake(o)
-      return { o, v }
+      if (v.kind === 'vines') {
+        const site = inDistrict[c].find((p) => p.kind === 'vine')
+        bake(grapes)
+        o.add(grapes)
+        return {
+          o,
+          v,
+          animate(t, s) {
+            grapes.visible = !used(s, site)
+            grapes.position.x = 0.034 * Math.sin(t * 2.1)
+          },
+        }
+      }
+      const animate = v.kind === 'water' ? windlass(o) : v.kind === 'flock' ? flock(o, c, v, ground) : null
+      return { o, v, animate }
     })
   if (c === 0) {
     const ward = group(root)
@@ -197,7 +286,15 @@ export function places(root, c, ground, seed) {
     }
     bake(ward)
   }
-  return (d) => {
-    for (const { o, v } of pieces) o.visible = Math.abs(v.d - d) < 108
+  return {
+    drawWater(t) {
+      pieces.find(({ v }) => v.kind === 'water')?.o.userData.draw(t)
+    },
+    update(t, s) {
+      for (const { o, v, animate } of pieces) {
+        o.visible = Math.abs(v.d - s.d) < 108
+        if (animate && o.visible) animate(t, s)
+      }
+    },
   }
 }

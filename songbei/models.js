@@ -1,3 +1,4 @@
+import { getMotion } from './motion.js'
 import { local } from './geometry.js'
 const black = 0x18191d,
   rubber = 0x131318,
@@ -27,12 +28,30 @@ export function person(
   variant = 0,
   outfit,
   bag = false,
+  actor = null,
 ) {
   const draw = local(put, x, z, yaw)
   const height = variant ? 0.93 + (variant % 6) * 0.023 : 1
   const girth = variant ? 0.92 + (variant % 5) * 0.042 : 1
+  const arms = actor?.arms,
+    down = !!arms?.down,
+    aiming = arms?.drawn && !down
+  const player = actor && actor.block ? getMotion(actor) : null
+  const elevation = player?.height ?? 0
+  const tucked = Math.min(1, elevation * 1.28)
+  const land = player?.landing ?? 0
+  const run = down || aiming ? 0 : (player?.run ?? (actor?.arms ? motion : 0))
   const p = (type, u, y, v, w, h, d, ...rest) =>
-    draw(type, u * girth, y * height, v * girth, w * girth, h * height, d * girth, ...rest)
+    draw(
+      type,
+      u * girth,
+      y * height + (type === 'shade' ? 0 : elevation),
+      v * girth,
+      w * girth,
+      h * height,
+      d * girth,
+      ...rest,
+    )
   const [base, pants, hat, scarf] = uniforms[role]
   const wind = outfit === 'wind'
   const coat = wind
@@ -43,11 +62,16 @@ export function person(
         ? [0x394e59, 0x835137, 0x623431, 0x6a6553, 0x3b5140, 0x453d57, 0x2f5260][variant % 7]
         : base
   const skin = [0xe1aa82, 0xe3b18e, 0xce976f, 0xd69b7a][variant % 4]
+  if (down) motion = 0
   if (hurt) motion *= 0.62 + 0.32 * Math.sin(step)
-  const stride = Math.sin(step) * 0.306 * motion + 0.065 * (1 - motion),
-    bob = -Math.abs(stride) * 0.14 + 0.006 * Math.sin(time * 2.7),
-    sway = Math.sin(step) * 0.023 * motion
-  const torso = (type, u, y, v, ...args) => p(type, u + sway, y + bob, v, ...args)
+  const stride = Math.sin(step) * (0.303 + 0.135 * run) * motion + 0.055 * (1 - motion),
+    bob = down
+      ? -0.61
+      : -Math.abs(stride) * 0.186 + 0.006 * Math.sin(time * 2.7) - land * 0.17 - 0.066 * tucked,
+    sway = Math.sin(step) * 0.023 * motion,
+    lean = down ? 0.24 : 0.137 * run + 0.074 * tucked + 0.24 * land + (aiming ? 0.095 : 0)
+  const torso = (type, u, y, v, w, h, d, c, a = 0, r = 0, pitch = 0) =>
+    p(type, u + sway, y + bob - lean * v, v + (y - 0.95) * lean, w, h, d, c, a, r, pitch + lean)
   const pad = (...args) => torso('box', ...args)
   const oval = (...args) => torso(detail ? 'ball' : 'rock', ...args)
   const limb = (side, y1, z1, y2, z2, w, d, c, lean = 0) => {
@@ -65,28 +89,88 @@ export function person(
       Math.atan2(z2 - z1, y2 - y1),
     )
   }
-  p('shade', 0, 0.025, 0, 1.27, 1.04, 1, 0x0a101a, 0, 0, -Math.PI / 2)
+  p('shade', 0, 0.025, 0, 1.27 - 0.34 * tucked, 1.04 - 0.27 * tucked, 1, 0x0a101a, 0, 0, -Math.PI / 2)
+  const reload = Math.sin(Math.PI * (arms?.reload || 0))
+  const kick = arms?.kick || 0
+  const weaponZ = 0.507 - 0.096 * kick - 0.21 * reload
+  const weaponY = 1.38 - 0.24 * reload + 0.054 * kick
   for (const s of [-1, 1]) {
-    const swing = s * stride,
-      lift = Math.max(0, s * Math.cos(step)) * 0.162 * motion,
-      footZ = swing + 0.028,
-      knee = 0.476 + lift * 0.6,
-      kneeZ = swing * 0.5 + lift * 0.93
-    p('shoe', s * 0.111, lift, footZ, 1, 1, 1, black, s * 0.098)
+    // Feet trace opposite arcs. The knees are solved from ankle and hip
+    // positions, so a bent landing never drives either shoe into the pavement.
+    const swing = s * stride
+    const flight = Math.max(0, s * Math.cos(step)) * motion
+    const lift = down
+      ? 0
+      : flight * (0.153 + run * (0.223 - swing * 0.26)) * (1 - tucked) + tucked * (s > 0 ? 0.28 : 0.142)
+    const footZ = down ? 0.59 + s * 0.085 : swing * (1 - tucked) + tucked * s * 0.232 + 0.015
+    const hip = 0.893 + bob,
+      drop = hip - lift - 0.107,
+      span = Math.hypot(drop, footZ)
+    const bend = Math.sqrt(Math.max(0.001, 0.398 ** 2 - (span * 0.5) ** 2)) / span
+    const knee = hip - drop * 0.5 + footZ * bend
+    const kneeZ = footZ * 0.5 + drop * bend
+    const toe = lift * (0.6 + 0.51 * run)
+    p('shoe', s * 0.111, lift, footZ, 1, 1, 1, black, s * 0.098, 0, toe)
     if (detail) {
-      p('round', s * 0.105, 0.028 + lift, footZ + 0.053, 0.138, 0.052, 0.318, rubber, s * 0.098)
-      p('shade', s * 0.104, 0.024, footZ, 0.52 - lift, 0.61 - lift, 1, 0x080a0e, 0, 0, -Math.PI / 2)
+      p(
+        'round',
+        s * 0.105,
+        0.028 + lift - toe * 0.053,
+        footZ + 0.053,
+        0.138,
+        0.052,
+        0.318,
+        rubber,
+        s * 0.098,
+        0,
+        toe,
+      )
+      if (!elevation)
+        p('shade', s * 0.104, 0.024, footZ, 0.52 - lift, 0.61 - lift, 1, 0x080a0e, 0, 0, -Math.PI / 2)
     }
-    limb(s * 0.104, 0.121 + lift, swing, knee, kneeZ, 0.169, 0.18, pants)
-    limb(s * 0.103 + sway * 0.41, knee, kneeZ, 0.889 + bob, 0, 0.202, 0.23, pants, -sway * 1.7)
-
-    const elbow = 1.123 + bob + Math.abs(swing) * 0.11,
-      ez = -swing * 0.51 - 0.038 + 0.018 * Math.sin(time * 2 + s),
-      wrist = 0.868 + bob + Math.abs(swing) * 0.43,
-      wz = -swing * 0.92 + 0.129 + 0.017 * Math.cos(time * 1.7 + s)
-    limb(s * 0.244 + sway, elbow, ez, 1.383 + bob, -0.012, 0.166, 0.207, coat, s * 0.17)
-    limb(s * 0.264 + sway, wrist, wz, elbow, ez, 0.148, 0.173, coat, -s * 0.02)
+    limb(s * 0.104, 0.111 + lift, footZ, knee, kneeZ, 0.169, 0.18, pants)
+    limb(s * 0.103 + sway * 0.41, knee, kneeZ, hip, 0, 0.202, 0.23, pants, -sway * 1.7)
+    const pump = swing * (1 - tucked) + tucked * s * 0.25
+    const elbow = 1.123 + bob + Math.abs(pump) * 0.169 + run * 0.04,
+      ez = -pump * 0.59 - 0.038 + 0.018 * Math.sin(time * 2 + s) + lean * 0.45,
+      wrist = down ? 0.53 : 0.868 + bob + Math.abs(pump) * 0.43 + run * 0.214 + tucked * 0.19,
+      wz = down ? 0.31 : -pump * 0.94 + 0.129 + 0.017 * Math.cos(time * 1.7 + s) + run * 0.075 + lean * 0.49
     oval(s * 0.219, 1.356, -0.017, 0.17, 0.169, 0.203, coat)
+    if (aiming) {
+      const left = s < 0
+      const wx = left ? 0.033 : 0.102
+      const wy = weaponY - (left ? 0.103 : 0.086)
+      const reach = weaponZ + (left ? (arms.long ? 0.202 : 0.049) : 0)
+      const ex = s * (left ? 0.179 : 0.255)
+      const ey = 1.126 + bob - 0.055 * reload,
+        ez = 0.234 - 0.086 * reload + 0.053 * (left ? 1 : 0)
+      // Rotate a segment between arbitrary 3D points in the YXZ instance basis.
+      const arm = (x, y, z, x1, y1, z1, w, d) => {
+        const dx = x1 - x,
+          dy = y1 - y,
+          dz = z1 - z
+        p(
+          'limb',
+          (x + x1) / 2,
+          (y + y1) / 2,
+          (z + z1) / 2,
+          w,
+          Math.hypot(dx, dy, dz) + 0.067,
+          d,
+          coat,
+          Math.atan2(dx, dz),
+          0,
+          Math.atan2(Math.hypot(dx, dz), dy),
+        )
+      }
+      arm(ex, ey, ez, s * 0.222 + sway, 1.36 + bob, 0.034, 0.167, 0.172)
+      arm(ex, ey, ez, wx, wy, reach, 0.139, 0.153)
+      p('ball', wx, wy, reach, 0.105, 0.152, 0.13, leather)
+      p('ball', wx - s * 0.025, wy + 0.033, reach + 0.022, 0.094, 0.039, 0.095, leather)
+      continue
+    }
+    limb(s * 0.244 + sway, elbow, ez, 1.383 + bob, -0.012 + 0.43 * lean, 0.166, 0.207, coat, s * 0.17)
+    limb(s * 0.264 + sway, wrist, wz, elbow, ez, 0.148, 0.173, coat, -s * 0.02)
     p('ball', s * 0.262 + sway, wrist - 0.071, wz + 0.017, 0.102, 0.174, 0.114, leather)
     if (detail) {
       p(
@@ -103,7 +187,18 @@ export function person(
         Math.atan2(ez - wz, elbow - wrist),
       )
       p('ball', s * 0.233 + sway, wrist - 0.051, wz + 0.073, 0.042, 0.092, 0.037, leather)
-      if (wind) limb(s * 0.326 + sway, elbow, ez, 1.365 + bob, -0.012, 0.015, 0.043, 0xe5dcca, s * 0.17)
+      if (wind)
+        limb(
+          s * 0.326 + sway,
+          elbow,
+          ez,
+          1.365 + bob,
+          -0.012 + 0.43 * lean,
+          0.015,
+          0.043,
+          0xe5dcca,
+          s * 0.17,
+        )
       if (!role) {
         pad(s * 0.174, 1.436, -0.022, 0.129, 0.018, 0.077, 0x223528, 0, -0.2 * s)
         pad(s * 0.17, 1.445, -0.022, 0.057, 0.014, 0.056, gold, 0, -0.2 * s)
@@ -132,6 +227,57 @@ export function person(
     pad(0, 0.947, 0, 0.415, 0.067, 0.327, role === 0 ? leather : pants)
     pad(0, 0.95, 0.175, 0.068, 0.055, 0.011, role === 0 ? gold : chrome)
     pad(0, 1.296, -0.174, 0.358, 0.071, 0.021, wind ? 0xeee2cb : coat)
+    if (player && role && !bag && !arms?.vest) {
+      // A wool scarf follows the shoulders with a travelling fold as the runner picks up speed.
+      let y = 1.46,
+        z = -0.132,
+        x = -0.101
+      const breeze = run * motion + 0.32 * tucked
+      for (let i = 0; i < 5; i++) {
+        const pitch =
+          (i === 0 ? 0.89 : 0.068) +
+          breeze * (0.69 + 0.39 * Math.sin(step * 1.67 - i * 0.77)) +
+          0.057 * Math.sin(time * 3 - i)
+        const rise = 0.079 * Math.cos(pitch),
+          drag = 0.079 * Math.sin(pitch)
+        const swing = 0.013 * breeze * Math.cos(step - i * 0.62)
+        pad(
+          x + swing * 0.5,
+          y - rise * 0.5,
+          z - drag * 0.5,
+          0.105,
+          0.091,
+          0.028,
+          scarf,
+          0,
+          swing * 10,
+          pitch,
+        )
+        if (i > 2)
+          pad(
+            x + swing * 0.5,
+            y - rise * 0.5,
+            z - drag * 0.5 - 0.006,
+            0.106,
+            0.012,
+            0.032,
+            0xd7aa69,
+            0,
+            swing * 10,
+            pitch,
+          )
+        y -= rise
+        z -= drag
+        x += swing
+      }
+      for (let i = -2; i <= 2; i++)
+        pad(x + 0.022 * i, y - 0.022, z, 0.012, 0.057, 0.011, scarf, 0, 0.071 * i)
+      for (const side of [-1, 1]) {
+        pad(0.142 * side, 0.946, -0.168, 0.035, 0.097, 0.021, leather)
+        pad(0.142 * side, 0.978, -0.18, 0.015, 0.015, 0.009, gold)
+        oval(0.237 * side, 1.36, -0.067, 0.118, 0.071, 0.151, wind ? 0xf8e6c0 : leather)
+      }
+    }
     if (!role) {
       pad(-0.043, 1.19, -0.177, 0.042, 0.625, 0.019, leather, 0, 0.639)
       pad(0.172, 0.965, -0.14, 0.122, 0.237, 0.083, black)
@@ -157,7 +303,46 @@ export function person(
       }
     }
   }
-  const face = local(torso, 0, 0.022, 0.083 * Math.sin(time * 1.08 + variant) * (1 - motion))
+  if (arms?.vest) {
+    for (const side of [-1, 1]) {
+      torso('round', 0, 1.201, side * 0.173, 0.457, 0.396, 0.099, 0x26312b)
+      for (const x of [-0.139, 0.139])
+        pad(x, 1.375, side * 0.136, 0.081, 0.189, 0.071, 0x37423c, 0, 0, -side * 0.31)
+      for (let j = 0; j < 3; j++) pad(0, 1.112 + j * 0.059, side * 0.224, 0.39, 0.027, 0.018, 0x47514a)
+      pad(0, 1.323, side * 0.223, 0.231, 0.058, 0.011, 0x19221e)
+      for (const x of [-0.096, 0.096]) pad(x, 1.323, side * 0.231, 0.016, 0.046, 0.008, 0x938976)
+    }
+  }
+  if (aiming) {
+    const long = arms.long
+    const metal = 0x292d31,
+      walnut = 0x6e3820
+    const slope = kick * 0.24 - reload * 0.7
+    const gun = (type, x, y, z, w, h, d, c, a = 0) => {
+      const cs = Math.cos(slope),
+        sn = Math.sin(slope)
+      p(type, 0.08 + x, weaponY + y * cs + z * sn, weaponZ + z * cs - y * sn, w, h, d, c, 0, 0, a - slope)
+    }
+    if (long) {
+      gun('round', 0, -0.055, -0.234, 0.08, 0.113, 0.389, walnut, -0.12)
+      gun('box', 0, -0.078, -0.423, 0.087, 0.134, 0.022, rubber)
+      gun('round', 0, -0.024, 0.03, 0.079, 0.089, 0.208, metal)
+      gun('round', 0, -0.039, 0.224, 0.082, 0.072, 0.244, walnut)
+      for (let j = 0; j < 7; j++) gun('box', 0, -0.058, 0.149 + 0.024 * j, 0.08, 0.026, 0.006, leather)
+      for (const x of [-0.018, 0.018]) {
+        gun('pole', x, 0, 0.34, 0.035, 0.515, 0.035, metal, Math.PI / 2)
+        gun('pole', x, 0, 0.601, 0.027, 0.012, 0.027, black, Math.PI / 2)
+      }
+      gun('box', 0, 0.021, 0.572, 0.014, 0.016, 0.009, chrome)
+    } else {
+      gun('round', 0, -0.097, -0.006, 0.052, 0.174, 0.068, black, -0.18)
+      gun('round', 0, 0, 0.103, 0.058, 0.068, 0.314, metal)
+      gun('pole', 0, -0.002, 0.261, 0.035, 0.028, 0.035, black, Math.PI / 2)
+      gun('box', 0, 0.042, 0.224, 0.012, 0.017, 0.009, chrome)
+      for (let j = 0; j < 5; j++) gun('box', 0, 0.008, -0.03 + 0.009 * j, 0.06, 0.036, 0.003, black)
+    }
+  }
+  const face = local(torso, 0, 0.022, aiming ? 0 : 0.083 * Math.sin(time * 1.08 + variant) * (1 - motion))
   face('head', 0, 0, 0, 1, 1, 1, skin)
   face('ball', 0, 1.665, -0.048, 0.193, 0.236, 0.175, black)
   face('ball', 0, 1.738, -0.011, 0.192, 0.112, 0.223, black)
@@ -195,7 +380,41 @@ export function person(
     face('pole', 0, 1.695, -0.004, 0.226, 0.053, 0.255, hat)
   } else face('ball', 0, 1.61, -0.097, 0.209, 0.32, 0.121, black)
 }
-function axle(p, z, s, x, r, spin = 0, alloy = false) {
+// Pitch and roll around a point between the axles. Wheels and contact shadows
+// remain on the road. Use the same transform for the police light bar and rack.
+export function chassis(put, x, z, yaw, pose) {
+  const draw = local(put, x, z, yaw)
+  if (!pose) return draw
+  const { roll, pitch, impact } = pose
+  const bump = 0.042 * impact * Math.sin(impact * 11.4)
+  return (type, u, y, v, w, h, d, c, a = 0, r = 0, b = 0) => {
+    if (['shade', 'pool', 'reflection'].includes(type)) return draw(type, u, y, v, w, h, d, c, a, r, b)
+    const dx = y - 0.39
+    return draw(
+      type,
+      u - dx * roll,
+      y + roll * u - pitch * v + bump,
+      v + pitch * dx,
+      w,
+      h,
+      d,
+      c,
+      a,
+      r + roll * Math.cos(a) + pitch * Math.sin(a),
+      b + pitch * Math.cos(a) - roll * Math.sin(a),
+    )
+  }
+}
+function axle(base, z, s, x, r, spin = 0, alloy = false, steer = 0) {
+  const p = steer
+    ? (type, u, y, v, w, h, d, c, a = 0, roll = 0, pitch = 0) => {
+        const dx = u - s * x,
+          dz = v - z,
+          cs = Math.cos(steer),
+          sn = Math.sin(steer)
+        base(type, s * x + cs * dx + sn * dz, y, z + cs * dz - sn * dx, w, h, d, c, a + steer, roll, pitch)
+      }
+    : base
   const axis = Math.PI / 2,
     disc = (dx, scale, thickness, color) =>
       p('tyre', s * (x + dx), r, z, r * 2 * scale, thickness, r * 2 * scale, color, 0, axis)
@@ -236,8 +455,10 @@ export function sedan(
   spin = 0,
   alloy = false,
   reverse = false,
+  pose,
 ) {
-  const p = local(put, x, z, yaw)
+  const p = chassis(put, x, z, yaw, pose)
+  const wheels = pose ? local(put, x, z, yaw) : p
   const box = (...args) => p('box', ...args)
   p('shade', 0, 0.022, 0, 3.65, 7, 1, 0x080719, 0, 0, -Math.PI / 2)
   p('shade', 0, 0.023, 0, 2.75, 5.44, 1, 0x07051a, 0, 0, -Math.PI / 2)
@@ -258,7 +479,7 @@ export function sedan(
   box(0, 0.401, -2.302, 0.558, 0.177, 0.044, black)
   for (const s of [-1, 1]) {
     for (const u of [-1, 1]) {
-      axle(p, 1.401 * u, s, 0.82, 0.332, spin, alloy)
+      axle(wheels, 1.401 * u, s, 0.82, 0.332, spin, alloy, u > 0 ? pose?.steer : 0)
       // A and C pillars lean along the rake of the windshield.
       p(
         'box',
@@ -341,18 +562,7 @@ export function sedan(
         '#251c18',
         s === 1 ? 0 : Math.PI,
       )
-      sign(
-        p,
-        '松 A·1966',
-        0,
-        0.414,
-        s * 2.331,
-        0.492,
-        0.156,
-        '#19457c',
-        '#fcf9df',
-        s === 1 ? 0 : Math.PI,
-      )
+      sign(p, '松 A·1966', 0, 0.414, s * 2.331, 0.492, 0.156, '#19457c', '#fcf9df', s === 1 ? 0 : Math.PI)
     }
   }
   box(0, 0.68, 2.245, 0.647, 0.218, 0.031, black)
@@ -408,6 +618,7 @@ export function cruiser(
   spin = 0,
   alloy = false,
   reverse = false,
+  pose,
 ) {
   const { x, z, angle } = patrol
   sedan(
@@ -423,8 +634,9 @@ export function cruiser(
     spin,
     alloy,
     reverse,
+    pose,
   )
-  const p = local(put, x, z, angle)
+  const p = chassis(put, x, z, angle, pose)
   p('pole', -0.58, 1.46, -1.742, 0.023, 1.091, 0.023, black, 0, 0, -0.23)
   p('box', 0, 0.932, 1.695, 0.77, 0.044, 0.723, 0x224888)
   p('star', 0, 0.961, 1.725, 0.336, 0.336, 0.032, gold, 0, 0, -Math.PI / 2)

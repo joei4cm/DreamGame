@@ -787,8 +787,9 @@ export function scenery(root, c, lite) {
         )
       )
     },
-    update(t, d) {
-      unfold(d)
+    drawWater: unfold.drawWater,
+    update(t, d, s) {
+      unfold.update(t, s)
       animateLions?.(t, d)
     },
   }

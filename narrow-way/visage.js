@@ -23,7 +23,7 @@ export function expressionKeys(count) {
       ),
   )
 }
-export function express(face, look, acting, pose, kind, ready, power, t, voice) {
+export function express(face, look, acting, pose, kind, ready, power, t, voice, partner, ease) {
   const m = face.morphTargetInfluences
   for (let i = 0; i < 3; i++) m[i] = pose?.[i] || 0
   const { emphasis, strain, phase } = acting
@@ -58,8 +58,8 @@ export function express(face, look, acting, pose, kind, ready, power, t, voice) 
   const at = (clock + phase * 0.7) % 3.67
   const strength = voice && voice.time < voice.duration ? 0.28 + 0.72 * accent : 0
   const lid = capture('blink', (clock + phase * 8) % (3.43 + phase), 2)
-  m[14] = Math.min(1, lid * 1.16)
-  m[15] = strength * capture(key, at, 0) * 0.62
+  m[14] = Math.min(1, Math.max(lid * 1.16, voice?.blink || 0, partner?.blink * 0.5 || 0))
+  m[15] = strength * capture(key, at, 0) * 0.62 + (voice?.raise || 0) * 0.49
   m[16] = m[0] * 1.72
   m[17] = m[0] * 0.37
   m[18] = m[1] * 0.46
@@ -70,15 +70,22 @@ export function express(face, look, acting, pose, kind, ready, power, t, voice) 
   m[10] += strength * capture(key, at, 3) * 0.4
   m[12] += strength * capture(key, at, 5) * 0.34
   m[0] *= 0.62
-  const beat = Math.floor((t + phase * 4) * 1.63)
+  const beat = Math.floor((clock + phase * 4) * 1.47)
+  const eyeContact = voice || partner
+  const scan = eyeContact?.pause || 0
   const glance = face.userData.gaze
   if (glance)
     glance.lerp(
       {
-        x: Math.sin(beat * 19.23) * (0.16 - 0.09 * emphasis),
-        y: 0.03 + 0.095 * Math.sin(beat * 3.6) - strain * 0.19,
+        x: Math.sin(beat * 19.23) * (eyeContact ? 0.043 + 0.13 * scan : 0.16) - 0.12 * (voice?.turn || 0),
+        y:
+          0.03 +
+          (eyeContact ? 0.023 : 0.095) * Math.sin(beat * 3.6) -
+          strain * 0.19 -
+          0.12 * scan -
+          0.09 * (voice?.raise || 0),
       },
-      0.36,
+      Math.min(1, ease * 3),
     )
 }
 
@@ -137,13 +144,13 @@ export function skin(mesh, id) {
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
           vec3 bump = texture2D(detail,surface.xy).rgb*2.-1.;
-          vec3 bx=normalize(axisX);
-          vec3 by=normalize(axisY);
-          normal=normalize(normal+surface.z*(bx*bump.x+by*bump.y)*.87);`,
+          vec3 bx=normalize(axisX - normal*dot(normal,axisX));
+          vec3 by=normalize(axisY - normal*dot(normal,axisY));
+          normal=normalize(normal+surface.z*(bx*bump.x+by*bump.y)*.83);`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nif(lensPos.z>.5)roughnessFactor=.21;',
+          '#include <roughnessmap_fragment>\nif(lensPos.z>.5)roughnessFactor=.19;else roughnessFactor=mix(roughnessFactor,.47,surface.z);',
         )
   }
 }

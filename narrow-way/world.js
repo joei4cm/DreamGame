@@ -26,7 +26,18 @@ export const local = (s) => {
 export const bounds = (s) => [-14 - s.c * span, 104 + (road.length - 1 - s.c) * span]
 export const west = (c, d) => -31 + 7 * Math.sin((d + span * c) * 0.064)
 export const east = (c, d) => 30 + 9 * Math.cos((d + span * c) * 0.059)
+export const dyes = [
+  ['原色', null],
+  ['茜草红', 0xa3392b],
+  ['靛青', 0x194f7f],
+  ['木犀黄', 0xb37925],
+  ['鼠尾草绿', 0x326754],
+  ['浆果紫', 0x65345b],
+]
+const validDye = (i) => Number.isInteger(i) && i >= 0 && i < dyes.length
 export const names = {
+  dye: '染制披风',
+  vine: '采摘葡萄',
   ore: '采集露矿',
   spring: '饮用泉水',
   bench: '长椅小憩',
@@ -42,6 +53,8 @@ export const names = {
   fruit: '摘取野果',
 }
 export const symbols = {
+  dye: '◈',
+  vine: '✿',
   tale: '✧',
   ore: '◆',
   spring: '◉',
@@ -140,6 +153,14 @@ export const bridge = sites.find((p) => p.kind === 'bridge')
 for (const encounter of allStops) sites.push({ ...encounter, id: sites.length })
 // The water here is drawn from the well built by scenery.js.
 add(0, 'spring', -8, -10)
+add(0, 'dye', 8, -10)
+add(6, 'dye', -8, 17)
+for (const [c, x, d] of [
+  [1, 10, 43],
+  [7, -6, 55],
+  [11, 8, 17],
+])
+  add(c, 'vine', x, d)
 export const inDistrict = road.map((_, i) => sites.filter((p) => p.c === i))
 export const supplies = ['wood', 'herb', 'grain', 'flour']
 export function expedition() {
@@ -168,6 +189,7 @@ export function validPack(pack) {
   return (
     !!pack &&
     validPoint(pack.point) &&
+    (pack.dye === undefined || validDye(pack.dye)) &&
     supplies.every((k) => Number.isInteger(pack[k]) && pack[k] >= 0 && pack[k] <= 100) &&
     Array.isArray(pack.used) &&
     new Set(pack.used).size === pack.used.length &&
@@ -200,7 +222,8 @@ export function answer(s, p, n, witness) {
   }
   return true
 }
-export const single = (p) => ['wood', 'grain', 'herb', 'fruit', 'chest', 'bridge', 'ore'].includes(p.kind)
+export const single = (p) =>
+  ['vine', 'wood', 'grain', 'herb', 'fruit', 'chest', 'bridge', 'ore'].includes(p.kind)
 export const capacity = (s) => 100 + 5 * (Math.floor(s.seals.length / 2) + s.wins) + 8 * s.gifts[0]
 const chests = sites.filter((p) => p.kind === 'chest')
 export const recovered = (s) => chests.reduce((n, p) => n + Number(used(s, p)), 0)
@@ -233,6 +256,16 @@ export function interact(s, p, action = 'use') {
   const first = !used(s, p)
   let message
   switch (p.kind) {
+    case 'dye':
+      if (!validDye(action)) return
+      pack.dye = action
+      message = '披风已换色'
+      break
+    case 'vine':
+      s.hp = Math.min(s.hp + 18, capacity(s))
+      s.sp = 100
+      message = '葡萄恢复生命与体力'
+      break
     case 'ore':
       s.kit.iron += 3
       s.kit.raw++

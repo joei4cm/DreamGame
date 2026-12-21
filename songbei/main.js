@@ -1,3 +1,6 @@
+import { fieldControls } from './fieldControls.js'
+import { initArms } from './standoff.js'
+import { streetTarget, streetNearby, streetBoard, streetTick } from './streetStories.js'
 import { localized } from '../languages/display.js'
 import { atlas, drawMap, radar, mapTap, bindAtlas, hitRadar } from './atlas.js'
 import { dashboard, storefront } from './dashboard.js'
@@ -106,6 +109,29 @@ const message = (s) => {
   $('output').textContent = s
   notice = setTimeout(() => ($('output').textContent = ''), 3600)
 }
+const field = fieldControls(
+  () => g,
+  message,
+  persist,
+  () => {
+    goal = null
+    path = []
+    turnTo = null
+    dirty = true
+  },
+)
+function streetJobs() {
+  if (g.inside || g.heat || g.block.boat || g.circuit || chasing(g)) return
+  streetBoard(g, {
+    popup: (...args) => {
+      popup(...args)
+      dlg.classList.add('pager')
+    },
+    message,
+    navigate,
+    stop,
+  })
+}
 function switchMap() {
   flat = !flat || !world
   document.body.classList.toggle('flat', flat)
@@ -168,6 +194,8 @@ function choose(i, reset = false, free = false) {
   g = prior || begin(i)
   if (free && !prior) startRoam(g)
   initGear(g)
+  initArms(g)
+  field.reset()
   if (g.drive) yaw = g.angle + Math.PI
   high = false
   $('#camera').textContent = '俯视'
@@ -211,6 +239,8 @@ for (const b of document.querySelectorAll('[data-role]')) {
 $('#menu').onclick = () => {
   persist()
   role = -1
+  document.body.classList.remove('armed', 'hot')
+  field.reset()
   motor(false)
   $('#roam').firstChild.textContent = save.roam ? '继续自由驾驶　↗' : '自由驾驶　↗'
   document.body.classList.remove('indoors')
@@ -220,6 +250,7 @@ $('#menu').onclick = () => {
   dirty = true
 }
 function popup(title, body, options) {
+  field.reset()
   dlg.className = ''
   dlg.querySelectorAll('fieldset,canvas,.replay').forEach((el) => el.remove())
   keys.clear()
@@ -319,18 +350,20 @@ function listen() {
   playerAlbum().open()
 }
 $('#night').onclick = listen
-const destination = () =>
+const destination = (job = !chasing(g) && streetTarget(g)) =>
   g.circuit
     ? checkpoint(g)
     : g.heat
       ? null
-      : g.free && !focus() && !g.bulletin.taken && !parcel() && g.job === null
-        ? null
-        : focus()
-          ? pins[venueFor(g, focus())]
-          : g.bulletin.taken
-            ? pins[stopAt(g)[0]]
-            : (parcel()?.approach ?? pins[target(g)])
+      : job
+        ? job
+        : g.free && !focus() && !g.bulletin.taken && !parcel() && g.job === null
+          ? null
+          : focus()
+            ? pins[venueFor(g, focus())]
+            : g.bulletin.taken
+              ? pins[stopAt(g)[0]]
+              : (parcel()?.approach ?? pins[target(g)])
 const venue = pins.map((_, i) => buildings.find((b) => b.id === i))
 function waitFor(b) {
   const shop = business(g, b)
@@ -345,6 +378,7 @@ function waitFor(b) {
     ],
   ])
 }
+$('#wanted').onclick = radio
 function radio() {
   if (chasing(g) && !g.heat) return openDesk()
   stop()
@@ -550,9 +584,7 @@ function roomAction() {
     room = roomOf[p.key]
   if (!within(p, room.host)) {
     if (within(p, room.focus)) return useItem()
-    return message(
-      '沿地毯走近' + (p.guest != null ? identity({ id: p.guest }) : b.host) + '，再按互动。',
-    )
+    return message('沿地毯走近' + (p.guest != null ? identity({ id: p.guest }) : b.host) + '，再按互动。')
   }
   if (homeRoom(g)) {
     if (p.guest != null) return lifeBook().friend(p.guest)
@@ -651,6 +683,8 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (!g.inside && !g.heat && !g.circuit && !g.block.boat && !chasing(g) && streetNearby(g))
+    return streetJobs()
   if (g.block.boat) return year().game('fish')
   if (chasing(g) && g.drive && !g.heat) {
     signal(g)
@@ -699,15 +733,7 @@ $('#book').onclick = () => {
     [
       `进屋 ${g.visited.length}/${buildings.length}　印记 ${g.memories.length}/${buildings.length}　认识街坊 ${g.met.length} 人　送件 ${g.sent.length} 次`,
       ...(parcel()
-        ? [
-            '送' +
-              trade({ id: g.delivery })[2] +
-              '到' +
-              parcel().name +
-              '，进屋交给' +
-              parcel().host +
-              '。',
-          ]
+        ? ['送' + trade({ id: g.delivery })[2] + '到' + parcel().name + '，进屋交给' + parcel().host + '。']
         : []),
       ...rows,
       current(g)
@@ -785,7 +811,13 @@ $('#car').onclick = () => {
     if (g.drive) message(driveHint())
     else {
       const store = storefront(g)
-      if (store) message(store.name + ' · 点收银台买装备或抢店')
+      if (store)
+        message(
+          store.name +
+            (matchMedia('(pointer: coarse)').matches
+              ? ' · 点收银台买装备或抢店'
+              : ' · Shift 跑 · 空格跳 · Z 拔枪 · X 收银台'),
+        )
       else message('已停好车 · 在车旁可重新上车')
     }
   }
@@ -825,6 +857,12 @@ window.onkeydown = (e) => {
   keys.add(k)
   if (!e.repeat)
     ({
+      z: () => field.operate('draw'),
+      k: () => field.operate('fire'),
+      u: () => field.operate('reload'),
+      n: () => field.operate('cycle'),
+      o: streetJobs,
+      ' ': () => field.operate('jump'),
       i: () => panel().bag(),
       x: () => panel().counter(),
       v: () => panel().hub(),
@@ -849,6 +887,7 @@ window.onkeydown = (e) => {
 }
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase())
 window.onblur = () => {
+  field.reset()
   keys.clear()
   resetStick()
   persist()
@@ -905,7 +944,10 @@ function navigate(place) {
 }
 $('article').onclick = () => {
   if (g.heat) return radio()
-  if (g.circuit || (!goal && g.free && !destination())) return panel().hub()
+  if (!g.circuit && !chasing(g) && streetTarget(g))
+    return streetNearby(g) ? streetJobs() : navigate(streetTarget(g))
+  if (g.circuit) return panel().hub()
+  if (!goal && g.free && !destination()) return streetJobs()
   if (chasing(g)) return openDesk()
   if (parkedAtScene()) return openDesk()
   if (g.block.race) return navigate({ ...gates[g.block.race.next], gate: true })
@@ -923,9 +965,7 @@ bindAtlas(
 canvas.onclick = (e) => {
   if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
   if (role === 0 && !flat && onSite(g) && !chasing(g)) {
-    const mark = fieldLabels.find(
-      (m) => Math.abs(m.x - e.clientX) < m.w && Math.abs(m.y - e.clientY) < 20,
-    )
+    const mark = fieldLabels.find((m) => Math.abs(m.x - e.clientX) < m.w && Math.abs(m.y - e.clientY) < 20)
     if (mark) {
       stop()
       if (dist(mark.pt, g) < 3.25) caseUI().visit(mark.pt.slot)
@@ -965,6 +1005,7 @@ function draw() {
   if (!g.inside && !reduce.matches) skyEffects()
   if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
   driverHUD()
+  field.draw(ctx, g, flat, world, yaw, keys.has('shift'))
   const badge = $('#almanac')
   const call = g.block.invite
   badge.textContent =
@@ -1274,8 +1315,7 @@ function draw() {
   }
   if (g.block.race) {
     const r = g.block.race
-    $('article').textContent =
-      '滑冰 · 第 ' + (r.next + 1) + '/7 旗　' + r.time.toFixed(1) + ' 秒 · 带路 ↗'
+    $('article').textContent = '滑冰 · 第 ' + (r.next + 1) + '/7 旗　' + r.time.toFixed(1) + ' 秒 · 带路 ↗'
   }
   if (g.block.boat) {
     $('#act').textContent = '钓鱼'
@@ -1302,7 +1342,12 @@ function draw() {
       ' · ' +
       Math.round(dist(g, checkpoint(g))) +
       ' 米'
-  } else if (g.free && !goal && !dst) $('article').textContent = '自由街头　·　竞速与抢店 ↗'
+  } else if (g.free && !goal && !dst) $('article').textContent = '传呼台 · 城外来信 ↗'
+  if (!g.heat && !g.circuit && !running && dst?.story) {
+    $('article').textContent =
+      (streetTarget(g)?.name ?? dst.name) + ' · ' + Math.round(dist(g, dst)) + ' 米 ↗'
+    if (streetNearby(g)) $('#act').textContent = '委托'
+  }
   if (g.contact && !path.length && g.time - lastImpact > 2) {
     lastImpact = g.time
     message(g.drive ? '刹车 · ' + g.contact : '前面有' + g.contact + '，绕一下')
@@ -1343,7 +1388,11 @@ function driverHUD() {
           ? '抓捕 ' + Math.floor(p.hold * 100) + '%'
           : p.lost > 0
             ? '脱离视线 · ' + Math.ceil(searchTime(g) - p.lost) + '秒'
-            : '被追捕') +
+            : p.hostile
+              ? '交火中'
+              : p.challenge > g.time && g.arms?.drawn
+                ? '收枪 ' + Math.max(0, Math.ceil(p.challenge - g.time)) + '秒'
+                : '被追捕') +
       (p.loot ? '　赃款 ¥' + p.loot : '')
   }
 }
@@ -1353,7 +1402,7 @@ function frame(now) {
   requestAnimationFrame(frame)
   const sound = role >= 0 && !document.hidden && !dlg.open
   setAudible(sound && (!!g.patrol || !!g.duty?.signal))
-  motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0)
+  motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0, sound ? g : null)
   if (dlg.open && dirty && !document.hidden) {
     draw()
     dirty = false
@@ -1384,10 +1433,11 @@ function frame(now) {
     }
     const c = flat ? 1 : Math.cos(yaw),
       s = flat ? 0 : Math.sin(yaw)
+    const jump = field.consumeJump()
     if (g.inside) moveRoom(g, x, z, dt)
     while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)
-      if (x || z || keys.has(' ')) {
+      if (x || z || keys.has(' ') || jump) {
         path = []
         goal = null
       }
@@ -1404,8 +1454,21 @@ function frame(now) {
                 c * z - s * x,
                 step,
                 false,
-                g.drive ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), brake: keys.has(' ') } : null,
+                g.drive
+                  ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), brake: keys.has(' ') }
+                  : { run: keys.has('shift') || field.sprinting(), jump: jump || keys.has(' ') },
               )
+      const tip = streetTick(g, step)
+      if (tip) {
+        message(tip)
+        persist()
+      }
+      if (g.arms?.drawn && !flat && !orbit && !high && !g.drive) {
+        if (g.arms.target >= 0 && g.patrol) {
+          const diff = g.arms.angle + Math.PI - yaw
+          yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-7 * step))
+        }
+      }
       const raceMessage = raceTick(g)
       if (raceMessage) {
         message(raceMessage)
@@ -1456,6 +1519,14 @@ function frame(now) {
         persist()
         message(msg)
         path = []
+      }
+      if (goal?.story && streetNearby(g)) {
+        const facing = goal.arrivalYaw
+        stop()
+        if (!flat && !orbit && !high && facing != null) turnTo = facing
+        message('已到达路标')
+        persist()
+        break
       }
       if (goal?.activity && dist(g, goal) < (g.drive ? 4.6 : goal.activity === 'visit' ? 2.2 : 4.1)) {
         const picked = goal
@@ -1544,7 +1615,8 @@ function frame(now) {
               goal.key != null ? buildings[goal.key].face === -1 : goal.z === 9 || goal.z === -31
             const facadeX = goal.frontX ?? goal.x
             arrivalZoom = innerWidth < innerHeight && zoom === 1
-            turnTo = (north ? Math.PI : 0) + Math.atan2((north ? 1 : -1) * (facadeX - g.x), 3.7)
+            turnTo =
+              goal.arrivalYaw ?? (north ? Math.PI : 0) + Math.atan2((north ? 1 : -1) * (facadeX - g.x), 3.7)
           }
         } else if (!msg) message('前面没有通路，换个方向再试。')
         goal = null

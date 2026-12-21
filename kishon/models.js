@@ -557,7 +557,7 @@ export function model(kind, side, hero, low) {
           0.633, 0.913, 0.259, gold, 0, 2, Math.PI / 2)
       }
       gem(0.681, 0.91, 0.259, 0.183, 0.295, 0.243, bronze, 2)
-    } else if (!range) {
+    } else if (!range && kind!=="carrier") {
       const r = heavy ? 0.551 : kind === 'javelin' ? 0.312 : 0.431,
         x = 0.518
       tube(x, 1, 0.31, r, 0.132, bronze, Math.PI / 2, 2, r, low ? 7 : 12)
@@ -576,7 +576,12 @@ export function model(kind, side, hero, low) {
         }
       }
     }
-    if (archer) {
+    if (kind==='carrier'){
+      box(-.31,1,0,.36,.63,.63,wood)
+      for(const k of [-1,0,1])tube(-.31,1.08+k*.182,0,.217,.78,leather,0,0,.217,7,Math.PI/2)
+      for(const k of [-1,1])box(-.52,1,k*.206,.064,.647,.044,linen)
+      tube(.48,.87,-.34,.038,1.69,wood,-.136)
+    } else if (archer) {
       // Recurved limbs meet a two-piece string at the nock. Its draw weight
       // is interpolated from the hand to zero at both horn tips.
       for (const d of [-1, 1]) {

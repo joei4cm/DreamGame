@@ -55,8 +55,7 @@ export function converse(g, n, op) {
   return '路滑，慢点走！'
 }
 export function deliver(g) {
-  if (g.delivery == null || g.inside?.key !== parcelFor({ id: g.delivery }).key)
-    return '请送到约好的地方。'
+  if (g.delivery == null || g.inside?.key !== parcelFor({ id: g.delivery }).key) return '请送到约好的地方。'
   remember(g, g.delivery, 2)
   note(g, g.delivery, '送件', '那份' + trade({ id: g.delivery })[2] + '，多亏你帮忙送到了。')
   g.sent.push(g.delivery)
@@ -120,8 +119,7 @@ for (const x of [-60, -20, 20, 60])
       obstacle({ ...pos(streetLamp(x, z, i), 0), r: 0.16 })
       obstacle({ ...pos(7, -0.48), r: 0.17 })
       if (i % 2 === 0) obstacle({ ...pos(0, 0), r: 0.14 })
-      if (!i && !(x === 60 && z === -20))
-        obstacle({ ...pos(1.129, -2.966), angle: -0.213, w: 1, l: 0.24 })
+      if (!i && !(x === 60 && z === -20)) obstacle({ ...pos(1.129, -2.966), angle: -0.213, w: 1, l: 0.24 })
     }
   }
 for (const b of buildings) {
@@ -226,6 +224,58 @@ export function populate(g) {
 function free(g, body, actor) {
   return !blocked(g, body, actor) && !overlap(body, g.drive ? taxi(g) : walker(g))
 }
+// Witnesses first look towards a drawn weapon. A shot sends them running.
+// They remember the incident once and replan from the place they reached.
+function startled(g, n, dt) {
+  if (
+    n.hidden ||
+    !g.arms ||
+    (!g.arms.drawn && !g.patrol?.hostile && !(n.fleeUntil > g.time) && g.arms.shot == null)
+  )
+    return false
+  const range = Math.hypot(g.x - n.x, g.z - n.z)
+  const heard = g.time - g.arms.shot < 0.7
+  const danger = heard || g.patrol?.hostile
+  if ((danger && range < 15) || (g.arms.drawn && range < 5.6)) {
+    if (heard && !(n.alertUntil > g.time)) {
+      n.alertUntil = g.time + 65
+      note(g, n.id, '街头', '那一声响过去，我跑掉了一只鞋。')
+    }
+    n.fleeUntil = g.time + (danger ? 1.35 + 0.18 * (n.id % 5) : 0.44)
+    n.fleeX = g.x
+    n.fleeZ = g.z
+    n.running = danger || n.running
+  }
+  if (!(n.fleeUntil > g.time)) {
+    n.running = false
+    return false
+  }
+  const yaw = Math.atan2(n.x - n.fleeX, n.z - n.fleeZ)
+  const length = dt * (n.running ? 3.95 + 0.21 * (n.id % 5) : 1.83)
+  n.path = null
+  n.rest = 0.43
+  for (const adjust of [0, 0.71, -0.71, 1.37, -1.37]) {
+    const angle = yaw + (n.id % 2 ? -adjust : adjust)
+    const next = walker({ x: n.x + length * Math.sin(angle), z: n.z + length * Math.cos(angle) })
+    const edge = (v) => Math.abs(v - Math.round(v / 40) * 40)
+    if (
+      Math.abs(next.x) > 76 ||
+      next.z < -76 ||
+      next.z > 123 ||
+      Math.min(edge(next.x), edge(next.z)) > 11.4 ||
+      !free(g, next, n)
+    )
+      continue
+    n.x = next.x
+    n.z = next.z
+    n.moving = true
+    n.step += length
+    n.angle = angle
+    return true
+  }
+  n.angle = yaw + Math.PI
+  return true
+}
 export function tickStreet(g, dt, route, assist = false) {
   for (const b of g.traffic) {
     if (b.crashed > g.time) {
@@ -264,6 +314,7 @@ export function tickStreet(g, dt, route, assist = false) {
   for (const n of g.people) {
     n.moving = false
     if (n.hurtUntil > g.minutes) continue
+    if (startled(g, n, dt)) continue
     // A pedestrian who sees a moving car coming has time to step aside.
     // A sudden turn, blocked pavement or an injured pedestrian can still cause an impact.
     if (g.drive && !n.hidden && Math.abs(g.speed) > 4) {
@@ -341,11 +392,7 @@ export function tickStreet(g, dt, route, assist = false) {
       n.at = n.plan.key
       n.hidden = n.plan.indoors
       n.rest = 1.5
-      n.angle = date
-        ? ((date.a === n.id ? 1 : -1) * Math.PI) / 2
-        : buildings[n.at].face > 0
-          ? Math.PI
-          : 0
+      n.angle = date ? ((date.a === n.id ? 1 : -1) * Math.PI) / 2 : buildings[n.at].face > 0 ? Math.PI : 0
       continue
     }
     n.at = null

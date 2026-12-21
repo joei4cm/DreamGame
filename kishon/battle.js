@@ -1,3 +1,4 @@
+import { frontierArmy, assign, isCarrier, hq, vision, seen } from './frontier.js'
 import { active } from './command.js'
 import { weatherAt } from './weather.js'
 import { setup, strategy } from './strategy.js'
@@ -6,6 +7,25 @@ import { chapters } from './chapters.js'
 import { height, wet, mobility, width, clamp } from './terrain.js'
 export { clamp }
 export const troop = {
+  carrier: {
+    name: '辎重',
+    hp: 95,
+    range: 0,
+    power: 0,
+    speed: 4.5,
+    count: 6,
+    tip: '点田庄或林场，自动往返采集。',
+  },
+  scout: {
+    name: '斥候',
+    hp: 73,
+    range: 7,
+    power: 3.8,
+    speed: 5.8,
+    count: 8,
+    shot: 'dart',
+    tip: '快速探索，侦察范围 26。',
+  },
   spear: {
     name: '长矛',
     hp: 166,
@@ -128,7 +148,7 @@ function reinforce(g, s, kind, x, z) {
   return u
 }
 export function create(side = 0, rng = Math.random, chapter = 0, options = null) {
-  const skirmish = options?.skirmish
+  const skirmish = options?.frontier ? frontierArmy() : options?.skirmish
   const units = []
   for (const [s, kinds] of (skirmish || chapters[chapter].ranks || ranks[chapter]).entries())
     for (const [i, kind] of kinds.entries()) {
@@ -190,8 +210,8 @@ export function create(side = 0, rng = Math.random, chapter = 0, options = null)
   if (skirmish) {
     g.events.push({
       id: 0,
-      title: '自由遭遇战',
-      desc: '攻占田庄和林场，开设兵营并扩军。',
+      title: g.frontier ? '拓营争霸' : '自由遭遇战',
+      desc: g.frontier ? '辎重已出发，建造兵营并派斥候探路。' : '攻占田庄和林场，开设兵营并扩军。',
       quote: '',
       ref: '',
       time: 0,
@@ -218,8 +238,7 @@ function effect(g, kind, u) {
 }
 function hurt(g, v, power, kind) {
   if (v.hp <= 0) return
-  if (!v.structure && !g.duel)
-    power *= (active(g, v.s, 'screen') ? 0.6 : 1) * (v.shield > g.time ? 0.7 : 1)
+  if (!v.structure && !g.duel) power *= (active(g, v.s, 'screen') ? 0.6 : 1) * (v.shield > g.time ? 0.7 : 1)
   v.hp = Math.max(
     0,
     v.hp - power * (v.order?.type === 'hold' && ['guard', 'spear'].includes(v.kind) ? 0.77 : 1),
@@ -241,6 +260,14 @@ export function command(g, ids, order) {
   const n = army.length
   const center = army.reduce((p, u) => ({ x: p.x + u.x / n, z: p.z + u.z / n }), { x: 0, z: 0 })
   army.forEach((u, i) => {
+    if (isCarrier(u)) {
+      if (order?.type === 'gather') {
+        assign(g, u, g.sites[order.id])
+        return
+      }
+      if (!order || !['move', 'hold'].includes(order.type) || order.raid) return
+      u.resource = null
+    } else if (order?.type === 'gather') return
     const append = order?.append && u.order?.type === 'move'
     if (!append) u.route = []
     if (order?.type !== 'move') {
@@ -359,11 +386,7 @@ function story(g, living, dt) {
       g.duel = false
       g.units[0].power = 7
       g.units.find((u) => u.hero && u.s).power = 11
-      event(
-        g,
-        2,
-        lost ? lost.name + '倒下，部众溃退。两军开始交锋。' : '勇士未分胜负，双方主力开始交锋。',
-      )
+      event(g, 2, lost ? lost.name + '倒下，部众溃退。两军开始交锋。' : '勇士未分胜负，双方主力开始交锋。')
       if (!lost || !lost.s) {
         g.events.at(-1).quote = '因为争战的胜败全在乎耶和华。'
         g.events.at(-1).ref = '撒母耳记上 17:47'
@@ -418,9 +441,7 @@ function strike(g, u, v, d) {
       power,
       shot: u.shot,
       hero: u.hero,
-      aim: u.hero
-        ? { x: v.x + Math.cos(v.angle) * predict, z: v.z - Math.sin(v.angle) * predict }
-        : null,
+      aim: u.hero ? { x: v.x + Math.cos(v.angle) * predict, z: v.z - Math.sin(v.angle) * predict } : null,
     })
     if (u.hero && --u.stones === 0) {
       u.range = 3.5
@@ -441,6 +462,7 @@ export function tick(g, dt) {
   if (g.winner !== null) return
   if (g.stores) strategy(g, dt, living, reinforce, rally)
   const weather = weatherAt(g)
+  const sight = g.frontier && [vision(g, 0), vision(g, 1)]
   for (const u of living) {
     u.moving = false
     if (!u.hp || (g.duel && !u.hero)) continue
@@ -448,8 +470,10 @@ export function tick(g, dt) {
     u.stun = Math.max(0, u.stun - dt)
     u.retreat = Math.max(0, u.retreat - dt)
     if (u.stun > 0) continue
-    const enemies = living.filter((v) => v.hp > 0 && v.s !== u.s && (!g.duel || v.hero))
-    if (!enemies.length) continue
+    const enemies = living.filter(
+      (v) => v.hp > 0 && v.s !== u.s && (!g.duel || v.hero) && (!sight || seen(sight[u.s], v)),
+    )
+    if (!enemies.length && !g.frontier) continue
     const threatened =
       u.s !== g.side &&
       !g.duel &&
@@ -460,10 +484,21 @@ export function tick(g, dt) {
     const siege = order?.type === 'siege' && g.sites?.[order.id]
     const structure = siege?.hp && siege.structure && siege.s !== u.s ? siege : null
     const priority = threatened ? flag(u.s) : u
+    const nearest = enemies.reduce(
+      (a, b) => (a && distance(priority, a) < distance(priority, b) ? a : b),
+      null,
+    )
+    const works =
+      g.frontier &&
+      g.sites
+        .filter((p) => p.structure && p.hp && p.s !== u.s && seen(sight[u.s], p))
+        .sort((a, b) => distance(a, u) - distance(b, u))[0]
     const target =
       structure ||
       locked ||
-      enemies.reduce((a, b) => (distance(priority, a) < distance(priority, b) ? a : b))
+      (nearest && distance(u, nearest) < u.range + 4 ? nearest : works || nearest) ||
+      hq(g, 1 - u.s)
+    if (isCarrier(u) && order?.type !== 'move') continue
     const d = distance(u, target)
     const ground = height(g.chapter, u.x, u.z)
     u.bonus =
@@ -477,7 +512,7 @@ export function tick(g, dt) {
     const range =
       (u.range + u.bonus) * (u.shot && !u.hero ? weather.range : 1) +
       (u.shot && active(g, u.s, 'volley') ? 3 : 0)
-    const move = order?.type === 'move' && (!order.fight || d > range)
+    const move = order?.type === 'move' && (isCarrier(u) || !order.fight || d > range)
     const closing = g.duel && g.time < 3
     const ambush = !g.skirmish && g.chapter === 1 && !g.signal && u.s && order?.type === 'hold'
     if (!u.retreat && !move && d <= range && !closing && (!ambush || d < 6)) {
@@ -512,7 +547,7 @@ export function tick(g, dt) {
     }
     for (const v of living) {
       const a = distance(u, v)
-      const gap = u.s === v.s ? 5.4 : 3.55
+      const gap = isCarrier(u) || isCarrier(v) ? 2.1 : u.s === v.s ? 5.4 : 3.55
       if (a < gap && a > 0.01) {
         const push = ((gap - a) * dt * 1.2) / a
         u.x += (u.x - v.x) * push
@@ -528,6 +563,15 @@ export function tick(g, dt) {
     hurt(g, a.v, a.power, 'hit')
     return false
   })
+  if (g.frontier) {
+    for (const s of [0, 1])
+      if (hq(g, s).hp <= 0) {
+        g.winner = 1 - s
+        g.result = '攻破大营'
+        break
+      }
+    return
+  }
   if (g.chapter === 26 && !g.skirmish) {
     if (!g.units.some((u) => u.hp && !u.s)) {
       g.winner = 1

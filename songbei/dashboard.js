@@ -1,3 +1,4 @@
+import { streetBoard } from './streetStories.js'
 import { stock, slots, owned, purchase, applyGear, circuits } from './garage.js'
 import { isStore, offer, rob, dropLoot } from './heist.js'
 import { business } from './clock.js'
@@ -11,10 +12,7 @@ export function storefront(g) {
     : (doorway(g) ?? buildings.find((b) => b.id >= 0 && b.id === nearest(g)))
   return isStore(b) ? b : null
 }
-export function dashboard(
-  g,
-  { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine },
-) {
+export function dashboard(g, { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine }) {
   const here = storefront(g)
   const canBuy = () => !g.heat && here && business(g, here).open && !(g.tills?.[here.key] > g.minutes)
   const use = (id) => {
@@ -140,6 +138,7 @@ export function dashboard(
       '松北街头',
       '自由驾驶或跟着金标挑战计时赛。碰上警情、下车或超时会退赛。跑完三条线路，解锁红旗竞赛胎。',
       [
+        ['传呼台 · 城外来信', () => streetBoard(g, { popup, message, navigate, stop })],
         ...(here ? [['这里的收银台 · ' + here.name, counter]] : []),
         ['商店 · 买装备或抢店', stores],
         ['随身背包 · 更换装备', () => bag()],

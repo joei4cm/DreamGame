@@ -1,3 +1,5 @@
+import { outdoor } from './outskirts.js'
+import { exchangeFire } from './standoff.js'
 import { hurt as upset, note } from './residents.js'
 import { overlap, taxi, blocked } from './life.js'
 import { buildings } from './addresses.js'
@@ -18,6 +20,23 @@ function dispatch(g, slot, delay, wantCar) {
   const sign = Math.abs(dir) > 0.4 ? -Math.sign(dir) : axis > 0 ? -1 : 1
   const aim = point(g)
   const unit = { arrival: g.time + delay, path: [aim], cruiser: false }
+  // Curve-aware dispatch on the outer ring. Prefer a valid lane with an
+  // unobstructed approach, then try a foot patrol on the riverside.
+  if (Math.abs(g.x) > 76 || g.z < -76 || g.z > 124) {
+    for (const car of wantCar ? [true, false] : [false]) {
+      for (const range of [21 + 6 * slot, 17, 12, 8]) {
+        for (let j = 0; j < 36; j++) {
+          const a = g.angle + slot * 2.08 + ((j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI) / 18
+          const x = g.x + Math.sin(a) * range,
+            z = g.z + Math.cos(a) * range
+          if (!outdoor(x, z, car) || !clearLine({ x, z }, g, outdoor)) continue
+          const angle = Math.atan2(g.x - x, g.z - z)
+          if (car && blocked(g, taxi({ x, z }, angle))) continue
+          return { ...unit, x, z, angle, cruiser: car }
+        }
+      }
+    }
+  }
   for (const turn of [1, -1]) {
     const offset = (20 + 7 * slot) * sign * (slot === 1 ? -1 : 1) * turn
     for (const lane of [0, 4, -4, 2, -2, 6, -6]) {
@@ -35,7 +54,8 @@ function dispatch(g, slot, delay, wantCar) {
       }
     }
   }
-  return unit
+  // A legacy save may have its player outside today's map. Keep coordinates finite.
+  return Number.isFinite(unit.x) ? unit : { ...unit, x: g.x, z: g.z, angle: g.angle }
 }
 
 function reinforcements(g) {
@@ -89,6 +109,18 @@ export function endChase(g, caught) {
     )
     g.clippings.length = Math.min(10, g.clippings.length)
   }
+  if (g.arms) {
+    Object.assign(g.arms, {
+      drawn: false,
+      loadUntil: 0,
+      reload: 0,
+      lock: null,
+      target: -1,
+      messageUntil: 0,
+    })
+    g.traces = []
+  }
+  if (caught) g.speed = 0
   g.heat = 0
   g.patrol = null
   if (caught) return (loot ? '赃款被追回。' : '') + '带回派出所，实缴 ' + price + ' 元。'
@@ -110,8 +142,19 @@ function dismount(p) {
 
 function chaseUnit(g, p, dt, walkable) {
   if (g.time < p.arrival) return { visible: false, close: false }
+  if (p.restUntil > g.time) return { visible: false, close: false }
+  if (p.restUntil) {
+    p.health = 100
+    p.restUntil = 0
+    p.arms.down = false
+  }
   const d = distance(g, p)
   const visible = d < 24 + g.heat * 2 && clearLine(p, g, walkable)
+  if (visible && p.cruiser && d < 15 && !g.drive && (g.arms?.drawn || g.patrol.hostile)) dismount(p)
+  if (exchangeFire(g, p, d, visible, walkable)) {
+    p.path.length = 0
+    return { visible, close: false }
+  }
   if (visible) {
     // At low heat a following car tracks turns instead of cutting corners.
     // Losing sight leaves a finite trail rather than live GPS through walls.
@@ -157,6 +200,12 @@ export function pursue(g, dt, walkable) {
     const status = chaseUnit(g, unit, dt, walkable)
     visible ||= status.visible
     close ||= status.close
+  }
+  if (g.hp === 0) {
+    const result = endChase(g, true)
+    Object.assign(g, { x: -14, z: 29, drive: false, hp: 65, runup: 0 })
+    g.cash = Math.max(0, g.cash - 8)
+    return result + '紧急送医，体力恢复至 65。'
   }
   // A passing encounter is survivable. Being boxed in for over a second is not.
   p.hold = Math.max(0, (p.hold || 0) + (close ? dt / (g.drive ? 1.35 : 1.1) : -dt * 1.65))

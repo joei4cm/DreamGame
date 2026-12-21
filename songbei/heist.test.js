@@ -81,7 +81,7 @@ test('车身护杠与夹克独立减免撞击损伤', () => {
   g.people = []
   g.traffic = []
   g.gear = { wear: { motor: 'guard', coat: 'jacket' } }
-  update(g, 1, 0, 6)
+  update(g, 1, 1, 6) // Diagonal into a block. The old eastern edge is now a through road.
   assert.equal(g.hp, 91)
   assert.equal(g.condition, 84)
 })

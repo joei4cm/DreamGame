@@ -1,11 +1,14 @@
+import { frontierOnly } from './frontier.js'
 import { workshop } from './workshop.js'
 import { troop, clamp } from './battle.js'
 import { icon } from './effects.js'
-import { projects, structures, invest, cancel, valid, income, maxArmy } from './strategy.js'
+import { projects, structures, invest, cancel, valid, income, capacity } from './strategy.js'
 
 const el = (id) => document.getElementById(id)
 const compact = () => innerWidth < 900 || innerHeight < 600
 const hints = {
+  stable: '需要兵营。建成后可训练战车。',
+  storehouse: '辎重就近交货，缩短运输路线。',
   barracks: '解锁重装、弓手和战车。每座加快征募 32%，最多两座。',
   tower: '自动射击附近敌军，建在高处能射得更远。最多三座。',
 }
@@ -17,10 +20,7 @@ const grain = path(
 )
 const wood = path('M12 0 5 9H8L3 15H7L2 20H10V24H14V20H22L17 15H21L16 9H19Z', '#9ec09a')
 const army = path('M12 2 22 6V13Q21 20 12 24Q3 20 2 13V6Z', '#b2cee1')
-const tent = path(
-  'M11 0H13V3L23 18 12 15 1 18 11 3ZM3 19 11 17 6 23H3ZM21 19 13 17 18 23H21Z',
-  '#ffe296',
-)
+const tent = path('M11 0H13V3L23 18 12 15 1 18 11 3ZM3 19 11 17 6 23H3ZM21 19 13 17 18 23H21Z', '#ffe296')
 const tower = path('M2 1H6V5H10V1H14V5H18V1H22V8L19 11V23H14V17H10V23H5V11L2 8Z', '#ffe296')
 export function quarter(onSay, redraw, selected) {
   let g,
@@ -44,7 +44,11 @@ export function quarter(onSay, redraw, selected) {
     redraw()
   }
   const hint = () => {
-    el('directions').textContent = help || '派兵独占田庄或林场 4 秒增加收入。点队列退还未用物资。'
+    el('directions').textContent =
+      help ||
+      (g.frontier
+        ? '选辎重再点田庄或林场，送回大营或粮仓后入账。'
+        : '派兵独占田庄或林场 4 秒增加收入。点队列退还未用物资。')
   }
   function reset(game) {
     g = game
@@ -54,6 +58,8 @@ export function quarter(onSay, redraw, selected) {
     help = ''
     hint()
     el('atlas').hidden = compact() || innerWidth < 1030
+    for (const b of el('plans').children) b.hidden = !g.frontier && frontierOnly.includes(b.dataset.key)
+    el('quick').hidden = !g.frontier
     open(false)
   }
   function target(kind) {
@@ -106,6 +112,7 @@ export function quarter(onSay, redraw, selected) {
     b.onclick = () => {
       const reason = valid(g, g.side, k)
       if (reason) {
+        if (el('quarter').hidden) onSay(reason)
         help = reason + ' · ' + tip
         hint()
         return
@@ -115,11 +122,20 @@ export function quarter(onSay, redraw, selected) {
         return
       }
       invest(g, g.side, k)
+      if (el('quarter').hidden) onSay(name(k) + '已加入征募队列。')
       help = name(k) + '已加入征募队列。' + troop[k].tip
       hint()
       redraw()
     }
     el('plans').appendChild(b)
+  }
+  for (const key of ['barracks', 'tower', 'spear', 'bow', 'carrier', 'storehouse']) {
+    const src = el('plans').querySelector('[data-key="' + key + '"]')
+    const b = src.cloneNode(true)
+    b.removeAttribute('data-key')
+    b.dataset.quick = key
+    b.onclick = src.onclick
+    el('builds').appendChild(b)
   }
   function update(n) {
     const a = g.stores[g.side],
@@ -128,7 +144,7 @@ export function quarter(onSay, redraw, selected) {
       revision = a.revision
       if (!place) onSay(a.report, 2)
     }
-    const text = grain + Math.floor(a.food) + wood + Math.floor(a.wood) + army + n + '/' + maxArmy
+    const text = grain + Math.floor(a.food) + wood + Math.floor(a.wood) + army + n + '/' + capacity(g)
     if (text !== el('flow').dataset.text) {
       el('flow').dataset.text = text
       el('flow').innerHTML = text
@@ -137,13 +153,25 @@ export function quarter(onSay, redraw, selected) {
     el('orders').hidden = !q.length
     if (q.length) el('orders').textContent = left(q[0])
     el('base').textContent = place ? '取消' : q.length && compact() ? '征 ' + q.length : '营务'
+    if (g.frontier) {
+      for (const b of el('builds').children)
+        b.toggleAttribute('data-lock', !!valid(g, g.side, b.dataset.quick))
+      for (const [id, kind] of [
+        ['harvestFood', 'farm'],
+        ['harvestWood', 'timber'],
+      ]) {
+        const count = g.units.filter(
+          (u) => u.hp && u.s === g.side && g.sites[u.resource]?.kind === kind,
+        ).length
+        el(id).dataset.count = count
+      }
+    }
     if (el('quarter').hidden) return
     refresh()
     const [f, w] = income(g, g.side)
     el('yield').textContent =
       '每秒　粮 +' + f.toFixed(2) + '　木 +' + w.toFixed(2) + '　｜　' + q.length + '/4'
-    for (const b of el('plans').children)
-      b.toggleAttribute('data-lock', !!valid(g, g.side, b.dataset.key))
+    for (const b of el('plans').children) b.toggleAttribute('data-lock', !!valid(g, g.side, b.dataset.key))
     if (el('queue').children.length !== q.length) {
       el('queue').replaceChildren()
       q.forEach((item, i) => {
@@ -173,6 +201,9 @@ export function quarter(onSay, redraw, selected) {
     cancel: () => {
       place = null
       open(false)
+    },
+    get project() {
+      return place
     },
     get placing() {
       return !!place
