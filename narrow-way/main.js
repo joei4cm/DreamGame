@@ -1,3 +1,4 @@
+import { warning as threat, tactics, family, colors } from './adversary.js'
 import {
   tales,
   opened,
@@ -46,7 +47,6 @@ import {
   decode,
   maxHp,
   takeSeal,
-  patterns,
 } from './journey.js'
 import { route } from './routing.js'
 import { icon } from './icons.js'
@@ -268,7 +268,7 @@ function practiceMenu() {
             '<div class="row"><div><b>' +
             name +
             '</b><small>' +
-            road[c].name +
+            tactics[index] +
             '</small></div>' +
             btn('spar' + index, '实时制') +
             btn('plan' + index, '回合制') +
@@ -870,6 +870,7 @@ function toggleMode() {
   s.turn = !s.turn
   if (s.battle) {
     delete s.battle.aim
+    s.battle.warned = false
     face(s, s.battle)
     s.battle.timer = Math.max(s.battle.timer, 1.4)
     s.dash = s.guard = 0
@@ -988,7 +989,9 @@ function use() {
 }
 function emit(id, n) {
   view.trigger(id, n)
-  if (id === 'windup' || id === 'skill') sound(id === 'windup' ? n : id, s.weapon)
+  if (id === 'foretell' || id === 'guard') sound(id, s.weapon, s, n)
+  if (id === 'enemy' && s.turn) sound('foretell', s.weapon, s, n)
+  if (id === 'windup' || id === 'skill') sound(id === 'windup' ? n : id, s.weapon, s, n)
   if (id === 'invoke') {
     sound('invoke', n)
     toast(skills[n])
@@ -1017,14 +1020,14 @@ function emit(id, n) {
       'fall',
     ].includes(id)
   )
-    sound(id === 'heal' ? n : id, s.weapon)
+    sound(id === 'heal' ? n : id, s.weapon, s, n)
   switch (id) {
     case 'arrows':
       sound(id)
       break
     case 'perfect':
     case 'finishBlow':
-      sound(id)
+      sound(id, s.weapon, s, n)
       impact = 0.16
       toast(id === 'perfect' ? '精准格挡，立即反击' : '连击破防')
       break
@@ -1604,23 +1607,33 @@ function hud() {
       )
     }
     $('boss').hidden = !b
+    if (!b) $('reticle').classList.remove('danger')
     if (b)
       html(
         'boss',
-        '<b>' + q.name + '</b><div class="bar"><s id="enemyHp"></s></div><span id="attack"></span>',
+        '<b>' +
+          q.name +
+          '</b><div class="bar"><s id="enemyHp"></s></div><span id="attack"></span><small id="condition"></small>',
       )
   }
   $('notice').style.top = b ? '67%' : ''
   if (b) {
+    label('condition', b.bound ? '重击破网' : b.hushed ? '祷告驱散' : '')
     $('enemyHp').style.width = (100 * b.hp) / foeTypes[q.kind].hp + '%'
     const finish = !s.turn && s.weapon === 1 && b.combo === 2 && s.elapsed - b.lastSlash < 1.08
     $('boss').classList.toggle('counter', !!b.riposte || finish)
-    $('boss').classList.toggle('imminent', !s.turn && b.timer <= 0.4)
+    const windup = !s.turn && !b.disarmed && b.timer <= 1.06
+    $('boss').classList.toggle('imminent', windup && b.timer <= 0.4)
+    $('reticle').classList.toggle('danger', windup)
+    if (windup) {
+      $('reticle').style.setProperty('--tint', '#' + colors[family(s)].toString(16).padStart(6, '0'))
+      $('reticle').style.setProperty('--scale', 0.65 + b.timer * 1.36)
+    }
     label(
       'attack',
       (s.turn ? '回合制' : '实时制') +
         ' · ' +
-        patterns[b.intent] +
+        threat(s) +
         (s.turn ? '' : ' ' + b.timer.toFixed(1) + 's') +
         ' · ' +
         (finish ? '重击收招' : b.riposte ? '精准格挡，立即反击' : b.intent === 2 ? '闪避' : '格挡'),

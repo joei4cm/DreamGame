@@ -1838,3 +1838,51 @@ kbd {
 .testimony summary {
   cursor: pointer;
 }
+#boss #condition:not(:empty) {
+  display: block;
+  width: fit-content;
+  margin: 4px auto;
+  background: #1d0d20ed;
+  border: 1px solid #e49dd1;
+  padding: 3px 10px;
+  color: #ffd9ef;
+}
+@media (min-width: 860px) and (min-height: 540px) {
+  #screen.talk:not(.episode) {
+    background: linear-gradient(#050506 0 4%, transparent 4% 52%, #06070bb3 78%, #030509 96%);
+    padding-bottom: 6vh;
+  }
+  .talk:not(.episode) #panel {
+    border: none;
+    box-shadow: none;
+    background: linear-gradient(90deg, transparent, #080e14ab 16% 84%, transparent);
+    width: min(82vw, 920px);
+    padding: 18px 46px;
+    text-align: center;
+  }
+  .talk:not(.episode) h2 {
+    color: #f7d288;
+    letter-spacing: 0.18em;
+  }
+  .talk:not(.episode) p {
+    text-shadow: 0 1px 5px #000;
+    font-size: clamp(17px, 1.46vw, 22px);
+  }
+  .talk:not(.episode) footer {
+    justify-content: center;
+  }
+}
+#reticle.danger:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%) scale(var(--scale));
+  border: 2px solid var(--tint);
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 4px var(--tint));
+}

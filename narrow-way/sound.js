@@ -1,3 +1,6 @@
+import { family } from './adversary.js'
+import { soundscape, spatial } from './soundscape.js'
+let layer
 // Original modal score. Short filtered noise bursts share the same reverberation as the strings.
 let ctx,
   out,
@@ -32,6 +35,7 @@ export function enable() {
   const send = ctx.createGain()
   send.gain.value = 0.236
   verb.connect(send).connect(out)
+  layer = soundscape(ctx, out, verb)
   const src = ctx.createBufferSource()
   src.buffer = noise
   src.loop = true
@@ -83,7 +87,59 @@ function bell(f, g, d = 0) {
   ])
     note(f * n, 2.37 / Math.sqrt(n), g * k, 'sine', d, 0.006)
 }
-export function sound(id, weapon = 0) {
+export function sound(id, weapon = 0, s = null, n) {
+  if (ctx && !muted) {
+    layer.effect(id, weapon, s, n)
+    if (playing && ['perfect', 'finishBlow', 'foretell', 'thunder'].includes(id)) {
+      const volume = playing.volume.gain,
+        t = ctx.currentTime
+      volume.cancelScheduledValues(t)
+      volume.setTargetAtTime(ducked ? 0.18 : 0.39, t, 0.026)
+      volume.setTargetAtTime(ducked ? 0.31 : 0.69, t + 0.27, 0.24)
+    }
+  }
+  if (id === 'foretell' || id === 'guard') {
+    if (!ctx || muted || id === 'guard') return
+    const { pan, gain } = spatial(s, s.battle.x, s.battle.d)
+    const level = 0.44 + 0.56 * gain
+    // Every warning has a different rhythm, even when played through a mono speaker.
+    switch (family(s)) {
+      case 0:
+        for (const side of [-1, 1]) {
+          note(109, 0.87, 0.18 * level, 'triangle', 0, 0.14, 39 + side * 2, pan)
+          note(251, 0.91, 0.38 * level, 'air', 0.04, 0.26, n === 1 ? 2410 : 72, side * 0.48 + pan * 0.46)
+        }
+        break
+      case 1:
+        for (let j = 0; j < 3; j++) {
+          const side = j === 1 ? -0.7 : 0.7
+          note(1630, 0.44, 0.21 * level, 'air', j * 0.196, 0.111, 476, side)
+          note(323, 0.41, 0.069 * level, 'sine', j * 0.196, 0.19, 294 + 5 * j, side)
+        }
+        break
+      case 2:
+        for (const j of [-1, 0, 1]) {
+          note(76, 0.62, 0.22 * level, 'sine', 0.205 * (j + 1), 0.015, 32, 0.67 * j)
+          note(194, 0.53, 0.26 * level, 'air', 0.205 * (j + 1), 0.063, 1120, 0.67 * j)
+        }
+        break
+      case 3:
+        for (let i = 0; i < 4; i++) {
+          note(
+            314 + i * 57,
+            0.41,
+            0.097 * level,
+            'triangle',
+            0.154 * i,
+            0.01,
+            638 + i * 86,
+            i % 2 ? -0.56 : 0.56,
+          )
+          note(3370, 0.27, 0.17 * level, 'air', 0.154 * i, 0.014, 788, pan)
+        }
+    }
+    return
+  }
   if (!ctx || muted) return
   switch (id) {
     case 'knock':
@@ -217,6 +273,7 @@ export function sound(id, weapon = 0) {
 }
 export function score(s, w, footfall, talking = false) {
   if (!ctx || muted) return
+  layer.update(s, w, footfall, talking)
   const t = ctx.currentTime,
     fight = !!s?.battle,
     dark = fight || [5, 8].includes(s?.c)
@@ -242,7 +299,7 @@ export function score(s, w, footfall, talking = false) {
     windTime = t + 0.47
     lastWind = w
     wind.gain.setTargetAtTime(
-      (!s?.c && s?.d < 18 ? 0.031 : rain ? 0.147 : 0.068) * (1 + 0.23 * sin(t * 2)),
+      (!s?.c && s?.d < 18 ? 0.031 : rain ? 0.056 : 0.025) * (1 + 0.23 * sin(t * 2)),
       t,
       0.38,
     )

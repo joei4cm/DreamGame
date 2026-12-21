@@ -251,8 +251,8 @@ export const road = [
 ]
 export const foeTypes = {
   fiend: { hp: 230, size: 1.53, power: 21, pace: 2.6 },
-  shade: { hp: 90, size: 1.12, power: 14, pace: 3.2 },
-  wraith: { hp: 145, size: 1.31, power: 17, pace: 2.85 },
+  shade: { hp: 156, size: 1.12, power: 14, pace: 3.2 },
+  wraith: { hp: 165, size: 1.31, power: 17, pace: 2.85 },
 }
 export const weapons = ['行路杖', '圣灵之剑', '万般祷告']
 export const relics = ['书卷', '恩典之油', '新衣', '盖印书卷', '信德之盾', '应许之钥', '牧人路引']

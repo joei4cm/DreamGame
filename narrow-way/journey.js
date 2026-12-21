@@ -1,3 +1,4 @@
+import { footprint, afflict, counter, family } from './adversary.js'
 import { validMemories, availableStop } from './tales.js'
 import { sites as journeySites } from './world.js'
 import { defaults, kit, validEquipment, eat } from './craft.js'
@@ -41,7 +42,6 @@ export const focus = (b) => b.focus ?? 3
 function gain(b, n) {
   b.focus = Math.min(3, focus(b) + n)
 }
-export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
     version: 1,
@@ -122,6 +122,15 @@ export function decode(raw) {
     Math.abs(s.x) > width ||
     s.d < bounds(s)[0] ||
     s.d > bounds(s)[1] ||
+    (s.battle &&
+      (!Number.isInteger(s.battle.intent) ||
+        s.battle.intent < 0 ||
+        s.battle.intent > 3 ||
+        ['bound', 'hushed', 'warned'].some(
+          (k) => s.battle[k] !== undefined && typeof s.battle[k] !== 'boolean',
+        ) ||
+        (s.battle.bound && s.c !== 10) ||
+        (s.battle.hushed && (s.c !== 5 || s.i !== 1)))) ||
     (s.battle && region(s) !== s.c) ||
     (s.battle?.challenged !== undefined &&
       (typeof s.battle.challenged !== 'boolean' ||
@@ -229,7 +238,7 @@ export function resolve(s, emit, wrong = false, confess = false) {
         x: q.x,
         d: q.d,
         round: 0,
-        intent: challenged ? 1 : 0,
+        intent: challenged ? 1 : s.c === 5 ? (s.i === 1 ? 1 : 2) : 0,
         challenged,
         open: ready,
         timer: ready ? 3.6 : 2.3,
@@ -313,7 +322,11 @@ export function enemyHit(s, emit) {
     range = distance(s, b),
     k = intent(s)
   const hit =
-    s.turn || (range < [4.6, 22, 6.6, 7.4][k] && (!b.aim || distance(b.aim, s) < (k === 1 ? 1.35 : 1.9)))
+    s.turn ||
+    (range < (k === 2 && family(s) === 2 ? 22 : [4.6, 22, 6.6, 7.4][k]) &&
+      footprint(s).some((p) => distance(s, p) < p.radius))
+  b.warned = false
+  if (b.aim || k === 2) emit('detonate', footprint(s))
   delete b.aim
   const watchful = s.c === 10 && !s.practice && s.memories.sincere === 1 && b.round === 0
   const parry = (watchful || s.guard > 0) && k !== 2,
@@ -334,7 +347,7 @@ export function enemyHit(s, emit) {
       heal(s, 38)
       emit('rescue')
     } else hurt(s, damage, emit)
-    if (current(s).kind === 'wraith') s.sp = Math.max(0, s.sp - 16)
+    if (!s.dead) afflict(s)
   } else if (hit && parry && !avoid) {
     // A late catch cancels recovery and exposes the opponent to a riposte.
     b.riposte = !s.turn && !b.ward && s.guard >= 0.61 + 0.06 * s.gifts[1]
@@ -350,11 +363,11 @@ export function enemyHit(s, emit) {
   b.round++
   const order =
     s.c === 10
-      ? [0, 3, 1, 2]
+      ? [0, 2, 3, 1]
       : current(s).kind === 'shade'
-        ? [0, 1, 1, 3]
+        ? [1, 3, 0, 2]
         : current(s).kind === 'wraith'
-          ? [0, 2, 1, 2, 3]
+          ? [2, 3, 1, 2, 0]
           : [0, 1, 2, 3]
   b.intent = b.challenged
     ? (b.fallen ? [3, 2, 1, 0, 3] : [1, 0, 1, 3, 2])[b.round % 5]
@@ -387,6 +400,7 @@ export function act(s, a, emit, prepared = false) {
   if (b?.disarmed) {
     if (a === 'strike' || a === 'recover') {
       b.disarmed = false
+      b.warned = false
       delete b.aim
       b.timer = 2.3
       if (b.challenged) {
@@ -457,6 +471,7 @@ export function act(s, a, emit, prepared = false) {
       if (w === 0) {
         delete b.aim
         b.timer += 1.45
+        b.warned = false
         s.sp = 100
       } else if (w === 1) {
         b.ward = true
@@ -476,6 +491,7 @@ export function act(s, a, emit, prepared = false) {
         s.gifts[2] * 2) *
         (special ? [2.5, 2.25, 1.95][w] : big ? 1.85 : 1) *
         multiplier *
+        counter(s, a) *
         (b.riposte ? 2.18 : b.open ? 1.65 : 1) *
         (finisher ? 1.55 : 1),
     )
@@ -501,7 +517,7 @@ export function act(s, a, emit, prepared = false) {
     }
     if (!tactical && w === 0) b.timer += 0.25
     // In the valley, the shadows retreat after a hit and strike from a new angle.
-    if (!tactical && ghost) {
+    if (!tactical && ghost && !b.aim) {
       b.x = clamp(s.x + (b.x <= s.x ? 3.6 : -3.6), -5, 5)
       b.d = clamp(s.d + 4.6, 0, 98)
     }
@@ -562,7 +578,7 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
   }
   const was = region(s)
   const run = input.run && s.sp > 1 && input.f
-  let speed = (run ? 9 : s.freed ? 5.7 : 4.65) * (danger ? 0.55 : 1)
+  let speed = (b?.bound ? 0.58 : 1) * (run ? 9 : s.freed ? 5.7 : 4.65) * (danger ? 0.55 : 1)
   let f = input.f,
     r = input.r
   if (s.dash > 0.14) {
@@ -595,7 +611,15 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
       b.x += ((s.x - b.x) * v) / dist
       b.d += ((s.d - b.d) * v) / dist
     }
-    if (!b.aim && (b.intent === 1 || b.intent === 3) && b.timer < 0.79) {
+    if (!b.warned && b.timer <= 1.06) {
+      b.warned = true
+      emit('foretell', b.intent)
+    }
+    if (
+      !b.aim &&
+      (b.intent === 1 || b.intent === 3 || (family(s) === 2 && b.intent === 2)) &&
+      b.timer < 0.79
+    ) {
       b.aim = { x: s.x, d: s.d }
       emit('charge')
     }

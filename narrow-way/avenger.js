@@ -324,22 +324,38 @@ export function apollyon() {
     limbs.push({ leg, arm, i })
   }
   root.scale.setScalar(1.38)
-  root.userData.pose = (t, walk = 0, attack = 0, guard = 0, hurt = 0) => {
+  root.userData.pose = (
+    t,
+    walk = 0,
+    attack = 0,
+    guard = 0,
+    hurt = 0,
+    talk,
+    { intent, buildup = 0 } = {},
+  ) => {
+    const lift = intent === 2 ? buildup : 0,
+      breathe = intent === 1 ? buildup : 0
+    const lunge = intent === 3 ? buildup : 0,
+      claw = intent === 0 ? buildup : 0
     const wave = sin(t * 3.4),
       swing = sin(attack * PI)
-    body.position.set(0, 0.079 + 0.071 * wave, -0.15 + 0.125 * swing)
-    body.rotation.set(0.18 * swing - hurt * 0.189, swing * 0.197, 0.022 * wave)
+    body.position.set(0, 0.079 + 0.071 * wave + lift * 0.59 - lunge * 0.12, -0.15 + 0.125 * swing)
+    body.rotation.set(
+      0.18 * swing - hurt * 0.189 + lunge * 0.35 - breathe * 0.14,
+      swing * 0.197 - claw * 0.48,
+      0.022 * wave,
+    )
     head.rotation.x = 0.099 + 0.12 * wave + 0.217 * hurt
     head.rotation.y = 0.122 * cos(t * 1.7)
-    jaw.rotation.x = 0.112 + 0.36 * swing + 0.085 * wave
+    jaw.rotation.x = 0.112 + 0.36 * swing + 0.085 * wave + breathe * 0.49
     wings.forEach((w, i) => {
-      w.rotation.y = (i ? 1 : -1) * (0.32 + 0.274 * wave)
-      w.rotation.z = (i ? 1 : -1) * (0.14 * cos(t * 3.4) + swing * 0.33)
+      w.rotation.y = (i ? 1 : -1) * (0.32 + 0.274 * wave + lunge * 0.79)
+      w.rotation.z = (i ? 1 : -1) * (0.14 * cos(t * 3.4) + swing * 0.33 + lift * 0.61)
     })
     for (const { leg, arm, i } of limbs) {
       leg.rotation.x = walk * 0.32 * sin(t * 7) * i
       arm.rotation.x = -0.24 + 0.165 * wave - swing * (i > 0 ? 1.87 : 1.294)
-      arm.rotation.z = i * (0.159 + 0.22 * swing)
+      arm.rotation.z = i * (0.159 + 0.22 * swing + lift * 0.57 + (i > 0 ? claw * 0.97 : 0))
     }
   }
   return root

@@ -1,5 +1,5 @@
 import { performanceFor } from './performance.js'
-import { expressionKeys, express } from './visage.js'
+import { expressionKeys, express, skin } from './visage.js'
 let individual = 0
 import { insignia, mantle } from './regalia.js'
 import { phrase, expression } from './speech.js'
@@ -39,8 +39,11 @@ function cowl(p, dye, sage) {
     [0.098, 0.101, 0.134, -0.119, 0.32],
     [0.109, 0.095, 0.138, -0.11, 0.14],
     [0.112, 0.086, 0.142, -0.103, 0.001],
-    [0.151, 0.064, 0.084, -0.085, 0],
-    [0.162, 0, -0.01, -0.01, 0],
+    [0.133, 0.083, 0.119, -0.096, 0],
+    [0.149, 0.069, 0.098, -0.083, 0],
+    [0.161, 0.052, 0.065, -0.061, 0],
+    [0.169, 0.031, 0.033, -0.041, 0],
+    [0.172, 0, -0.01, -0.01, 0],
   ]
   const width = 64,
     g = new T.PlaneGeometry(1, 1, width, rows.length - 1)
@@ -60,7 +63,7 @@ function cowl(p, dye, sage) {
       const z = back + ((front - back) * (Math.cos(a) + 1)) / (1 + Math.cos(open)) + fold * 0.78
       const h =
         y +
-        0.011 * Math.sin(a * 3 + y * 18) * Math.min(1, r * 9) -
+        0.011 * Math.sin(a * 3 + y * 18) * Math.min(1, r * 9) ** 2 -
         Math.max(0, -y - 0.148) * Math.cos(a) * 0.43
       g.attributes.position.setXYZ(i * (width + 1) + j, x, h, z)
       if (!j || j === width) selvage[j ? 1 : 0].push(new T.Vector3(x, h, z))
@@ -179,6 +182,7 @@ function portrait(parent, face, kind, hair, color) {
     geo,
     new T.MeshStandardMaterial({ map: texture('faces.webp'), vertexColors: true, roughness: 0.74 }),
   )
+  skin(faceMesh, face)
   faceMesh.castShadow = true
   parent.add(faceMesh)
   const hat = group(parent)
@@ -442,6 +446,24 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
   for (const y of [1.018, 1.081]) box(coat, gold, 0, y, 0.174, 0.095, 0.01, 0.01)
   ball(coat, leather, -0.184, 0.95, 0.093, 0.082, 0.102, 0.053)
   ball(coat, gold, -0.184, 0.966, 0.146, 0.012)
+  // Bound linen, embossed shoulder scallops and a rolled leather welt.
+  for (let i = 0; i < 3; i++) {
+    const r = 0.107 + i * 0.008
+    finish(
+      cloth(
+        coat,
+        i === 1 ? 0x896747 : 0xc4ad8b,
+        [
+          [1.56 - i * 0.018, r],
+          [1.581 - i * 0.018, r - 0.005],
+        ],
+        0.041,
+      ),
+      9,
+      0.41,
+      1.21,
+    )
+  }
   // Wool mantle and neck folds
   shawl(coat, c, sage)
   finish(
@@ -458,16 +480,25 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     // Overlapping linen folds under the jaw, recessed inside the hood.
     for (let j = 0; j < 3; j++) {
       const fold = finish(
-        cloth(coat, j === 1 ? 0x664335 : 0x47322b, [
+        cloth(coat, j === 1 ? 0x483637 : 0x30262a, [
           [1.454 + j * 0.033, 0.126 - j * 0.007, 1],
-          [1.486 + j * 0.033, 0.135 - j * 0.007, 1],
+          [1.471 + j * 0.033, 0.131 - j * 0.007, 1],
+          [1.484 + j * 0.033, 0.135 - j * 0.007, 1],
+          [1.495 + j * 0.033, 0.13 - j * 0.007, 1],
           [1.507 + j * 0.033, 0.116 - j * 0.007, 1],
         ]),
         9,
         0.46,
         1.2,
       )
-      fold.rotation.z = j % 2 ? 0.046 : -0.05
+      const seam = fold.geometry.attributes.position
+      for (let k = 0; k < seam.count; k++) {
+        const x = seam.getX(k),
+          z = seam.getZ(k)
+        seam.setY(k, seam.getY(k) + Math.sin(x * 38 + j) * 0.005 - Math.max(z, 0) * 0.14)
+      }
+      fold.geometry.computeVertexNormals()
+      fold.rotation.z = j % 2 ? 0.14 : -0.13
       fold.position.x = 1.49 * fold.rotation.z
     }
   }
@@ -529,6 +560,27 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       lower = group(elbow)
     const grip = sign === -1 && hero
     sleeve(upper, lower, c, armor, sign, grip || (hero && armor))
+    if (armor) {
+      const pauldron = group(arm)
+      for (let i = 0; i < 3; i++) {
+        const y = -0.124 + i * 0.063,
+          r = 0.111 + 0.009 * i
+        cloth(
+          pauldron,
+          steel,
+          [
+            [y, r],
+            [y + 0.052, r - 0.004],
+            [y + 0.078, r - 0.026],
+          ],
+          0.001,
+        )
+        band(pauldron, gold, y + 0.006, 1, r + 0.003, 0.009)
+        for (let j = -2; j <= 2; j++)
+          ball(pauldron, gold, sign * r * Math.cos(j * 0.58), y + 0.026, r * Math.sin(j * 0.58), 0.006)
+      }
+      temper(bake(pauldron, 0.57).material, true)
+    }
     if (hero && state?.kit.armor) {
       const cuff = group(elbow)
       for (let i = 0; i < 4; i++) {
@@ -612,7 +664,8 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
   root.add(contact)
   const wings = role === 'angel' ? [-1, 1].map((i) => tools.wing(body, i, false)) : []
   root.scale.setScalar(giant ? 2.74 : sage ? 0.979 : 1)
-  let spoken = false,
+  let listen = 0,
+    spoken = false,
     start = 0,
     keys,
     nod = 0,
@@ -623,6 +676,8 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       keys = typeof spoken === 'string' ? phrase(spoken) : null
       start = t
     }
+    listen = motion.listening ? listen + Math.min(0.1, Math.max(0, t - prev)) : 0
+    const reaction = listen ? Math.exp(-(((listen - 5.43) / 0.265) ** 2)) : 0
     const pose = keys ? expression(keys, t - start) : null
     const ease = 1 - Math.exp(-Math.max(0, t - prev) * 8)
     prev = t
@@ -640,18 +695,23 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       run = 0,
       ready = 0,
     } = motion
-    const performance = acting(t, ease, walk, run, motion, talk, hurt)
+    const active = !!talk && (!keys || t - start < keys.at(-1).at + 0.16)
+    const performance = acting(t, ease, walk, run, motion, active || !!motion.activity, hurt)
     const { gait, attack: cut, speaking, emphasis } = performance
     const sword = hero && weapon === 1 && cut
     const blend = sword ? power * 0.62 : 0
     express(face, look, performance, pose, role, ready, power, t)
+    if (reaction) {
+      face.morphTargetInfluences[9] += 0.32 * reaction
+      face.morphTargetInfluences[12] += 0.27 * reaction
+    }
     const cycle = motion.phase ?? t * 8.87,
       step = Math.sin(cycle) * walk
     const book = hero && weapon === 2
     const slam = hero && weapon === 0 && motion.skill
     const brace = hero && weapon === 1 && motion.skill ? reach : 0
     const gesture = hero ? 0 : Math.sin(attack * Math.PI)
-    const accent = talk ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
+    const accent = active ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
     const crouch = (slam ? 0.196 * reach : 0) + 0.099 * dodge + 0.047 * guard + 0.044 * wind + 0.038 * ready
     const twist =
       gait[2] * walk * 0.74 +
@@ -682,8 +742,8 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
       -Math.sin(lean) * 0.92 + reach * 0.126,
     )
     head.rotation.set(
-      -lean * 0.65 + 0.016 * Math.sin(t * 2) + nod * 0.084,
-      -twist * 0.84 + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
+      -lean * 0.65 + 0.016 * Math.sin(t * 2) + nod * 0.084 + 0.116 * reaction,
+      -twist * 0.84 + (motion.glance || 0) + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
       sideStep * 0.09 + Math.sin(t * 1.6 + performance.phase) * 0.045 * emphasis,
     )
     for (const { arm, elbow, leg, shin, sign, tool, buckler } of limbs) {
@@ -733,19 +793,21 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
         }
         if (book) arm.rotation.x -= 0.35 * power
         pivot.copy(arm.quaternion).multiply(elbow.quaternion).invert()
-        target.set(
-          book
-            ? -0.46 - power * 0.37
-            : 0.28 +
-                0.046 * wave +
-                0.22 * run +
-                0.59 * reach +
-                1.01 * follow -
-                (heavy ? 1.04 : 0.61) * wind,
-          book ? -0.29 : -0.35 - 0.23 * reach,
-          book ? 0.12 : 0.33 + 0.12 * ready + (heavy ? 0.27 : 1.36) * swing + 0.47 * dodge,
-          'YXZ',
-        )
+        if (motion.listening && !weapon) target.set(0.018, -0.11, -0.12, 'YXZ')
+        else
+          target.set(
+            book
+              ? -0.46 - power * 0.37
+              : 0.28 +
+                  0.046 * wave +
+                  0.22 * run +
+                  0.59 * reach +
+                  1.01 * follow -
+                  (heavy ? 1.04 : 0.61) * wind,
+            book ? -0.29 : -0.35 - 0.23 * reach,
+            book ? 0.12 : 0.33 + 0.12 * ready + (heavy ? 0.27 : 1.36) * swing + 0.47 * dodge,
+            'YXZ',
+          )
         if (slam) target.set(0.26 + 0.05 * wind, -0.35, 0.33 + 0.12 * ready - 0.37 * reach)
         tool.quaternion.setFromEuler(target).premultiply(pivot)
         tool.position.y = book ? -0.294 : -0.333

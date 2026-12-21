@@ -356,13 +356,20 @@ function specter(kind) {
     return a
   })
   root.scale.setScalar(kind === 'wraith' ? 1.47 : 1.25)
-  root.userData.pose = (t, walk, attack = 0, guard, hurt = 0) => {
-    body.position.y = 0.17 + 0.121 * Math.sin(t * 3.18)
+  root.userData.pose = (t, walk, attack = 0, guard, hurt = 0, talk, { intent, buildup = 0, web } = {}) => {
+    const gathering = kind === 'wraith' && intent === 2 ? buildup : 0
+    const snare = web ? buildup : 0
+    const whisper = !web && kind === 'shade' ? buildup : 0
+    body.rotation.y = snare * 0.42 * Math.sin(t * 6) - whisper * 0.41
+    head.rotation.z = whisper * 0.39
+
+    body.position.y = 0.17 + 0.121 * Math.sin(t * 3.18) + gathering * 0.37
     body.rotation.x = 0.097 + attack * 0.33 - hurt * 0.32
     head.rotation.y = 0.106 * Math.sin(t)
     arms.forEach((a, i) => {
       a.rotation.x = -0.43 - attack * 2.1 + 0.224 * Math.cos(t * 3 + i)
-      a.rotation.z = (i ? 1 : -1) * 0.49
+      a.rotation.x -= gathering * 1.47 + snare * (i ? 0.86 : 1.14) + (i ? whisper * 1.44 : 0)
+      a.rotation.z = (i ? 1 : -1) * (0.49 + gathering * 0.98 + snare * 0.61 * Math.sin(t * 6 + i))
     })
   }
   return root

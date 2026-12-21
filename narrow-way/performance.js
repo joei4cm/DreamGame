@@ -46,9 +46,16 @@ export function performanceFor(role, seed) {
           ? (0.54 * age) / contact[kind]
           : 0.54 + (0.46 * (age - contact[kind])) / (duration[kind] - contact[kind])
         : 1
-    const attack = motion.power ? sample(motion.heavy ? 'heavy' : 'cut', accent, false) : null
+    const attack = motion.power
+      ? sample(motion.heavy ? 'heavy' : motion.side < 0 ? 'backswing' : 'cut', accent, false)
+      : null
+    const activity =
+      motion.activity || (talk && ['keeper', 'sage', 'rich'].includes(role) ? 'beckon' : 'speak')
+    const span = clips[activity].length / 30
     const speaking =
-      emphasis > 0.001 ? sample('speak', Math.abs((((t * pace) / 8 + phase) % 2) - 1), false) : null
+      emphasis > 0.001 || motion.activity
+        ? sample(activity, Math.abs((((t * pace) / span + phase) % 2) - 1), false)
+        : null
     const timer = (t + phase * 9) % (3.65 + phase)
     const blink = Math.max(0, 1 - Math.abs(timer - 0.095) / 0.095)
     return { gait, attack, speaking, emphasis, strain, blink, phase, pace }

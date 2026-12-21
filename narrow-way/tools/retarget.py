@@ -50,7 +50,11 @@ if __name__=='__main__':
     # Selected takes. Clip boundaries are 120 Hz source frames after T pose.
     takes={'walk':('02_01',67,200),'run':('02_03',31,124),
            'cut':('02_08',112,312),'heavy':('02_07',19,212),
-           'speak':('18_08',260,1220)}
+           'speak':('18_08',260,1220),
+           'backswing':('02_09',140,348),
+           'beckon':('13_27',134,663),
+           'craft':('62_07',184,842),
+           'brace':('13_17',14,261)}
     bundle={}
     for name,(key,start,end) in takes.items():
         tracks,_=capture(key)

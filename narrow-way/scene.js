@@ -1,3 +1,7 @@
+import { colors, family } from './adversary.js'
+import { routine } from './routine.js'
+import { coverage } from './direction.js'
+import { tempest } from './storm.js'
 import { storyCast, castMember } from './dramatis.js'
 import { showcase } from './showcase.js'
 import { stroke, duration, contact } from './motion.js'
@@ -96,6 +100,7 @@ export function createView(canvas) {
   rain.frustumCulled = false
   scene.add(rain)
   const effects = radiance(scene, halo)
+  const stormFX = tempest(scene)
   let impactPoint = null
   let age = 12,
     action = 'strike',
@@ -240,6 +245,7 @@ export function createView(canvas) {
     departing,
     ascent = 0
   const residents = group(scene)
+  const direct = coverage()
   let sideCast
   function settle(s) {
     clear(residents)
@@ -271,7 +277,15 @@ export function createView(canvas) {
       for (let i = 0; i < (market ? 10 : 4); i++) {
         const x = (i % 2 ? 1 : -1) * (market ? 7 : i === 1 || i === 2 ? 2.93 : 3.57)
         const d = market ? 9 + i * 9 : 1.45 + i * 3.61
-        const a = inhabit(['rich', 'keeper', 'friend', 'hope'][i % 4], x, d)
+        const a = actor(['rich', 'keeper', 'friend', 'hope'][i % 4], false, false, 0, {
+          portrait: {
+            look: [(i * 5 + s.c / 6) % 6, 17 * (i % 5) - 34, 38 - i * 7, -13 + i * 3, 18 - i * 4, 0],
+            dye: [0x5d4931, 0x4c5055, 0x723529, 0x254c4a, 0x403145][i % 5],
+          },
+        })
+        point(a, s.c, x, d)
+        residents.add(a)
+        a.scale.setScalar(0.936 + 0.037 * (i % 5))
         a.userData.station = d
         extras.push(a)
       }
@@ -468,6 +482,18 @@ export function createView(canvas) {
     if (name === 'windup') name = n
     const at = hero.position.clone()
     const eye = cam.getWorldDirection(new T.Vector3())
+    if (name === 'detonate' && original?.battle) {
+      for (const p of n) {
+        const pos = new T.Vector3(p.x, ground(original.c, p.x, p.d) + 0.14, -p.d)
+        effects.burst('slam', pos, colors[family(original)], Math.min(2.3, p.radius))
+      }
+    }
+    if (original?.battle && person && ['hurt', 'perfect', 'hit', 'block'].includes(name)) {
+      const origin = (name === 'hit' ? person : hero).position.clone()
+      origin.y += name === 'hit' ? 1.49 : name === 'hurt' && lastBlow === 2 ? 0.16 : 1.25
+      if (name !== 'hit') origin.addScaledVector(eye, 0.81)
+      stormFX.strike(original, name, origin)
+    }
     if (name === 'perfect' || name === 'block') {
       const center =
         (hero.visible ? player.userData.shield : guard)?.getWorldPosition(new T.Vector3()) || at
@@ -591,10 +617,11 @@ export function createView(canvas) {
     land.update(t, s.d)
     for (const [id, district] of districts) district.updateProps({ ...s, d: s.d + (s.c - id) * span }, t)
     const opening = land.openGate?.(dt, !!talk || s.i > 0 || !!s.source || s.d > 14)
-    net.visible = c === 10 && s.i === 1
+    net.visible = c === 10 && (s.i === 1 || !!b?.bound)
     if (net.visible) {
       point(net, c, s.x, s.d)
       net.rotation.y = sin(t) * 0.055
+      net.scale.set(1, b?.bound ? 0.33 + 0.06 * sin(t * 6) : 1, 1)
     }
     chariot.visible = !!departing && c === 6
     point(hero, c, s.x, s.d)
@@ -607,6 +634,7 @@ export function createView(canvas) {
       high = s.battle?.disarmed
     player.userData.pose(t, walk, atk, defend, injury, false, {
       ...move,
+      listening: talk,
       phase,
       run,
       ready,
@@ -740,6 +768,7 @@ export function createView(canvas) {
     if (input.orbit != null && !talk && !b) cam.fov = cam.aspect < 1 ? 62 : 43
     cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
+    const wideShot = direct(cam, hero, closeUp || (talk && foe) ? person : null, dt, s, a, land, foe)
     sideCast(s, t, dt, input.episode, cam)
     if (input.episode) hero.visible = false
     cam.updateProjectionMatrix()
@@ -789,14 +818,11 @@ export function createView(canvas) {
       if (person !== party)
         point(person, c, target.x - (1 - escort) * 5.17, target.d - (1 - escort) * 14.04)
       person.rotation.y = escort < 1 ? 2.79 : heading(s, target) * -1
-      person.userData.pose(
-        t,
-        escort < 1 || (b && !s.turn && r > 2.7) ? 1 : 0,
-        b && b.timer < 0.63 ? 0.61 : swipe,
-        0,
-        hit,
-        talk,
-      )
+      person.userData.pose(t, escort < 1 || (b && !s.turn && r > 2.7) ? 1 : 0, swipe, 0, hit, talk, {
+        intent: b?.intent,
+        buildup: b && !b.disarmed ? (s.turn ? 0.34 : clamp(1 - b.timer / 1.06, 0, 1)) : 0,
+        web: c === 10,
+      })
     }
     const aimed = b?.aim
     const charge = b?.intent === 1 ? clamp(1 - b.timer, 0, 1) : 0
@@ -817,7 +843,7 @@ export function createView(canvas) {
       spit.position.lerp(new T.Vector3(aimed.x, ground(c, aimed.x, aimed.d) + 1.34, -aimed.d), travel)
       spit.scale.set(0.85, 1.29, 1)
     }
-    shock.visible = !!b && swipe > 0 && lastBlow === 2
+    shock.visible = !!b && swipe > 0 && lastBlow === 2 && family(s) !== 2
     if (shock.visible) {
       shock.scale.setScalar(6 * (1 - swipe))
       shock.material.opacity = swipe * 0.78
@@ -855,7 +881,11 @@ export function createView(canvas) {
       }
       u.y = ground(c, u.x, -u.z)
       friend.rotation.y = k ? Math.atan2(dx, dz) : Math.PI - a
-      friend.userData.pose(t + 0.61, k ? 1 : 0)
+      friend.userData.pose(t + 0.61, k ? 1 : 0, 0, 0, 0, false, {
+        run: dist > 2.48 ? 0.8 : 0,
+        glance: talk ? 0.38 : Math.sin(t * 0.62) * 0.17,
+        activity: b ? 'brace' : !k && talk ? 'speak' : null,
+      })
     }
     for (const [i, o] of locals.entries()) {
       if (!o || o === party || o === departing) continue
@@ -895,7 +925,15 @@ export function createView(canvas) {
         }
       }
       if (!walk) o.rotation.y = distance(s, base) < 7 ? -heading(s, base) : 0.64 * sin(t * 0.461 + i)
-      o.userData.pose(t + i, walk)
+      o.userData.pose(t + i, walk, 0, 0, 0, false, {
+        run: o.userData.retreat ? 1 : 0,
+        activity:
+          !walk && distance(s, base) < 8 && Math.sin(t * 0.51 + i) > 0.21
+            ? base.kind === 'sage'
+              ? 'beckon'
+              : 'speak'
+            : null,
+      })
     }
     if (person === party && person) {
       const dest = new T.Vector3(q.x, ground(c, q.x, q.d), -q.d)
@@ -908,23 +946,25 @@ export function createView(canvas) {
       person.position.lerp(dest, k)
       person.position.y = ground(c, person.position.x, -person.position.z)
     }
-    for (const o of extras) {
-      const st = o.userData.station
-      if (c === 8) {
-        o.position.x = 6 + 2 * sin(t * 0.7)
-        o.position.z = -64 - 3.5 * sin(t * 0.7)
-        o.rotation.y = sin(t * 0.7) * 1.38
-      } else if (c === 2) {
-        o.rotation.x = -1.46
-        o.position.y = ground(c, o.position.x, 66) + 0.24
-      } else {
-        const a = st + t * 0.53
-        const d = st + 1.19 * sin(a)
-        o.position.z = -d
-        o.position.y = ground(c, o.position.x, d)
-        o.rotation.y = Math.atan2(-Math.sign(o.position.x) * 0.38, -cos(a))
+    for (const [i, o] of extras.entries()) {
+      if (c === 0 || c === 6) {
+        routine(o, i, s, t, dt, w, land, ground)
+        continue
       }
-      o.userData.pose(t + o.position.x, c === 8 ? 0.74 : c === 2 ? 0 : 0.33)
+      if (c === 8) {
+        // The giant paces the courtyard until the last bolt stirs him.
+        const chase = s.i === 4 && s.d > 51
+        const speed = chase ? 1.8 : 0.68
+        o.position.x = 6 + 2 * sin(t * speed)
+        o.position.z = chase ? -Math.max(57, Math.min(s.d - 1, 78)) : -64 - 3.5 * sin(t * 0.68)
+        o.rotation.y = chase ? -1.54 : sin(t * 0.68) * 1.38
+        o.position.y = ground(c, o.position.x, -o.position.z)
+        o.userData.pose(t, 0.74, chase ? 0.49 : 0)
+      } else {
+        o.rotation.x = -1.46 + 0.034 * sin(t * 1.65 + i)
+        o.position.y = ground(c, o.position.x, 66) + 0.24
+        o.userData.pose(t + i, 0)
+      }
     }
     const elevation = q.kind === 'giant' ? 5 : person ? (foeTypes[q.kind] ? 3.69 : 2.47) : 1.83
     const pin = tracked(source)
@@ -957,6 +997,14 @@ export function createView(canvas) {
     flame.position.y += 0.7
     flame.intensity = closeUp ? 0 : q.kind === 'fire' ? 15 + sin(t * 13) * 4 : b ? 8 : 3
     if (hidden) flame.intensity = 0
+    if (closeUp && person) {
+      flame.position.copy(person.position)
+      flame.position.y += 2.07
+      flame.position.x += sin(a) + cos(a) * 0.89
+      flame.position.z += sin(a) * 0.89 - cos(a)
+      flame.color.setHex(c === 8 || w === '夜雾' ? 0x689efb : 0xffd59b)
+      flame.intensity = 3.1
+    }
     if (furnace.visible) {
       flame.position.copy(furnace.position)
       flame.position.z += 0.44
@@ -999,6 +1047,7 @@ export function createView(canvas) {
         arrow.position.set(x - remaining * 7, ground(c, x, d) + 0.413 + remaining * 9, -d)
       })
     }
+    stormFX.draw(s, t, dt, rainfall.value, storm)
     rain.visible = rainfall.value > 0.045
     rain.material.opacity = rainfall.value * 0.47
     if (rain.visible) {
@@ -1067,7 +1116,7 @@ export function createView(canvas) {
         ? input.episode.mode !== 'after' &&
             !!input.episode.site &&
             !['grate', 'bones', 'salt', 'chain', 'prints'].includes(input.episode.site.costume)
-        : closeUp,
+        : closeUp && !wideShot,
       Math.max(force, injury, hit),
     )
   }
