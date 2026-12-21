@@ -1988,3 +1988,105 @@ body.hot #wanted {
   pointer-events: auto;
   z-index: 8;
 }
+
+body.freeAim #hud {
+  cursor: none;
+}
+dialog.directory:has(.districtTabs) {
+  background: linear-gradient(160deg, #19303a, #0d1d28);
+  border: 1px solid #927349;
+  border-radius: 12px;
+  box-shadow: 0 24px 70px #00101db8;
+  color: #fdf0d4;
+  width: min(94vw, 540px);
+}
+dialog.directory:has(.districtTabs) h2 {
+  font-size: 1.26em;
+  letter-spacing: 0.09em;
+  color: #ffc97b;
+}
+dialog.directory:has(.districtTabs) p {
+  margin: 0.44em 0;
+  color: #c3cec9;
+  font-size: 0.9em;
+}
+dialog.directory:has(.districtTabs) div {
+  max-height: clamp(100px, calc(86dvh - 262px), 425px);
+  scrollbar-color: #54737e transparent;
+}
+dialog.directory:has(.districtTabs) div button {
+  font-size: 0.9em;
+  line-height: 1.45;
+  background: #263e49;
+  color: #fff4dc;
+  border: 1px solid #b1b7b32e;
+  border-left: 3px solid #d89254;
+  border-radius: 4px;
+  margin: 2px 0;
+  padding: 10px;
+}
+dialog.directory:has(.districtTabs) div button:hover {
+  background: #345563;
+}
+dialog.directory fieldset {
+  display: flex;
+  align-items: center;
+  border: none;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 3px 0;
+}
+dialog.directory .districtTabs button {
+  background: #122330;
+  border-color: #627782;
+  margin: 3px 0 5px;
+  font-size: 0.86em;
+  padding: 8px 0;
+  white-space: normal;
+}
+dialog.directory .districtTabs [aria-pressed='true'] {
+  background: #f2c180;
+  color: #281c11;
+}
+dialog.directory .pages {
+  gap: 20px;
+  color: #bed3d4;
+  font-variant-numeric: tabular-nums;
+}
+dialog.directory .pages button {
+  width: 46px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 22px;
+}
+dialog.directory .pages button:disabled {
+  opacity: 0.27;
+}
+dialog.directory:has(.districtTabs) #close {
+  margin: 3px 0;
+}
+@media (max-height: 480px) {
+  dialog.directory:has(.districtTabs) {
+    padding: 0.65em 1em;
+  }
+  dialog.directory:has(.districtTabs) p {
+    display: none;
+  }
+  dialog.directory:has(.districtTabs) div {
+    max-height: max(88px, calc(90dvh - 183px));
+  }
+}
+@media (max-width: 375px) {
+  body.armed #field #jump {
+    position: absolute;
+    right: calc(var(--reach) + 5px);
+    bottom: calc(var(--reach) + 7px);
+  }
+  body.armed #loadout:not([hidden]) {
+    right: calc(var(--edge) + 2 * var(--reach) + 12px);
+    min-width: 0;
+    max-width: calc(100vw - 144px);
+  }
+}
