@@ -1,3 +1,4 @@
+import { phrase, expression } from './speech.js'
 import * as T from 'three'
 import data from './head.bin'
 import { group, cloth, mesh, line, ball, box, bake } from './forms.js'
@@ -128,6 +129,8 @@ function portrait(parent, face, kind, hair, color) {
     xyz = [],
     uv = [],
     jaw = [],
+    round = [],
+    wide = [],
     tone = []
   const geo = new T.BufferGeometry()
   const clamp = (x) => Math.max(6, Math.min(505, x))
@@ -140,17 +143,31 @@ function portrait(parent, face, kind, hair, color) {
     uv.push(((face % 3) + clamp(u) / 512) / 3, 1 - (Math.floor(face / 3) + clamp(v) / 512) / 2)
     const spread = [1.06, 1, 0.96, 1.01, 1.1, 1.06][face]
     xyz.push(x * 0.117 * spread, (y - 8.22) * 0.114, (z - 0.52) * 0.114)
-    const lower = Math.max(0, Math.min(1, (7.58 - y) * 13)) * Math.max(0, z - 0.5)
-    jaw.push(0, -0.012 * lower, -0.004 * lower)
+    // Lip seam of the head mesh, in model coordinates. Taper the jaw
+    // displacement at the corners and shade the inside of the mouth.
+    const front = Math.max(0, Math.min(1, (z - 1.23) * 6))
+    const mid = 7.509 + 0.012 * Math.sin(Math.min(1, Math.abs(x) * 5) * Math.PI)
+    const falloff = front * Math.exp(-((x / 0.199) ** 2))
+    const lip = falloff * Math.exp(-(((y - mid) / 0.107) ** 2))
+    const lower = 0.5 + 0.5 * Math.tanh((mid - y) * 225)
+    jaw.push(
+      0,
+      0.0011 * lip * (1 - lower) - (0.0039 * lip + 0.0021 * falloff) * lower,
+      -0.0013 * falloff * lower,
+    )
+    round.push(-0.036 * x * lip, 0.0004 * lip, 0.0025 * lip)
+    wide.push(0.031 * x * lip, 0.0011 * lip * Math.abs(x) * 6, -0.0007 * lip)
+    const recess = lip * Math.max(0, Math.min(0.78, (1.572 - z - x * x * 2.2) * 20))
     const occlusion = 0.56 + 0.44 * Math.min(1, Math.max(0, z - 0.1))
-    tone.push(occlusion, occlusion, occlusion)
+    const shade = occlusion * (1 - recess)
+    tone.push(shade, shade, shade)
   }
   geo.setIndex(new T.BufferAttribute(new Uint16Array(headData.buffer, 2 * (1 + count * 3)), 1))
   for (const [k, a] of Object.entries({ position: xyz, uv, color: tone }))
     geo.setAttribute(k, new T.Float32BufferAttribute(a, k === 'uv' ? 2 : 3))
   geo.computeVertexNormals()
   geo.morphTargetsRelative = true
-  geo.morphAttributes.position = [new T.Float32BufferAttribute(jaw, 3)]
+  geo.morphAttributes.position = [jaw, round, wide].map((a) => new T.Float32BufferAttribute(a, 3))
   const faceMesh = new T.Mesh(
     geo,
     new T.MeshStandardMaterial({ map: texture('faces.webp'), vertexColors: true, roughness: 0.74 }),
@@ -535,7 +552,22 @@ export function pilgrim(role, armor, burden, weapon, tools) {
   root.add(contact)
   const wings = role === 'angel' ? [-1, 1].map((i) => tools.wing(body, i, false)) : []
   root.scale.setScalar(giant ? 2.74 : sage ? 0.979 : 1)
+  let spoken = false,
+    start = 0,
+    keys,
+    nod = 0,
+    prev = 0
   root.userData.pose = (t, walk = 0, attack = 0, guard = 0, hurt = 0, talk = false) => {
+    if (spoken !== talk) {
+      spoken = talk
+      keys = typeof spoken === 'string' ? phrase(spoken) : null
+      start = t
+    }
+    const pose = keys ? expression(keys, t - start) : null
+    const ease = 1 - Math.exp(-Math.max(0, t - prev) * 8)
+    prev = t
+    nod += ((pose?.[3] ?? 0) - nod) * ease
+    for (let i = 0; i < 3; i++) face.morphTargetInfluences[i] = pose?.[i] ?? 0
     const cycle = t * 8.87,
       step = Math.sin(cycle) * walk,
       strike = Math.sin(attack * Math.PI)
@@ -546,11 +578,10 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     )
     body.position.set(0, 0.006 * Math.sin(2.4 * t) + Math.abs(step) * 0.027, -body.rotation.x * 0.91)
     head.rotation.set(
-      (burden ? -0.079 : 0) + 0.025 * Math.sin(t * 2) + (talk ? 0.072 * Math.sin(t * 4) : 0),
-      0.082 * Math.sin(t * 1.25) - step * 0.08,
+      (burden ? -0.079 : 0) + 0.025 * Math.sin(t * 2) + nod * 0.084,
+      (talk ? 0.024 : 0.082) * Math.sin(t * 1.25) - step * 0.08,
       0,
     )
-    face.morphTargetInfluences[0] = talk ? 0.46 + 0.36 * Math.sin(17 * t) + 0.17 * Math.cos(27 * t) : 0
     for (const { arm, elbow, leg, shin, sign, tool } of limbs) {
       const wave = step * sign,
         lift = Math.max(0, -Math.cos(cycle) * sign) * walk
@@ -558,10 +589,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       shin.rotation.x = 0.78 * lift + 0.053
       arm.rotation.z = sign * (0.122 + 0.032 * Math.sin(t * 1.4) + strike * 0.22)
       arm.rotation.x = 0.302 * wave - (sign < 0 ? strike * 1.3 : guard * 0.94)
-      elbow.rotation.x =
-        -0.26 -
-        lift * 0.24 -
-        (sign > 0 ? (talk ? 0.61 + 0.46 * Math.sin(t * 3) : guard * 0.39) : tool ? 0.77 : 0)
+      elbow.rotation.x = -0.26 - lift * 0.24 - (sign > 0 ? guard * 0.39 + nod * 0.93 : tool ? 0.77 : 0)
       if (tool) tool.rotation.x = 0.25 - arm.rotation.x - elbow.rotation.x + strike * 1.21
     }
     cape.rotation.x = 0.103 + walk * 0.21 + 0.054 * Math.cos(3 * t) + gust.value * 0.097 * Math.sin(5 * t)

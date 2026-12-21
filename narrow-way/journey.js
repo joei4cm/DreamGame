@@ -1,3 +1,15 @@
+import {
+  capacity,
+  recovered,
+  bounds,
+  region,
+  span,
+  width,
+  expedition,
+  validPack,
+  atBridge,
+  local,
+} from './world.js'
 import { barrage, safe, trial, refuge, traverse, stray } from './trials.js'
 import { road, foeTypes } from './story.js'
 export const clamp = (a, b, c) => Math.max(b, Math.min(c, a))
@@ -10,7 +22,7 @@ export const shrine = (c) => ({
   d: c === 1 ? 3 : 14,
 })
 export const power = (s) => Math.floor(s.seals.length / 2) + s.wins
-export const maxHp = (s) => 100 + power(s) * 5 + 8 * s.gifts[0]
+export const maxHp = capacity
 export const available = (s) => Math.floor(s.seals.length / 2) - s.gifts.reduce((a, b) => a + b, 0)
 export function improve(s, i) {
   if (!Number.isInteger(i) || i < 0 || i > 2 || available(s) <= 0) return false
@@ -23,6 +35,7 @@ export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
     version: 1,
+    pack: expedition(),
     footing: 0,
     c: 0,
     i: 0,
@@ -56,6 +69,7 @@ export function start(turn = false, third = false) {
 }
 export function decode(raw) {
   const s = JSON.parse(raw)
+  if (s?.version === 1 && s.pack === undefined) s.pack = expedition()
   if (s?.version === 1 && s.gifts === undefined) s.gifts = [0, 0, 0]
   if (
     s?.version !== 1 ||
@@ -83,9 +97,11 @@ export function decode(raw) {
       'dash',
       'slow',
     ].every((k) => Number.isFinite(s[k])) ||
-    Math.abs(s.x) > 26 ||
-    s.d < -6 ||
-    s.d > 110 ||
+    !validPack(s.pack) ||
+    Math.abs(s.x) > width ||
+    s.d < bounds(s)[0] ||
+    s.d > bounds(s)[1] ||
+    (s.battle && region(s) !== s.c) ||
     (s.battle?.aim && (!Number.isFinite(s.battle.aim.x) || !Number.isFinite(s.battle.aim.d))) ||
     (s.gateTime !== undefined && !Number.isFinite(s.gateTime)) ||
     s.dead ||
@@ -96,7 +112,7 @@ export function decode(raw) {
     s.gifts.some((n) => !Number.isInteger(n) || n < 0) ||
     !Array.isArray(s.bag) ||
     !Array.isArray(s.seals) ||
-    s.seals.some((n) => !Number.isInteger(n) || n < 0 || n > s.c) ||
+    s.seals.some((n) => !Number.isInteger(n) || n < 0 || n >= road.length) ||
     new Set(s.seals).size !== s.seals.length ||
     available(s) < 0 ||
     s.hp > maxHp(s) ||
@@ -125,8 +141,9 @@ export function hurt(s, n, emit) {
   }
 }
 export function takeSeal(s, emit) {
-  if (s.seals.includes(s.c) || distance(s, shrine(s.c)) > 3 || s.battle) return false
-  s.seals.push(s.c)
+  const c = region(s)
+  if (s.seals.includes(c) || distance(local(s), shrine(c)) > 3 || s.battle) return false
+  s.seals.push(c)
   s.bread++
   heal(s, 20)
   emit('seal')
@@ -145,7 +162,8 @@ export function proceed(s, emit) {
   if (++s.i === road[s.c].steps.length) {
     s.c++
     s.i = 0
-    s.x = s.d = s.weatherTime = s.slow = 0
+    s.d -= span
+    s.weatherTime = s.slow = 0
     heal(s, 30)
     s.sp = 100
     emit('chapter')
@@ -395,11 +413,11 @@ export function act(s, a, emit) {
   if (tactical) enemyHit(s, emit)
 }
 export function weather(s) {
-  const initial = road[s.c].weather
+  const initial = road[region(s)].weather
   const stage = Math.floor(s.weatherTime / 30) % 6
-  if (s.c === 3 && s.i === 1 && s.weatherTime < 30) return '夜雾'
-  if (s.detour && s.footing === 2) return '风暴'
-  if (s.c === 11 && s.i > 2) return '晨辉'
+  if (region(s) === s.c && s.c === 3 && s.i === 1 && s.weatherTime < 30) return '夜雾'
+  if (region(s) === s.c && s.detour && s.footing === 2) return '风暴'
+  if (region(s) === s.c && s.c === 11 && s.i > 2) return '晨辉'
   if (!stage) return initial
   if (stage > 2) return ['夜雾', '晨辉', '晴光'][stage - 3]
   return stage === 2
@@ -409,10 +427,11 @@ export function weather(s) {
       ]
 }
 export function peril(s) {
-  const { x, d, c } = s
+  const { x, d, c } = local(s)
+  if (region(s) !== s.c || atBridge(s)) return ''
   if (s.detour && s.footing === 2) return trial(s).hint
   if (safe(s)) return ''
-  if (c === 0 && d > 40 && d < 64 && Math.abs(x) > 2.5) return '泥沼'
+  if (c === 0 && d > 40 && d < 64 && Math.abs(x) > 2.5 && Math.abs(x) < 18) return '泥沼'
   const wave = barrage(s)
   if (
     wave &&
@@ -422,9 +441,10 @@ export function peril(s) {
     wave.until > -0.11
   )
     return '飞箭'
-  if (c === 3 && d > 80 && d < 91 && Math.abs(x) > 2.3) return '狮群'
-  if (c === 5 && Math.abs(x) > 5) return '深渊'
-  if (c === 8 && s.i === 4 && Math.abs(x) > 4) return '巨人'
+  if (c === 3 && d > 80 && d < 91 && Math.abs(x) > 2.3 && Math.abs(x) < 12) return '狮群'
+  if (c === 5 && Math.abs(x) > 5 && Math.abs(x) < 16 && Math.min(Math.abs(d - 32), Math.abs(d - 78)) > 2)
+    return '深渊'
+  if (c === 8 && s.i === 4 && Math.abs(x) > 4 && Math.abs(x) < 8) return '巨人'
   if (c === 11 && (s.i === 2 || s.i === 3) && d > 38 && d < 65) return '河水'
   return ''
 }
@@ -444,6 +464,7 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
     hurt(s, danger === '河水' ? 6 : 9, emit)
     if (s.dead) return
   }
+  const was = region(s)
   const run = input.run && s.sp > 1 && input.f
   let speed = (run ? 9 : s.freed ? 5.7 : 4.65) * (danger ? 0.55 : 1)
   let f = input.f,
@@ -454,20 +475,18 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
   }
   const k = (speed * dt) / Math.max(1, Math.hypot(f, r))
   const a = s.yaw,
-    x = clamp(s.x + k * (f * Math.sin(a) + r * Math.cos(a)), -23, 23)
-  const d = clamp(
-    s.d + k * (f * Math.cos(a) - r * Math.sin(a)),
-    -4,
-    Math.min(106, Math.max(...road[s.c].steps.slice(0, s.i + 1).map((q) => q.d)) + 9),
-  )
+    x = clamp(s.x + k * (f * Math.sin(a) + r * Math.cos(a)), -width, width)
+  const d = clamp(s.d + k * (f * Math.cos(a) - r * Math.sin(a)), ...(b ? [-8, 111] : bounds(s)))
   if (canWalk(x, s.d)) s.x = x
   if (canWalk(s.x, d)) {
     const q = current(s)
     // A closed door cannot be crossed with a dash, even on a slow frame.
-    if ((q.kind !== 'lock' && q.kind !== 'arch') || d < q.d - 0.85) s.d = d
+    const closed = (q.kind === 'arch' || q.kind === 'lock') && Math.abs(s.x - q.x) < 3
+    if (!closed || s.d >= q.d - 0.85 || d < q.d - 0.85) s.d = d
   }
-  traverse(s, dt, emit, canWalk)
-  s.sp = clamp(s.sp + dt * (run ? -13 : s.cd > 0 ? 3 : 19 + s.gifts[1] * 3), 0, 100)
+  if (region(s) !== was) emit('border')
+  if (region(s) === s.c) traverse(s, dt, emit, canWalk)
+  s.sp = clamp(s.sp + dt * (run ? -13 + 0.6 * recovered(s) : s.cd > 0 ? 3 : 19 + s.gifts[1] * 3), 0, 100)
   if (b) {
     const type = foeTypes[current(s).kind],
       dist = distance(b, s)

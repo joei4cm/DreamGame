@@ -1,3 +1,6 @@
+import { ground } from './land.js'
+import { atlas, supplies } from './atlas.js'
+import { waypoint, region, offset, local, used, lit, nearest, interact, sites, tracked } from './world.js'
 import { trial, refuge } from './trials.js'
 import { createView } from './scene.js'
 import { road, foeTypes, weapons, relics } from './story.js'
@@ -222,7 +225,7 @@ function menu() {
   show(
     'menu',
     s ? '旅途暂停' : '天路历程',
-    (s ? '<small>' + title(s) + ' · ' + current(s).name + '</small>' : '') +
+    (s ? '<small>' + title(local(s)) + ' · ' + current(s).name + '</small>' : '') +
       '<div class="grid">' +
       (s
         ? btn('close', '继续旅程', 'primary', 'arrow') +
@@ -246,7 +249,7 @@ function slots() {
       '<div><b>' +
       (i ? '手动存档 ' + i : '自动存档') +
       '</b><small>' +
-      (file ? title(file) + ' · ' + (file.finished ? '抵达天城' : current(file).name) : '空位') +
+      (file ? title(local(file)) + ' · ' + (file.finished ? '抵达天城' : current(file).name) : '空位') +
       '</small></div>' +
       (s && i ? btn('write' + i, '保存') : '') +
       (file ? btn('select' + i, '读取') : '') +
@@ -329,6 +332,70 @@ function bag() {
       btn('virtues', '旅途成长 · ' + available(s), 'outline wide', 'heavy'),
   )
 }
+function openAtlas(c = region(s)) {
+  if (!s.battle) show('atlas', '旅途地图', atlas(s, c))
+}
+function fireMenu(p) {
+  show(
+    'camp',
+    '营火',
+    supplies(s) +
+      btn('rest', '休息至黎明', 'primary wide') +
+      btn('brew', '药草换生命树叶', 'outline wide', 'leaf') +
+      lit(s)
+        .filter((v) => v !== p)
+        .map((v) => btn('warp' + v.id, '前往 · ' + road[v.c].name, 'outline wide', 'arrow'))
+        .join(''),
+  )
+}
+function gather(p, action) {
+  if (!p) return
+  if (p.kind === 'camp' && used(s, p) && !action) return fireMenu(p)
+  const msg = interact(s, p, action)
+  if (!msg) return
+  close()
+  toast(msg)
+  sound(
+    msg.startsWith('需要') || msg.startsWith('先')
+      ? 'ui'
+      : {
+          bell: 'toll',
+          bridge: 'timber',
+          chest: 'unlock',
+          wood: 'timber',
+          mill: 'mill',
+          spring: 'water',
+          herb: 'step',
+          grain: 'step',
+        }[p.kind] || 'heal',
+  )
+  save(0)
+}
+function destination() {
+  return auto === 'find' ? shrine(s.c) : tracked(s) || refuge(s) || current(s)
+}
+let navRegion = -1,
+  stationary = 0
+function navigate() {
+  const p = destination(),
+    c = region(s)
+  stationary = 0
+  navRegion = c
+  const target = region(s, p.d) === c ? p : { x: 0, d: offset(s, c) + (p.d > s.d ? 130 : -18) }
+  const q = current(s)
+  waypoints = route(s, target, (x, d) => {
+    if (
+      (q.kind === 'lock' || q.kind === 'arch') &&
+      s.d < q.d - 0.85 &&
+      Math.abs(x - q.x) < 3 &&
+      Math.abs(d - q.d) < 0.88
+    )
+      return false
+    return view.canWalk(x, d)
+  })
+  face(s, waypoints[0])
+}
+
 function journal() {
   const list = road
     .map(
@@ -355,7 +422,9 @@ function journal() {
   show(
     'journal',
     '旅途手记',
-    '<p>' +
+    (!s.battle ? btn('atlas', '旅途地图', 'outline wide', 'compass') : '') +
+      supplies(s) +
+      '<p>' +
       current(s).name +
       ' · ' +
       (s.battle ? '战斗中' : '沿金色路标前行') +
@@ -430,12 +499,15 @@ function use() {
     act(s, 'recover', emit)
     return
   }
+  const obj = nearest(s)
+  if (obj && (s.pack.pin === obj.id || distance(s, current(s)) >= 3.21 || refuge(s))) return gather(obj)
   if (takeSeal(s, emit)) {
     save(0)
     return
   }
   const q = current(s)
   if (refuge(s) || distance(s, q) > 3.21) {
+    if (s.pack.quiet && !tracked(s) && !earlier()) return openAtlas()
     const past = earlier()
     if (past) {
       face(s, past)
@@ -533,6 +605,10 @@ function emit(id, n) {
       break
     case 'checkpoint':
       save(0)
+      break
+    case 'border':
+      save(0)
+      toast(road[region(s)].name)
       break
     case 'chapter':
       view.stage(s)
@@ -633,6 +709,19 @@ function doAction(id) {
     else show('error', '无法写入本地存档', '<p>请检查浏览器存储权限。</p>')
     return
   }
+  if (id === 'atlas') return openAtlas()
+  if (id.startsWith('district')) return openAtlas(+id.slice(8))
+  if (id === 'rest' || id === 'brew' || id.startsWith('warp'))
+    return gather(nearest(s), id.startsWith('warp') ? sites[+id.slice(4)] : id)
+  if (id === 'quiet' || id === 'resume' || id.startsWith('pin')) {
+    s.pack.quiet = id === 'quiet' ? !s.pack.quiet : id === 'resume' ? false : s.pack.quiet
+    s.pack.point = null
+    s.pack.pin = id.startsWith('pin') ? +id.slice(3) : null
+    close()
+    save(0)
+    if (!s.pack.quiet || tracked(s)) face(s, destination())
+    return
+  }
   if (id === 'virtues') return virtues()
   if (id.startsWith('boost')) {
     if (improve(s, +id.at(-1))) {
@@ -681,7 +770,15 @@ function doAction(id) {
       face(s, s.battle)
       return
     }
-    if (id === 'guide' && refuge(s)) {
+    if (id === 'find') {
+      s.pack.pin = null
+      s.pack.point = null
+    }
+    if (id === 'guide' && s.pack.quiet && !tracked(s)) {
+      openAtlas()
+      return
+    }
+    if (id === 'guide' && !tracked(s) && refuge(s)) {
       close()
       aim()
       toast(trial(s).hint)
@@ -691,9 +788,7 @@ function doAction(id) {
     close()
     auto = prev === id ? false : id
     if (auto) {
-      const goal = id === 'guide' ? current(s) : shrine(s.c)
-      waypoints = route(s, goal, view.canWalk)
-      face(s, waypoints[0])
+      navigate()
     }
     return
   }
@@ -721,12 +816,25 @@ function doAction(id) {
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('button')
   if (btn) doAction(btn.dataset.a)
-  else if (e.target === $('screen') && $('panel').querySelector('.close')) close()
+  else if (modal === 'atlas' && e.target.closest('.parchment')) {
+    const map = e.target.closest('.parchment'),
+      r = map.getBoundingClientRect()
+    s.pack.pin = null
+    s.pack.point = waypoint(
+      +map.dataset.region,
+      (e.clientX - r.left) / r.width,
+      (e.clientY - r.top) / r.height,
+    )
+    face(s, tracked(s))
+    close()
+    save(0)
+  } else if (e.target === $('screen') && $('panel').querySelector('.close')) close()
 })
 const bindings = {
   KeyE: 'use',
   KeyI: 'bag',
   KeyM: 'journal',
+  KeyG: 'atlas',
   KeyV: 'view',
   KeyT: 'mode',
   KeyH: 'heal',
@@ -748,6 +856,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (modal) {
+    if (modal === 'atlas' && code === 'KeyG') return close()
     if (modal === 'recall' && ['KeyE', 'Enter', 'Space'].includes(code)) return doAction('recall')
     if (modal === 'talk' && ['KeyE', 'Enter', 'Space'].includes(code)) {
       e.preventDefault()
@@ -813,7 +922,13 @@ $('land').onpointermove = (e) => {
 $('land').onpointerup = (e) => {
   if (!drag || drag.id !== e.pointerId) return
   if (drag.dist < 7 && !modal)
-    doAction(e.button === 2 ? 'guard' : !s.battle && distance(s, current(s)) < 3.21 ? 'use' : 'strike')
+    doAction(
+      e.button === 2
+        ? 'guard'
+        : !s.battle && (nearest(s) || distance(s, current(s)) < 3.21)
+          ? 'use'
+          : 'strike',
+    )
   drag = null
 }
 $('land').onpointercancel = () => (drag = null)
@@ -849,16 +964,23 @@ function input(dt) {
     run: k('ShiftLeft') || k('ShiftRight'),
   }
   if (auto && !s.battle) {
-    const p = auto === 'find' ? shrine(s.c) : current(s)
-    if (distance(s, p) < 2.47) {
+    if (navRegion !== region(s)) navigate()
+    const p = destination()
+    if (distance(s, p) < (tracked(s) ? 2.64 : 2.47)) {
       auto = false
       face(s, p)
+      if (tracked(s)) {
+        const here = local(s)
+        const height = { bell: 1.65, mill: 3, camp: 0.43, bridge: 0.48, oven: 1 }[p.kind] ?? 0.49
+        const y = ground(here.c, p.x, p.d - offset(s, here.c)) + height - ground(here.c, s.x, here.d) - 1.62
+        s.pitch = clamp(Math.atan2(y, Math.max(1, distance(s, p))), -0.87, 0.5)
+      }
     } else {
-      if (waypoints.length > 1 && distance(s, waypoints[0]) < 0.6) waypoints.shift()
+      if (waypoints.length > 1 && distance(s, waypoints[0]) < 0.035) waypoints.shift()
       const next = waypoints[0] || p
       s.yaw = heading(s, next)
       s.pitch *= 0.83
-      move.f = 1
+      move.f = Math.min(1, distance(s, next) / Math.max(0.01, (s.freed ? 5.7 : 4.65) * dt))
     }
   }
   if (s.battle && s.turn) face(s, s.battle)
@@ -871,8 +993,13 @@ function hud() {
   const b = s.battle,
     q = current(s),
     near = !refuge(s) && distance(s, q) < 3.21,
-    seal = !s.seals.includes(s.c) && distance(s, shrine(s.c)) < 3
+    seal = !s.seals.includes(region(s)) && distance(local(s), shrine(region(s))) < 3,
+    obj = nearest(s),
+    pin = tracked(s)
   const val = [
+    region(s),
+    s.pack.quiet,
+    s.pack.pin,
     s.c,
     s.i,
     s.footing,
@@ -889,34 +1016,37 @@ function hud() {
     nav()
     cache = val
     $('hud').className = b && s.turn ? 'turn' : ''
-    $('quest').hidden = !!b
+    $('atlas').hidden = !!b
+    $('quest').hidden = !!b || (s.pack.quiet && !pin)
     $('guide').hidden = !!b
-    $('compass').hidden = $('distance').hidden = !!b
+    $('compass').hidden = $('distance').hidden = !!b || (s.pack.quiet && !pin)
     $('weather').hidden = !!b
     html(
       'quest',
-      '<b>' +
-        title(s) +
-        '</b><div>◆ ' +
-        q.name +
-        '　' +
-        (s.i + 1) +
-        ' / ' +
-        road[s.c].steps.length +
-        '</div>' +
-        (refuge(s)
-          ? '<small>' +
-            trial(s).hint +
-            ' · ' +
-            (s.footing || 0) +
+      pin
+        ? '<b>' + road[pin.c].name + '</b><div>' + pin.name + '</div>'
+        : '<b>' +
+            title(s) +
+            '</b><div>◆ ' +
+            q.name +
+            '　' +
+            (s.i + 1) +
             ' / ' +
-            trial(s).points.length +
-            '</small>'
-          : s.c === 0 && s.i === 0
-            ? '<small>靠近传道者，询问得救的路</small>'
-            : s.c === 1 && s.i === 0
-              ? '<small>冲出箭雨，离开红色落点</small>'
-              : ''),
+            road[s.c].steps.length +
+            '</div>' +
+            (refuge(s)
+              ? '<small>' +
+                trial(s).hint +
+                ' · ' +
+                (s.footing || 0) +
+                ' / ' +
+                trial(s).points.length +
+                '</small>'
+              : s.c === 0 && s.i === 0
+                ? '<small>靠近传道者，询问得救的路</small>'
+                : s.c === 1 && s.i === 0
+                  ? '<small>冲出箭雨，离开红色落点</small>'
+                  : ''),
     )
     html(
       'quick',
@@ -953,7 +1083,7 @@ function hud() {
         (finish ? '重击收招' : b.riposte ? '精准格挡，立即反击' : b.intent === 2 ? '闪避' : '格挡'),
     )
   }
-  const t = auto === 'find' ? shrine(s.c) : refuge(s) || q,
+  const t = destination(),
     angle = wrap(heading(s, t) - s.yaw)
   $('needle').style.left = clamp(50 + angle * 49, 1, 99) + '%'
   label(
@@ -968,11 +1098,13 @@ function hud() {
     ? b.disarmed
       ? '拾回圣剑'
       : ''
-    : seal
-      ? '收集星印'
-      : near
-        ? q.name
-        : earlier()?.name || ''
+    : obj && (s.pack.pin === obj.id || !near)
+      ? obj.name
+      : seal
+        ? '收集星印'
+        : near
+          ? q.name
+          : earlier()?.name || ''
   html('prompt', hint ? '<kbd>E</kbd>' + hint : '')
   $('notice').style.opacity = noticeTime > 0 ? 1 : 0
   $('blood').style.opacity = Math.min(1, damageTime * 2)
@@ -996,7 +1128,23 @@ function frame(now) {
   const move = modal ? { f: 0, r: 0 } : input(dt)
   const moving = !!(move.f || move.r) && !(s.turn && s.battle)
   if (!modal) {
+    const x = s.x,
+      d = s.d
     tick(s, dt, move, emit, view.canWalk)
+    if (auto && Math.hypot(s.x - x, s.d - d) < dt * 0.2) {
+      stationary += dt
+      if (stationary > 0.64) {
+        auto = false
+        toast('前方受阻，请另选落点')
+      }
+    } else stationary = 0
+    if (s.pack.point && distance(s, tracked(s)) < 2.65) {
+      s.pack.point = null
+      auto = false
+      cache = ''
+      toast('已抵达路标')
+      save(0)
+    }
     noticeTime -= dt
     hitTime = Math.max(0, hitTime - dt)
     damageTime = Math.max(0, damageTime - dt)
@@ -1007,9 +1155,9 @@ function frame(now) {
     if (w === '风暴') sound('thunder')
     oldWeather = w
   }
-  score(s, w, moving, modal === 'talk' || modal === 'recall')
+  score(local(s), w, moving, modal === 'talk' || modal === 'recall')
   $('hud').hidden = !!modal
-  view.draw(s, dt, moving, modal === 'talk')
+  view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true))
   hud()
 }
 document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)))

@@ -1,3 +1,5 @@
+import { region, span, offset, local, atBridge, tracked } from './world.js'
+import { landmarks, deck } from './landmarks.js'
 import { cinema } from './cinema.js'
 import { snare, carriage } from './tableaux.js'
 import { fire } from './fire.js'
@@ -240,7 +242,7 @@ export function createView(canvas) {
   function settle(s) {
     clear(residents)
     departing = null
-    chapterState = s
+    chapterState = s.source || s
     const inhabit = (kind, x, d) => {
       const a = actor(kind)
       point(a, s.c, x, d)
@@ -270,26 +272,54 @@ export function createView(canvas) {
     }
     if (s.c === 8) extras.push(inhabit('giant', 6, 66))
   }
-  function stage(s) {
+  // Keep the neighbouring landscape resident. Only the coordinate origin
+  // moves when we cross a seam. The outgoing terrain stays behind the player.
+  const districts = new Map()
+  const awayTarget = { x: 0, d: 0, kind: 'trail' }
+  let original
+  function stage(source) {
+    original = source
+    const s = local(source)
+    // Hydrate both neighbours on larger GPUs. On memory-constrained devices
+    // use a dead band to avoid swapping the same meshes when pacing.
+    const limited = lite || navigator.deviceMemory <= 4 || matchMedia('(pointer: coarse)').matches
+    const forward = s.d > 61 || (s.d > 51 && districts.has(s.c + 1))
+    const adjacent = limited ? [s.c + (forward ? 1 : -1)] : [s.c - 1, s.c + 1]
+    for (const [c, item] of districts) {
+      if (c !== s.c && !adjacent.includes(c)) {
+        clear(item.root)
+        map.remove(item.root)
+        districts.delete(c)
+      }
+    }
+    for (const c of [s.c, ...adjacent]) {
+      if (!road[c]) continue
+      if (!districts.has(c)) {
+        const root = group(map)
+        const world = scenery(root, c, lite)
+        const updateProps = landmarks(root, c, ground, halo)
+        districts.set(c, { root, world, updateProps })
+      }
+      districts.get(c).root.position.z = (s.c - c) * span
+    }
+    land = districts.get(s.c).world
     if (last !== s.c) {
-      clear(map)
-      land = scenery(map, s.c, lite)
       last = s.c
       index = ''
       point(seal, s.c, shrine(s.c).x, shrine(s.c).d, 1.3)
-      air(cam, 0, weather(s), 0)
+      if (chapterState !== source) air(cam, 0, weather(source), 0)
     }
-    if (chapterState !== s || lastChapter !== s.c) {
+    if (chapterState !== source || lastChapter !== s.c) {
       free = atk = swipe = burst = injury = bolt = hit = 0
       // A pre-remaster save may occupy a newly built wall. Find the nearest open ground.
-      if (!land.canWalk(s.x, s.d)) {
+      if (chapterState !== source && !land.canWalk(s.x, s.d)) {
         relocate: for (let radius = 0.42; radius < 26; radius += 0.42)
           for (let k = 0; k < 24; k++) {
             const x = s.x + radius * cos((k * Math.PI) / 12),
               d = s.d + radius * sin((k * Math.PI) / 12)
             if (Math.abs(x) <= 23 && d >= -4 && d <= 106 && land.canWalk(x, d)) {
-              s.x = x
-              s.d = d
+              source.x = x
+              source.d = d + offset(source, s.c)
               break relocate
             }
           }
@@ -299,7 +329,7 @@ export function createView(canvas) {
       index = ''
       loadout = encounter = null
     }
-    const q = current(s),
+    const q = current(s) || awayTarget,
       key = [s.c, s.i, s.weapon, s.battle?.disarmed, s.finished].join('-')
     if (key === index) return
     index = key
@@ -327,13 +357,20 @@ export function createView(canvas) {
       residents.add(person)
     }
     clear(cast)
+    if (s.source) awayTarget.d = s.c < source.c ? 129 : -17
     if (!party && s.party) party = locals[s.i - 1]
     if (party && !s.party) {
       departing = party
       party = null
       ascent = 0
     }
-    person = foeTypes[q.kind] ? actor(q.kind) : q.kind === 'hope' && party ? party : locals[s.i]
+    person = s.source
+      ? null
+      : foeTypes[q.kind]
+        ? actor(q.kind)
+        : q.kind === 'hope' && party
+          ? party
+          : locals[s.i]
     if (foeTypes[q.kind]) {
       cast.add(person)
       for (const i of [-1, 1]) {
@@ -446,11 +483,12 @@ export function createView(canvas) {
       bolt = 0
     }
   }
-  function draw(s, dt, moving, talk) {
-    stage(s)
+  function draw(source, dt, moving, talk) {
+    stage(source)
+    const s = local(source)
     const c = s.c,
       b = s.battle,
-      q = current(s),
+      q = current(s) || awayTarget,
       target = b || q,
       r = distance(target, s)
     const fade = (v, rate) => Math.max(0, v - dt * rate)
@@ -465,12 +503,13 @@ export function createView(canvas) {
     free = fade(free, 0.44)
     zoom = fade(zoom, 0.71)
     force = fade(force, 2.66)
-    const w = s.finished ? '晨辉' : weather(s),
+    const w = s.finished ? '晨辉' : weather(source),
       storm = w === '风暴',
       lightning = storm && s.weatherTime % 9.7 < 0.19
     air(cam, t, w, lightning ? 2.1 : 0)
     land.update(t, s.d)
-    const opening = land.openGate?.(dt, talk || s.i > 0)
+    for (const [id, district] of districts) district.updateProps({ ...s, d: s.d + (s.c - id) * span }, t)
+    const opening = land.openGate?.(dt, !!talk || s.i > 0 || !!s.source || s.d > 14)
     net.visible = c === 10 && s.i === 1
     if (net.visible) {
       point(net, c, s.x, s.d)
@@ -478,6 +517,7 @@ export function createView(canvas) {
     }
     chariot.visible = !!departing && c === 6
     point(hero, c, s.x, s.d)
+    if (atBridge(s)) hero.position.y = deck(s.d, ground)
     hero.rotation.y = Math.PI - s.yaw
     hero.visible = s.third
     const a = s.yaw,
@@ -767,8 +807,10 @@ export function createView(canvas) {
       o.userData.pose(t + o.position.x, c === 8 ? 0.74 : c === 2 ? 0 : 0.33)
     }
     const elevation = q.kind === 'giant' ? 5 : person ? (foeTypes[q.kind] ? 3.69 : 2.47) : 1.83
-    const destination = refuge(s) || target
-    footing.visible = destination !== target && !talk
+    const pin = tracked(source)
+    const destination = pin && !b ? { x: pin.x, d: pin.d - offset(source, s.c) } : refuge(s) || target
+    const hidden = !b && !pin && (s.source || s.pack.quiet)
+    footing.visible = !hidden && !pin && destination !== target && !talk
     if (footing.visible) {
       point(footing, c, destination.x, destination.d, 0.22)
       if (c === 11) footing.position.y = -0.073
@@ -783,17 +825,18 @@ export function createView(canvas) {
     )
     guide.rotation.y = t * 2
     guide.scale.setScalar(clamp(r * 0.044, 0.24, 1))
-    guide.visible = !talk && !b && !s.finished && !(chariot.visible && ascent < 2.47)
+    guide.visible = !hidden && !talk && !b && !s.finished && !(chariot.visible && ascent < 2.47)
     seal.visible = !talk && !s.seals.includes(c)
     seal.rotation.y = t * 1.6
     seal.rotation.z = t * 0.24
     point(aura, c, destination.x, destination.d, footing.visible && c === 11 ? 1.27 : b ? 1.83 : 0.3)
-    aura.visible = !talk && !b
+    aura.visible = !hidden && !talk && !b
     aura.scale.setScalar(q.kind === 'fire' ? 4 + sin(t * 13) : b ? 1.23 : 1.13)
     aura.material.color.set(b ? 0xff330d : 0xffc050)
     flame.position.copy(aura.position)
     flame.position.y += 0.7
     flame.intensity = closeUp ? 0 : q.kind === 'fire' ? 15 + sin(t * 13) * 4 : b ? 8 : 3
+    if (hidden) flame.intensity = 0
     if (furnace.visible) {
       flame.position.copy(furnace.position)
       flame.position.z += 0.44
@@ -896,5 +939,14 @@ export function createView(canvas) {
     )
     project(scene, cam, closeUp, Math.max(force, injury, hit))
   }
-  return { resize, stage, draw, trigger, canWalk: (x, d) => land.canWalk(x, d) }
+  return {
+    resize,
+    stage,
+    draw,
+    trigger,
+    canWalk: (x, d) => {
+      const c = region(original, d)
+      return districts.get(c)?.world.canWalk(x, d - offset(original, c)) ?? true
+    },
+  }
 }

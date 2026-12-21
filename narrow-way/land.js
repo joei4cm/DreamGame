@@ -1,3 +1,4 @@
+import { west, east, edge, span, inDistrict } from './world.js'
 import { lions, oilVessel } from './tableaux.js'
 import { fire } from './fire.js'
 import { crossings } from './trials.js'
@@ -36,7 +37,7 @@ function grain() {
   tex.userData.keep = true
   return tex
 }
-const noise = grain()
+let noise
 export const palette = {
   夕照: [0x285178, 0xffd599, 0xf4be88, 0xffd194, 2.45],
   晴光: [0x12508a, 0xfff8df, 0xa8c7d4, 0xffedbb, 2.16],
@@ -53,7 +54,7 @@ export function sky(scene) {
     evening: { value: 0 },
     night: { value: 0 },
     landscape: { value: texture('sky.webp') },
-    grain: { value: noise },
+    grain: { value: (noise ??= grain()) },
     topColor: { value: rgb(0) },
     bottom: { value: rgb(0) },
     sun: { value: rgb(0) },
@@ -128,13 +129,62 @@ export function sky(scene) {
   }
 }
 export function path(c, d) {
+  if (d >= 104 || d <= 0) return 0
   return c === 0 && d < 24
     ? 0
     : c === 5 || c === 8 || c === 11 || (c === 3 && d > 69)
       ? 0
-      : 3.5 * sin(0.094 * d) + 1.7 * sin(0.192 * d)
+      : (3.5 * sin(0.094 * d) + 1.7 * sin(0.192 * d)) * clamp((104 - d) / 9, 0, 1)
 }
+// Both meshes sample the same elevation and road at each district boundary.
+const trailGap = (d) => Math.min(abs(d - 32), abs(d - 78))
 export function ground(c, x, d) {
+  if (d >= edge && c < 11) return ground(c + 1, x, d - span)
+  if (d < edge - span && c > 0) return ground(c - 1, x, d + span)
+  if ((c < 11 && d > 104) || (c > 0 && d < 0)) {
+    const prev = d < 0 ? c - 1 : c
+    const u = (d + (d < 0 ? span : 0) - 104) / 40
+    const k = u * u * (3 - 2 * u)
+    return (
+      interior(prev, x, 104) * (1 - k) +
+      interior(prev + 1, x, 0) * k +
+      Math.sin(Math.PI * u) * (0.52 + 0.42 * Math.sin(x * 0.4))
+    )
+  }
+  return interior(c, x, d)
+}
+function interior(c, x, d) {
+  const h = baseGround(c, x, d)
+  // Give the outer trails gentler grades, with level foundations for camps and props.
+  const a = clamp((abs(x) - 12) / 13, 0, 1)
+  let y =
+    h * (1 - a) +
+    a *
+      (1.69 +
+        1.31 * sin((c * span + d) * 0.087 + x * 0.09) +
+        0.62 * cos(x * 0.29 + d * 0.11) +
+        (c === 3 ? 0.23 * d : c === 9 ? 0.119 * d : c === 11 ? 0.27 * Math.max(d - 67, 0) : 0))
+  if (c === 9 && abs(x) < 23) y = h
+  if ((c === 2 && d > 87 && x > 6) || (c === 7 && x < -8.55 && d > 16 && d < 28)) return h
+  if (abs(x) > 16) {
+    for (const p of inDistrict[c]) {
+      if (abs(x - p.x) > 5 || abs(d - p.d) > 5) continue
+      const u = clamp((Math.hypot(x - p.x, d - p.d) - 1.73) / 3.25, 0, 1)
+      const height =
+        1.69 +
+        1.31 * sin((c * span + p.d) * 0.087 + p.x * 0.09) +
+        0.62 * cos(p.x * 0.29 + p.d * 0.11) +
+        (c === 3 ? 0.23 * p.d : c === 9 ? 0.119 * p.d : c === 11 ? 0.27 * Math.max(p.d - 67, 0) : 0)
+      y += (height - y) * (1 - u * u * (3 - 2 * u))
+    }
+  }
+  return (
+    y +
+    Math.max(0, (abs(x) - 46) / 28) ** 2 *
+      (12 + 5 * sin((c * span + d) * 0.165 + x * 0.06) + 4 * sin((c * span + d) * 0.051))
+  )
+}
+function baseGround(c, x, d) {
   if (c === 0 && d < 22 && abs(x) < 13) return 0.06 * sin(d * 0.43) + 0.03 * cos(x * 0.81)
   const h = abs(x),
     a = sin(x * 0.23 + d * 0.28) * 0.255 + cos(d * 0.13) * 0.34 + sin(x * 0.71 + d * 0.8) * 0.048
@@ -145,13 +195,21 @@ export function ground(c, x, d) {
     return mound + 0.22 * a + 0.27 * Math.max(d - 67, 0) - 1.29 * clamp((18 - abs(d - 52)) / 6, 0, 1)
   if (c === 2 && d > 87 && x > 6) return a - clamp((x - 6) * 0.44, 0, 1) * 18
   if (c === 7 && d > 16 && d < 28 && x < -8.6) return a - clamp((-x - 8.6) * 0.437, 0, 1) * 12
-  if (c === 9 && h > 8) return a + 0.119 * d - clamp((h - 8) / 8, 0, 1) * (14 + 4 * cos(d * 0.21))
+  if (c === 9 && h > 8 && h < 23)
+    return (
+      a +
+      0.119 * d -
+      clamp(Math.min(h - 8, 23 - h) / 7, 0, 1) *
+        clamp((trailGap(d) - 2) / 6, 0, 1) *
+        clamp(Math.min(d, 104 - d) / 10, 0, 1) *
+        (14 + 4 * cos(d * 0.21))
+    )
   if (c === 7 && x > 7) return a * 0.34 - 0.98 * clamp((x - 7) / 2, 0, 1) + mound
   if (c === 0 && abs(d - 55) < 9) {
     for (const [sx, sd] of crossings['0.3'].points) if (Math.hypot(x - sx, d - sd) < 1.31) return -0.058
   }
   if (c === 0 && abs(d - 52) < 17) return a * 0.32 + mound - 0.62 * clamp((17 - abs(d - 52)) / 6, 0, 1)
-  if (c === 5) return a + mound - clamp((h - 5) / 4, 0, 1) * 2
+  if (c === 5) return a + mound - clamp((h - 5) / 4, 0, 1) * 2 * clamp((trailGap(d) - 2) / 4, 0, 1)
   return (
     a +
     mound +
@@ -161,9 +219,11 @@ export function ground(c, x, d) {
 function terrain(root, c, r, lite) {
   const dry = [4, 5, 8].includes(c),
     grass = rgb(dry ? 0x604642 : c === 10 ? 0x55616e : c === 0 ? 0x868136 : 0x69913d)
-  const plane = new T.PlaneGeometry(138, 202, lite ? 102 : 188, lite ? 140 : 240)
+  const start = c === 0 ? -48 : edge - span,
+    end = c === 11 ? 178 : edge
+  const plane = new T.PlaneGeometry(158, end - start, lite ? 122 : 192, (end - start) * (lite ? 1 : 1.5))
   plane.rotateX(-Math.PI / 2)
-  plane.translate(0, 0, -52)
+  plane.translate(0, 0, -(start + end) / 2)
   const pos = plane.attributes.position,
     layers = [],
     colors = []
@@ -171,9 +231,15 @@ function terrain(root, c, r, lite) {
     const x = pos.getX(i),
       d = -pos.getZ(i)
     const y = ground(c, x, d),
-      town = (c === 0 && d < 21) || c === 6 || c === 8,
-      edge = abs(x - path(c, d)),
-      rock = abs(x) > 15 && y > 3
+      town = ((c === 0 && d < 21) || ((c === 6 || c === 8) && d >= 0 && d <= 101)) && abs(x) < 18,
+      edge = Math.min(
+        abs(x - path(c, clamp(d, 0, 104))),
+        abs(x - west(c, d)) + 0.96,
+        abs(x - east(c, d)) + 0.96,
+        abs(d - 32) + 1.45 + Math.max(0, abs(x) - 32),
+        abs(d - 78) + 1.36 + Math.max(0, abs(x) - 31),
+      ),
+      rock = abs(x) > 15 && y > 3 && edge > 3
     pos.setY(i, y)
     const road = town ? 1 : clamp(3.1 + sin(d * 0.53) * 0.59 + r() * 0.7 - edge, 0, 1)
     const col = rgb(rock ? 0xbcb7aa : town ? 0xf7e8dd : dry ? 0x92766c : c === 0 ? 0xffecbf : 0xf2ffed)
@@ -181,9 +247,13 @@ function terrain(root, c, r, lite) {
     col.multiplyScalar(
       ao * (0.95 + 0.17 * sin(x * 0.78 + d * 0.21) + 0.12 * cos(d * 0.69 - x * 0.4) + r() * 0.16),
     )
-    layers.push(rock ? -1 : dry ? 1 : road, town ? 1 : 0)
+    const seam = clamp(Math.min(d + 16, 128 - d) / 14, 0, 1)
+    const exits = Math.min(abs(x), abs(x - east(c, d)) + 1, abs(x - west(c, d)) + 1)
+    const track = clamp(3.42 - exits, 0, 1)
+    layers.push((rock ? -1 : dry ? 1 : road) * seam + track * (1 - seam), town ? 1 : 0)
+    col.lerp(rgb(0xf2e5cf), 1 - seam)
     colors.push(col.r, col.g, col.b)
-    plane.attributes.uv.setXY(i, x * 0.51, d * 0.51)
+    plane.attributes.uv.setXY(i, x * 0.51, (d + c * span) * 0.51)
   }
   plane.computeVertexNormals()
   plane.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -299,8 +369,16 @@ function plants(root, c, r, block, lite) {
   for (let i = 0; i < (lite ? 159 : 238); i++) {
     const side = r() > 0.5 ? 1 : -1,
       x = side * (9 + r() * 38),
-      d = -17 + r() * 155,
+      d = -15 + r() * 141,
       h = ground(c, x, d)
+    if (
+      Math.min(abs(x - west(c, d)), abs(x - east(c, d))) < 2.7 ||
+      abs(d - 32) < 2 ||
+      abs(d - 78) < 2 ||
+      inDistrict[c].some((p) => Math.hypot(p.x - x, p.d - d) < 3.8) ||
+      (c === 0 && abs(x - 12) < 3 && d < 69)
+    )
+      continue
     if (Math.hypot(abs(x) - 11, d - (c === 8 ? 41 : 24 + (c % 4) * 8)) < 3) continue
     if (
       (c === 0 && d < 22) ||
@@ -324,7 +402,7 @@ function plants(root, c, r, block, lite) {
       ).rotation.z = r() * 0.52
       if (dry || i % 8 === 0) continue
     }
-    if (abs(x) < 23) block.push([x, d, 0.63])
+    block.push([x, d, 0.63])
     const scale = 4 + r() * 10,
       oak = i % 4 === 1
     const left = oak ? 0.42 : 0.04,
@@ -376,8 +454,9 @@ function plants(root, c, r, block, lite) {
     col = []
   for (let i = 0; i < (lite ? 2900 : 7200); i++) {
     const d = r() * 118 - 6,
-      x = (r() - 0.5) * 36
+      x = (r() - 0.5) * 98
     if (c === 0 && d < 21) continue
+    if (Math.min(abs(x - west(c, d)), abs(x - east(c, d))) < 1.61) continue
     if (abs(x - path(c, d)) < 2.61 + r() * 0.8 || (c === 6 && abs(x) < 9)) continue
     const y = ground(c, x, d) - 0.064,
       k = r() * 0.38 + 0.1
@@ -408,6 +487,7 @@ export function scenery(root, c, lite) {
       for (let i = 0; i < 53; i++) {
         const x = side * (10.2 + r() * 10),
           d = i * 2.43 - 12
+        if (trailGap(d) < 6.5) continue
         const o = mesh(
           city,
           'rock',
@@ -474,15 +554,16 @@ export function scenery(root, c, lite) {
     }
   const holy = [2, 3, 9, 11].includes(c),
     far = c === 0 ? -34 : 127
-  for (let i = 0; i < (lite ? 18 : 32); i++) {
-    const x = (r() - 0.5) * 74,
-      h = ground(c, 0, far) - 4,
-      rise = holy ? Math.max(1, 36 - abs(x)) : 2
-    const d = far + (i % 5) * (c === 0 ? -7 : 7)
-    if (holy && abs(x) < 6) continue
-    tower(city, x, h, -d, rise + 6 + r() * 17, 1.5 + r() * 2.86, holy)
-  }
-  if (holy) {
+  if (c === 0 || c === 11)
+    for (let i = 0; i < (lite ? 18 : 32); i++) {
+      const x = (r() - 0.5) * 74,
+        h = ground(c, 0, far) - 4,
+        rise = holy ? Math.max(1, 36 - abs(x)) : 2
+      const d = far + (i % 5) * (c === 0 ? -7 : 7)
+      if (holy && abs(x) < 6) continue
+      tower(city, x, h, -d, rise + 6 + r() * 17, 1.5 + r() * 2.86, holy)
+    }
+  if (c === 11) {
     const h = ground(c, 0, far)
     tower(city, 0, h, -far - 23, 62, 4, true)
     // High nave, transepts, flying buttresses and gilded rose window.
@@ -654,11 +735,25 @@ export function scenery(root, c, lite) {
         !(c === 0 && ((x > 3.67 && d > 2 && d < 6.5) || (x < -3.55 && d > 6 && d < 10.8))) &&
         !(c === 0 && x < -10.7 && abs(d - 91) < 15) &&
         !(c === 7 && x < -8.55 && d > 16 && d < 28) &&
-        !(c === 2 && d > 87 && x > 6.41) &&
-        !(c === 9 && abs(x) > 8.2) &&
+        !(c === 2 && d > 87 && d < 105 && x > 6.41) &&
+        !(c === 9 && abs(x) > 8.2 && abs(x) < 23 && d > 2 && d < 101 && trailGap(d) > 1.8) &&
+        !(
+          (c === 4 || c === 5) &&
+          abs(x) > 8.5 &&
+          abs(x) < 23 &&
+          d >= -10 &&
+          d <= 117 &&
+          trailGap(d) > 1.9
+        ) &&
+        !(c === 8 && abs(x) > 8 && abs(x) < 18 && d >= -4 && d <= 95) &&
+        !inDistrict[c].some((p) => p.kind === 'mill' && Math.hypot(x - p.x, d - p.d) < 2.29) &&
         !block.some(([a, b, r]) => Math.hypot(x - a, d - b) < r) &&
         !road[c].steps.some(
-          (q) => (q.kind === 'lock' || q.kind === 'arch') && abs(q.d - d) < 1.26 && abs(q.x - x) > 2.37,
+          (q) =>
+            (q.kind === 'lock' || q.kind === 'arch') &&
+            abs(q.d - d) < 1.26 &&
+            abs(q.x - x) > 2.37 &&
+            abs(q.x - x) < 24.5,
         )
       )
     },

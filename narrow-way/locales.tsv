@@ -281,3 +281,50 @@
 连击破防	Guard broken	連撃で防御を崩した	Guarda quebrada	Guardia rota
 冲出箭雨，离开红色落点	Run clear of the red arrow zones	赤い着弾地点から走って離れよう	Sai da zona vermelha das flechas	Sal de la zona roja de las flechas
 按 L 切换鼠标视角，Esc 释放。持剑时两次普攻接重击可破防。	L toggles mouse look. Esc releases. Chain two light sword cuts into a heavy finisher.	Lでマウス視点、Escで解除。剣の通常攻撃を2回当て、強攻撃で締めよう。	L ativa a câmara livre e Esc liberta o rato. Com a espada, desfere dois golpes leves e um forte.	L activa la vista con ratón y Esc lo libera. Encadena dos cortes rápidos y un golpe fuerte.
+地图	Map	地図	Mapa	Mapa
+旅途地图	Travel map	旅の地図	Mapa de viagem	Mapa del viaje
+你的位置	You are here	現在地	Está aqui	Estás aquí
+主线目标	Story goal	物語の目標	Objetivo principal	Objetivo principal
+点图标或空地标记，按 F 引路。敲钟寻找遗物，点燃营火可在营地间往返。	Mark a site or open ground. Press F to walk there. Ring bells to locate relics and light fires to travel between camps.	印または空き地を選び、Fで移動。鐘を鳴らすと遺物が見つかり、火を灯した野営地の間を移動できます。	Marca um local ou terreno livre e prime F para caminhar. Toca o sino para localizar relíquias e acende fogueiras para viajar entre acampamentos.	Marca un lugar o terreno libre y pulsa F para caminar. Toca la campana para localizar reliquias y enciende hogueras para viajar entre campamentos.
+显示主线	Show story	物語を表示	Mostrar história	Ver historia
+隐藏主线	Hide story	物語を隠す	Ocultar história	Ocultar historia
+追踪主线	Track story	物語を追跡	Seguir história	Seguir historia
+奔跑消耗	Sprint cost	走行時の消費	Custo de corrida	Coste de carrera
+自定路标	Waypoint	任意の目印	Marcador	Marcador
+前方受阻，请另选落点	Path blocked. Choose another spot.	通行できません。別の場所を選んでください。	Caminho bloqueado. Escolhe outro lugar.	Camino bloqueado. Elige otro lugar.
+已抵达路标	Waypoint reached	目印に到着	Marcador alcançado	Has llegado al marcador
+营火	Campfire	焚き火	Fogueira	Hoguera
+已点燃营火	Campfire lit	火を灯した	Fogueira acesa	Hoguera encendida
+休息至黎明	Rest until dawn	夜明けまで休む	Descansar até de madrugada	Descansar hasta el alba
+抵达营地	Arrived at camp	野営地に到着	Chegaste ao acampamento	Has llegado al campamento
+前往	Travel to	移動	Viajar para	Viajar a
+药草换生命树叶	Brew herbs into a healing leaf	薬草から命の葉を作る	Preparar folha de cura com ervas	Preparar hoja curativa con hierbas
+木料	Timber	木材	Madeira	Madera
+拾取木料	Gather timber	木材を拾う	Recolher madeira	Recoger madera
+药草	Herbs	薬草	Ervas	Hierbas
+采集药草	Gather herbs	薬草を摘む	Colher ervas	Recoger hierbas
+麦穗	Wheat	麦	Trigo	Trigo
+收取麦穗	Harvest wheat	麦を刈る	Colher trigo	Cosechar trigo
+面粉	Flour	小麦粉	Farinha	Harina
+面包炉	Bread oven	パン窯	Forno de pão	Horno de pan
+风车磨坊	Windmill	風車小屋	Moinho de vento	Molino de viento
+摘取野果	Pick fruit	木の実を摘む	Apanhar fruta	Recoger fruta
+获得口粮	Food gathered	食料を入手	Alimento recolhido	Comida recogida
+敲响铜钟	Ring bell	鐘を鳴らす	Tocar sino	Tocar campana
+旅人遗物	Traveller’s relic	旅人の遺物	Relíquia do viajante	Reliquia del viajero
+修复栈桥	Repair bridge	桟橋を修理	Reparar ponte	Reparar puente
+栈桥已修好，可绕过泥沼	Bridge repaired. Cross above the mire.	桟橋を修理した。沼を迂回できる。	Ponte reparada. Podes evitar o pântano.	Puente reparado. Puedes evitar la ciénaga.
+需要两份木料	Requires two timber	木材が二つ必要	Precisas de duas madeiras	Necesitas dos maderas
+需要一份木料	Requires one timber	木材が一つ必要	Precisas de uma madeira	Necesitas una madera
+需要麦穗	Wheat required	麦が必要	Precisas de trigo	Necesitas trigo
+需要面粉	Flour required	小麦粉が必要	Precisas de farinha	Necesitas harina
+需要药草	Herbs required	薬草が必要	Precisas de ervas	Necesitas hierbas
+钟声响彻山谷	The bell echoes through the valley	谷に鐘の音が響く	O sino ecoa pelo vale	La campana resuena en el valle
+回声指向遗物	The echo reveals a relic	こだまが遺物の場所を示す	O eco revela uma relíquia	El eco revela una reliquia
+先敲响本地铜钟	Ring this region’s bell first	先にこの地の鐘を鳴らそう	Toca primeiro o sino desta região	Primero toca la campana de esta región
+寻回旅人遗物	Relic recovered	旅人の遺物を発見	Relíquia recuperada	Reliquia recuperada
+奔跑消耗降低	Lower sprint cost	走行時の消費減少	Menor custo de corrida	Menor coste de carrera
+饮用泉水	Drink from spring	泉の水を飲む	Beber da nascente	Beber del manantial
+泉水恢复生命	Spring water restores health	泉の水で体力回復	A água da nascente recupera a vida	El agua del manantial restaura la salud
+长椅小憩	Rest on bench	腰掛けて休む	Descansar no banco	Descansar en el banco
+时光流逝	Time passes	時が流れた	O tempo passa	El tiempo pasa

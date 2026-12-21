@@ -143,6 +143,19 @@ export function sound(id) {
       bell(392, 0.065)
       note(530, 0.41, 0.14, 'air', 0, 0.032, 146)
       break
+    case 'timber':
+      for (const d of [0, 0.135, 0.32]) {
+        note(135, 0.16, 0.19, 'triangle', d, 0.004, 77)
+        note(730, 0.19, 0.14, 'air', d, 0.004, 231)
+      }
+      break
+    case 'mill':
+      for (let i = 0; i < 4; i++) note(430, 0.4, 0.32, 'air', i * 0.19, 0.053, 75)
+      break
+    case 'water':
+      note(1400, 0.81, 0.12, 'air', 0, 0.12, 2150)
+      for (let j = 0; j < 5; j++) note(494 + j * 109, 0.16, 0.053, 'sine', j * 0.116, 0.014, 810 + j * 153)
+      break
     case 'toll':
       for (const d of [0, 1.74, 3.72]) bell(98, 0.162, d)
       break

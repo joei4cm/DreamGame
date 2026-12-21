@@ -1,3 +1,4 @@
+import { atBridge, region } from './world.js'
 // Traversal is physical. Entering a refuge advances the trial without opening a dialogue.
 export const crossings = {
   0.3: {
@@ -58,7 +59,13 @@ export function safe(s) {
 export function traverse(s, dt, emit, canWalk) {
   const next = refuge(s)
   if (!next) return
-  if (s.c === 11 && s.d > 37 && !safe(s)) {
+  if (s.c === 0 && s.i === 3 && atBridge(s) && s.d >= 64) {
+    s.footing = trial(s).points.length
+    emit('step')
+    emit('checkpoint')
+    return
+  }
+  if (s.c === 11 && s.d > 37 && s.d < 69 && !safe(s)) {
     const x = s.x + dt * (1.02 + Math.sin(s.elapsed * 2) * 0.57)
     if (x < 22 && canWalk(x, s.d)) s.x = x
   }
@@ -108,7 +115,7 @@ export function stray(s) {
 // The arrows and their hit test use the same clock, so a save halfway through a
 // volley resumes with the same time to react. There is a safe gap between rows.
 export function barrage(s) {
-  if (s.c !== 1 || s.i !== 0) return
+  if (s.c !== 1 || s.i !== 0 || region(s) !== 1) return
   const wave = Math.floor(s.weatherTime / 2.4)
   return { d: wave % 2 ? 10.5 : 6.1, until: 1.61 - (s.weatherTime - wave * 2.4) }
 }
