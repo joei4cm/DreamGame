@@ -16,9 +16,15 @@ import {
   distance,
   resolve,
   act,
+  beginAction,
+  skills,
+  skillHints,
+  focus,
   tick,
   weather,
   start,
+  encounters,
+  rehearse,
   decode,
   maxHp,
   takeSeal,
@@ -88,7 +94,7 @@ const load = (n) => {
   }
 }
 function save(n) {
-  if (s.dead) return
+  if (s.dead || s.practice) return
   if (n === 0) checkpoint = structuredClone(s)
   try {
     localStorage.setItem(prefix + n, JSON.stringify(s))
@@ -191,7 +197,11 @@ function enter(state) {
   impact = hitTime = damageTime = noticeTime = 0
   nav()
   save(0)
-  introTitle()
+  if (!s.practice) introTitle()
+  else {
+    checkpoint = structuredClone(s)
+    sound(s.c === 4 ? 'roar' : 'fight')
+  }
   if (!s.elapsed && s.c === 0) {
     sound('toll')
     noticeTime = 6.7
@@ -221,7 +231,57 @@ function ending() {
     true,
   )
 }
+function practiceMenu() {
+  show(
+    'rehearsal',
+    '战斗演练',
+    '<p>不写入旅程存档。每场开始时勇气已满，可直接施展武器技能。</p>' +
+      encounters
+        .map(
+          ({ c, name }, index) =>
+            '<div class="row"><div><b>' +
+            name +
+            '</b><small>' +
+            road[c].name +
+            '</small></div>' +
+            btn('spar' + index, '实时制') +
+            btn('plan' + index, '回合制') +
+            '</div>',
+        )
+        .join('') +
+      (s ? btn('home', '返回标题', 'outline wide') : ''),
+    !!s,
+  )
+}
+function practiceResult() {
+  show(
+    'result',
+    s.dead ? '跌倒之后' : '演练获胜',
+    '<p>' +
+      current(s).name +
+      ' · ' +
+      (s.turn ? '回合制' : '实时制') +
+      '</p>' +
+      btn('retry', '再战一次', 'primary wide') +
+      '<div class="grid">' +
+      btn('practice', '战斗演练') +
+      btn('home', '返回标题') +
+      '</div>',
+    true,
+  )
+}
 function menu() {
+  if (s?.practice)
+    return show(
+      'menu',
+      '战斗演练',
+      '<div class="grid">' +
+        btn('close', '继续旅程', 'primary') +
+        btn('bag', '行囊') +
+        btn('retry', '再战一次') +
+        btn('home', '返回标题') +
+        '</div>',
+    )
   show(
     'menu',
     s ? '旅途暂停' : '天路历程',
@@ -283,24 +343,44 @@ function virtues() {
       btn('bag', '行囊', 'outline wide', 'back'),
   )
 }
+let exhibit = 'Hero',
+  angle = 0
+function displayGear(id) {
+  exhibit = id
+  angle = 0
+  label(
+    'modelLabel',
+    id === 'Hero'
+      ? '基督徒'
+      : (id[0] === 'W' ? weapons : id[0] === 'S' ? ['面包', '生命树叶'] : relics)[+id[1]],
+  )
+  for (const el of document.querySelectorAll('.inventory [data-a^="inspect"]'))
+    el.classList.toggle('sel', el.dataset.a === 'inspect' + id)
+}
 function bag() {
   const items = [0, ...(s.bag.includes(4) ? [1] : []), ...(s.c >= 5 ? [2] : [])]
   show(
     'bag',
     '行囊',
-    '<div class="tags">' +
-      s.bag.map((n) => '<span>' + relics[n] + '</span>').join('') +
+    '<div id="model"><div id="subject"></div><b id="modelLabel"></b><small>拖动旋转</small></div><div class="inventory"><div class="relics">' +
+      btn('inspectHero', '基督徒') +
+      s.bag.map((n) => btn('inspectR' + n, relics[n])).join('') +
       '</div><h3>武器</h3>' +
       items
         .map(
           (n) =>
             '<div class="row">' +
+            '<button class="look" data-a="inspectW' +
+            n +
+            '">' +
             icon(['staff', 'sword', 'book'][n]) +
-            '<div><b>' +
+            '<span><b>' +
             weapons[n] +
             '</b><small>' +
-            ['长距打击，延缓敌人', '近战高伤，格挡后反击', '远距圣光，驱散幽影'][n] +
-            '</small></div>' +
+            skills[n] +
+            ' · ' +
+            skillHints[n] +
+            '</small></span></button>' +
             btn(
               'weapon' + n,
               s.weapon === n ? '已装备' : '装备',
@@ -314,14 +394,17 @@ function bag() {
         .map(
           (k, i) =>
             '<div class="row">' +
+            '<button class="look" data-a="inspectS' +
+            i +
+            '">' +
             icon(i ? 'leaf' : 'bread') +
-            '<div>' +
+            '<span>' +
             ['面包', '生命树叶'][i] +
             ' × ' +
             s[k] +
             '<small>生命 +' +
             [38, 75][i] +
-            '</small></div>' +
+            '</small></span></button>' +
             (s[k] && s.hp < maxHp(s) ? btn(k, '使用') : '') +
             '</div>',
         )
@@ -329,8 +412,21 @@ function bag() {
       '<small>星印 ' +
       s.seals.length +
       ' / 12 · 每两枚提升生命与攻击。</small>' +
-      btn('virtues', '旅途成长 · ' + available(s), 'outline wide', 'heavy'),
+      btn('virtues', '旅途成长 · ' + available(s), 'outline wide', 'heavy') +
+      '</div>',
   )
+  displayGear('Hero')
+  const model = $('model')
+  let start = 0
+  model.onpointerdown = (e) => {
+    model.setPointerCapture(e.pointerId)
+    start = e.clientX
+  }
+  model.onpointermove = (e) => {
+    if (!model.hasPointerCapture(e.pointerId)) return
+    angle += (e.clientX - start) * 0.016
+    start = e.clientX
+  }
 }
 function openAtlas(c = region(s)) {
   if (!s.battle) show('atlas', '旅途地图', atlas(s, c))
@@ -439,10 +535,12 @@ function help() {
     '操作指南',
     '<p>你是基督徒。从毁灭城走到天城，循金色路标接近目标，按 E 互动。沿途紫金星印会强化你。</p><p>WASD 移动，拖动视野或用方向键转身。Shift 奔跑，F 自动引路，V 切换视角。触屏使用左摇杆，右侧划动视野。</p><p>鼠标轻点或 J 普攻，K 重击，Q 举盾，空格闪避，H 治疗。挡下攻击后趁隙反击，震地必须闪避。</p><p>T 切换战斗模式。回合制下敌人等你出招，格挡可恢复体力。I 行囊，M 手记，Esc 菜单。</p>' +
       '<p>按 L 切换鼠标视角，Esc 释放。持剑时两次普攻接重击可破防。</p>' +
+      '<p>战斗中按 C 施展武器技能。命中或防御积蓄勇气。</p>' +
       btn('close', '明白了', 'primary wide'),
   )
 }
 function toggleMode() {
+  if (s.battle?.windup) return
   s.turn = !s.turn
   if (s.battle) {
     delete s.battle.aim
@@ -557,6 +655,13 @@ function use() {
 }
 function emit(id, n) {
   view.trigger(id, n)
+  if (id === 'windup' || id === 'skill') sound(id === 'windup' ? n : id, s.weapon)
+  if (id === 'invoke') {
+    sound('invoke', n)
+    toast(skills[n])
+    impact = 0.104
+  }
+  if (id === 'charging') toast('命中或防御积蓄勇气')
   if (
     [
       'strike',
@@ -579,7 +684,7 @@ function emit(id, n) {
       'fall',
     ].includes(id)
   )
-    sound(id)
+    sound(id === 'heal' ? n : id, s.weapon)
   switch (id) {
     case 'arrows':
       sound(id)
@@ -618,6 +723,7 @@ function emit(id, n) {
       ending()
       break
     case 'death':
+      if (s.practice) return practiceResult()
       show(
         'dead',
         '跌倒之后',
@@ -669,11 +775,13 @@ function doAction(id) {
     nav()
     return
   }
-  if (!['strike', 'heavy', 'dash', 'guard'].includes(id)) sound('ui')
+  if (!['strike', 'heavy', 'dash', 'guard', 'skill'].includes(id)) sound('ui')
   if (id === 'close') return close()
   if (id === 'pause') return menu()
   if (id === 'help') return help()
   if (id === 'slots') return slots()
+  if (id === 'practice') return practiceMenu()
+  if (/^(spar|plan)\d$/.test(id)) return enter(rehearse(+id.at(-1), id.startsWith('plan')))
   if (id === 'new') {
     if (load(0) && !load(0).finished)
       show(
@@ -693,7 +801,16 @@ function doAction(id) {
   if (id.startsWith('select')) return select(+id.at(-1))
   if (id.startsWith('load')) return enter(load(+id.at(-1)))
   if (!s) return
-  if (id === 'retry') return enter(structuredClone(checkpoint))
+  if (id === 'retry')
+    return enter(
+      s.practice
+        ? rehearse(
+            encounters.findIndex((e) => e.c === s.c && e.i === s.i),
+            s.turn,
+            s.third,
+          )
+        : structuredClone(checkpoint),
+    )
   if (id === 'home') {
     if (!s.dead) save(0)
     return home()
@@ -730,6 +847,7 @@ function doAction(id) {
     }
     return virtues()
   }
+  if (id.startsWith('inspect')) return displayGear(id.slice(7))
   if (id === 'bag') return bag()
   if (id === 'journal') return journal()
   if (id === 'mode') return toggleMode()
@@ -792,6 +910,7 @@ function doAction(id) {
     }
     return
   }
+  if (s.battle?.windup) return
   if (id.startsWith('weapon')) {
     s.weapon = +id.at(-1)
     close()
@@ -811,7 +930,7 @@ function doAction(id) {
     close()
   }
   if (s.battle && id !== 'dash' && id !== 'guard') face(s, s.battle)
-  act(s, id, emit)
+  beginAction(s, id, emit)
 }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('button')
@@ -840,6 +959,7 @@ const bindings = {
   KeyH: 'heal',
   KeyJ: 'strike',
   KeyK: 'heavy',
+  KeyC: 'skill',
   KeyQ: 'guard',
   Space: 'dash',
   KeyF: 'guide',
@@ -1008,6 +1128,7 @@ function hud() {
     s.bread,
     s.leaves,
     !!b,
+    b && focus(b),
     s.turn,
     s.third,
     b?.disarmed,
@@ -1060,6 +1181,21 @@ function hud() {
         round('heavy', 'heavy', '重击', 'K') +
         round('strike', ['staff', 'sword', 'book'][s.weapon], '普攻', 'J'),
     )
+    $('skill').hidden = !b || b.disarmed
+    if (b) {
+      $('skill').classList.toggle('charged', focus(b) === 3)
+      $('skill').title = skillHints[s.weapon]
+      html(
+        'skill',
+        icon(['staff', 'shield', 'book'][s.weapon]) +
+          '<span>' +
+          skills[s.weapon] +
+          '<small>' +
+          '◆'.repeat(focus(b)) +
+          '◇'.repeat(3 - focus(b)) +
+          '</small></span><kbd>C</kbd>',
+      )
+    }
     $('boss').hidden = !b
     if (b)
       html(
@@ -1124,7 +1260,13 @@ function frame(now) {
     score(null, '', false)
     return
   }
+  if (modal === 'bag') {
+    $('hud').hidden = true
+    view.inspect(s, dt, exhibit, angle, $('subject').getBoundingClientRect())
+    return
+  }
   if (modal && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return
+  if (!modal && s.practice && !s.battle) return practiceResult()
   const move = modal ? { f: 0, r: 0 } : input(dt)
   const moving = !!(move.f || move.r) && !(s.turn && s.battle)
   if (!modal) {
@@ -1157,7 +1299,7 @@ function frame(now) {
   }
   score(local(s), w, moving, modal === 'talk' || modal === 'recall')
   $('hud').hidden = !!modal
-  view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true))
+  view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true), move)
   hud()
 }
 document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)))

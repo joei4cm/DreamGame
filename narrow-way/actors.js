@@ -15,6 +15,22 @@ function badge(p, x, y, z, r) {
 export function equip(p, id) {
   const w = group(p)
   if (!id) {
+    // Worn bronze shoe, crook with an inset stone and a bound leather grip.
+    const crook = new T.CatmullRomCurve3(
+      [
+        [0.012, 1.38, 0],
+        [0.062, 1.51, 0],
+        [0.014, 1.591, 0],
+        [-0.092, 1.56, 0],
+        [-0.092, 1.481, 0],
+        [-0.055, 1.49, 0],
+      ].map((a) => new T.Vector3(...a)),
+    )
+    finish(mesh(w, new T.TubeGeometry(crook, 36, 0.029, 10), 0xedbf96, 0, 0, 0), 1, 0.31, 2.3)
+    badge(w, -0.049, 1.492, 0.004, 0.034)
+    for (let j = 0; j < 6; j++)
+      rod(w, j % 2 ? brass : hide, 0.012, 1.327 + j * 0.012, 0, 0.044 - j * 0.002, 0.012)
+    for (let j = 0; j < 17; j++) rod(w, j % 7 ? hide : brass, 0.003, -0.154 + j * 0.019, 0, 0.038, 0.017)
     const nodes = [
       [0, -0.53, 0],
       [0.015, 0.18, 0],
@@ -48,12 +64,64 @@ export function equip(p, id) {
       line(w, brass, [0.205 * i, 0.1, 0], [0.245 * i, 0.15, 0], 0.022, 0.011)
     }
     badge(w, 0, 0.158, 0, 0.057)
-    line(w, 0xe6f3ff, [0, 0.196, 0], [0, 1.12, 0], 0.069, 0.041, 4).scale.z = 0.023
-    line(w, silver, [0, 1.12, 0], [0, 1.32, 0], 0.041, 0.0001, 4).scale.z = 0.023
-    box(w, iron, 0, 0.61, 0, 0.02, 0.807, 0.044)
-    for (let i = 0; i < 5; i++) mesh(w, 'gem', brass, 0, 0.298 + i * 0.058, 0.024, 0.011, 0.024, 0.005)
+    // Hollow-ground blade. Separate facets keep bright edges visible
+    // against the fuller at glancing angles.
+    const profile = [
+      [-1, 0],
+      [-0.79, 0.56],
+      [-0.26, 1],
+      [-0.18, 0.53],
+      [0.18, 0.53],
+      [0.26, 1],
+      [0.79, 0.56],
+      [1, 0],
+    ]
+    const widths = [
+      [0.19, 0.062],
+      [0.297, 0.062],
+      [0.346, 0.052],
+      [1.07, 0.036],
+      [1.32, 0.0001],
+    ]
+    for (const sign of sides) {
+      for (let j = 0; j < 7; j++) {
+        const verts = [],
+          indices = []
+        for (let i = 0; i < widths.length; i++) {
+          const [y, wid] = widths[i]
+          for (const k of [j, j + 1])
+            verts.push(profile[k][0] * wid, y, sign * 0.018 * profile[k][1] * Math.min(1, wid * 26))
+          if (i > 0) {
+            const n = i * 2
+            indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
+          }
+        }
+        const geo = new T.BufferGeometry()
+        geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+        geo.setIndex(sign > 0 ? indices : indices.reverse())
+        geo.computeVertexNormals()
+        mesh(w, geo, [0xf6faff, 0xb6d1e1, 0x6b8095, 0x394758, 0x70859a, 0xcfe1ec, 0xffffff][j], 0, 0, 0)
+      }
+      for (let i = 0; i < 6; i++)
+        mesh(w, 'gem', brass, 0, 0.326 + i * 0.076, 0.012 * sign, 0.005, 0.016, 0.002)
+      for (const j of sides) {
+        mesh(w, 'ring', brass, 0.21 * j, 0.132, 0.004 * sign, 0.032)
+        line(w, brass, [0, 0.242, 0], [j * 0.128, 0.126, 0.008 * sign], 0.012, 0.004)
+      }
+    }
+    badge(w, 0, 0.154, 0.028, 0.065)
   } else {
     w.rotation.x = -0.47
+    for (const side of sides) {
+      for (const t of sides) {
+        const a = group(w, side * 0.132, t * 0.172, 0.065)
+        box(a, brass, 0, 0, 0, 0.052, 0.051, 0.007)
+        ball(a, iron, 0, 0, 0.006, 0.011)
+      }
+      for (let i = 0; i < 5; i++) box(w, brass, side * 0.15, 0.13 - i * 0.065, 0.014, 0.026, 0.019, 0.105)
+      mesh(w, 'ring', brass, 0, side * 0.006, 0.069, 0.095, 0.133, 0.011)
+    }
+    box(w, 0xb3251c, 0.048, -0.219, -0.05, 0.034, 0.11, 0.009)
     box(w, hide, 0, 0, 0, 0.32, 0.41, 0.09)
     box(w, 0x782c20, 0, 0, 0.037, 0.3, 0.388, 0.026)
     box(w, brass, 0, 0, 0.052, 0.021, 0.242, 0.01)
@@ -81,10 +149,35 @@ export function shield(p) {
   box(h, brass, 0, 0, 0.062, 0.042, 0.56, 0.023)
   box(h, brass, 0, 0.072, 0.063, 0.39, 0.045, 0.024)
   badge(h, 0, 0.06, 0.075, 0.06)
+  for (let j = 0; j < 32; j++) {
+    const a = (j * Math.PI) / 16
+    const r = j % 2 ? 0.234 : 0.213
+    mesh(
+      h,
+      'gem',
+      j % 2 ? 0xbe8537 : 0xe2ba6f,
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      0.065,
+      0.009,
+      0.292 - r,
+      0.007,
+    ).rotation.z = a - Math.PI / 2
+    if (j % 2 === 0) ball(h, brass, 0.329 * Math.cos(a), 0.329 * Math.sin(a), -0.032, 0.012)
+  }
+  for (const r of [0.29, 0.3, 0.143, 0.132]) mesh(h, 'ring', brass, 0, 0, 0.065, r, r, 0.089)
+  for (let i = -4; i <= 4; i++) {
+    const y = i * 0.077
+    finish(box(h, 0xb5855b, 0, y, -0.029, 2 * Math.sqrt(0.35 ** 2 - y * y), 0.073, 0.017), 1, 0.44, 1.46)
+  }
+  for (const x of [-0.145, 0.145]) {
+    line(h, hide, [x, -0.17, -0.05], [x, 0.17, -0.05], 0.029)
+    for (const y of [-0.16, 0.16]) ball(h, brass, x, y, -0.077, 0.018)
+  }
   bake(h, 0.38)
   return h
 }
-export function gauntlet(parent) {
+export function gauntlet(parent, armored = false) {
   const palm = group(parent)
   finish(ball(palm, 0xf3dbcb, 0.048, -0.097, 0.032, 0.066, 0.095, 0.068), 8, 0.16, 1.7)
   for (let i = 0; i < 4; i++) {
@@ -111,7 +204,39 @@ export function gauntlet(parent) {
       0.073,
     )
   }
-  bake(palm, 0.063)
+  if (armored) {
+    for (let i = 0; i < 4; i++) {
+      const y = -0.043 - i * 0.032
+      ball(palm, iron, 0.031, y, 0.098, 0.038, 0.016, 0.013)
+      ball(palm, brass, 0.048, y, 0.109, 0.005)
+      ball(palm, silver, 0.0, y - 0.004, 0.104, 0.013, 0.014, 0.005)
+    }
+    for (let i = 0; i < 5; i++) {
+      const center = new T.Vector3(0.12, -0.228, 0.089)
+      const delta = new T.Vector3(0.43, -0.75, 0.53)
+      center.addScaledVector(delta, i * 0.043)
+      const radius = 0.08 + i * 0.004
+      line(
+        palm,
+        iron,
+        center.toArray(),
+        center.clone().addScaledVector(delta, 0.048).toArray(),
+        radius,
+        radius + 0.004,
+        22,
+      )
+      line(
+        palm,
+        brass,
+        center.toArray(),
+        center.clone().addScaledVector(delta, 0.005).toArray(),
+        radius + 0.002,
+        radius + 0.002,
+        22,
+      )
+    }
+  }
+  bake(palm, armored ? 0.35 : 0.063)
 }
 function wing(parent, i) {
   const a = group(parent, i * 0.15, 1.39, -0.11)

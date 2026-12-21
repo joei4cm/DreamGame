@@ -84,7 +84,7 @@ function bell(f, g, d = 0) {
   ])
     note(f * n, 2.37 / Math.sqrt(n), g * k, 'sine', d, 0.006)
 }
-export function sound(id) {
+export function sound(id, weapon = 0) {
   if (!ctx || muted) return
   switch (id) {
     case 'knock':
@@ -101,6 +101,14 @@ export function sound(id) {
         note(317, 0.27, 0.186, 'air', 0.72 + j * 0.01, 0.006, 53, -0.92 + j * 0.27)
       }
       break
+    case 'bread':
+      for (const t of [0, 0.068, 0.14]) note(2100, 0.11, 0.28, 'air', t, 0.004, 372)
+      bell(392, 0.073, 0.17)
+      break
+    case 'leaves':
+      note(887, 0.96, 0.25, 'air', 0, 0.15, 2860)
+      for (const [n, f] of [523, 784, 1046].entries()) bell(f, 0.082, n * 0.1)
+      break
     case 'perfect':
       bell(1280, 0.14)
       note(4117, 0.78, 0.36, 'air', 0.008, 0.005, 537)
@@ -110,12 +118,27 @@ export function sound(id) {
       note(78, 0.89, 0.58, 'sine', 0, 0.02, 24)
       note(974, 0.61, 0.48, 'air', 0, 0.037, 62)
       break
+    case 'invoke':
+      for (let i = 0; i < 4; i++) bell([98, 196, 294][weapon] * [1, 1.5, 2, 3][i], 0.08, i * 0.059)
+      note(250, 0.74, 0.42, 'air', 0, 0.04, 36)
+      break
+    case 'skill':
     case 'strike':
     case 'heavy':
+      if (weapon === 2) {
+        for (let i = 0; i < 3; i++) bell([440, 659, 880][i], 0.062, 0.068 * i)
+        note(440, 0.58, 0.22, 'air', 0, 0.137, 2860)
+      } else {
+        const delay = id === 'strike' ? 0.024 : 0.184
+        note(weapon ? 641 : 276, 0.38, 0.47, 'air', delay, 0.12, weapon ? 4320 : 1400)
+        if (weapon) bell(id === 'skill' ? 988 : 784, 0.051, delay + 0.127)
+        else note(132, 0.27, 0.23, 'triangle', delay + 0.13, 0.004, 55)
+      }
+      break
     case 'dash':
       note(540, 0.42, 0.34, 'air', 0, 0.11, 3400)
       note(280, 0.36, 0.16, 'triangle', 0.02, 0.062, 46)
-      if (id === 'heavy') bell(659, 0.08, 0.14)
+
       break
     case 'hurt':
     case 'hit':
@@ -167,7 +190,7 @@ export function sound(id) {
     case 'free':
     case 'won':
     case 'seal':
-    case 'heal':
+
     case 'chapter':
       ;[293.66, 440, 587, 740, 880].forEach((f, i) => bell(f, 0.096, i * 0.133))
       break

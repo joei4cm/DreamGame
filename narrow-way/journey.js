@@ -1,3 +1,4 @@
+import { contact } from './motion.js'
 import {
   capacity,
   recovered,
@@ -31,6 +32,12 @@ export function improve(s, i) {
   return true
 }
 export const reach = [4.8, 3.7, 18]
+export const skills = ['磐石震击', '信德迎击', '晨光祷告']
+export const skillHints = ['震退攻势，恢复体力', '剑盾齐出，抵挡正面攻击', '远距驱散，恢复生命']
+export const focus = (b) => b.focus ?? 3
+function gain(b, n) {
+  b.focus = Math.min(3, focus(b) + n)
+}
 export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
@@ -102,6 +109,15 @@ export function decode(raw) {
     s.d < bounds(s)[0] ||
     s.d > bounds(s)[1] ||
     (s.battle && region(s) !== s.c) ||
+    (s.battle?.focus !== undefined &&
+      (!Number.isInteger(s.battle.focus) || s.battle.focus < 0 || s.battle.focus > 3)) ||
+    (s.battle?.windup !== undefined &&
+      (!s.battle.windup ||
+        s.turn ||
+        !Object.hasOwn(contact, s.battle.windup.kind) ||
+        !Number.isFinite(s.battle.windup.left) ||
+        s.battle.windup.left < 0 ||
+        s.battle.windup.left > contact[s.battle.windup.kind])) ||
     (s.battle?.aim && (!Number.isFinite(s.battle.aim.x) || !Number.isFinite(s.battle.aim.d))) ||
     (s.gateTime !== undefined && !Number.isFinite(s.gateTime)) ||
     s.dead ||
@@ -293,12 +309,16 @@ export function enemyHit(s, emit) {
     if (current(s).kind === 'wraith') s.sp = Math.max(0, s.sp - 16)
   } else if (hit && parry && !avoid) {
     // A late catch cancels recovery and exposes the opponent to a riposte.
-    b.riposte = !s.turn && s.guard >= 0.61 + 0.06 * s.gifts[1]
+    b.riposte = !s.turn && !b.ward && s.guard >= 0.61 + 0.06 * s.gifts[1]
     if (b.riposte) s.cd = 0
+    gain(b, b.riposte ? 2 : 1)
     emit(b.riposte ? 'perfect' : 'block')
     s.sp = clamp(s.sp + 40, 0, 100)
     b.open = true
-  } else emit('evade')
+  } else {
+    if (avoid && hit) gain(b, 1)
+    emit('evade')
+  }
   b.round++
   const order =
     s.c === 10
@@ -315,7 +335,22 @@ export function enemyHit(s, emit) {
     s.sp = Math.min(100, s.sp + 28 + s.gifts[1] * 2)
   }
 }
-export function act(s, a, emit) {
+function costFor(w, a) {
+  return a === 'skill' ? 0 : (a === 'heavy' ? 35 : 0) + (w === 2 ? 9 : 0)
+}
+// Live combat samples reach and facing at the moment of contact. Turn
+// combat resolves atomically. A save during anticipation retains the action.
+export function beginAction(s, a, emit) {
+  const b = s.battle
+  if (b?.windup) return
+  if (!b || s.turn || b.disarmed || !Object.hasOwn(contact, a)) return act(s, a, emit)
+  if (s.dead || s.finished || s.cd > 0) return
+  if (a === 'skill' && focus(b) < 3) return emit('charging')
+  if (s.sp < costFor(s.weapon, a)) return emit('tired')
+  b.windup = { kind: a, left: contact[a] }
+  emit('windup', a)
+}
+export function act(s, a, emit, prepared = false) {
   if (s.dead || s.finished) return
   const b = s.battle,
     tactical = b && s.turn
@@ -335,7 +370,7 @@ export function act(s, a, emit) {
     if (!s[a] || s.hp >= maxHp(s)) return
     s[a]--
     heal(s, a === 'bread' ? 38 : 75)
-    emit('heal')
+    emit('heal', a)
     s.cd = 0.3
   } else if (a === 'dash' || a === 'guard') {
     const cost = a === 'dash' ? (tactical ? 18 : 24) : 0
@@ -348,38 +383,57 @@ export function act(s, a, emit) {
       s.cd = 0.6
       s.sp -= cost
     } else {
+      if (b) delete b.ward
       s.guard = 0.85 + 0.06 * s.gifts[1]
       s.cd = 0.94
       s.sp = Math.min(100, s.sp + 16)
     }
     emit(a)
-  } else if (a === 'strike' || a === 'heavy') {
+  } else if (a === 'strike' || a === 'heavy' || a === 'skill') {
     const big = a === 'heavy',
+      special = a === 'skill',
       w = s.weapon,
-      cost = (big ? 35 : 0) + [0, 0, 9][w]
+      cost = costFor(w, a)
+    if (special && !b) return
+    if (special && focus(b) < 3) return emit('charging')
     if (s.sp < cost) {
       emit('tired')
       return
     }
     s.sp -= cost
-    s.cd = (big ? 0.94 : 0.48) + (w === 2 ? 0.16 : 0)
-    emit(a, w)
+    s.cd = (special ? 1 : big ? 0.94 : 0.48) + (w === 2 ? 0.16 : 0) - (prepared ? contact[a] : 0)
+    if (!prepared) emit(a, w)
     if (!b) return
     const diff = Math.abs(wrap(s.yaw - heading(s, b)))
-    if (!tactical && (distance(s, b) > reach[w] || diff > (w === 2 ? 0.52 : 1.08))) {
+    if (
+      !tactical &&
+      (distance(s, b) > (special ? [6, 4.8, 22][w] : reach[w]) || diff > (w === 2 ? 0.52 : 1.08))
+    ) {
       emit('miss')
       return
     }
     const combo = w === 1 && !tactical && s.elapsed - (b.lastSlash ?? -10) < 1.08 ? b.combo || 0 : 0
+    if (special) {
+      b.focus = 0
+      if (w === 0) {
+        delete b.aim
+        b.timer += 1.45
+        s.sp = 100
+      } else if (w === 1) {
+        b.ward = true
+        s.guard = Math.max(s.guard, 1.15)
+      } else heal(s, 27)
+      emit('invoke', w)
+    } else gain(b, 1)
     const finisher = combo === 2 && big
-    b.combo = w === 1 && !big ? Math.min(2, combo + 1) : 0
+    b.combo = w === 1 && !big && !special ? Math.min(2, combo + 1) : 0
     b.lastSlash = s.elapsed
     if (finisher) emit('finishBlow')
     const ghost = s.c === 5
     const multiplier = ghost && w !== 2 ? 0.14 : w === 2 && ghost ? 1.36 : 1
     const damage = Math.round(
       ([14, 26, 23][w] + power(s) * 2 + s.gifts[2] * 2) *
-        (big ? 1.85 : 1) *
+        (special ? [2.5, 2.25, 1.95][w] : big ? 1.85 : 1) *
         multiplier *
         (b.riposte ? 2.18 : b.open ? 1.65 : 1) *
         (finisher ? 1.55 : 1),
@@ -400,6 +454,7 @@ export function act(s, a, emit) {
       s.sp = 100
       heal(s, 30)
       emit('won')
+      if (s.practice) return
       proceed(s, emit)
       return
     }
@@ -410,7 +465,7 @@ export function act(s, a, emit) {
       b.d = clamp(s.d + 4.6, 0, 98)
     }
   } else return
-  if (tactical) enemyHit(s, emit)
+  if (tactical && !(a === 'skill' && s.weapon === 0)) enemyHit(s, emit)
 }
 export function weather(s) {
   const initial = road[region(s)].weather
@@ -510,6 +565,36 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
         b.d += (b.aim.d - b.d) * k
       }
     }
+    if (b.windup && (b.windup.left -= dt) <= 0) {
+      const { kind } = b.windup
+      delete b.windup
+      act(s, kind, emit, true)
+      if (!s.battle || b.disarmed) return
+    }
     if ((b.timer -= dt) <= 0) enemyHit(s, emit)
   }
+}
+
+// Rehearsals reuse the actual encounters, isolated from campaign progression.
+export const encounters = road.flatMap((chapter, c) =>
+  chapter.steps.flatMap((q, i) => (q.effect === 'duel' ? [{ c, i, name: q.name }] : [])),
+)
+export function rehearse(index, turn = false, third = true) {
+  const { c, i } = encounters[index]
+  const s = Object.assign(start(turn), {
+    practice: true,
+    third,
+    c,
+    i,
+    weapon: c === 5 ? 2 : 1,
+    freed: true,
+    bag: [0, 1, 2, 3, 4],
+    bread: 3,
+    weatherTime: 14,
+  })
+  const q = current(s)
+  s.x = q.x
+  s.d = q.d - 3
+  resolve(s, () => {})
+  return s
 }

@@ -1,3 +1,4 @@
+import { insignia, mantle } from './regalia.js'
 import { phrase, expression } from './speech.js'
 import * as T from 'three'
 import data from './head.bin'
@@ -348,10 +349,11 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     body = group(root),
     coat = group(body),
     head = group(body, 0, 1.674, 0.018)
-  const [id, c, hair] = sets[role],
+  const [id, base, hair] = sets[role],
     hero = role === 'hero',
     sage = role === 'sage',
     giant = role === 'giant'
+  const c = hero ? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2) : base
   const face = portrait(head, id, role, hair, c)
   const hem = hero ? 0.677 : sage || role === 'angel' ? 0.27 : 0.544
   finish(
@@ -465,6 +467,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     }
     for (let i = 0; i < 3; i++) band(bag, 0x9b744c, 0.322 + i * 0.014, 0.84, 0.152, 0.014)
   }
+  insignia(coat, role, armor, burden)
   bake(coat, armor ? 0.25 : 0)
   const limbs = []
   for (const sign of [-1, 1]) {
@@ -516,26 +519,18 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       tool.position.set(0.037, -0.332, 0.012)
       if (!hero || !weapon) tool.position.y = -0.392
     }
-    if (armor && sign === 1) tools.shield(elbow).position.set(-0.03, -0.26, 0.128)
-    limbs.push({ arm, elbow, leg, shin, sign, tool })
+    const buckler = armor && sign === 1 ? tools.shield(elbow) : null
+    if (buckler) {
+      buckler.position.set(0.069, -0.262, 0.11)
+      root.userData.shield = buckler
+    }
+    if (tool) root.userData.weapon = tool
+    limbs.push({ arm, elbow, leg, shin, sign, tool, buckler })
   }
   const cape = group(body, 0, 1.442, -0.097)
-  cloth(
-    cape,
-    c,
-    [
-      [-1.127, 0.362, 0.19, -0.185],
-      [-0.989, 0.36, 0.23, -0.182],
-      [-0.76, 0.31, 0.26, -0.166],
-      [-0.53, 0.249, 0.31, -0.097],
-      [-0.122, 0.235, 0.32, -0.056],
-      [0.023, 0.16, 0.3, -0.011],
-    ],
-    0.126,
-    48,
-  )
-  finish(cape.children[0], 9, 0.69, 1.6)
-  bake(cape)
+  mantle(cape, c, armor, burden)
+  const pivot = new T.Quaternion(),
+    target = new T.Euler()
   const contact = new T.Mesh(
     new T.PlaneGeometry(1.52, 1.28),
     new T.ShaderMaterial({
@@ -557,7 +552,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     keys,
     nod = 0,
     prev = 0
-  root.userData.pose = (t, walk = 0, attack = 0, guard = 0, hurt = 0, talk = false) => {
+  root.userData.pose = (t, walk = 0, attack = 0, guard = 0, hurt = 0, talk = false, motion = {}) => {
     if (spoken !== talk) {
       spoken = talk
       keys = typeof spoken === 'string' ? phrase(spoken) : null
@@ -568,31 +563,116 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     prev = t
     nod += ((pose?.[3] ?? 0) - nod) * ease
     for (let i = 0; i < 3; i++) face.morphTargetInfluences[i] = pose?.[i] ?? 0
-    const cycle = t * 8.87,
-      step = Math.sin(cycle) * walk,
-      strike = Math.sin(attack * Math.PI)
-    body.rotation.set(
-      (burden ? 0.12 : 0.008) + walk * 0.045 + strike * 0.087 - hurt * 0.17,
-      step * 0.092 + strike * 0.51 + 0.026 * Math.sin(t),
-      0.019 * Math.cos(cycle) * walk,
+    const {
+      swing = 0,
+      wind = 0,
+      follow = 0,
+      reach = 0,
+      power = 0,
+      heavy = false,
+      dodge = 0,
+      sideStep = 0,
+      run = 0,
+      ready = 0,
+    } = motion
+    const cycle = motion.phase ?? t * 8.87,
+      step = Math.sin(cycle) * walk
+    const book = hero && weapon === 2
+    const slam = hero && weapon === 0 && motion.skill
+    const brace = hero && weapon === 1 && motion.skill ? reach : 0
+    const gesture = hero ? 0 : Math.sin(attack * Math.PI)
+    const accent = talk ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
+    const crouch = (slam ? 0.196 * reach : 0) + 0.099 * dodge + 0.047 * guard + 0.044 * wind + 0.038 * ready
+    const twist =
+      0.108 * step + 0.018 * Math.sin(t) + 0.15 * ready - swing * (book ? 0.19 : 0.72) + guard * 0.21
+    const lean =
+      (slam ? 0.21 * reach : 0) +
+      0.09 * gesture +
+      (burden ? 0.128 : 0.009) +
+      walk * (0.056 + 0.14 * run) +
+      0.36 * dodge +
+      0.128 * follow -
+      0.08 * wind -
+      0.156 * hurt
+    body.rotation.set(lean, twist, 0.019 * Math.cos(cycle) * walk - sideStep * (0.1 + 0.23 * dodge))
+    // Rotate about the waist rather than orbiting the character's feet.
+    body.position.set(
+      sideStep * 0.078,
+      0.006 * Math.sin(2.4 * t) + Math.abs(step) * (0.03 + 0.043 * run) - crouch,
+      -Math.sin(lean) * 0.92 + reach * 0.126,
     )
-    body.position.set(0, 0.006 * Math.sin(2.4 * t) + Math.abs(step) * 0.027, -body.rotation.x * 0.91)
     head.rotation.set(
-      (burden ? -0.079 : 0) + 0.025 * Math.sin(t * 2) + nod * 0.084,
-      (talk ? 0.024 : 0.082) * Math.sin(t * 1.25) - step * 0.08,
-      0,
+      -lean * 0.65 + 0.016 * Math.sin(t * 2) + nod * 0.084,
+      -twist * 0.84 + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
+      sideStep * 0.09,
     )
-    for (const { arm, elbow, leg, shin, sign, tool } of limbs) {
+    for (const { arm, elbow, leg, shin, sign, tool, buckler } of limbs) {
       const wave = step * sign,
         lift = Math.max(0, -Math.cos(cycle) * sign) * walk
-      leg.rotation.x = 0.452 * wave - 0.241 * lift
-      shin.rotation.x = 0.78 * lift + 0.053
-      arm.rotation.z = sign * (0.122 + 0.032 * Math.sin(t * 1.4) + strike * 0.22)
-      arm.rotation.x = 0.302 * wave - (sign < 0 ? strike * 1.3 : guard * 0.94)
-      elbow.rotation.x = -0.26 - lift * 0.24 - (sign > 0 ? guard * 0.39 + nod * 0.93 : tool ? 0.77 : 0)
-      if (tool) tool.rotation.x = 0.25 - arm.rotation.x - elbow.rotation.x + strike * 1.21
+      const bend = 0.15 * ready + 0.25 * guard + 0.32 * wind + 0.51 * dodge
+      leg.position.y = 0.881 - crouch * 0.58
+      leg.rotation.x =
+        (0.44 + 0.29 * run) * wave - 0.27 * lift - bend * 0.54 + sign * (0.18 * ready + 0.23 * follow)
+      leg.rotation.z = sign * (0.04 + 0.098 * ready + dodge * 0.18) + sideStep * wave * 0.47
+      shin.rotation.x = (0.66 + run * 0.58) * lift + 0.046 + bend
+      arm.rotation.z = sign * (0.126 + 0.025 * Math.sin(t * 1.4) + 0.12 * run + 0.12 * ready)
+      arm.rotation.x = -(0.34 + run * 0.22) * wave
+      elbow.rotation.x = -0.237 - lift * 0.19 - run * 0.57 - (sign > 0 ? nod * 0.92 : 0)
+      if (!hero) {
+        // The keeper reaches for the gate. The guide points ahead and Hope offers a hand.
+        const present = sign > 0 ? guard || accent * (sage ? 0.77 : role === 'hope' ? 0.95 : 0.46) : gesture
+        arm.rotation.x -= present * 1.08
+        arm.rotation.z += sign * (0.28 * present + (role === 'angel' ? 0.42 : 0))
+        elbow.rotation.x -= 0.42 * present
+        if (giant) arm.rotation.z += sign * 0.2
+      }
+      if (tool) {
+        arm.rotation.x =
+          -0.21 - 0.16 * wave - 0.18 * ready - 0.94 * power - (heavy ? 0.98 : 0) * wind - 0.24 * reach
+        arm.rotation.z = -0.2 - 0.16 * ready - 0.53 * swing + 0.23 * guard
+        elbow.rotation.x = -0.67 - 0.14 * wave - 0.49 * wind + 0.54 * reach - 0.21 * ready
+        if (slam) {
+          arm.rotation.x += 1.38 * reach - 0.89 * wind
+          arm.rotation.z += 0.53 * swing
+          elbow.rotation.x += 0.19 * reach
+        }
+        if (book) arm.rotation.x -= 0.35 * power
+        pivot.copy(arm.quaternion).multiply(elbow.quaternion).invert()
+        target.set(
+          book
+            ? -0.46 - power * 0.37
+            : 0.28 +
+                0.046 * wave +
+                0.22 * run +
+                0.59 * reach +
+                1.01 * follow -
+                (heavy ? 1.04 : 0.61) * wind,
+          book ? -0.29 : -0.35 - 0.23 * reach,
+          book ? 0.12 : 0.33 + 0.12 * ready + (heavy ? 0.27 : 1.36) * swing + 0.47 * dodge,
+          'YXZ',
+        )
+        if (slam) target.set(0.26 + 0.05 * wind, -0.35, 0.33 + 0.12 * ready - 0.37 * reach)
+        tool.quaternion.setFromEuler(target).premultiply(pivot)
+        tool.position.y = book ? -0.294 : -0.333
+      } else if (buckler) {
+        guard = Math.max(guard, brace)
+        arm.rotation.x = -0.21 - 0.66 * guard + 0.18 * power - 0.28 * ready
+        arm.rotation.z = 0.31 - 0.38 * guard + 0.24 * power
+        elbow.rotation.x = -0.88 - 0.45 * guard
+        pivot.copy(arm.quaternion).multiply(elbow.quaternion).invert()
+        buckler.quaternion
+          .setFromEuler(target.set(0.17 - 0.18 * guard, 1.14 * (1 - guard) - 0.22 * ready, 0.09 * wave))
+          .premultiply(pivot)
+      }
     }
-    cape.rotation.x = 0.103 + walk * 0.21 + 0.054 * Math.cos(3 * t) + gust.value * 0.097 * Math.sin(5 * t)
+    cape.rotation.x =
+      0.113 +
+      walk * (0.19 + 0.2 * run) +
+      0.26 * dodge +
+      0.044 * Math.cos(3 * t) +
+      gust.value * 0.097 * Math.sin(5 * t)
+    cape.rotation.y = -twist * 0.61 + 0.072 * step
+    cape.rotation.z = 0.036 * Math.cos(t * 2.9) + 0.07 * (step + sideStep)
     wings.forEach((w, i) => (w.rotation.y = (i ? 1 : -1) * (0.46 + 0.18 * Math.sin(t * 2))))
   }
   return root

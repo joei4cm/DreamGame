@@ -1,3 +1,6 @@
+import { showcase } from './showcase.js'
+import { stroke, duration, contact } from './motion.js'
+import { radiance } from './radiance.js'
 import { region, span, offset, local, atBridge, tracked } from './world.js'
 import { landmarks, deck } from './landmarks.js'
 import { cinema } from './cinema.js'
@@ -88,19 +91,16 @@ export function createView(canvas) {
   )
   rain.frustumCulled = false
   scene.add(rain)
-  const trail = new T.Mesh(
-    new T.RingGeometry(0.73, 0.762, 58, 1, 0.14, 2.36),
-    new T.MeshBasicMaterial({
-      side: T.DoubleSide,
-      color: 0xffedb5,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-    }),
-  )
-  cam.add(trail)
-  const flash = halo(scene, 0, 0, 0, 2, 0xffb539)
-  const sparks = Array.from({ length: 24 }, () => halo(scene, 0, 0, 0, 0.19, 0xffd045))
+  const effects = radiance(scene, halo)
+  let impactPoint = null
+  let age = 12,
+    action = 'strike',
+    phase = 0,
+    gait = 0,
+    guardWeight = 0,
+    dodge = 0,
+    parryTime = 0,
+    ready = 0
   const furnace = fire(scene, 0, 0, 0, 1)
   const spit = fire(scene, 0, 0, 0, 1)
   let lastBlow = -1
@@ -125,7 +125,6 @@ export function createView(canvas) {
     injury = 0,
     hit = 0,
     swipe = 0,
-    burst = 0,
     bolt = 0,
     free = 0,
     zoom = 0
@@ -210,9 +209,7 @@ export function createView(canvas) {
   const pack = group(scene)
   ball(pack, 0x946336, 0, 0, 0, 0.43, 0.38, 0.37)
   for (const x of [-0.19, 0.19]) mesh(pack, 'ring', 0x452419, x, 0, 0, 0.366).rotation.y = 1.57
-  let origin = new T.Vector3(),
-    hurtPoint = new T.Vector3(),
-    from = new T.Vector3(),
+  let from = new T.Vector3(),
     to = new T.Vector3()
   function resize() {
     const w = innerWidth,
@@ -310,7 +307,15 @@ export function createView(canvas) {
       if (chapterState !== source) air(cam, 0, weather(source), 0)
     }
     if (chapterState !== source || lastChapter !== s.c) {
-      free = atk = swipe = burst = injury = bolt = hit = 0
+      free = atk = swipe = injury = bolt = hit = 0
+      effects.clear()
+      guardWeight = gait = dodge = parryTime = 0
+      impactPoint = null
+      age = 12
+      if (source.battle?.windup) {
+        action = source.battle.windup.kind
+        age = contact[action] - source.battle.windup.left
+      }
       // A pre-remaster save may occupy a newly built wall. Find the nearest open ground.
       if (chapterState !== source && !land.canWalk(s.x, s.d)) {
         relocate: for (let radius = 0.42; radius < 26; radius += 0.42)
@@ -343,9 +348,9 @@ export function createView(canvas) {
       hero.add(player)
       const grip = group(hand)
       const w = equip(grip, s.weapon)
-      w.rotation.y = Math.PI
+      w.rotation.y = s.weapon === 2 ? 0 : Math.PI
       if (s.weapon === 2) w.rotation.x = 0.23
-      gauntlet(grip)
+      gauntlet(grip, armor)
       blade = grip
       guard = armor ? shield(hand) : null
     }
@@ -430,15 +435,44 @@ export function createView(canvas) {
   let swingSide = 1,
     force = 0
   function trigger(name, n) {
-    if (name === 'perfect') {
-      force = 1
-      name = 'block'
+    if (name === 'windup') name = n
+    const at = hero.position.clone()
+    const eye = cam.getWorldDirection(new T.Vector3())
+    if (name === 'perfect' || name === 'block') {
+      const center =
+        (hero.visible ? player.userData.shield : guard)?.getWorldPosition(new T.Vector3()) || at
+      const perfect = name === 'perfect'
+      effects.burst(
+        'block',
+        center.addScaledVector(eye, -0.12),
+        perfect ? 0xb2ffff : 0xfdbd58,
+        hero.visible ? 0.94 : 0.36,
+        eye,
+      )
+      parryTime = 0.37
+      if (perfect) force = 0.86
     }
-    if (name === 'strike') swingSide *= -1
-    if (name === 'heavy') swingSide = 1
+    if (name === 'dash') {
+      dodge = 1
+      effects.burst('dust', at, 0xd9ba8a, 0.45)
+    }
     if (name === 'finishBlow') force = 1
     if (name === 'won' && person) person.userData.flying = true
-    if (name === 'heavy' || name === 'strike') atk = 1
+    if (Object.hasOwn(duration, name)) {
+      action = name
+      age = 0
+      impactPoint = null
+      swingSide = name === 'strike' ? -swingSide : 1
+    }
+    if (name === 'invoke') {
+      force = 1
+      effects.burst(
+        ['slam', 'shock', 'prayer'][n],
+        at,
+        [0xffc759, 0xa3deff, 0x7edfff][n],
+        n === 2 ? 1.35 : 2.26,
+      )
+    }
     if (name === 'hurt') injury = 1
     if (name === 'enemy') {
       swipe = 1
@@ -451,24 +485,27 @@ export function createView(canvas) {
         to.y += 1.41
       }
     }
-    if (
-      name === 'hit' ||
-      name === 'block' ||
-      name === 'heal' ||
-      name === 'seal' ||
-      name === 'armor' ||
-      name === 'free'
-    ) {
-      burst = 1
-      if (name === 'hit') {
-        hit = 1
-        hurtPoint.copy(person.position)
-        hurtPoint.y += 1.55
-      } else {
-        hurtPoint.copy(cam.position)
-        hurtPoint.addScaledVector(cam.getWorldDirection(new T.Vector3()), 1.43)
-      }
-      origin.copy(hurtPoint)
+    if (name === 'hit' && person) {
+      hit = 1
+      const pos = person.position.clone()
+      pos.y += 1.48
+      impactPoint = pos.clone()
+      pos.addScaledVector(eye, -0.46)
+      effects.burst(
+        'hit',
+        pos,
+        [0xffb55d, 0xffdfa0, 0x6beaff][original.weapon],
+        action === 'strike' ? 0.66 : 1,
+      )
+    }
+    if (['seal', 'armor', 'free', 'heal', 'rescue'].includes(name)) {
+      if (!hero.visible) at.addScaledVector(eye, 1.31)
+      effects.burst(
+        n === 'bread' ? 'crumb' : 'heal',
+        at,
+        n === 'bread' ? 0xffb250 : name === 'heal' || name === 'rescue' ? 0x63ffad : 0xffce62,
+        0.91,
+      )
     }
     if (name === 'free') {
       free = 1
@@ -483,7 +520,7 @@ export function createView(canvas) {
       bolt = 0
     }
   }
-  function draw(source, dt, moving, talk) {
+  function draw(source, dt, moving, talk, input = {}) {
     stage(source)
     const s = local(source)
     const c = s.c,
@@ -494,11 +531,20 @@ export function createView(canvas) {
     const fade = (v, rate) => Math.max(0, v - dt * rate)
     t += dt
     clock += dt * (moving ? 1 : 0)
-    atk = fade(atk, 2.29)
+    age += dt
+    const move = stroke(action, age, swingSide)
+    atk = move.power
+    dodge = fade(dodge, 2.25)
+    parryTime = fade(parryTime, 1)
+    guardWeight += ((s.guard > 0 || parryTime > 0 ? 1 : 0) - guardWeight) * (1 - Math.exp(-dt * 19))
+    gait += ((moving ? 1 : 0) - gait) * (1 - Math.exp(-dt * 12))
+    ready += ((b ? 1 : 0) - ready) * (1 - Math.exp(-dt * 7))
+    const run = input.run && moving && s.sp > 1 ? 1 : 0
+    phase += dt * (9.8 + run * 4.8) * (input.f < 0 ? -1 : 1) * gait
     injury = fade(injury, 2.8)
     hit = fade(hit, 3)
     swipe = fade(swipe, 1.8)
-    burst = fade(burst, 1.59)
+
     bolt = fade(bolt, 3.1)
     free = fade(free, 0.44)
     zoom = fade(zoom, 0.71)
@@ -521,19 +567,27 @@ export function createView(canvas) {
     hero.rotation.y = Math.PI - s.yaw
     hero.visible = s.third
     const a = s.yaw,
-      walk = moving ? 1 : 0,
-      defend = s.guard > 0 ? 1 : 0,
+      walk = gait,
+      defend = Math.max(guardWeight, move.skill && s.weapon === 1 ? move.reach : 0),
       high = s.battle?.disarmed
-    player.userData.pose(t, walk, atk, defend, injury)
+    player.userData.pose(t, walk, atk, defend, injury, false, {
+      ...move,
+      phase,
+      run,
+      ready,
+      sideStep: input.r || 0,
+      dodge: sin(Math.PI * dodge),
+    })
+    if (player.userData.weapon) player.userData.weapon.visible = !high
     player.rotation.x = high ? 0.87 : 0
     const y = hero.position.y,
       foe = foeTypes[q.kind]
     const cinematic = talk && person
     const closeUp = cinematic && !foe && q.kind !== 'giant' && !(c === 2 && q.kind === 'friend')
     const back = cinematic
-      ? Math.max(0, (foe ? 4.33 : q.kind === 'giant' ? 6 : 2.1) - r)
+      ? Math.max(0, (foe ? 3.523 : q.kind === 'giant' ? 6 : 2.1) - r)
       : s.third && !talk
-        ? 4.3
+        ? 3.52
         : 0
     let retreat = back
     for (let j = 0.4; j < back; j += 0.36) {
@@ -547,6 +601,13 @@ export function createView(canvas) {
       pd = s.d - cos(a) * retreat
     const eye = y + 1.62 + sin(clock * 11) * 0.036 + retreat * 0.26
     cam.position.set(px, Math.max(ground(c, px, pd) + 0.55, eye - (high ? 0.67 : 0) - s.dash * 0.36), -pd)
+    if (!talk && hero.visible) {
+      const lateral = (Math.min(1, cam.aspect) * (0.42 + 0.26 * ready) * retreat) / 3.52
+      if (land.canWalk(px + cos(a) * lateral, pd - sin(a) * lateral)) {
+        cam.position.x += cos(a) * lateral
+        cam.position.z += sin(a) * lateral
+      }
+    }
     cam.rotation.order = 'YXZ'
     cam.rotation.set(
       (talk && person && !foeTypes[q.kind] && q.kind !== 'giant' ? -0.177 : s.pitch) -
@@ -629,32 +690,38 @@ export function createView(canvas) {
     cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
     cam.updateProjectionMatrix()
-    hand.visible = !talk && !s.third && !high && !s.finished
+    hand.visible = !talk && !hero.visible && !high && !s.finished
     if (!moving && ((free && c === 2) || (chariot.visible && ascent < 2.47))) hand.visible = false
     const ratio = Math.min(cam.aspect, 1),
-      wr = s.weapon === 2,
-      arc = sin(atk * Math.PI)
+      wr = s.weapon === 2
     blade.position.set(
-      0.39 * ratio + sin(clock * 6) * 0.014 - arc * (swingSide === 1 ? 0.42 : 0.21),
-      -0.31 + cos(clock * 11) * 0.016 + arc * 0.19,
-      -0.613,
+      (0.38 + sin(phase) * walk * 0.041 + 0.14 * move.swing - 0.17 * move.reach) * ratio,
+      -0.308 +
+        cos(phase * 2) * walk * 0.024 +
+        0.109 * move.power +
+        0.139 * move.wind -
+        0.09 * move.follow -
+        0.14 * defend,
+      -0.61 + 0.073 * move.wind - 0.13 * move.reach,
     )
     blade.rotation.set(
-      (wr ? -0.14 : s.weapon ? -0.87 : -0.92) - arc * 1.33,
-      -0.18,
-      0.03 - arc * 0.96 * swingSide + 0.11 * sin(atk * 6),
+      wr ? -0.27 + 0.31 * move.power : -0.88 + 0.44 * move.wind - 0.49 * move.follow - 0.22 * move.reach,
+      wr ? -0.18 : -0.24 + 0.78 * move.swing,
+      wr ? 0.06 : 0.03 - 0.79 * move.swing + 0.17 * move.follow,
+      'YXZ',
     )
-    blade.scale.setScalar(wr ? 0.96 : 0.71)
-    if (guard) {
-      guard.position.set((-0.49 + 0.35 * defend) * ratio, -0.445 + 0.27 * defend, -0.69)
-      guard.rotation.y = 0.58 - 0.43 * defend
-      guard.scale.setScalar(0.796)
+    if (move.skill && s.weapon === 0) {
+      blade.position.x = (0.38 - 0.135 * move.reach) * ratio
+      blade.position.y += 0.13 * move.wind - 0.34 * move.reach
+      blade.rotation.set(-0.88 + 0.57 * move.power, -0.24, 0.03 + 0.19 * move.reach)
     }
-    trail.visible = atk > 0
-    trail.position.set(0, -0.14, -1.28)
-    trail.rotation.z = (atk * 2.5 - 1.7) * swingSide
-    trail.rotation.x = 0.83
-    trail.material.opacity = arc * 0.89
+    blade.scale.setScalar(wr ? 0.98 : 0.71)
+    if (guard) {
+      guard.position.set((-0.49 + 0.26 * defend) * ratio, -0.45 + 0.222 * defend, -0.67 - 0.087 * defend)
+      guard.rotation.y = 0.68 - 0.53 * defend
+      guard.rotation.x = 0.16 * (1 - defend)
+      guard.scale.setScalar(0.762)
+    }
     lantern.position.copy(cam.position)
     lantern.position.y += 0.93
     if (closeUp) {
@@ -897,23 +964,18 @@ export function createView(canvas) {
       point(o, c, x, d, 1.61 + 1.38 * sin(t * 0.62 + i * 235))
       o.material.opacity = 0.74 + 0.26 * sin(t * 2 + i)
     })
-    flash.visible = burst > 0
-    flash.position.copy(origin)
-    flash.material.opacity = burst
-    flash.material.color.set(s.weapon === 2 ? 0x8adfff : 0xffb539)
-    if (s.weapon === 2 && atk > 0) {
-      trail.material.color.set(0x80eaff)
-      trail.rotation.x = 0
-      trail.rotation.z = t * 13
-    } else trail.material.color.set(0xffedb5)
-    sparks.forEach((o, i) => {
-      o.visible = burst > 0
-      o.position.copy(origin)
-      o.position.x += sin(i * 62) * (1 - burst) * 2.58
-      o.position.z += cos(i * 83) * (1 - burst) * 1.51
-      o.position.y += (1 - burst) * (sin(i * 51) * 1.94 + burst * 3 - 1)
-      o.material.opacity = burst
-    })
+    const aim =
+      impactPoint ??
+      (person
+        ? person.position.clone().add(new T.Vector3(0, 1.5, 0))
+        : cam.position.clone().addScaledVector(cam.getWorldDirection(new T.Vector3()), 8))
+    effects.update(
+      dt,
+      high || talk ? null : hero.visible ? player.userData.weapon : blade,
+      move,
+      s.weapon,
+      aim,
+    )
     bolts.forEach((o, i) => {
       o.visible = !!bolt && s.turn
       o.position.lerpVectors(to, from, bolt)
@@ -940,6 +1002,7 @@ export function createView(canvas) {
     project(scene, cam, closeUp, Math.max(force, injury, hit))
   }
   return {
+    inspect: showcase(renderer),
     resize,
     stage,
     draw,
