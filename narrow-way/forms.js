@@ -96,9 +96,15 @@ export function bake(root, metal = 0) {
       p.fromBufferAttribute(nor, i).applyNormalMatrix(nm)
       n.push(p.x, p.y, p.z)
       if (id >= 0) {
-        const side = Math.abs(p.x) > Math.abs(p.z)
-        const top = Math.abs(p.y) > 0.87
-        uv.push((top || !side ? x : z) / size, (top ? z : y) / size)
+        if (g.type === 'LatheGeometry' || g.userData.wrap) {
+          uv.push((g.attributes.uv.getX(i) * 1.12) / size, (g.attributes.uv.getY(i) * 0.73) / size)
+        } else if (g.type === 'CylinderGeometry' && Math.abs(nor.getY(i)) < 0.95) {
+          uv.push((g.attributes.uv.getX(i) * Math.PI * 2 * o.scale.x) / size, y / size)
+        } else {
+          const side = Math.abs(p.x) > Math.abs(p.z)
+          const top = Math.abs(p.y) > 0.87
+          uv.push((top || !side ? x : z) / size, (top ? z : y) / size)
+        }
       }
       const shade = 1.02 + 0.14 * p.y + 0.05 * p.x
       colors.push(col.r * shade, col.g * shade, col.b * shade)

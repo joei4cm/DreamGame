@@ -1,6 +1,7 @@
+import { cinema } from './cinema.js'
 import { snare, carriage } from './tableaux.js'
 import { fire } from './fire.js'
-import { refuge } from './trials.js'
+import { barrage, refuge } from './trials.js'
 import { gust, rainfall } from './materials.js'
 import * as T from 'three'
 import { actor, equip, shield, gauntlet } from './actors.js'
@@ -49,6 +50,13 @@ export function createView(canvas) {
   renderer.shadowMap.enabled = !lite
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(68, 1, 0.052, 490)
+  const project = cinema(renderer, lite)
+  const torches = [-1, 1].map((sign) => {
+    const lamp = new T.PointLight(0xff872b, 0, 7)
+    lamp.position.set(3.04 * sign, 2.99, -15)
+    scene.add(lamp)
+    return lamp
+  })
   const air = sky(scene),
     map = group(scene),
     cast = group(scene),
@@ -166,12 +174,31 @@ export function createView(canvas) {
   scene.add(footing)
   const gateFX = group(scene)
   const volley = group(scene)
+  const zone = new T.Mesh(
+    new T.PlaneGeometry(11.92, 2.92, 32, 6),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { progress: { value: 0 } },
+      vertexShader:
+        'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 st;uniform float progress;
+    void main(){float r=abs(st.y-.5)*2.;float rim=smoothstep(.91,.96,r);
+    float ahead=smoothstep(.0,.04,progress-r);
+    gl_FragColor=vec4(1.,.153,.016,.084+rim*.63+ahead*.35);
+    #include <colorspace_fragment>
+    }`,
+    }),
+  )
+  zone.geometry.rotateX(-Math.PI / 2)
+  scene.add(zone)
+  let bandAt = 0
   for (let i = 0; i < 7; i++) {
     const arrow = group(volley)
     rod(arrow, 0x7d4e26, 0, 0, 0, 0.019, 1.3)
     mesh(arrow, 'cone', 0xb9b7ad, 0, 0.71, 0, 0.06, 0.21)
     halo(arrow, 0, -0.59, 0, 0.36, 0xff6b17)
-    arrow.rotation.z = 2.24
+    arrow.rotation.z = -2.5
   }
   const rays = Array.from({ length: 26 }, (_, i) => {
     const o = halo(gateFX, Math.sin(i * 73) * 17, Math.cos(i * 3.5) * 22 + 24, -109, 1.45, 0xffdc86)
@@ -231,7 +258,7 @@ export function createView(canvas) {
     if (s.c === 6 || s.c === 0) {
       const market = s.c === 6
       for (let i = 0; i < (market ? 10 : 4); i++) {
-        const x = (i % 2 ? 1 : -1) * (market ? 7 : 3.57)
+        const x = (i % 2 ? 1 : -1) * (market ? 7 : i === 1 || i === 2 ? 2.93 : 3.57)
         const d = market ? 9 + i * 9 : 1.45 + i * 3.61
         const a = inhabit(['rich', 'keeper', 'friend', 'hope'][i % 4], x, d)
         a.userData.station = d
@@ -363,7 +390,16 @@ export function createView(canvas) {
     if (!s.finished) sunrise = 0
     friend = party === person ? null : party
   }
+  let swingSide = 1,
+    force = 0
   function trigger(name, n) {
+    if (name === 'perfect') {
+      force = 1
+      name = 'block'
+    }
+    if (name === 'strike') swingSide *= -1
+    if (name === 'heavy') swingSide = 1
+    if (name === 'finishBlow') force = 1
     if (name === 'won' && person) person.userData.flying = true
     if (name === 'heavy' || name === 'strike') atk = 1
     if (name === 'hurt') injury = 1
@@ -428,11 +464,13 @@ export function createView(canvas) {
     bolt = fade(bolt, 3.1)
     free = fade(free, 0.44)
     zoom = fade(zoom, 0.71)
+    force = fade(force, 2.66)
     const w = s.finished ? '晨辉' : weather(s),
       storm = w === '风暴',
       lightning = storm && s.weatherTime % 9.7 < 0.19
     air(cam, t, w, lightning ? 2.1 : 0)
     land.update(t, s.d)
+    const opening = land.openGate?.(dt, talk || s.i > 0)
     net.visible = c === 10 && s.i === 1
     if (net.visible) {
       point(net, c, s.x, s.d)
@@ -483,7 +521,12 @@ export function createView(canvas) {
       cam.rotation.x = Math.atan2(ground(c, target.x, target.d) + lookHeight - cam.position.y, r + retreat)
     } else if (b && !s.third && !high)
       cam.rotation.x += clamp((3.7 - r) * 0.15, 0, 0.31) + (q.kind === 'fiend' ? 0.126 : 0.01)
-    if (talk && q.kind === 'arch') cam.rotation.x = 0.71
+    if (talk && q.kind === 'arch') {
+      if (c === 1) {
+        cam.position.set(-1.32, ground(c, -2, 14) + 1.54, -9.56 - opening * 1.91)
+        cam.lookAt(-2, ground(c, -2, 14) + 2.14 - opening * 0.94, -15)
+      } else cam.rotation.x = 0.71
+    }
     if (free && c === 2 && !talk && !moving) {
       const h = ground(c, 0, 25)
       cam.position.set(-4.5, h + 1.29, -21)
@@ -509,8 +552,8 @@ export function createView(canvas) {
       if (person === party) point(person, c, q.x, q.d)
       const u = person.position
       const offset = a + 0.156 + 0.038 * sin(t * 0.6)
-      cam.position.set(u.x - sin(offset) * 1.172, u.y + 1.615, u.z + cos(offset) * 1.172)
-      cam.lookAt(u.x, u.y + (cam.aspect < 1 ? 1.413 : 1.464), u.z)
+      cam.position.set(u.x - sin(offset) * 1.296, u.y + 1.615, u.z + cos(offset) * 1.296)
+      cam.lookAt(u.x, u.y + (cam.aspect < 1 ? 1.415 : 1.487), u.z)
     }
     gateFX.visible = s.finished
     if (s.finished) {
@@ -543,6 +586,7 @@ export function createView(canvas) {
             : 66) +
         s.dash * 16 +
         zoom * 14
+    cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
     cam.updateProjectionMatrix()
     hand.visible = !talk && !s.third && !high && !s.finished
@@ -551,14 +595,14 @@ export function createView(canvas) {
       wr = s.weapon === 2,
       arc = sin(atk * Math.PI)
     blade.position.set(
-      0.39 * ratio + sin(clock * 6) * 0.014 - arc * 0.42,
+      0.39 * ratio + sin(clock * 6) * 0.014 - arc * (swingSide === 1 ? 0.42 : 0.21),
       -0.31 + cos(clock * 11) * 0.016 + arc * 0.19,
       -0.613,
     )
     blade.rotation.set(
       (wr ? -0.14 : s.weapon ? -0.87 : -0.92) - arc * 1.33,
       -0.18,
-      0.03 - arc * 0.96 + 0.11 * sin(atk * 6),
+      0.03 - arc * 0.96 * swingSide + 0.11 * sin(atk * 6),
     )
     blade.scale.setScalar(wr ? 0.96 : 0.71)
     if (guard) {
@@ -568,7 +612,7 @@ export function createView(canvas) {
     }
     trail.visible = atk > 0
     trail.position.set(0, -0.14, -1.28)
-    trail.rotation.z = atk * 2.5 - 1.7
+    trail.rotation.z = (atk * 2.5 - 1.7) * swingSide
     trail.rotation.x = 0.83
     trail.material.opacity = arc * 0.89
     lantern.position.copy(cam.position)
@@ -578,13 +622,16 @@ export function createView(canvas) {
       lantern.position.y += 0.46
       lantern.position.x += 0.49
     }
-    lantern.intensity = closeUp ? 3.1 : 4
+    lantern.intensity = closeUp ? 4.7 : 3.25
     if (person) {
-      if (person !== party) point(person, c, target.x, target.d)
-      person.rotation.y = heading(s, target) * -1
+      const escort =
+        c === 1 && s.i === 1 && !talk ? clamp((s.weatherTime - (s.gateTime ?? -30)) / 3.9, 0, 1) : 1
+      if (person !== party)
+        point(person, c, target.x - (1 - escort) * 5.17, target.d - (1 - escort) * 14.04)
+      person.rotation.y = escort < 1 ? 2.79 : heading(s, target) * -1
       person.userData.pose(
         t,
-        b && !s.turn && r > 2.7 ? 1 : 0,
+        escort < 1 || (b && !s.turn && r > 2.7) ? 1 : 0,
         b && b.timer < 0.63 ? 0.61 : swipe,
         0,
         hit,
@@ -595,17 +642,18 @@ export function createView(canvas) {
     const charge = b?.intent === 1 ? clamp(1 - b.timer, 0, 1) : 0
     furnace.visible = !!person && q.kind === 'fiend'
     if (furnace.visible) {
-      const pos = person.localToWorld(new T.Vector3(0, 1.33, 0.473))
+      const pos = person.userData.muzzle.getWorldPosition(new T.Vector3())
       furnace.position.copy(pos)
-      const k = 1.08 + charge * 1.32 + sin(t * 13) * 0.07
-      furnace.scale.set(k * 0.64, k, 1)
+      const k = 0.238 + charge * 0.52 + sin(t * 13) * 0.036
+      furnace.scale.set(k * 1.4, k, 1)
+      furnace.position.y += 0.084
       flame.color.setHex(0xff3b05)
     } else flame.color.setHex(0xff762e)
     spit.visible = !!aimed && b.intent === 1 && b.timer < 0.54 && !b.disarmed
     if (spit.visible) {
       const travel = clamp(1 - b.timer / 0.54, 0, 1)
-      spit.position.copy(person.position)
-      spit.position.y += 1.5
+      if (furnace.visible) spit.position.copy(furnace.position)
+      else spit.position.copy(person.position).y += 1.5
       spit.position.lerp(new T.Vector3(aimed.x, ground(c, aimed.x, aimed.d) + 1.34, -aimed.d), travel)
       spit.scale.set(0.85, 1.29, 1)
     }
@@ -655,6 +703,12 @@ export function createView(canvas) {
       if (c === 2 && base.kind === 'friend') {
         o.rotation.x = -1.48
         o.position.y = ground(c, base.x, base.d) + 0.222
+        continue
+      }
+      if (c === 1 && i === 1 && s.i === 0) {
+        point(o, c, -2.17, 16.63 - opening * 1.67)
+        o.rotation.y = 0.14
+        o.userData.pose(t, talk && opening < 1 ? 0.69 : 0, 0, opening, 0, talk)
         continue
       }
       if (o === person) continue
@@ -734,6 +788,7 @@ export function createView(canvas) {
     seal.rotation.y = t * 1.6
     seal.rotation.z = t * 0.24
     point(aura, c, destination.x, destination.d, footing.visible && c === 11 ? 1.27 : b ? 1.83 : 0.3)
+    aura.visible = !talk && !b
     aura.scale.setScalar(q.kind === 'fire' ? 4 + sin(t * 13) : b ? 1.23 : 1.13)
     aura.material.color.set(b ? 0xff330d : 0xffc050)
     flame.position.copy(aura.position)
@@ -742,7 +797,7 @@ export function createView(canvas) {
     if (furnace.visible) {
       flame.position.copy(furnace.position)
       flame.position.z += 0.44
-      flame.intensity = 7 + sin(t * 14) * 2 + charge * 19
+      flame.intensity = 1.67 + sin(t * 14) * 0.41 + charge * 8.9
     }
     if (free) {
       pack.position.z += dt * (2 + 5 * (1 - free))
@@ -761,12 +816,26 @@ export function createView(canvas) {
       o.rotation.y = t * 0.13 + i * 2.4
       o.children.forEach((a, j) => (a.rotation.z = (j ? 1 : -1) * sin(4 * t + i) * 0.51))
     }
-    volley.visible = c === 1 && s.i === 0
-    if (volley.visible)
+    const wave = barrage(s)
+    zone.visible = !!wave && wave.until >= 0 && !talk
+    volley.visible = !!wave && wave.until < 0.74 && !talk
+    if (wave) {
+      if (bandAt !== wave.d) {
+        bandAt = wave.d
+        const pos = zone.geometry.attributes.position
+        for (let i = 0; i < pos.count; i++)
+          pos.setY(i, ground(1, pos.getX(i) - 2, wave.d - pos.getZ(i)) + 0.043)
+        pos.needsUpdate = true
+        zone.position.set(-2, 0, -wave.d)
+      }
+      zone.material.uniforms.progress.value = clamp(1 - wave.until / 1.61, 0, 1)
       volley.children.forEach((arrow, i) => {
-        const k = (t * 0.68 + i * 0.29) % 1
-        arrow.position.set(-12 + k * 11.7, 8 - k * 8.422, -6 - i * 1.37)
+        const x = -7.1 + 1.7 * i,
+          d = wave.d + sin(i * 17) * 0.71,
+          remaining = clamp(wave.until / 0.74, 0, 1)
+        arrow.position.set(x - remaining * 7, ground(c, x, d) + 0.413 + remaining * 9, -d)
       })
+    }
     rain.visible = rainfall.value > 0.045
     rain.material.opacity = rainfall.value * 0.47
     if (rain.visible) {
@@ -822,7 +891,10 @@ export function createView(canvas) {
         )
       }
     })
-    renderer.render(scene, cam)
+    torches.forEach(
+      (light, j) => (light.intensity = c === 0 ? 18 + 2 * Math.sin(t * 14 + j) + Math.sin(t * 25) : 0),
+    )
+    project(scene, cam, closeUp, Math.max(force, injury, hit))
   }
   return { resize, stage, draw, trigger, canWalk: (x, d) => land.canWalk(x, d) }
 }

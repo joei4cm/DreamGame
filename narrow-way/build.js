@@ -1,6 +1,6 @@
 import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { cpSync, copyFileSync, readFileSync } from 'node:fs'
 await build({
   entryPoints: ['main.js'],
   bundle: true,
@@ -22,4 +22,5 @@ for (const f of [
 ])
   copyFileSync(f, 'dist/' + f)
 
+for (const dir of ['surfaces', 'score']) cpSync(dir, 'dist/' + dir, { recursive: true })
 localize()

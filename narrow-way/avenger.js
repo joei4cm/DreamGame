@@ -19,7 +19,8 @@ function horn(p, knots, start, c = bone) {
     pos.setXYZ(i, v.x, v.y, v.z)
   }
   g.computeVertexNormals()
-  mesh(p, g, c, 0, 0, 0)
+  g.userData.wrap = true
+  finish(mesh(p, g, c, 0, 0, 0), 7, 0.63, 6.4)
 }
 function wing(body, side) {
   const p = group(body, side * 0.255, 1.56, -0.33)
@@ -57,7 +58,18 @@ function wing(body, side) {
       pos.setXYZ(i, m.x, m.y + curve * 0.192 * t * t, m.z - 0.192 * curve * sin(PI * t))
     }
     patch.computeVertexNormals()
-    finish(mesh(p, patch, 0xe05135, 0, 0, 0), 8, 0.7, 2.64)
+    patch.userData.wrap = true
+    finish(mesh(p, patch, 0xfa6247, 0, 0, 0), 8, 0.72, 2.89)
+    for (let j = 1; j < 6; j++) {
+      const u = j / 6
+      const knots = [0.1, 0.39, 0.68, 0.94].map((t) => {
+        const m = point(k - 1, t).lerp(point(k, t), u + 0.035 * sin(t * 33 + j))
+        m.y += sin(PI * u) * 0.192 * t * t
+        m.z += 0.009 - 0.192 * sin(PI * u) * sin(PI * t)
+        return m.toArray()
+      })
+      horn(p, knots, 0.014, 0x841e15)
+    }
   }
   bake(p, 0.18)
   p.scale.x = side
@@ -193,7 +205,35 @@ export function apollyon() {
         0.001,
       )
   }
+  for (const sign of sides) {
+    // Alternating rows of horn scales grow outward along the cheek.
+    for (let j = 0; j < 6; j++)
+      for (let i = 0; i < 4; i++) {
+        const v = 0.135 - i * 0.081
+        const tooth = mesh(
+          head,
+          'gem',
+          j % 2 ? 0x92644c : 0x57444a,
+          sign * (0.183 + 0.032 * j),
+          v + 0.037 * j,
+          0.281 - 0.036 * j,
+          0.059,
+          0.111,
+          0.045,
+        )
+        tooth.rotation.set(-0.25, 0.24 * sign, sign * (0.75 + j * 0.057))
+      }
+    for (let j = 0; j < 9; j++) {
+      const x = sign * (0.052 + 0.018 * j),
+        z = 0.503 - 0.0021 * j * j
+      line(head, soot, [x, -0.048, z], [x + sign * 0.013, -0.042, z + 0.008], 0.006)
+    }
+  }
+  for (const part of head.children) {
+    if (part.geometry.type === 'SphereGeometry' && part.material.color.r < 0.9) finish(part, 7, 0.32, 6.5)
+  }
   bake(head, 0.143)
+  root.userData.muzzle = group(head, 0, -0.164, 0.511)
   const jaw = group(head, 0, -0.199, 0.124)
   ball(jaw, iron, 0, -0.038, 0.194, 0.192, 0.094, 0.203)
   for (const i of sides)
@@ -206,6 +246,7 @@ export function apollyon() {
       ],
       0.034,
     )
+  finish(jaw.children[0], 7, 0.33, 6)
   bake(jaw)
   const limbs = []
   for (const i of sides) {
@@ -246,6 +287,24 @@ export function apollyon() {
         0.037,
       )
     }
+    for (let j = 0; j < 9; j++)
+      for (let row = 0; row < 4; row++) {
+        const a = j * 0.36 - 1.3
+        const plate = mesh(
+          arm,
+          'gem',
+          row % 2 ? 0x654e4a : 0x413031,
+          i * (0.014 * row + 0.242 * sin(a)),
+          0.036 - 0.081 * row,
+          0.243 * cos(a),
+          0.069,
+          0.104,
+          0.041,
+        )
+        plate.rotation.set(0.17, i * a, i * 0.21)
+        finish(plate, 7, 0.275, 6.2)
+      }
+    finish(arm.children[0], 7, 0.518, 6.4)
     bake(arm, 0.235)
     const leg = group(root, i * 0.176, 0.828, 0)
     line(leg, scale, [0, 0, 0], [i * 0.108, -0.391, 0.103], 0.186, 0.124)

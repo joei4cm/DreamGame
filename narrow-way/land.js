@@ -2,7 +2,7 @@ import { lions, oilVessel } from './tableaux.js'
 import { fire } from './fire.js'
 import { crossings } from './trials.js'
 import { texture, wind, gust, rainfall, finish, surface } from './materials.js'
-import { cottage, gatehouse } from './borough.js'
+import { cottage, gatehouse, street, wicket } from './borough.js'
 import * as T from 'three'
 import { group, mesh, box, rod, line, bake, ball } from './forms.js'
 import { road } from './story.js'
@@ -241,15 +241,19 @@ function tower(p, x, y, z, h, r, pale = false) {
 }
 function arch(p, stone, metal) {
   for (const j of [-1, 1]) {
-    box(p, stone, 3.05 * j, 2.05, 0, 1.2, 5.3, 1.56)
+    finish(box(p, stone, 3.05 * j, 2.05, 0, 1.2, 5.3, 1.56), 10, 2.6, 4)
     for (let a = 0; a < 6; a++) box(p, metal, 3.05 * j, 0.83 * a, 0, 1.31, 0.09, 1.72)
     box(p, stone, 3.05 * j, 5.26, 0, 1.36, 1.04, 1.61)
     mesh(p, 'cone', metal, 3.05 * j, 6.5, 0, 0.81, 1.68)
   }
   for (let a = 0; a <= 16; a++) {
     const t = (Math.PI * a) / 16
-    box(p, a === 8 ? metal : stone, 3 * cos(t), 4.4 + 3 * sin(t), 0, 0.69, 1.16, 1.52).rotation.z =
-      t + Math.PI * 0.5
+    finish(
+      box(p, a === 8 ? metal : stone, 3 * cos(t), 4.4 + 3 * sin(t), 0, 0.69, 1.16, 1.52),
+      10,
+      2.6,
+      4,
+    ).rotation.z = t + Math.PI * 0.5
   }
 }
 function house(p, r, bazaar) {
@@ -427,6 +431,7 @@ export function scenery(root, c, lite) {
     pale = 0xffefcb
   if (c === 0) {
     gatehouse(root, city)
+    street(city)
     for (let i = 0; i < 19; i++) {
       const sx = -17 - r() * 4,
         sd = 83 + r() * 19
@@ -592,6 +597,7 @@ export function scenery(root, c, lite) {
       box(city, 0x68442f, -3 - i, 1, -61, 0.18, 2.5, 0.23)
       box(city, 0x815431, -3 - i, 1.2, -61, 1.17, 0.19, 0.19)
     }
+  const openGate = c === 1 ? wicket(root, -2, ground(c, -2, 14), -14) : null
   const animateLions = c === 3 ? lions(root, ground) : null
   if (c === 11) {
     for (let i = 0; i < 16; i++) {
@@ -635,6 +641,7 @@ export function scenery(root, c, lite) {
     root.add(water)
   }
   return {
+    openGate,
     canWalk(x, d) {
       return (
         !(c === 1 && abs(x - 4) < 3.18 && abs(d - 75) < 0.6) &&
@@ -644,6 +651,7 @@ export function scenery(root, c, lite) {
             (abs(d - 18) < 2.44 && abs(x) > 2.48) ||
             (d > 14 && d < 22 && abs(x) > 3.22))
         ) &&
+        !(c === 0 && ((x > 3.67 && d > 2 && d < 6.5) || (x < -3.55 && d > 6 && d < 10.8))) &&
         !(c === 0 && x < -10.7 && abs(d - 91) < 15) &&
         !(c === 7 && x < -8.55 && d > 16 && d < 28) &&
         !(c === 2 && d > 87 && x > 6.41) &&

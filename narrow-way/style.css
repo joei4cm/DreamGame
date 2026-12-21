@@ -1170,3 +1170,13 @@ kbd {
     max-width: 64vw;
   }
 }
+#boss.counter span {
+  color: #ffde8b;
+  box-shadow: 0 0 20px #d5893344;
+  border: 1px solid #caac65;
+}
+#boss.imminent span {
+  background: #851d0e;
+  color: white;
+  box-shadow: 0 0 22px #f64121a6;
+}

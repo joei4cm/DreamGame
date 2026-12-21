@@ -5,8 +5,7 @@ let ctx,
   verb,
   wind,
   filter,
-  beat = 0,
-  next = 0,
+  lastWind = '',
   step = 0,
   muted = false
 export function enable() {
@@ -88,6 +87,29 @@ function bell(f, g, d = 0) {
 export function sound(id) {
   if (!ctx || muted) return
   switch (id) {
+    case 'knock':
+      for (const delay of [0, 0.169, 0.33]) {
+        note(194, 0.38, 0.53, 'triangle', delay, 0.004, 99)
+        note(694, 0.19, 0.39, 'air', delay, 0.008, 116)
+      }
+      note(410, 0.89, 0.18, 'air', 0.37, 0.11, 176)
+      note(127, 0.72, 0.049, 'sawtooth', 0.48, 0.091, 79)
+      break
+    case 'arrows':
+      for (let j = 0; j < 7; j++) {
+        note(3750 - j * 154, 0.73, 0.151, 'air', j * 0.009, 0.203, 487, -0.92 + j * 0.27)
+        note(317, 0.27, 0.186, 'air', 0.72 + j * 0.01, 0.006, 53, -0.92 + j * 0.27)
+      }
+      break
+    case 'perfect':
+      bell(1280, 0.14)
+      note(4117, 0.78, 0.36, 'air', 0.008, 0.005, 537)
+      note(180, 0.65, 0.42, 'sine', 0, 0.04, 42)
+      break
+    case 'finishBlow':
+      note(78, 0.89, 0.58, 'sine', 0, 0.02, 24)
+      note(974, 0.61, 0.48, 'air', 0, 0.037, 62)
+      break
     case 'strike':
     case 'heavy':
     case 'dash':
@@ -144,42 +166,109 @@ export function sound(id) {
       note(392, 0.23, 0.053, 'sine', 0.02)
   }
 }
-export function score(s, w, moving) {
+export function score(s, w, moving, talking = false) {
   if (!ctx || muted) return
   const t = ctx.currentTime,
     fight = !!s?.battle,
     dark = fight || [5, 8].includes(s?.c)
   if (moving && t > step) {
-    note(140 + Math.random() * 75, 0.18, 0.19, 'air', 0, 0.013, 62, Math.sin(step * 11) * 0.32)
-    note(1100, 0.127, 0.063, 'air', 0.01)
-    step = t + 0.28
+    const water = (s.c === 11 && Math.abs(s.d - 52) < 15) || (s.c === 0 && Math.abs(s.d - 52) < 13)
+    const stone = s.c === 6 || s.c === 8 || (s.c === 0 && s.d < 20)
+    const pan = sin(t * 11) * 0.31
+    note(126 + Math.random() * 41, 0.186, 0.225, 'air', 0, 0.021, 62, pan)
+    if (water) {
+      for (let j = 0; j < 6; j++) {
+        note(468 + Math.random() * 1410, 0.186, 0.084, 'air', 0.017 * j, 0.026, 2960, pan)
+        note(216 + Math.random() * 280, 0.074, 0.029, 'sine', 0.029 * j, 0.023, 1700, pan)
+      }
+    } else if (stone) {
+      note(912, 0.084, 0.122, 'air', 0.01, 0.007, 145, pan)
+      note(272, 0.097, 0.047, 'triangle', 0, 0.006, 96, pan)
+    } else note(2170, 0.273, 0.104, 'air', 0.029, 0.061, 550, pan)
+    if (s.bag.includes(4)) note(5489, 0.22, 0.038, 'air', 0.076, 0.022, 2233, pan)
+    step = t + (s.dash ? 0.18 : 0.302)
   }
   const storm = w === '风暴',
     rain = w === '雨幕' || storm
-  wind.gain.setTargetAtTime(rain ? 0.13 : 0.064, t, 0.6)
-  filter.frequency.setTargetAtTime(rain ? 2300 : 390 + 122 * sin(t), t, 0.51)
-  if (next > t) return
-  const scale = dark ? [0, 1, 3, 5, 7, 8, 10, 12, 15, 17] : [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
-  const root = [0, -5, -3, -7, 0, -3, -5, -7][Math.floor(beat / 8) % 8],
-    base = 146.832 * 2 ** (root / 12)
-  const i = beat % 16,
-    duration = fight ? 0.212 : 0.451
-  if (beat % 8 === 0) {
-    for (const j of [0, 7, 12, 19])
-      note(base * 2 ** (j / 12), duration * 12, j === 0 ? 0.114 : 0.055, 'triangle', 0, duration * 2)
+  if (w !== lastWind || t > windTime) {
+    windTime = t + 0.47
+    lastWind = w
+    wind.gain.setTargetAtTime(
+      (!s?.c && s?.d < 18 ? 0.031 : rain ? 0.147 : 0.068) * (1 + 0.23 * sin(t * 2)),
+      t,
+      0.38,
+    )
+    filter.frequency.setTargetAtTime(rain ? 2300 : 390 + 122 * sin(t), t, 0.51)
   }
-  if (!fight && ![3, 6, 7, 9, 12, 14].includes(i)) {
-    const f = base * 2 ** (scale[[2, 3, 4, 0, 5, 4, 0, 0, 3, 0, 2, 4, 0, 1, 0, 0][i]] / 12)
-    bell(f, 0.059)
-    note(f * 2.001, 1.95, 0.032, 'sine', 0, 0.32)
-  } else if (fight) {
-    if ([0, 3, 4, 7, 8, 12, 14].includes(i)) {
-      note(129, 0.33, 0.36, 'sine', 0, 0.007, 36)
-      note(630, 0.19, 0.12, 'air')
-    }
-    note(base * 2 ** (scale[[0, 4, 3, 4, 1, 4, 3, 4][i % 8]] / 12), 0.38, 0.081, 'triangle')
-  }
-  next = t + duration
-  beat++
+  const cue = fight
+    ? 'battle'
+    : s?.finished || s?.c === 11
+      ? 'light'
+      : dark || s?.c === 4 || s?.c === 10
+        ? 'night'
+        : [2, 6, 7, 9].includes(s?.c)
+          ? 'brook'
+          : 'road'
+  changeTrack(cue, talking)
 }
+let windTime = 0,
+  desired = '',
+  playing,
+  ducked = false,
+  request = 0
 const { sin } = Math
+const decoded = new Map()
+function sample(cue) {
+  if (!decoded.has(cue)) {
+    const loading = fetch('score/' + cue + '.mp3')
+      .then((r) => {
+        if (!r.ok) throw Error(r.statusText)
+        return r.arrayBuffer()
+      })
+      .then((b) => ctx.decodeAudioData(b))
+    decoded.set(cue, loading)
+    if (decoded.size > 3) decoded.delete(decoded.keys().next().value)
+  }
+  return decoded.get(cue)
+}
+function changeTrack(cue, talking) {
+  if (ducked !== talking) {
+    ducked = talking
+    playing?.volume.gain.setTargetAtTime(talking ? 0.31 : 0.69, ctx.currentTime, 0.3)
+  }
+  if (desired === cue) return
+  desired = cue
+  const id = ++request
+  sample(cue)
+    .then((buffer) => {
+      if (id !== request) return
+      const time = ctx.currentTime,
+        fade = cue === 'battle' ? 0.64 : 2.3
+      if (playing) {
+        const { volume, source } = playing
+        volume.gain.cancelScheduledValues(time)
+        volume.gain.setTargetAtTime(0, time, fade * 0.24)
+        source.stop(time + fade * 1.6)
+      }
+      const source = ctx.createBufferSource(),
+        volume = ctx.createGain()
+      volume.gain.value = 0
+      volume.gain.setTargetAtTime(ducked ? 0.31 : 0.69, time, fade * 0.29)
+      source.buffer = buffer
+      source.loop = true
+      source.connect(volume).connect(out)
+      source.onended = () => {
+        volume.disconnect()
+        source.disconnect()
+      }
+      source.start()
+      playing = { source, volume }
+    })
+    .catch(() => {
+      decoded.delete(cue)
+      if (id === request)
+        setTimeout(() => {
+          if (id === request) desired = ''
+        }, 8000)
+    })
+}

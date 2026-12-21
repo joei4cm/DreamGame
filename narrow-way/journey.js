@@ -1,4 +1,4 @@
-import { safe, trial, refuge, traverse, stray } from './trials.js'
+import { barrage, safe, trial, refuge, traverse, stray } from './trials.js'
 import { road, foeTypes } from './story.js'
 export const clamp = (a, b, c) => Math.max(b, Math.min(c, a))
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.d - b.d)
@@ -87,6 +87,7 @@ export function decode(raw) {
     s.d < -6 ||
     s.d > 110 ||
     (s.battle?.aim && (!Number.isFinite(s.battle.aim.x) || !Number.isFinite(s.battle.aim.d))) ||
+    (s.gateTime !== undefined && !Number.isFinite(s.gateTime)) ||
     s.dead ||
     s.hp <= 0 ||
     ![0, 1, 2].includes(s.weapon) ||
@@ -138,6 +139,7 @@ export function proceed(s, emit) {
     emit('end')
     return
   }
+  if (s.c === 1 && s.i === 0) s.gateTime = s.weatherTime
   s.detour = false
   s.footing = 0
   if (++s.i === road[s.c].steps.length) {
@@ -261,7 +263,9 @@ export function enemyHit(s, emit) {
   const parry = s.guard > 0 && k !== 2,
     avoid = s.dash > 0
   emit('enemy', k)
+  b.riposte = b.open = false
   if (hit && !avoid && !parry) {
+    b.combo = 0
     const damage = foeTypes[current(s).kind].power + (k === 2 ? 8 : 0)
     if (s.party === 'hope' && !b.rescued && s.hp <= damage) {
       b.rescued = true
@@ -269,8 +273,11 @@ export function enemyHit(s, emit) {
       emit('rescue')
     } else hurt(s, damage, emit)
     if (current(s).kind === 'wraith') s.sp = Math.max(0, s.sp - 16)
-  } else if (parry) {
-    emit('block')
+  } else if (hit && parry && !avoid) {
+    // A late catch cancels recovery and exposes the opponent to a riposte.
+    b.riposte = !s.turn && s.guard >= 0.61 + 0.06 * s.gifts[1]
+    if (b.riposte) s.cd = 0
+    emit(b.riposte ? 'perfect' : 'block')
     s.sp = clamp(s.sp + 40, 0, 100)
     b.open = true
   } else emit('evade')
@@ -345,16 +352,22 @@ export function act(s, a, emit) {
       emit('miss')
       return
     }
+    const combo = w === 1 && !tactical && s.elapsed - (b.lastSlash ?? -10) < 1.08 ? b.combo || 0 : 0
+    const finisher = combo === 2 && big
+    b.combo = w === 1 && !big ? Math.min(2, combo + 1) : 0
+    b.lastSlash = s.elapsed
+    if (finisher) emit('finishBlow')
     const ghost = s.c === 5
     const multiplier = ghost && w !== 2 ? 0.14 : w === 2 && ghost ? 1.36 : 1
     const damage = Math.round(
       ([14, 26, 23][w] + power(s) * 2 + s.gifts[2] * 2) *
         (big ? 1.85 : 1) *
         multiplier *
-        (b.open ? 1.65 : 1),
+        (b.riposte ? 2.18 : b.open ? 1.65 : 1) *
+        (finisher ? 1.55 : 1),
     )
     b.hp -= damage
-    b.open = false
+    b.riposte = b.open = false
     emit('hit', damage)
     if (ghost && w !== 2) emit('prayer')
     if (!b.fallen && current(s).kind === 'fiend' && b.hp <= 114) {
@@ -400,7 +413,15 @@ export function peril(s) {
   if (s.detour && s.footing === 2) return trial(s).hint
   if (safe(s)) return ''
   if (c === 0 && d > 40 && d < 64 && Math.abs(x) > 2.5) return '泥沼'
-  if (c === 1 && d > 4 && d < 13 && Math.abs(x + 2) > 2.8) return '飞箭'
+  const wave = barrage(s)
+  if (
+    wave &&
+    Math.abs(d - wave.d) < 1.46 &&
+    Math.abs(x + 2) < 5.96 &&
+    wave.until <= 0 &&
+    wave.until > -0.11
+  )
+    return '飞箭'
   if (c === 3 && d > 80 && d < 91 && Math.abs(x) > 2.3) return '狮群'
   if (c === 5 && Math.abs(x) > 5) return '深渊'
   if (c === 8 && s.i === 4 && Math.abs(x) > 4) return '巨人'
@@ -411,7 +432,9 @@ export function tick(s, dt, input, emit, canWalk = () => true) {
   if (s.dead || s.finished) return
   const b = s.battle
   s.elapsed += dt
+  const before = barrage(s)
   s.weatherTime += dt
+  if (before && before.until > 0.74 && before.until - dt <= 0.74) emit('arrows')
   if (b && (s.turn || b.disarmed)) return
   for (const k of ['cd', 'dash', 'guard', 'slow']) s[k] = Math.max(0, s[k] - dt)
   const danger = peril(s)

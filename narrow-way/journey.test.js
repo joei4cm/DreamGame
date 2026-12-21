@@ -215,3 +215,51 @@ test('night and dawn cycle and the last bank clears', () => {
   Object.assign(s, { weatherTime: 98, c: 11, i: 3 })
   assert.equal(weather(s), '晨辉')
 })
+test('darts at the wicket hit the marked lane only at impact and allow a dash', () => {
+  const s = Object.assign(start(), { c: 1, d: 6.1, x: -2, weatherTime: 1.56 })
+  const escape = decode(JSON.stringify(s)),
+    other = decode(JSON.stringify(s))
+  other.d = 10.5
+  act(escape, 'dash', noop)
+  assert.equal(peril(s), '')
+  for (const state of [s, escape, other]) tick(state, 0.07, idle, noop)
+  assert.equal(peril(s), '飞箭')
+  assert.equal(s.hp, 91)
+  assert.equal(escape.hp, 100)
+  assert.equal(other.hp, 100)
+  s.i = 1
+  assert.equal(peril(s), '')
+})
+function duel() {
+  const s = Object.assign(start(), { c: 4, i: 1, weapon: 1 })
+  walk(s)
+  return s
+}
+test('late guard cancels recovery for one riposte; early guard is a regular block', () => {
+  for (const wait of [0.17, 0.61]) {
+    const s = duel()
+    s.battle.timer = wait
+    act(s, 'guard', noop)
+    for (let j = 0; j < Math.ceil(wait / 0.05); j++) tick(s, 0.05, idle, noop)
+    assert.equal(s.hp, 100)
+    assert.equal(s.battle.riposte, wait < 0.24)
+    if (wait < 0.24) {
+      assert.equal(s.cd, 0)
+      const hp = s.battle.hp
+      act(s, 'strike', noop)
+      assert.equal(hp - s.battle.hp, 57)
+      assert.equal(s.battle.riposte, false)
+    }
+  }
+})
+test('timed sword chain requires two cuts and a heavy hit', () => {
+  for (const wait of [0.56, 1.18]) {
+    const s = duel()
+    const seen = []
+    for (const action of ['strike', 'strike', 'heavy']) {
+      act(s, action, (id) => seen.push(id))
+      if (action !== 'heavy') for (let i = 0; i < 10; i++) tick(s, wait / 10, idle, noop)
+    }
+    assert.equal(seen.includes('finishBlow'), wait < 1)
+  }
+})

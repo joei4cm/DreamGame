@@ -60,6 +60,7 @@ let s,
   modal = '',
   noticeTime = 0,
   hitTime = 0,
+  impact = 0,
   damageTime = 0,
   muted = false,
   auto = false,
@@ -133,6 +134,7 @@ function home() {
   nav()
 }
 function clearControls() {
+  if (document.pointerLockElement) document.exitPointerLock()
   keys.clear()
   joy.f = joy.r = 0
   $('stick').firstChild.style.transform = ''
@@ -183,7 +185,7 @@ function enter(state) {
   close()
   $('home').hidden = true
   $('hud').hidden = false
-  hitTime = damageTime = noticeTime = 0
+  impact = hitTime = damageTime = noticeTime = 0
   nav()
   save(0)
   introTitle()
@@ -367,6 +369,7 @@ function help() {
     'help',
     '操作指南',
     '<p>你是基督徒。从毁灭城走到天城，循金色路标接近目标，按 E 互动。沿途紫金星印会强化你。</p><p>WASD 移动，拖动视野或用方向键转身。Shift 奔跑，F 自动引路，V 切换视角。触屏使用左摇杆，右侧划动视野。</p><p>鼠标轻点或 J 普攻，K 重击，Q 举盾，空格闪避，H 治疗。挡下攻击后趁隙反击，震地必须闪避。</p><p>T 切换战斗模式。回合制下敌人等你出招，格挡可恢复体力。I 行囊，M 手记，Esc 菜单。</p>' +
+      '<p>按 L 切换鼠标视角，Esc 释放。持剑时两次普攻接重击可破防。</p>' +
       btn('close', '明白了', 'primary wide'),
   )
 }
@@ -450,6 +453,7 @@ function use() {
     return
   }
   face(s)
+  if (s.c === 1 && s.i === 0) sound('knock')
   s.pitch = q.kind === 'giant' ? 0.32 : q.kind === 'cross' ? 0.39 : 0
 
   show(
@@ -505,6 +509,15 @@ function emit(id, n) {
   )
     sound(id)
   switch (id) {
+    case 'arrows':
+      sound(id)
+      break
+    case 'perfect':
+    case 'finishBlow':
+      sound(id)
+      impact = 0.16
+      toast(id === 'perfect' ? '精准格挡，立即反击' : '连击破防')
+      break
     case 'rumble':
       sound('thunder')
       damageTime = 0.47
@@ -550,6 +563,7 @@ function emit(id, n) {
       damageTime = 0.46
       break
     case 'hit':
+      impact = Math.max(impact, 0.052)
       hitTime = 0.61
       label('speech', '− ' + n)
       break
@@ -742,6 +756,14 @@ addEventListener('keydown', (e) => {
     return
   }
   if (!s) return
+  if (code === 'KeyL' && $('land').requestPointerLock) {
+    if (document.pointerLockElement) document.exitPointerLock()
+    else
+      $('land')
+        .requestPointerLock()
+        ?.catch(() => {})
+    return
+  }
   if (bindings[code]) {
     e.preventDefault()
     doAction(bindings[code])
@@ -762,10 +784,20 @@ let drag = null
 $('land').oncontextmenu = (e) => e.preventDefault()
 $('land').onpointerdown = (e) => {
   if (!s || modal) return
+  if (document.pointerLockElement) {
+    doAction(e.button === 2 ? 'guard' : 'strike')
+    return
+  }
   $('land').setPointerCapture(e.pointerId)
   drag = { x: e.clientX, y: e.clientY, dist: 0, id: e.pointerId }
 }
 $('land').onpointermove = (e) => {
+  if (document.pointerLockElement && !modal && s && !(s.turn && s.battle)) {
+    s.yaw += e.movementX * 0.0027
+    s.pitch = clamp(s.pitch - e.movementY * 0.0027, -1.08, 1.1)
+    auto = false
+    return
+  }
   if (!drag || drag.id !== e.pointerId || modal) return
   const x = e.clientX - drag.x,
     y = e.clientY - drag.y
@@ -830,6 +862,9 @@ function input(dt) {
     }
   }
   if (s.battle && s.turn) face(s, s.battle)
+  else if (s.battle && !drag && !document.pointerLockElement && !k('ArrowRight') && !k('ArrowLeft')) {
+    s.yaw += wrap(heading(s, s.battle) - s.yaw) * (1 - Math.exp(-dt * 9))
+  }
   return move
 }
 function hud() {
@@ -879,7 +914,9 @@ function hud() {
             '</small>'
           : s.c === 0 && s.i === 0
             ? '<small>靠近传道者，询问得救的路</small>'
-            : ''),
+            : s.c === 1 && s.i === 0
+              ? '<small>冲出箭雨，离开红色落点</small>'
+              : ''),
     )
     html(
       'quick',
@@ -903,6 +940,9 @@ function hud() {
   $('notice').style.top = b ? '67%' : ''
   if (b) {
     $('enemyHp').style.width = (100 * b.hp) / foeTypes[q.kind].hp + '%'
+    const finish = !s.turn && s.weapon === 1 && b.combo === 2 && s.elapsed - b.lastSlash < 1.08
+    $('boss').classList.toggle('counter', !!b.riposte || finish)
+    $('boss').classList.toggle('imminent', !s.turn && b.timer <= 0.4)
     label(
       'attack',
       (s.turn ? '回合制' : '实时制') +
@@ -910,7 +950,7 @@ function hud() {
         patterns[b.intent] +
         (s.turn ? '' : ' ' + b.timer.toFixed(1) + 's') +
         ' · ' +
-        (b.intent === 2 ? '闪避' : '格挡'),
+        (finish ? '重击收招' : b.riposte ? '精准格挡，立即反击' : b.intent === 2 ? '闪避' : '格挡'),
     )
   }
   const t = auto === 'find' ? shrine(s.c) : refuge(s) || q,
@@ -943,7 +983,9 @@ function hud() {
 }
 let prev = performance.now()
 function frame(now) {
-  const dt = clamp((now - prev) / 1000, 0, 0.092)
+  const elapsed = clamp((now - prev) / 1000, 0, 0.092)
+  const dt = !s?.turn && impact > 0 ? elapsed * 0.23 : elapsed
+  impact = Math.max(0, impact - elapsed)
   prev = now
   requestAnimationFrame(frame)
   if (!s) {
@@ -965,7 +1007,7 @@ function frame(now) {
     if (w === '风暴') sound('thunder')
     oldWeather = w
   }
-  score(s, w, moving)
+  score(s, w, moving, modal === 'talk' || modal === 'recall')
   $('hud').hidden = !!modal
   view.draw(s, dt, moving, modal === 'talk')
   hud()

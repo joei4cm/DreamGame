@@ -104,3 +104,11 @@ export function stray(s) {
   s.footing = 0
   return true
 }
+
+// The arrows and their hit test use the same clock, so a save halfway through a
+// volley resumes with the same time to react. There is a safe gap between rows.
+export function barrage(s) {
+  if (s.c !== 1 || s.i !== 0) return
+  const wave = Math.floor(s.weatherTime / 2.4)
+  return { d: wave % 2 ? 10.5 : 6.1, until: 1.61 - (s.weatherTime - wave * 2.4) }
+}

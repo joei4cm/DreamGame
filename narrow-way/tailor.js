@@ -17,6 +17,112 @@ const gold = 0xc3914c,
   leather = 0x4f2c20,
   steel = 0x556471
 const headData = new Int16Array(data.slice().buffer)
+// A tailored hood. Each row describes a contour from the opening around
+// the back of the head. The last contours close over the brow.
+function cowl(p, dye, sage) {
+  const rows = [
+    [-0.278, 0.233, 0.182, -0.157, 0.045],
+    [-0.234, 0.206, 0.196, -0.149, 0.12],
+    [-0.19, 0.166, 0.141, -0.157, 0.28],
+    [-0.143, 0.141, 0.118, -0.162, 0.51],
+    [-0.1, 0.122, 0.129, -0.153, 0.67],
+    [-0.046, 0.117, 0.12, -0.16, 0.747],
+    [0.018, 0.114, 0.116, -0.15, 0.782],
+    [0.061, 0.109, 0.125, -0.14, 0.663],
+    [0.087, 0.103, 0.128, -0.129, 0.491],
+    [0.098, 0.101, 0.134, -0.119, 0.32],
+    [0.109, 0.095, 0.138, -0.11, 0.14],
+    [0.112, 0.086, 0.142, -0.103, 0.001],
+    [0.151, 0.064, 0.084, -0.085, 0],
+    [0.162, 0, -0.01, -0.01, 0],
+  ]
+  const width = 64,
+    g = new T.PlaneGeometry(1, 1, width, rows.length - 1)
+  g.userData.wrap = true
+  const selvage = [[], []]
+  for (const [i, [y, r, front, back, open]] of rows.entries()) {
+    for (let j = 0; j <= width; j++) {
+      const t = j / width,
+        a = open + t * 2 * (Math.PI - open),
+        k = Math.sin(a)
+      const roll =
+        Math.cos(10 * a + y * 9) * 0.004 +
+        Math.cos(a * 6 - y * 20) * 0.005 +
+        Math.cos(17 * a + y * 7) * 0.0017
+      const fold = roll * Math.min(1, 20 * r) * (1 + Math.max(0, -y * 3))
+      const x = (r + fold) * k
+      const z = back + ((front - back) * (Math.cos(a) + 1)) / (1 + Math.cos(open)) + fold * 0.78
+      const h =
+        y +
+        0.011 * Math.sin(a * 3 + y * 18) * Math.min(1, r * 9) -
+        Math.max(0, -y - 0.148) * Math.cos(a) * 0.43
+      g.attributes.position.setXYZ(i * (width + 1) + j, x, h, z)
+      if (!j || j === width) selvage[j ? 1 : 0].push(new T.Vector3(x, h, z))
+    }
+  }
+  g.computeVertexNormals()
+  finish(mesh(p, g, dye, 0, 0, 0), 9, 0.58, 1.32)
+  for (const path of selvage) {
+    path.splice(12)
+    const curve = new T.CatmullRomCurve3(path)
+    mesh(p, new T.TubeGeometry(curve, 54, 0.006, 8, false), sage ? 0x443330 : 0x382016, 0, 0, 0)
+    mesh(p, new T.TubeGeometry(curve, 54, 0.002, 6, false), sage ? 0xceaa64 : 0x9a6343, 0, 0, 0.0058)
+  }
+}
+function shawl(p, dye, sage) {
+  const width = 88,
+    steps = 30
+  const g = new T.PlaneGeometry(1, 1, width, steps)
+  g.userData.wrap = true
+  const border = []
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= width; j++) {
+      const t = i / steps,
+        a = (j * Math.PI * 2) / width
+      const front = Math.cos(a),
+        side = Math.sin(a)
+      const f = Math.sin(t * 21 + side * 3 + front * 1.28) + 0.42 * Math.cos(36 * t + side * 7)
+      const r = 0.103 + 0.239 * Math.pow(1 - t, 0.62) + 0.013 * f + 0.006 * Math.sin(13 * a + t * 5)
+      const x = side * r
+      const y =
+        1.265 +
+        0.317 * t -
+        0.083 * t * Math.max(0, front) +
+        (0.056 * side - 0.085 * front * front) * (1 - t) +
+        0.014 * f
+      const z = front * r * (0.71 + 0.43 * t) + 0.018
+      g.attributes.position.setXYZ(i * (width + 1) + j, x, y, z)
+      if (i === 0 || i === 2) (border[i] ??= []).push(new T.Vector3(x, y, z))
+    }
+  g.computeVertexNormals()
+  finish(mesh(p, g, dye, 0, 0, 0), 9, 0.62, 1.58)
+  border.forEach((points, i) =>
+    mesh(
+      p,
+      new T.TubeGeometry(new T.CatmullRomCurve3(points), 110, i ? 0.0018 : 0.004, 6),
+      sage ? gold : 0xb5804a,
+      0,
+      0,
+      0,
+    ),
+  )
+  // Pin and a double chain with small individual links
+  for (let i = 0; i <= 32; i++) {
+    const t = i / 32,
+      x = 0.216 * (t - 0.5),
+      y = 1.369 + 0.044 * (t - 0.5) - 0.099 * Math.sin(t * Math.PI)
+    const o = mesh(p, 'ring', gold, x, y, 0.282 - 0.09 * (t - 0.5) ** 2, 0.006, 0.004, 0.02)
+    o.rotation.set(i % 2 ? 0.87 : 0, 0, -Math.atan(1.45 * Math.cos(t * Math.PI)))
+  }
+  for (const sign of [-1, 1]) {
+    const x = 0.108 * sign,
+      y = 1.369 + sign * 0.022
+    ball(p, gold, x, y, 0.253, 0.027, 0.027, 0.012)
+    ball(p, 0x21333b, x, y, 0.264, 0.019, 0.019, 0.009)
+    for (let j = 0; j < 8; j++)
+      ball(p, 0xffdd95, x + 0.022 * Math.cos(j * 0.785), y + 0.022 * Math.sin(j * 0.785), 0.263, 0.0034)
+  }
+}
 function portrait(parent, face, kind, hair, color) {
   const count = headData[0],
     xyz = [],
@@ -54,11 +160,43 @@ function portrait(parent, face, kind, hair, color) {
   const hat = group(parent)
   // layered locks follow the skull, leaving the forehead and ears exposed
   const long = kind === 'sage' || kind === 'hero' || kind === 'angel'
-  for (let i = 0; i < 37; i++) {
+  const hooded = kind === 'sage' || kind === 'hero'
+  if (hooded) {
+    for (const dir of [-1, 1])
+      for (let j = 0; j < 26; j++) {
+        const lock = new T.CatmullRomCurve3([
+          new T.Vector3(0.051 * dir, 0.09, 0.042),
+          new T.Vector3(dir * (0.071 + j * 0.00086), 0.055, 0.063 - j * 0.0016),
+          new T.Vector3(dir * (0.076 + j * 0.00052), -0.025, 0.054 - j * 0.0014),
+          new T.Vector3(
+            dir * (0.079 + 0.006 * Math.cos(j * 3)),
+            -0.093 - 0.034 * Math.cos(j * 8),
+            0.045 - j * 0.0014,
+          ),
+        ])
+        mesh(
+          hat,
+          new T.TubeGeometry(lock, 13, 0.0031, 4),
+          new T.Color(hair).multiplyScalar(0.22 + 0.046 * (j % 10)).getHex(),
+          0,
+          0,
+          0,
+        )
+      }
+    // Shadow the temples under the lip of the hood.
+    for (let i = 0; i < count; i++) {
+      const shade =
+        1 -
+        0.71 * Math.min(1, Math.max(0, (Math.abs(xyz[i * 3]) - 0.054) * 38)) -
+        0.18 * Math.min(1, Math.max(0, (xyz[i * 3 + 1] - 0.042) * 28))
+      for (let j = 0; j < 3; j++) geo.attributes.color.array[i * 3 + j] *= shade
+    }
+  }
+  for (let i = hooded ? 5 : 0; i < (hooded ? 32 : 37); i++) {
     const a = 1.07 + i * 0.114,
       dx = Math.sin(a),
       dz = Math.cos(a)
-    const length = (long ? 0.205 : 0.138) + 0.016 * Math.sin(i * 4.1)
+    const length = (long ? 0.152 : 0.138) + 0.016 * Math.sin(i * 4.1)
     const lock = ball(
       hat,
       i % 4 ? hair : new T.Color(hair).multiplyScalar(1.35).getHex(),
@@ -71,8 +209,9 @@ function portrait(parent, face, kind, hair, color) {
     )
     lock.rotation.set(-dz * 0.12, a, -0.14 + dx * 0.12)
   }
-  ball(hat, hair, 0, 0.077, -0.009, 0.088, 0.063, 0.119)
-  if (kind === 'keeper' || kind === 'rich' || kind === 'hero' || kind === 'sage') {
+  if (kind !== 'hero' && kind !== 'sage') ball(hat, hair, 0, 0.077, -0.009, 0.088, 0.063, 0.119)
+  if (kind === 'sage' || kind === 'hero') cowl(hat, color, kind === 'sage')
+  if (kind === 'keeper' || kind === 'rich') {
     const tint = kind === 'keeper' ? steel : color
     cloth(
       hat,
@@ -142,6 +281,7 @@ function sleeve(a, f, c, metal, sign, clutch) {
         0.009,
       )
   band(a, gold, metal ? -0.09 : -0.163, 1, 0.096, 0.008)
+  finish(a.children[0], 9, 0.51, 1.62)
   bake(a, metal ? 0.54 : 0.04)
   cloth(
     f,
@@ -182,6 +322,8 @@ function sleeve(a, f, c, metal, sign, clutch) {
     )
   }
   line(f, leather, [-sign * 0.012, -0.27, 0.035], [-sign * 0.051, -0.318, 0.031], 0.018, 0.011)
+  finish(f.children[0], 9, 0.51, 1.62)
+  if (!metal) finish(f.children[1], 8, 0.38, 2.8)
   bake(f, metal ? 0.31 : 0.04)
 }
 export function pilgrim(role, armor, burden, weapon, tools) {
@@ -198,7 +340,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
   finish(
     cloth(
       coat,
-      0xf2daca,
+      hero ? 0x96755b : sage ? 0x907356 : role === 'angel' ? 0xf2dfc4 : 0x987555,
       [
         [hem, 0.294],
         [hem + 0.051, 0.29],
@@ -216,7 +358,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       0.061,
       50,
     ),
-    8,
+    6,
     0.62,
     1.72,
   )
@@ -247,33 +389,23 @@ export function pilgrim(role, armor, burden, weapon, tools) {
   ball(coat, leather, -0.184, 0.95, 0.093, 0.082, 0.102, 0.053)
   ball(coat, gold, -0.184, 0.966, 0.146, 0.012)
   // Wool mantle and neck folds
-  for (let i = 0; i < 5; i++) {
-    const r = 0.305 - 0.035 * i
-    finish(
-      cloth(
-        coat,
-        c,
-        [
-          [1.302 + i * 0.032, r, 0.674 + i * 0.08],
-          [1.372 + i * 0.032, r - 0.034, 0.674 + i * 0.08],
-          [1.414 + i * 0.025, r - 0.092, 0.71 + i * 0.08],
-        ],
-        0.059,
-        48,
-      ),
-      6,
-      1.21,
-      2.23,
-    )
-  }
-  ball(coat, gold, 0.11, 1.362, 0.185, 0.032, 0.032, 0.015)
-  ball(coat, 0x204456, 0.11, 1.362, 0.199, 0.019, 0.019, 0.007)
+  shawl(coat, c, sage)
+  finish(
+    cloth(coat, 0x25212b, [
+      [1.41, 0.129, 1],
+      [1.534, 0.116, 1],
+      [1.59, 0.1, 1],
+    ]),
+    9,
+    0.6,
+    1.5,
+  )
   if (burden) {
     const bag = group(coat, 0, 1.15, -0.326)
     finish(
       cloth(
         bag,
-        0xe7c799,
+        0xd6ab80,
         [
           [-0.367, 0.07],
           [-0.304, 0.246],
@@ -288,12 +420,30 @@ export function pilgrim(role, armor, burden, weapon, tools) {
         0.088,
         48,
       ),
-      8,
+      6,
       0.61,
       2,
     )
     for (const sign of [-1, 1]) {
-      line(bag, leather, [sign * 0.2, 0.27, -0.169], [sign * 0.148, -0.29, -0.169], 0.031)
+      const x = sign * 0.131
+      for (const [y, z] of [
+        [0.109, -0.244],
+        [-0.131, -0.238],
+      ]) {
+        for (const dy of [-0.03, 0.03]) box(bag, gold, x, y + dy, z - 0.023, 0.079, 0.008, 0.014)
+        for (const dx of [-0.036, 0.036]) box(bag, gold, x + dx, y, z - 0.023, 0.009, 0.067, 0.014)
+        box(bag, gold, x, y, z - 0.032, 0.007, 0.061, 0.006)
+      }
+      for (let j = 0; j < 14; j++) {
+        const y = -0.294 + j * 0.042,
+          z = -0.249 + 0.91 * Math.pow(y - 0.004, 2)
+        finish(box(bag, 0xad7850, x, y, z, 0.057, 0.056, 0.027), 8, 0.14, 2.76)
+        ball(bag, 0xd19850, x, y, z - 0.014, 0.004)
+      }
+      for (let j = 0; j < 3; j++) {
+        const y = 0.044 * j - 0.044
+        line(bag, leather, [sign * 0.129, y, -0.24], [-sign * 0.129, y + 0.052, -0.24], 0.009)
+      }
       line(bag, leather, [sign * 0.196, 0.27, -0.169], [sign * 0.166, 0.296, 0.419], 0.024)
     }
     for (let i = 0; i < 3; i++) band(bag, 0x9b744c, 0.322 + i * 0.014, 0.84, 0.152, 0.014)
@@ -367,7 +517,22 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     0.126,
     48,
   )
+  finish(cape.children[0], 9, 0.69, 1.6)
   bake(cape)
+  const contact = new T.Mesh(
+    new T.PlaneGeometry(1.52, 1.28),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 st;void main(){st=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        'varying vec2 st;void main(){gl_FragColor=vec4(.018,.008,.002,.82*exp(-dot(st,st)*20.));}',
+    }),
+  )
+  contact.rotation.x = -Math.PI / 2
+  contact.position.y = 0.026
+  root.add(contact)
   const wings = role === 'angel' ? [-1, 1].map((i) => tools.wing(body, i, false)) : []
   root.scale.setScalar(giant ? 2.74 : sage ? 0.979 : 1)
   root.userData.pose = (t, walk = 0, attack = 0, guard = 0, hurt = 0, talk = false) => {

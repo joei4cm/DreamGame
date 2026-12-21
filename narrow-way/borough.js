@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { box, mesh, group, rod, line, cloth } from './forms.js'
+import { box, mesh, group, rod, line, cloth, bake } from './forms.js'
 import { finish, wind, gust } from './materials.js'
 const white = 0xffffff,
   stone = 0xd4cbbd,
   wood = 0xab9582
-const ashlar = (p, ...dims) => finish(box(p, stone, ...dims), 0, 2.65)
+const ashlar = (p, ...dims) => finish(box(p, stone, ...dims), 10, 3.42)
 const beam = (p, ...dims) => finish(box(p, wood, ...dims), 1, 1.7)
 const pair = [-1, 1]
 function windowBay(p, x, y, z, lit) {
@@ -129,7 +129,7 @@ export function gatehouse(root, city) {
       [1.85, 12.12, 3.79],
       [0.38, 13.29, 3.94],
     ]) {
-      finish(rod(p, stone, x, y, 0, r, h), 0, 3)
+      finish(rod(p, stone, x, y, 0, r, h), 10, 3.45)
     }
     for (let j = 0; j < 16; j++) {
       const a = (j * Math.PI) / 8,
@@ -167,4 +167,127 @@ export function gatehouse(root, city) {
     mesh(p, 'cone', 0x292421, j * 0.24, bottom - 0.916, 1.504, 0.097, 0.39).rotation.z = Math.PI
   }
   for (let i = 0; i < 6; i++) beam(p, 0, 5.4 + 0.251 * i, 1.48, 5.38, 0.119, 0.134)
+}
+// A covered greengrocer, a handcart and the inn's wrought iron sign.
+export function street(city) {
+  const stall = group(city, -5.72, 0, -8.4)
+  stall.rotation.y = Math.PI / 2
+  const iron = 0x312623
+  for (const s of pair) {
+    beam(stall, s * 1.9, 1.07, 1.63, 0.104, 2.41, 0.104)
+    beam(stall, s * 1.9, 2.51, 0.806, 0.094, 0.117, 1.97).rotation.x = 0.326
+    line(stall, wood, [s * 1.9, 2.068, 1.63], [s * 1.9, 2.448, 0.89], 0.064)
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = (i - 6.5) * 0.312,
+      color = i % 2 ? 0x85261c : 0xe9c18a
+    const g = new T.PlaneGeometry(0.315, 2.23, 6, 14),
+      pos = g.attributes.position
+    for (let j = 0; j < pos.count; j++) {
+      const t = g.attributes.uv.getY(j)
+      pos.setXYZ(
+        j,
+        pos.getX(j),
+        0.66 * t - 0.089 * Math.sin(Math.PI * t) + 0.028 * Math.cos(20 * pos.getX(j)),
+        2.1 * (1 - t),
+      )
+    }
+    g.computeVertexNormals()
+    finish(mesh(stall, g, color, x, 2.18, 0), 9, 0.94, 1.73)
+    finish(box(stall, color, x, 2.122, 2.086, 0.314, 0.184 + 0.015 * Math.cos(i * 7), 0.043), 9, 0.65, 1.53)
+  }
+  beam(stall, 0, 0.46, 1.01, 3.732, 0.84, 1.18)
+  for (let j = 0; j < 5; j++) {
+    const x = -1.426 + j * 0.71
+    for (let i = 0; i < 4; i++) beam(stall, x, 0.16 + i * 0.212, 1.635, 0.685, 0.174, 0.085)
+    for (const side of pair) beam(stall, x + 0.31 * side, 0.5, 1.69, 0.056, 0.916, 0.078)
+    for (let i = 0; i < 15; i++) {
+      const fruit = mesh(
+        stall,
+        'rock',
+        [0x9c3019, 0xb68a2c, 0x63732c, 0x964326, 0xcd9829][j],
+        x + 0.154 * ((i % 4) - 1.5),
+        0.924 + 0.052 * Math.sin(i * 4.35),
+        0.88 + Math.floor(i / 4) * 0.163,
+        0.112,
+        0.103,
+        0.086,
+      )
+      fruit.rotation.y = i
+    }
+  }
+  const cart = group(city, 4.87, 0.024, -5.21)
+  cart.rotation.y = 0.23
+  for (const sign of pair) {
+    const wheel = group(cart, sign * 0.693, 0.575, 0)
+    wheel.rotation.y = Math.PI / 2
+    mesh(wheel, 'ring', iron, 0, 0, 0, 0.568, 0.568, 1.05)
+    mesh(wheel, 'ring', wood, 0, 0, 0, 0.518, 0.518, 1.2)
+    for (let i = 0; i < 6; i++) beam(wheel, 0, 0, 0, 1.04, 0.049, 0.067).rotation.z = (i * Math.PI) / 6
+    rod(wheel, iron, 0, 0, 0, 0.102, 0.293).rotation.x = Math.PI / 2
+    beam(cart, sign * 0.43, 0.48, 0.98, 0.077, 0.103, 3.89).rotation.x = 0.166
+    for (let j = 0; j < 3; j++) beam(cart, sign * 0.545, 0.72 + 0.193 * j, 0, 0.083, 0.166, 1.86)
+    for (const k of pair) beam(cart, sign * 0.604, 0.886, k * 0.81, 0.085, 0.71, 0.084)
+  }
+  beam(cart, 0, 0.6, 0, 1.12, 0.097, 1.85)
+  for (let i = 0; i < 5; i++)
+    finish(
+      mesh(
+        cart,
+        'sphere',
+        0xd4ba98,
+        0.22 * Math.cos(i * 3),
+        0.915 + i * 0.043,
+        0.62 - i * 0.3,
+        0.232,
+        0.398,
+        0.29,
+      ),
+      6,
+      0.43,
+      1.86,
+    )
+  const sign = group(city, 5.71, 3.37, -8.59)
+  beam(sign, -1, 0, 0, 2.14, 0.111, 0.124)
+  line(sign, iron, [-1.64, 0, 0], [0, 0.82, 0], 0.043)
+  for (const x of [-1.71, -0.88]) line(sign, iron, [x, 0.02, 0], [x, -0.37, 0], 0.019)
+  beam(sign, -1.3, -0.689, 0, 1.32, 0.814, 0.172)
+  for (const y of [-1.043, -0.334]) box(sign, 0xbd8844, -1.3, y, 0.098, 1.27, 0.034, 0.027)
+  for (const x of [-1.59, -1.3, -1.01]) {
+    rod(sign, 0xeabe77, x, -0.638, 0.108, 0.112, 0.178)
+    rod(sign, 0xeabe77, x, -0.757, 0.108, 0.023, 0.142)
+    rod(sign, 0xeabe77, x, -0.864, 0.108, 0.09, 0.02)
+  }
+}
+
+export function wicket(root, x, y, z) {
+  const gate = group(root, x, y, z + 0.27)
+  const wings = pair.map((side) => {
+    const door = group(gate, side * 2.388, 0, 0)
+    for (let i = 0; i < 10; i++) {
+      const w = 0.2375 * (i + 0.5),
+        height = 4.4 + Math.sqrt(2.41 ** 2 - (2.39 - w) ** 2)
+      beam(door, -side * w, height / 2 - 0.185, 0, 0.232, height + 0.37, 0.18)
+      for (const k of [0.41, 2.87, 4.24]) {
+        rod(door, 0x98622a, -side * w, k, 0.146, 0.028, 0.056).rotation.x = Math.PI / 2
+      }
+    }
+    for (const k of [0.41, 2.87, 4.24]) {
+      box(door, 0x242029, -side * 1.196, k, 0.113, 2.389, 0.147, 0.049)
+      for (const dy of [-1, 1])
+        line(door, 0x242029, [-side * 0.96, k, 0.106], [-side * 1.78, k + dy * 0.247, 0.106], 0.051, 0.026)
+    }
+    const off = -side * 2.036
+    box(door, 0x45302a, off, 1.73, 0.101, 0.32, 0.57, 0.084)
+    rod(door, 0xb78139, off, 1.87, 0.175, 0.084, 0.122).rotation.x = Math.PI / 2
+    mesh(door, 'ring', 0xd8a754, off, 1.696, 0.214, 0.159, 0.181, 0.43)
+    bake(door)
+    return door
+  })
+  let opening = 0
+  return (dt, opened) => {
+    opening = opened ? Math.min(1, opening + dt * 0.89) : 0
+    wings.forEach((wing, j) => (wing.rotation.y = pair[j] * -1.55 * opening * opening * (3 - 2 * opening)))
+    return opening
+  }
 }

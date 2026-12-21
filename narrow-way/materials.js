@@ -10,21 +10,102 @@ export function texture(url) {
   }
   return textures.get(url)
 }
-// Project per-surface dimensions in metres. Mirror alternate repeats inside the nine atlas cells.
+// R/G store the two tangent-space components, B stores perceptual roughness.
+// Use one sampler pair across the whole batched town and every articulated joint.
+const diffuseLayers = { value: null },
+  reliefLayers = { value: null },
+  ready = { value: 0 }
+let loading = false
+async function loadLayers() {
+  loading = true
+  const size = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4 ? 512 : 1024
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.setTransform(1, 0, 0, -1, 0, size)
+  const stride = size * size * 4
+  const arrays = [new Uint8Array(stride * 12), new Uint8Array(stride * 12)]
+  // Bound transient decoded images on memory-constrained phones.
+  for (let base = 0; base < 24; base += 4)
+    await Promise.all(
+      Array.from({ length: 4 }, async (_, n) => {
+        const layer = (base + n) >> 1,
+          packed = n % 2
+        const img = new Image()
+        img.src = 'surfaces/' + String(layer).padStart(2, '0') + (packed ? '-n' : '') + '.webp'
+        await img.decode()
+        ctx.drawImage(img, 0, 0, size, size)
+        arrays[packed].set(ctx.getImageData(0, 0, size, size).data, layer * stride)
+      }),
+    )
+  for (const [index, target] of [diffuseLayers, reliefLayers].entries()) {
+    const tex = new T.DataArrayTexture(arrays[index], size, size, 12)
+    if (!index) tex.colorSpace = T.SRGBColorSpace
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    tex.generateMipmaps = true
+    tex.minFilter = T.LinearMipmapLinearFilter
+    tex.magFilter = T.LinearFilter
+    tex.anisotropy = 4
+    tex.needsUpdate = true
+    target.value = tex
+  }
+  ready.value = 1
+}
 const atlasGLSL = `
-vec3 detail(float id,vec2 st){
- vec2 offset=vec2(mod(id,3.),2.-floor(id/3.));
- vec2 cell=1.-abs(mod(st,2.)-1.);
- return texture2D(map,(offset+.012+.976*cell)/3.).rgb;
-}`
+uniform highp sampler2DArray dye,relief;
+uniform float detailed;
+struct Fabric{vec3 rgb;vec2 slope;float grit;};
+Fabric layer(float id,vec2 st){
+ if(detailed<.5){
+   float i=id>=11.?3.:(id>=10.?0.:(id>=9.?6.:id));
+   vec2 offset=vec2(mod(i,3.),2.-floor(i/3.));
+   vec2 cell=1.-abs(mod(st,2.)-1.);
+   return Fabric(texture2D(map,(offset+.012+.976*cell)/3.).rgb,vec2(0.),.77);
+ }
+ vec3 uvw=vec3(st,id);
+ vec3 base=texture(dye,uvw).rgb;
+ vec3 packedMap=texture(relief,uvw).rgb;
+ if(id==6.||id==9.)base=vec3(dot(base,vec3(.25,.61,.14)))*(id==6.?1.38:5.7);
+ if(id==8.)base*=vec3(6.,11.,16.);
+ return Fabric(base,(packedMap.xy*2.-1.),packedMap.z);
+}
+Fabric blendLayer(Fabric a,Fabric b,float w){
+ return Fabric(mix(a.rgb,b.rgb,w),mix(a.slope,b.slope,w),mix(a.grit,b.grit,w));
+}
+`
+const terrain = `
+ vec2 p=vMapUv;
+ float variation=.5+.24*sin(p.x*1.9+p.y*.8)+.25*cos(p.y*2.2-p.x*.7);
+ Fabric grass=layer(4.,p*.72);
+ grass.rgb*=vec3(1.45,2.62,1.2)*(1.5+variation);
+ Fabric track=layer(5.,p*.54+grass.rgb.r*.036);
+ track.rgb*=.91;
+ Fabric stone=layer(3.,p*.81);
+ Fabric moss=layer(11.,p*.68);
+ float kerb=smoothstep(.64,1.07,abs(p.x)*.36+variation*.5);
+ Fabric paving=blendLayer(stone,moss,kerb);
+ paving.rgb*=1.09+variation*.4;
+ Fabric path=blendLayer(track,paving,layers.y);
+ Fabric texel=blendLayer(grass,path,smoothstep(.02,.98,layers.x+grass.rgb.g*.56-.063));
+ texel=blendLayer(texel,layer(7.,p*.35),clamp(-layers.x,0.,1.));
+ float water=clamp(wet*.92+layers.y*.37*smoothstep(.34,.9,variation),0.,1.);
+`
+const building = `
+ float id=floor(layers.x+.5);
+ Fabric texel=layer(max(0.,id),vMapUv);
+ texel.rgb*=layers.y;
+ if(id<0.)texel=Fabric(vec3(.91),vec2(0.),.8);
+ float water=wet*(id==6.||id==9.?.29:.88);
+`
 export const wind = { value: 0 },
   gust = { value: 0 },
   rainfall = { value: 0 }
 export function surface(material, ground = false) {
+  if (!loading) loadLayers().catch(() => console.warn('Using compact material atlas'))
   material.map = texture('atlas.webp')
   material.customProgramCacheKey = () => (ground ? 'hills' : 'walls')
   material.onBeforeCompile = (s) => {
-    s.uniforms.wet = rainfall
+    Object.assign(s.uniforms, { wet: rainfall, dye: diffuseLayers, relief: reliefLayers, detailed: ready })
     s.vertexShader =
       'attribute vec2 pattern;varying vec2 layers;\n' +
       s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlayers=pattern;')
@@ -33,34 +114,34 @@ export function surface(material, ground = false) {
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
-          (ground
-            ? `
- vec3 grass=detail(4.,vMapUv)*.84+detail(4.,vMapUv*.19)*.55;
- vec3 path=mix(detail(5.,vMapUv*.83),detail(3.,vMapUv*1.1),layers.y);
- vec3 albedo=mix(grass,path*1.15,smoothstep(.05,.94,layers.x+grass.g*.37));
- albedo=mix(albedo,detail(7.,vMapUv*.36),clamp(-layers.x,0.,1.));
- `
-            : `
- vec3 albedo=layers.x<-.5?vec3(.91):detail(max(0.,layers.x),vMapUv)*layers.y;
- `) +
+          (ground ? terrain : building) +
             `
- diffuseColor.rgb*=albedo*(1.-wet*.29);
- `,
+ diffuseColor.rgb*=texel.rgb*(1.-water*.38);`,
         )
         .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + atlasGLSL)
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nroughnessFactor*=1.-.64*wet;',
+          `#include <roughnessmap_fragment>
+ roughnessFactor=clamp(mix(roughnessFactor,texel.grit,.69)*(1.-.72*water),.16,.99);`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
- float relief=dot(albedo,vec3(.21,.68,.11));
- vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
+ vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+ vec2 du=dFdx(vMapUv),dv=dFdy(vMapUv);
  vec3 U=cross(dy,normal),V=cross(normal,dx);
- float det=dot(dx,U);
- normal=normalize(normal+.023*sign(det)*(dFdx(relief)*U+dFdy(relief)*V)/max(.000001,abs(det)));
- `,
+ vec3 T=U*du.x+V*dv.x,B=U*du.y+V*dv.y;
+ float scaleTB=inversesqrt(max(1e-14,max(dot(T,T),dot(B,B))));
+ normal=normalize(normal+scaleTB*(T*texel.slope.x+B*texel.slope.y)*1.31);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+ vec3 reflected=reflect(-normalize(vViewPosition),normal);
+ vec3 horizon=reflected*mat3(viewMatrix);
+ outgoingLight+=water*vec3(.19,.23,.29)*smoothstep(.02,.68,horizon.y)
+  *(.09+pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.));
+ #include <opaque_fragment>`,
         )
   }
 }
