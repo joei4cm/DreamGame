@@ -2,7 +2,7 @@ const black = 0x1c1c20,
   leather = 0x412e28,
   gold = 0xd8ae5c
 const { sin, cos, abs, min, max } = Math
-export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail, hero) {
+export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail, hero, focus = false) {
   const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x392424 : 0x29232a
   if (!detail) {
     f('head', 0, 0, 0, 1, 1, 1, skin)
@@ -14,7 +14,7 @@ export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail
   const width = (female ? 0.972 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1) + (v % 4) * 0.008
   const warmth = [151, 186, 211, 164][(v + role) % 4]
   const jaw = talk ? Math.round(133 + 42 * sin(time * 19)) : 0
-  const signal = (Math.round(255 * (1 - blink)) << 16) | (jaw << 8) | warmth
+  const signal = (Math.round(255 * (1 - blink)) << 16) | (jaw << 8) | (focus || hurt ? 247 : warmth)
   f(
     female ? (mature ? 'visageElder' : 'visageF') : mature ? 'visageMature' : 'visageM',
     0,
@@ -71,49 +71,53 @@ export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail
   }
 }
 
-export function glove(p, s, wrist, elbow, open, aiming, detail, color) {
+export function glove(p, s, wrist, elbow, open, aiming, detail, color, { vault, ride, brawl } = {}) {
   const [x, y, z] = wrist
-  const dx = x - elbow[0],
-    dy = y - elbow[1],
-    dz = z - elbow[2]
-  const d = 0.048 / max(0.001, Math.hypot(dx, dy, dz))
-  const palm = [x + dx * d, y + dy * d, z + dz * d]
-  if (aiming) palm.splice(0, 3, x, y, z)
-  const pitch = aiming ? 0 : Math.atan2(-dz, -dy)
-  p('ball', ...palm, 0.085, 0.118, 0.087, color, 0, 0, pitch)
-  if (!detail) return
-  for (let i = 0; i < 4; i++) {
-    const k = i - 1.5
-    const len = open ? 0.065 - 0.012 * abs(k) : 0.043 - 0.004 * abs(k)
-    const offset = k * 0.017
-    const reach = -0.036 - len * 0.35
+  const [dx, dy, dz] = wrist.map((v, i) => v - elbow[i])
+  if (!detail) {
+    const k = 0.052 / max(0.001, Math.hypot(dx, dy, dz))
+    p('ball', x + dx * k, y + dy * k, z + dz * k, 0.09, 0.133, 0.091, color)
+    return
+  }
+  const name = s === 1 ? 'L' : 'R'
+  const pitch = Math.atan2(-dz, -dy)
+  const roll = Math.atan2(dx, Math.hypot(dy, dz))
+  if (vault && s === vault.side) {
+    const plant = min(1, max(0, (sin(Math.PI * vault.phase) - 0.16) * 1.59))
     p(
-      'ball',
-      palm[0] + k * 0.014,
-      palm[1] + reach * cos(pitch) - offset * sin(pitch),
-      palm[2] + reach * sin(pitch) + offset * cos(pitch),
-      0.024,
-      len,
-      0.026,
+      'spread' + name,
+      x,
+      y - 0.04 * plant,
+      z,
+      1,
+      1,
+      1,
       color,
       0,
-      open ? k * 0.089 : 0,
-      pitch + 0.194,
+      roll * (1 - plant) + s * 1.55 * plant,
+      pitch + (-1.5 - pitch) * plant,
     )
+    return
   }
-  p(
-    'ball',
-    palm[0] - s * 0.036,
-    palm[1] - 0.017 * sin(pitch),
-    palm[2] + 0.017 * cos(pitch),
-    0.036,
-    0.063,
-    0.041,
-    color,
-    0,
-    s * 0.43,
-    pitch + 0.32,
-  )
+  if (aiming) {
+    // Wrist target supplied by the firearm grip is the centre of the fist.
+    p(
+      (s > 0 ? 'grip' : 'fist') + name,
+      x + s * 0.011,
+      y - 0.004,
+      z - 0.078,
+      1,
+      1,
+      1,
+      color,
+      0,
+      s * 0.09,
+      -1.56,
+    )
+    return
+  }
+  const closed = brawl || (ride && (ride.phase > 0.81 || ride.reach > 0.55))
+  p((closed ? 'fist' : open ? 'spread' : 'rest') + name, x, y, z, 1, 1, 1, color, 0, roll, pitch)
 }
 
 export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v) {

@@ -1,4 +1,6 @@
 import { bump, getMotion } from './motion.js'
+import { taxi, overlap } from './life.js'
+import { feedback, manifold, strikeCar } from './crash.js'
 
 // Test the full oriented car at each trial. Street furniture includes both
 // angled rectangles and discs and the mountain shoulder follows a spline.
@@ -6,19 +8,56 @@ import { bump, getMotion } from './motion.js'
 const scrapeLimit = 0.55
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
-// The only objects we may brush past are static. A pedestrian or a car in
-// motion always stays in the original impact / witness / pursuit path.
-export function deflect(g, dx, dz, h, blocked) {
+// A vehicle contact transfers momentum. The same geometry can also
+// guide a shallow scrape past the bumper without reporting an accident.
+export function deflect(g, dx, dz, h, blocked, yaw) {
   const parked = g.contact === '路边车辆'
-  const fixed = parked || g.contact === '路边设施' || g.contact === '街道边界'
-  if (fixed && glide(g, dx, dz, h, blocked, parked)) {
-    g.contact = ''
-    return
+  const fixed = g.contact === '路边设施' || g.contact === '街道边界'
+  const speed = Math.hypot(dx, dz) / h
+  if (parked || g.contact === '来车') {
+    const next = taxi({ x: g.x + dx, z: g.z + dz }, yaw)
+    const other = (parked ? g.parked : g.traffic).find((b) => overlap(next, b))
+    const contact = other && manifold(next, other, taxi(g))
+    if (contact) {
+      const hit = strikeCar(g, next, other, contact, dx / h, dz / h, parked)
+      if (hit.scrape) {
+        if (
+          Math.abs(dx * contact.nz - dz * contact.nx) > Math.abs(dx * contact.nx + dz * contact.nz) &&
+          glide(g, dx, dz, h, blocked, true)
+        )
+          g.contact = ''
+        else if (hit.recoiling) {
+          // A freshly struck car is still rotating. Advance up to the
+          // new point of contact instead of converting a second touch
+          // into an abrupt full stop.
+          let t = 0
+          for (let step = 0.5; step > 0.015; step *= 0.5) {
+            const u = t + step
+            if (!blocked(g.x + u * dx, g.z + u * dz, g.angle + u * (yaw - g.angle))) t = u
+          }
+          g.x += t * dx
+          g.z += t * dz
+          g.angle += t * (yaw - g.angle)
+          g.speed *= 0.86
+          g.contact = ''
+        } else if (parked || !other.speed || other.braking) bump(g)
+      }
+      return hit
+    }
   }
-  // A parking tap should not injure the driver just because they previously
-  // covered a long distance without stopping.
-  if (fixed && Math.hypot(dx, dz) / h < 2.25) g.runup = 0
+  if (fixed) {
+    if (glide(g, dx, dz, h, blocked, false)) {
+      g.contact = ''
+      return
+    }
+    const nx = -dx / (h * speed),
+      nz = -dz / (h * speed)
+    // If a wall is struck at near-normal incidence, use the leading
+    // bumper, including for a reversing car.
+    feedback(g, { x: g.x - 2.27 * nx, z: g.z - 2.27 * nz, nx, nz }, speed, speed, false, 'stone')
+  }
   bump(g)
+  if (fixed) return { delta: speed, scrape: speed < 2.6 }
 }
 
 function glide(g, dx, dz, h, blocked, parked) {
@@ -46,6 +85,18 @@ function glide(g, dx, dz, h, blocked, parked) {
   const strike = (length * Math.abs(Math.sin(offset))) / h
   if (strike > (parked ? 2.25 : 6.5)) return false
   const tangent = heading + offset
+  if (!parked && strike > 0.7) {
+    const nx = Math.cos(tangent) * Math.sign(offset),
+      nz = -Math.sin(tangent) * Math.sign(offset)
+    feedback(
+      g,
+      { x: g.x - nx + Math.sin(heading) * 1.72, z: g.z - nz + Math.cos(heading) * 1.72, nx, nz },
+      length / h,
+      strike,
+      true,
+      'stone',
+    )
+  }
   const distance = length * Math.cos(offset)
   // Align a little more of the nose each tick. On reversing this is the
   // tail's direction, so the car must not spin round to face the travel.

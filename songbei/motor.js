@@ -128,6 +128,32 @@ function sound(hz, level, len, delay = 0, tone = false) {
   else source.start(t, Math.random() * 2)
   source.stop(t + len)
 }
+// Poll game time so pausing before the door shuts also pauses its sound.
+const doors = new WeakMap()
+export function doorSounds(g, timing) {
+  if (timing) doors.set(g, { ...timing, start: g.time, enter: g.drive, x: g.x, z: g.z })
+}
+function listenForDoors(g) {
+  const d = doors.get(g)
+  if (!d) return
+  const t = g.time - d.start
+  if (g.drive !== d.enter || t < 0 || t > d.close + 0.5) {
+    doors.delete(g)
+    return
+  }
+  const cut = Math.hypot(g.x - d.x, g.z - d.z) > 0.18 || Math.abs(g.speed) > 0.65
+  if (!d.opened && t >= d.latch) {
+    d.opened = true
+    sound(2300, 0.2, 0.066)
+    sound(930, 0.13, 0.14, 0.042)
+  }
+  if (cut || t >= d.close) {
+    doors.delete(g)
+    sound(119, 0.23, 0.205, 0, true)
+    sound(606, 0.21, 0.21, 0.017)
+    sound(2441, 0.083, 0.061, 0.066)
+  }
+}
 export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
   if (!ctx) return
   const t = ctx.currentTime
@@ -139,10 +165,12 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
     rig(g, automatic, cruise, gas, sky, yaw, t)
   } else rig(g, on ? (motion ?? {}) : null, speed, gas, sky, yaw, t)
   if (g && !g.inside && !g.block.boat) {
+    const staged = doors.has(g)
+    listenForDoors(g)
     if (previous && previous.driving !== g.drive) {
       // Latch, cabin thump, then starter. Tones follow the actual drivetrain.
-      sound(1650, 0.186, 0.055)
-      sound(198, 0.205, 0.146, 0.025, true)
+      if (!staged) sound(1650, 0.186, 0.055)
+      if (!staged) sound(198, 0.205, 0.146, 0.025, true)
       if (on) {
         sound(347, 0.11, 0.28, 0.138)
         sound(133 * spec(g).note, 0.083, 0.21, 0.224, true)
@@ -157,7 +185,19 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
         if (motion.braking && !previous.braking && Math.abs(speed) > 2.3) {
           sound(motion.handbrake ? 2210 : 850, 0.063, 0.128)
         }
-        if (motion.impact > 0.18 && previous.impact < motion.impact && t - lastImpact > 0.24) {
+        const crash = motion.crash
+        if (crash && previous.crash !== crash && g.time - crash.time < 0.23 && t - lastImpact > 0.13) {
+          lastImpact = t
+          const k = 0.23 + 0.77 * crash.force
+          if (crash.scrape) {
+            for (let i = 0; i < 4; i++) sound(1600 + i * 347, k * 0.25, 0.135, i * 0.049)
+          } else {
+            sound(137 * spec(g).note, 0.28 * k, 0.3, 0, true)
+            sound(crash.material === 'metal' ? 2900 : 870, 0.44 * k, 0.23)
+            sound(crash.material === 'metal' ? 625 : 315, 0.29 * k, 0.28, 0.051)
+            if (crash.force > 0.55) sound(4050, 0.13 * k, 0.42, 0.083)
+          }
+        } else if (motion.impact > 0.18 && previous.impact < motion.impact && t - lastImpact > 0.24) {
           lastImpact = t
           // Short, light taps on a scrape, longer metal resonance on harder hits.
           const force = 0.28 + 0.72 * motion.impact
@@ -184,6 +224,7 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
     const { touchdown, takeoff, gear, impact, footsteps } = motion
     previous = {
       motion,
+      crash: motion.crash,
       braking: motion.braking,
       touchdown,
       takeoff,

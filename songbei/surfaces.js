@@ -229,7 +229,10 @@ export function surfaces() {
       ['tint_', tinted],
       ['seal_', trim],
     ]) {
-      materials[key + type] = [key + type, material]
+      for (const suffix of ['', 'openL', 'openR', 'leafL', 'leafR']) {
+        const name = key + type + suffix
+        materials[name] = [name, material]
+      }
     }
   }
   const brick = paint(512, 512, (c, w, h) => {

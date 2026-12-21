@@ -1,6 +1,7 @@
 // Joint positions in metres, +Z is forward. Solve an elbow or knee along the
 // plane specified by its bend direction, including when limbs cross the body.
 import * as T from 'three'
+import { samplePunch, sampleGait, sampleDraw, sampleLeap } from './gait.js'
 const { sin, cos, hypot, max, min, abs, PI } = Math
 const point = new T.Vector3(),
   rot = new T.Euler(0, 0, 0, 'YXZ'),
@@ -55,45 +56,152 @@ export function link(p, part, a, b, w, d, c, pad = 0.083) {
   )
 }
 
-// Alternating stance and swing. A planted sole travels backwards at a constant
-// velocity relative to the hip. Takeoff bends the rear ankle before advancing it.
-export function footPose(s, step, motion, run, tuck, down, vault, roll, skate, strafe) {
-  const cycle = step + (s < 0 ? PI : 0)
-  const phase = (((cycle / (2 * PI) + 0.75) % 1) + 1) % 1
-  const stance = 0.51 - 0.205 * run
-  const inAir = max(0, (phase - stance) / (1 - stance))
-  const swing = sin(PI * inAir),
-    arc = 0.5 - 0.5 * cos(PI * inAir)
-  const stride = 0.381 + 0.077 * run
-  const walk = phase < stance ? 1 - (2 * phase) / stance : 2 * arc - 1
-  let dx = s * (0.105 - 0.022 * motion + 0.03 * abs(strafe))
-  let dz = walk * stride * motion + 0.058 * (1 - motion) * s
-  let y = swing * (0.11 + run * (0.225 - 0.139 * walk)) * motion
-  let toe = (0.4 + run * 0.62) * swing * (0.55 - 0.72 * walk) * motion
+const mix = (a, b, u) => a + (b - a) * u
+const blend = (a, b, u) => a.map((x, i) => mix(x, b[i], u))
+export function ease(a, b, t) {
+  const u = min(1, max(0, (t - a) / (b - a)))
+  return u * u * (3 - 2 * u)
+}
+
+// Presentation-only. Keep save data and hit detection independent of render rate.
+// Firing cancels the raise so the muzzle is always aligned on the first shot.
+const raises = new WeakMap()
+export function aimWeight(actor, time, aiming) {
+  if (!actor?.block) return +aiming
+  if (!aiming) {
+    raises.delete(actor)
+    return 0
+  }
+  if (actor.arms.kick || time <= 0) raises.set(actor, time - 1)
+  const since = raises.get(actor)
+  if (since == null || time < since) raises.set(actor, time)
+  return sampleDraw((time - raises.get(actor)) / 0.31)
+}
+
+// Spring forward from a staggered guard, then recover through the back leg.
+// Shoulder rotation must lead the glove. The contact frame is shared with
+// the damage check, independent of the clip length or the rendering rate.
+export function boxingPose(action) {
+  if (!action) return null
+  const { move, side = 1, phase = 0 } = action
+  const hook = move === 'hook',
+    cross = move === 'cross'
+  const throwing = hook || cross || move === 'jab'
+  const { extension, turn } = throwing ? samplePunch(move, phase, side) : { extension: 0, turn: 0 }
+  const block = move === 'block' ? 1 : 0
+  const load =
+    move === 'windup'
+      ? ease(0, 0.6, phase)
+      : throwing
+        ? ease(0, 0.08, phase) * (1 - ease(0.08, 0.24, phase)) * 0.32
+        : 0
+  const hit = move === 'hit' ? ease(0, 0.15, phase) * (1 - ease(0.15, 1, phase)) : 0
+  return {
+    side,
+    hook,
+    cross,
+    extension,
+    turn,
+    block,
+    load,
+    hit,
+    sway: side * (0.046 * turn + 0.07 * load - 0.05 * hit),
+    depth: 0.088 * turn - 0.084 * load - 0.062 * hit,
+    drop: -0.091 + 0.021 * turn - 0.04 * load - 0.026 * block - 0.06 * hit,
+    twist:
+      mix(0.147, -side * (hook ? 0.907 : cross ? 0.771 : 0.549), turn) + side * (0.48 * load + 0.373 * hit),
+    lean: 0.127 + 0.129 * turn - 0.416 * hit + 0.115 * block,
+  }
+}
+function boxingArm(s, box, shoulder) {
+  const { side, hook, extension, block, hit, load } = box
+  const fist = s === side
+  const raised = block + (!fist ? extension * 0.45 : 0)
+  const guard = [
+    s * (0.148 - 0.046 * raised + 0.132 * hit),
+    shoulder[1] + 0.109 + 0.092 * raised - 0.163 * hit,
+    0.31 + 0.032 * s - 0.103 * hit,
+  ]
+  if (!fist) return guard
+  const wind = [s * 0.344, shoulder[1] + 0.038, 0.129]
+  const strike = [
+    s * (0.012 + 0.26 * (hook ? 1 - extension : 0)),
+    1.448 + (hook ? 0.02 : 0.068) * extension,
+    hook ? 0.849 : 0.947,
+  ]
+  return blend(blend(guard, wind, load), strike, extension)
+}
+
+// Capture curves have been retargeted to a forward-facing actor. The last
+// stage gives the foot explicit contact constraints for the current action.
+export function footPose(
+  s,
+  step,
+  motion,
+  run,
+  tuck,
+  down,
+  vault,
+  roll,
+  skate,
+  strafe,
+  gait = motion ? sampleGait(step, run, s) : null,
+  box,
+  ride,
+  ready = 0,
+) {
+  let dx = mix(s * (0.105 + 0.053 * ready), gait?.x ?? s * 0.09, motion)
+  let dz = mix(s * (0.058 - 0.22 * ready), gait?.z ?? 0, motion)
+  let y = (gait?.y ?? 0) * motion
+  let toe = (gait?.toe ?? 0) * motion
+  let yaw = s * 0.086
   if (skate) {
-    dx = s * (0.121 + 0.334 * motion * (0.5 + 0.5 * sin(cycle)))
+    dx = s * (0.121 + 0.334 * motion * (0.5 + 0.5 * sin(step + (s < 0 ? PI : 0))))
     y *= 0.44
     dz *= 0.76
     toe *= 0.42
+    yaw = s * 0.241
   }
   if (strafe) {
     dx += dz * sin(strafe)
     dz *= cos(strafe)
+    yaw += 0.35 * sin(strafe)
   }
   if (tuck) {
-    y += (s > 0 ? 0.321 : 0.167) * tuck
-    dz = dz * (1 - tuck) + s * 0.26 * tuck
-    toe = toe * (1 - tuck) + (s > 0 ? 0.132 : 0.86) * tuck
+    y = mix(y, s > 0 ? 0.321 : 0.167, tuck)
+    dz = mix(dz, s * 0.26, tuck)
+    toe = mix(toe, s > 0 ? 0.132 : 0.86, tuck)
   }
   if (vault) {
-    const leading = s === vault.side
-    const steer = sin(PI * vault.phase)
-    const weight = steer ** 0.7
-    const sweep = (vault.phase - 0.5) * 0.7
-    dx += weight * (-0.415 * vault.side + s * 0.017)
-    dz += weight * ((leading ? 0.31 : -0.141) + sweep - dz)
-    y += weight * ((leading ? 0.492 : 0.387) - y)
-    toe += weight * ((leading ? 0.06 : 0.611) - toe)
+    const first = s !== vault.side
+    const t = vault.phase
+    const through = ease(first ? 0.055 : 0.143, first ? 0.41 : 0.56, t)
+    const release = ease(first ? 0.64 : 0.72, first ? 0.946 : 0.994, t)
+    // Preserve the lead/trail delay of a captured obstacle run while
+    // reserving enough clearance for barriers of different heights.
+    const leap = sampleLeap(t)
+    const bend = mix(through * (1 - release), first ? leap.front : leap.back, 0.235)
+    dx = mix(dx, -0.41 * vault.side + 0.104 * s, roll)
+    dz = mix(dz, (first ? 0.346 : -0.137) + 0.34 * (t - 0.5), roll)
+    y = mix(y, first ? 0.54 : 0.456, bend)
+    toe = mix(toe, first ? -0.099 : 0.731, bend)
+    yaw -= 0.54 * roll * vault.side
+  } else if (ride) {
+    const outside = s === ride.side
+    const weight = ease(outside ? 0.528 : 0.31, outside ? 0.855 : 0.692, ride.phase)
+    const stepOver = sin(PI * weight)
+    dx = mix(dx, s * 0.121, weight) + 0.11 * s * stepOver
+    dz = mix(dz, 0.535 - 0.045 * s, weight)
+    const floor = max(0.295, ride.height - 0.47)
+    y = mix(y, floor, weight) + 0.299 * stepOver
+    toe = -0.188 * weight
+  } else if (box) {
+    const push = s === box.side ? box.turn : 0
+    const stance = 1 - 0.78 * motion
+    dx += s * 0.073 * stance
+    dz += (-0.274 * s + 0.052 * box.turn) * stance
+    yaw += s * 0.289 * push
+    toe += 0.21 * push
   }
   if (down) {
     y = 0
@@ -101,39 +209,76 @@ export function footPose(s, step, motion, run, tuck, down, vault, roll, skate, s
     dz = 0.627 + s * 0.113
     toe = -0.54
   }
-  return { toe, ankle: [dx, y + 0.102, dz], heel: [dx, y + max(0, -toe * 0.08), dz], roll }
+  // Keep the boot floor above pavement while pivoting at heel or toe.
+  y = max(0, y, sin(toe) * 0.222, -sin(toe) * 0.093)
+  return { toe, ankle: [dx, y + 0.102, dz], heel: [dx, y, dz], roll, yaw }
 }
 
-export function armPose(s, gesture, time, step, walk, run, tuck, down, vault, aim, shoulder) {
+export function armPose(
+  s,
+  gesture,
+  time,
+  step,
+  walk,
+  run,
+  tuck,
+  down,
+  vault,
+  aim,
+  shoulder,
+  gait,
+  box,
+  ride,
+) {
   const t = time
-  const pump = -s * walk * sin(step + 0.17) * (1 - tuck) - s * tuck * 0.66
-  const bend = abs(pump)
-  const z = shoulder[2] + 0.075 + 0.029 * sin(t * 0.94 + s) + 0.35 * pump + 0.049 * run
-  const x = shoulder[0] + s * (0.048 + 0.016 * cos(t * 0.57 + s) - 0.049 * pump)
-  let wrist = [
-    x,
-    shoulder[1] - 0.538 + 0.112 * bend + 0.182 * run + 0.129 * tuck + 0.012 * cos(t * 1.8 + s),
-    z,
+  const offset = [
+    s * (0.048 + 0.016 * cos(t * 0.57 + s)),
+    -0.538 + 0.012 * cos(t * 1.8 + s),
+    0.075 + 0.029 * sin(t * 0.94 + s),
   ]
+  const swing = gait ? [gait.armX, gait.armY, gait.armZ] : offset
+  const airborne = [s * 0.155, -0.257, 0.11 - s * 0.257]
+  const arm = blend(blend(offset, swing, walk), airborne, tuck)
+  let wrist = arm.map((v, i) => shoulder[i] + v)
   let pole = [s * 0.33, -0.25, -1]
   if (aim) {
-    wrist = aim.at(
-      s < 0 ? 0.033 : 0.102,
-      aim.y - (s < 0 ? 0.103 : 0.086),
-      aim.z + (s < 0 ? (aim.long ? 0.202 : 0.049) : 0),
+    const support = s < 0
+    const fwd = support ? (aim.long ? 0.202 : 0.049) : 0
+    const drop = support ? 0.103 : 0.086
+    // Rotate both grip contacts with the barrel. The support hand goes
+    // to the hip for a spare round and returns via the magazine well.
+    const hold = aim.at(
+      support ? 0.033 : 0.102,
+      aim.y - drop * cos(aim.slope) + fwd * sin(aim.slope),
+      aim.z + fwd * cos(aim.slope) + drop * sin(aim.slope),
     )
+    if (support) {
+      const reach = ease(0.086, 0.346, aim.reload) * (1 - ease(0.394, 0.675, aim.reload))
+      wrist = blend(hold, [-0.259, 0.901, 0.148], reach)
+    } else wrist = hold
     pole = [s * 0.53, -1, -0.24]
   } else if (down) {
     wrist = [s * 0.264, 0.169, 0.13]
     pole = [s * 0.4, 0, -1]
   } else if (vault) {
-    const contact = s === vault.side
-    const w = min(1, sin(PI * vault.phase) * 1.76)
-    const goal = contact
-      ? [s * 0.332, vault.height - vault.lift + 0.081, vault.reach]
-      : [s * 0.723, 1.15, 0.21]
-    wrist = wrist.map((v, i) => v + (goal[i] - v) * w)
-    pole = [s * 0.56, -0.14, -1]
+    const plant = s === vault.side
+    const t = vault.phase
+    const w = ease(0.016, 0.324, t) * (1 - ease(0.684, 0.981, t))
+    const goal = plant
+      ? [s * 0.332, vault.height - vault.lift + 0.071, vault.reach]
+      : [s * 0.691, 1.24 - 0.194 * t, 0.436 - 0.58 * t]
+    wrist = blend(wrist, goal, w)
+    pole = [s * 0.66, -0.14, -1]
+  } else if (ride) {
+    const latching = ride.phase > 0.59
+    const hand = s === (latching ? ride.side : -ride.side)
+    const wheel = [s * 0.154, shoulder[1] - 0.111, 0.461]
+    wrist = blend(wrist, wheel, ease(0.23, 0.82, ride.phase))
+    if (hand) wrist = blend(wrist, ride.handle, ride.reach)
+    pole = [s * 0.46, -1, -0.37]
+  } else if (box) {
+    wrist = boxingArm(s, box, shoulder)
+    pole = [s * (box.hook ? 0.47 + 0.37 * box.extension : 0.24), -1, -0.17]
   } else
     switch (gesture) {
       case 'wave':
@@ -173,7 +318,10 @@ export function armPose(s, gesture, time, step, walk, run, tuck, down, vault, ai
         pole = [s * 0.31, -1, -0.15]
         break
     }
-  const elbow = joint(shoulder, wrist, pole, 0.299)
+  const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
+  // Do not let an early jump or a distant door handle stretch the upper arm.
+  if (length > 0.618 && !gesture) wrist = blend(shoulder, wrist, 0.618 / length)
+  const elbow = joint(shoulder, wrist, pole, 0.311)
   return { wrist, elbow }
 }
 

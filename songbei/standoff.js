@@ -1,3 +1,4 @@
+import { advanceBoxing, leaveBout, parrying } from './brawl.js'
 import { scare } from './curb.js'
 import { aimPath, vehicleCover } from './freeAim.js'
 import { getMotion } from './motion.js'
@@ -126,6 +127,11 @@ function refresh(g, walkable) {
   if (!selected) a.lock = null
   a.target = selected ? units(g).indexOf(selected) : -1
   a.angle = angle(g, selected)
+  if (selected)
+    a.pitch = Math.atan2(
+      (selected.cruiser ? 1.05 : 1.18) - 1.38 - getMotion(g).height,
+      Math.max(0.5, distance(g, selected)),
+    )
   return selected
 }
 function cue(g, message, seconds = 1.1) {
@@ -147,6 +153,7 @@ export function advanceArms(g, dt, walkable) {
   const a = g.arms
   if (!a) return
   refresh(g, walkable)
+  advanceBoxing(g, dt, walkable)
   a.kick = Math.max(0, a.kick - 5 * dt)
   if (!a.drawn) {
     a.loadUntil = 0
@@ -199,6 +206,7 @@ export function fight(g, action, walkable) {
   const a = g.arms,
     w = info(g)
   if (!a || !w) return '请从背包装备武器'
+  if (!a.drawn && g.brawl) leaveBout(g)
   if (action === 'aim') {
     a.free = !a.free
     a.drawn = true
@@ -241,8 +249,9 @@ export function fight(g, action, walkable) {
   a.clips[armed(g)]--
   const first = !g.patrol
   let point = null
-  if (a.free) {
-    point = setSight(g, sights.get(g), walkable)
+  const obstruction = !a.free && target && vehicleCover(g, g, target)
+  if (a.free || obstruction) {
+    point = obstruction ? { ...obstruction, kind: 'car' } : setSight(g, sights.get(g), walkable)
     target = point.kind === 'patrol' ? point.body : null
     trace(g, g, point.x, point.z, point.y, point.kind !== 'air', point.kind)
     if (point.kind === 'bystander') {
@@ -279,7 +288,7 @@ export function fight(g, action, walkable) {
   }
   const d = distance(g, target)
   const damage = a.long ? (d <= 8 ? 105 : 58) : d < 13 ? 40 : 34
-  if (!point) trace(g, g, target.x, target.z, 1.18, true, 'patrol')
+  if (!point) trace(g, g, target.x, target.z, target.cruiser ? 1.05 : 1.18, true, 'patrol')
   g.traces.at(-1).damage = Math.min(target.health ?? 100, damage)
   target.impact = g.time
   target.health = Math.max(0, (target.health ?? 100) - damage)
@@ -300,6 +309,7 @@ export function exchangeFire(g, p, d, visible, walkable) {
   const lead = g.patrol,
     a = g.arms
   if (!a) return false
+  if (parrying(g, p, d, visible, walkable)) return true
   const ready = visible && d < 21 && (lead.hostile || a.drawn) && !p.cruiser
   if (!ready) {
     if (p.arms) p.arms.drawn = false

@@ -1,3 +1,4 @@
+import { box, boxingHUD, leaveBout } from './brawl.js'
 import { fight, statusArms, setSight } from './standoff.js'
 import { getMotion } from './motion.js'
 import { chasing } from './police.js'
@@ -12,6 +13,14 @@ const moves = [
     'M15 5a2 2 0 1 0 0-4 2 2 0 1 0 0 4M4 11l4-4 5 1 3 4h5M13 8l-4 7 6 2 1 5M9 15l-2 4H2',
   ],
   ['jump', '跳跃', 'Space', 'M12 17V3m-6 6 6-6 6 6M4 16v5h16v-5'],
+  ['spar', '对练', '6', 'M5 4l5 3-2 6-5-2zM19 4l-5 3 2 6 5-2zM3 11l-1 4 5 2 1-4M21 11l1 4-5 2-1-4M9 20h6'],
+  ['block', '格挡', 'U', 'M12 3L4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6zM8 12l3 3 5-6'],
+  [
+    'punch',
+    '出拳',
+    'K',
+    'M5 10V6a2 2 0 014 0V5a2 2 0 014 0v1a2 2 0 014 0v2a2 2 0 014 0v6l-4 6H9l-6-6v-3zM5 10h7v3H9m0-7v4m4-5v5m4-4v5',
+  ],
   ['draw', '拔枪', 'Z', 'M3 6h18v5h-8l-2 3H9l-1 6H3l2-9H3zM5 11h8m3-5v5'],
   ['aim', '自由瞄准', 'L', 'M4 12h4m8 0h4M12 4v4m0 8v4M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M11 12h2'],
   [
@@ -27,6 +36,7 @@ const el = (id) => document.getElementById(id)
 export function fieldControls(player, message, persist, manual) {
   const tray = el('field'),
     meter = el('loadout')
+  let lastYaw = 0
   let sprint = false,
     jump = false,
     flash = -1
@@ -94,6 +104,14 @@ export function fieldControls(player, message, persist, manual) {
     const g = player()
     const cycleFree = id === 'cycle' && g.arms?.free && g.arms.drawn && g.heat
     if (document.querySelector('dialog').open || tray.hidden || (el(id)?.hidden && !cycleFree)) return
+    if (['spar', 'punch', 'block'].includes(id)) {
+      manual()
+      sprint = false
+      const hint = box(g, id, walkable, lastYaw)
+      if (hint) message(hint)
+      persist()
+      return
+    }
     if (id === 'run') {
       sprint = !sprint
       return
@@ -161,6 +179,7 @@ export function fieldControls(player, message, persist, manual) {
     document.body.classList.remove('freeAim')
   }
   function draw(ctx, g, flat, world, yaw, shift) {
+    lastYaw = yaw
     const m = getMotion(g)
     if (g.drive) {
       el('dash').style.setProperty('--rpm', Math.min(100, m.rpm / 70) + '%')
@@ -181,15 +200,32 @@ export function fieldControls(player, message, persist, manual) {
     const armed = !tray.hidden && a.drawn
     const battle = !!g.heat && !tray.hidden
     document.body.classList.toggle('freeAim', !!path && !flat)
-    document.body.classList.toggle('armed', armed)
+
     if (!armed) endPointer()
     document.body.classList.toggle('hot', !!g.heat)
-    meter.hidden = !(armed || battle)
+    const boxing = !armed && !tray.hidden && !!(g.spar || battle)
+    const round = boxingHUD(g)
+    const score = !armed && !tray.hidden && !battle && !!round.cue
+    document.body.classList.toggle('armed', armed || !!g.spar || score)
+    meter.hidden = !(armed || battle || boxing || score)
     if (tray.hidden) {
+      leaveBout(g)
       reset()
       return
     }
-    el('run').hidden = armed
+    el('spar').hidden = armed || battle || chasing(g)
+    const title = g.spar ? '收拳' : '对练'
+    if (el('spar').dataset.mode !== title) {
+      el('spar').dataset.mode = title
+      el('spar').querySelector('span').textContent = title
+      el('spar').title = title + ' · 6'
+      el('spar').setAttribute('aria-label', title)
+    }
+    el('block').hidden = el('punch').hidden = !boxing
+    el('block').classList.toggle('warn', !!round.telegraph)
+    el('block').setAttribute('aria-pressed', String(g.brawl?.move === 'block'))
+    el('run').hidden = armed || !!g.spar
+    el('jump').hidden = !!g.spar || (!armed && battle && innerWidth <= 378)
     el('run').setAttribute('aria-pressed', String(sprint || shift))
     el('jump').classList.toggle('held', m.height > 0)
     el('draw').hidden = chasing(g) && !g.heat
@@ -215,6 +251,15 @@ export function fieldControls(player, message, persist, manual) {
       aim.setAttribute('aria-pressed', String(!!path))
     }
     if (meter.hidden) return
+    if (boxing || score) {
+      const { p, stamina, cue } = round
+      el('armsInfo').textContent = g.spar ? '陪练 ' + p.health + ' / 100' : '徒手'
+      el('vest').textContent = g.spar ? '我 ' + p.guard : '◈ ' + a.armor
+      el('rounds').style.setProperty('--loaded', stamina + '%')
+      el('combatCue').textContent = cue || (g.spar ? '保持一步距离' : '靠近对手')
+      ring(ctx, g, flat, world, round)
+      return
+    }
     el('armsInfo').textContent = a.weapon + '  ' + a.ammo + ' / ' + a.reserve
     el('vest').textContent = '◈ ' + a.armor
     el('rounds').style.setProperty('--loaded', 100 * (a.ammo / Math.max(1, a.capacity)) + '%')
@@ -301,7 +346,7 @@ function crosshair(ctx, g, cursor, path) {
   ctx.shadowColor = '#111'
   ctx.fillStyle = color
   ctx.fillRect(-1.5, -1.5, 3, 3)
-  const gap = 6 + g.arms.kick * 9
+  const gap = 5 + g.arms.kick * 11 + getMotion(g).pace * 3
   ctx.beginPath()
   for (let i = 0; i < 4; i++) {
     ctx.moveTo(gap, 0)
@@ -349,4 +394,60 @@ function hitMarker(ctx, g, flat, world) {
     ctx.stroke()
     ctx.restore()
   }
+}
+
+function ring(ctx, g, flat, world, round) {
+  const { p, telegraph } = round
+  const project = (q, h) => (flat ? [atlas().X(q.x), atlas().Y(q.z), 0.5] : world.project(q, h))
+  ctx.save()
+  if (p) {
+    const [x, y, depth] = project(p, 2.08)
+    if (depth > 0 && depth < 1) {
+      ctx.translate(x, y)
+      const phase = p.brawl?.phase || 0
+      ctx.strokeStyle = telegraph ? '#ff764f' : '#f6cc75'
+      ctx.lineWidth = 2.5
+      ctx.shadowBlur = 4
+      ctx.shadowColor = '#120d18'
+      if (flat || telegraph) {
+        ctx.beginPath()
+        ctx.arc(0, 0, telegraph ? 10 + (1 - phase) * 19 : 9, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      if (telegraph) {
+        ctx.fillStyle = '#fff2bb'
+        ctx.textAlign = 'center'
+        ctx.font = 'bold 18px monospace'
+        ctx.fillText('!', 0, 6)
+      } else if (g.spar) {
+        ctx.fillStyle = '#fdf4d9'
+        ctx.fillRect(-22, -3, 44, 5)
+        ctx.fillStyle = '#9e3523'
+        ctx.fillRect(-21, -2, (42 * p.health) / 100, 3)
+      }
+    }
+  }
+  ctx.restore()
+  const e = g.boxing?.event
+  if (!e || g.time - e.time > 0.43) return
+  const t = (g.time - e.time) / 0.43
+  const [x, y, d] = project(e, 1.55)
+  if (d <= 0 || d >= 1) return
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.globalAlpha = 1 - t
+  ctx.lineWidth = 2
+  ctx.shadowColor = '#191217'
+  ctx.shadowBlur = 4
+  ctx.strokeStyle = ctx.fillStyle = e.kind === 'parry' ? '#73eeee' : '#ffe2a5'
+  ctx.font = 'bold 18px monospace'
+  ctx.fillText(e.loss ? '−' + e.loss : '◆', 13, -12 - 26 * t)
+  ctx.beginPath()
+  for (let i = 0; i < 7; i++) {
+    ctx.moveTo(6 + t * 13, 0)
+    ctx.lineTo(16 + t * 20, 0)
+    ctx.rotate((Math.PI * 2) / 7)
+  }
+  ctx.stroke()
+  ctx.restore()
 }

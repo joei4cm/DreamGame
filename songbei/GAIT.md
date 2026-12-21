@@ -1,0 +1,29 @@
+# 松北往事 · 真人动作资料
+
+动作来自 [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)，采用 Bruce Hahne（cgspeed）2010 年转换的 MotionBuilder BVH。根据[这套转换的使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183)，CMU 允许全球研究和商业使用，转换者未施加额外限制。
+
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## 采用的片段
+
+[固定版本的数据目录](https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871/data)中的相对路径如下。帧号从去掉开头 T 姿势后的 0 开始，采样率为 120 Hz。
+
+| BVH | 取样帧 | 使用方式 |
+| --- | --- | --- |
+| 002/02_01.bvh | 69–199 | 步行的踝、足尖、手腕、重心与躯干扭转 |
+| 002/02_03.bvh | 5–99 | 奔跑步态，与步行按速度混合 |
+| 013/13_17.bvh | 342–382、3341–3410、1032–1087 | 刺拳、直拳、摆拳的肩转和伸拳节奏 |
+| 139/139_05.bvh | 136–170 | 拔枪时腕部上升 |
+| 079/79_96.bvh | 292–337 | 射击时支撑手回缩 |
+| 127/127_26.bvh | 43–133 | 跨越时先抬膝，再收后脚 |
+
+`gaitData.js` 仅保存提取的数值曲线。骨骼比例、地面接触、翻墙撑手、双手握持和击中判定由游戏求解。上下车是按门轴、座椅和脚下位置单独编排的程序动画。
+
+## 可选重建
+
+把六个 BVH 按原文件名放在同一目录，保留原换行符。使用 Python 3、NumPy 和 SciPy，在游戏目录运行下列命令。脚本按 SHA-256 校验输入。平常构建及游玩均无需下载原始动捕。
+
+```sh
+python3 tools/gait.py /path/to/bvh > /tmp/songbei-gait.js && cmp gaitData.js /tmp/songbei-gait.js
+node --test gait.test.js humanPose.test.js boarding.test.js
+```

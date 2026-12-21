@@ -1,3 +1,5 @@
+import { beginBoarding } from './boarding.js'
+import { seriesBoard, seriesTarget, seriesTick, seriesActive, seriesNearby, seriesHint } from './series.js'
 import { chaseYaw } from './followCamera.js'
 import { getMotion } from './motion.js'
 import { noirBoard, noirHint, noirTick, noirNearby, noirTarget, noirActive } from './noir.js'
@@ -12,7 +14,7 @@ import { atlas, drawMap, radar, mapTap, bindAtlas, hitRadar } from './atlas.js'
 import { dashboard, storefront } from './dashboard.js'
 import { startRoam, initGear, checkpoint, raceTick, circuits } from './garage.js'
 import { dropLoot } from './heist.js'
-import { motor, ignite } from './motor.js'
+import { motor, ignite, doorSounds } from './motor.js'
 import { residents, history, gathering, appointments, exchange } from './residents.js'
 import { almanac } from './almanac.js'
 import { invite, moor, frozen, dayTitle, weather, season, festival } from './seasons.js'
@@ -126,11 +128,23 @@ const field = fieldControls(
     dirty = true
   },
 )
+function film() {
+  const loaded = () => {
+    turnTo = null
+    yaw = g.angle + Math.PI
+    zoom = 1
+    released = 1
+    dirty = true
+  }
+  seriesBoard(g, { popup, message, navigate, stop, dlg, loaded })
+}
 function nightShift() {
+  if (seriesActive(g) && g.noir?.end == null) return message('先搁置底片调查。')
   if (g.inside) return message('请先出门。')
   noirBoard(g, { popup, message, navigate, stop, dlg })
 }
 function streetJobs() {
+  if (seriesActive(g)) return film()
   if (noirActive(g)) return nightShift()
   if (g.inside || g.heat || g.block.boat || g.circuit || chasing(g)) return
   streetBoard(g, {
@@ -294,11 +308,16 @@ function choose(i, reset = false, free = false) {
   persist()
 }
 $('#roam').onclick = () => choose(1, false, true)
-for (const id of ['#roam', '#premiere']) {
+for (const id of ['#roam', '#premiere', '#film']) {
   $(id).onfocus = $(id).onpointerenter = () => {
     preview = 3
     dirty = true
   }
+}
+$('#film').onclick = () => {
+  choose(1, false, true)
+  message('')
+  film()
 }
 $('#premiere').onclick = () => {
   choose(1, false, true)
@@ -429,7 +448,7 @@ function listen() {
   playerAlbum().open()
 }
 $('#night').onclick = listen
-const destination = (job = !chasing(g) && (noirTarget(g) || streetTarget(g))) =>
+const destination = (job = !chasing(g) && (seriesTarget(g) || noirTarget(g) || streetTarget(g))) =>
   g.circuit
     ? checkpoint(g)
     : g.heat
@@ -808,6 +827,7 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (seriesNearby(g)) return film()
   if (noirNearby(g)) return nightShift()
   if (!g.inside && !g.heat && !g.circuit && !g.block.boat && !chasing(g) && streetNearby(g))
     return streetJobs()
@@ -919,6 +939,7 @@ $('#car').onclick = () => {
   if (g.inside) return leaveDoor()
   if (!g.drive && !nearestRide(g) && dist(g, g.car) > 4 && !g.heat)
     return navigate({ ...g.car, name: carName(), frontX: g.car.x })
+  const before = { x: g.x, z: g.z, angle: g.angle }
   delete g.boarding
   if (!changeSeat(g))
     return message(
@@ -928,6 +949,7 @@ $('#car').onclick = () => {
     )
   path = []
   goal = null
+  if (!flat && !reduce.matches) doorSounds(g, beginBoarding(g, before))
   g.speed = 0
   hood = false
   released = 1
@@ -998,12 +1020,14 @@ window.onkeydown = (e) => {
   if (!e.repeat)
     ({
       z: () => field.operate('draw'),
-      k: () => field.operate('fire'),
-      u: () => field.operate('reload'),
+      k: () => field.operate(g.arms?.drawn ? 'fire' : 'punch'),
+      u: () => field.operate(g.arms?.drawn ? 'reload' : 'block'),
       n: () => field.operate('cycle'),
       o: streetJobs,
       j: $('#book').onclick,
       5: nightShift,
+      6: () => field.operate('spar'),
+      7: film,
       ' ': () => field.operate('jump'),
       i: () => panel().bag(),
       x: () => panel().counter(),
@@ -1067,6 +1091,7 @@ function navigate(place) {
     moor(g)
     restoreStreet(g)
   }
+  if (seriesTarget(g)?.manual) return message(seriesHint(g))
   if (noirTarget(g)?.manual) return message(noirHint(g))
   if (g.circuit) return message('计时赛须手动驾驶 · 点街头可放弃')
   if (!place || g.inside) return
@@ -1088,6 +1113,8 @@ function navigate(place) {
 }
 $('article').onclick = () => {
   if (g.heat) return radio()
+  const chapter = seriesTarget(g)
+  if (chapter) return chapter.manual || seriesNearby(g) ? film() : navigate(chapter)
   const clue = noirTarget(g)
   if (clue) return clue.manual || noirNearby(g) ? nightShift() : navigate(clue)
   if (!g.circuit && !chasing(g) && streetTarget(g))
@@ -1544,9 +1571,14 @@ function draw() {
       Math.round(dist(g, checkpoint(g))) +
       ' 米'
   } else if (g.free && !goal && !dst) $('article').textContent = '传呼台 · 城外来信 ↗'
+  const chapter = seriesTarget(g)
   const nightTarget = noirTarget(g)
   $('article').classList.toggle('noir', !!nightTarget)
-  if (nightTarget) {
+  if (chapter) {
+    $('article').textContent =
+      seriesHint(g) + ' · ' + chapter.name + ' ' + Math.round(dist(g, chapter)) + ' 米 ↗'
+    if (seriesNearby(g)) $('#act').textContent = '底片'
+  } else if (nightTarget) {
     $('article').textContent =
       noirHint(g) + ' · ' + nightTarget.name + ' ' + Math.round(dist(g, nightTarget)) + ' 米 ↗'
     if (noirNearby(g)) $('#act').textContent = '夜班'
@@ -1567,6 +1599,7 @@ function engine() {
 function panel() {
   return dashboard(g, {
     nightShift,
+    film,
     streetJobs,
     popup,
     dlg,
@@ -1709,7 +1742,7 @@ function frame(now) {
                   : { run: keys.has('shift') || field.sprinting(), jump: jump || keys.has(' ') },
               )
       const wasRescuing = g.noir?.phase === 'ambulance' && noirActive(g)
-      const tip = noirTick(g, step) || streetTick(g, step)
+      const tip = seriesTick(g, step) || noirTick(g, step) || streetTick(g, step)
       if (wasRescuing && g.noir?.end === 1) nightShift()
       if (tip) {
         message(tip)
@@ -1775,7 +1808,7 @@ function frame(now) {
         message(msg)
         path = []
       }
-      if (goal?.story && (goal.noir ? noirNearby(g) : streetNearby(g))) {
+      if (goal?.story && (goal.series ? seriesNearby(g) : goal.noir ? noirNearby(g) : streetNearby(g))) {
         const facing = goal.arrivalYaw
         stop()
         if (!flat && !orbit && !high && facing != null) turnTo = facing

@@ -1,3 +1,4 @@
+import { doorLimits } from './boardingHinge.js'
 import * as T from 'three'
 
 // Coordinates in metres, looking down +Z. The beltline, glass, rubber,
@@ -378,3 +379,117 @@ export const vehicleShapes = Object.assign(
   { rubberRing: tyre() },
   ...Object.entries(shells).map(([type, s]) => stamp(type, s)),
 )
+// Slice a real moving panel out of the same paint, tint and seal meshes as
+// the closed car. Clip at the sill, latch side, A pillar and glass reveal.
+// Interpolating the original normals and UVs preserves the reflections.
+function cutDoor(source, type) {
+  const { roof, base, front, top } = shells[type]
+  const [rear, hinge] = doorLimits(type)
+  const roofSlope = (front - top) / (roof - base)
+  const cuts = [
+    ([x, y]) => x - 0.762 + Math.max(0, y - base) * 0.23,
+    ([, y]) => y - 0.319,
+    ([, y]) => roof - 0.052 - y,
+    ([, , z]) => z - rear,
+    ([, , z]) => hinge - z,
+    ([, y, z]) => front - 0.097 - (y - base) * roofSlope - z,
+  ]
+  const attrs = Object.entries(source.attributes)
+  const vertices = Array.from({ length: source.attributes.position.count }, (_, n) => {
+    const data = []
+    for (const [, a] of attrs) for (let j = 0; j < a.itemSize; j++) data.push(a.array[n * a.itemSize + j])
+    return data
+  })
+  function part() {
+    const points = new Map(),
+      indices = []
+    function append(v) {
+      if (!points.has(v)) points.set(v, points.size)
+      indices.push(points.get(v))
+    }
+    function fan(poly) {
+      for (let j = 2; j < poly.length; j++) {
+        const a = poly[0],
+          b = poly[j - 1],
+          c = poly[j]
+        const abx = b[0] - a[0],
+          aby = b[1] - a[1],
+          abz = b[2] - a[2],
+          acx = c[0] - a[0],
+          acy = c[1] - a[1],
+          acz = c[2] - a[2]
+        if (Math.hypot(aby * acz - abz * acy, abz * acx - abx * acz, abx * acy - aby * acx) < 2e-7) continue
+        append(a)
+        append(b)
+        append(c)
+      }
+    }
+    function done(side) {
+      const geo = new T.BufferGeometry()
+      let offset = 0
+      for (const [id, a] of attrs) {
+        const data = []
+        for (const v of points.keys()) {
+          for (let k = 0; k < a.itemSize; k++)
+            data.push(v[offset + k] * (!k && (id === 'position' || id === 'normal') ? side : 1))
+        }
+        geo.setAttribute(id, new T.Float32BufferAttribute(data, a.itemSize))
+        offset += a.itemSize
+      }
+      geo.setIndex(side === 1 ? indices : indices.slice().reverse())
+      return geo
+    }
+    return { fan, done }
+  }
+  const body = part(),
+    door = part()
+  const index = source.index.array
+  for (let i = 0; i < index.length; i += 3) {
+    let poly = [vertices[index[i]], vertices[index[i + 1]], vertices[index[i + 2]]]
+    // Remove the simplified occlusion deck that ordinary closed cars use
+    // under their seats. A lower floor replaces it while the door is open.
+    if (
+      poly.every(
+        ([x, y, z]) =>
+          Math.abs(x) < 0.796 &&
+          y >= base - 0.02 &&
+          y <= base + 0.06 &&
+          z > rear - 0.98 &&
+          z < front + 0.15,
+      )
+    )
+      continue
+    for (const plane of cuts) {
+      const inside = [],
+        outside = []
+      let a = poly.at(-1),
+        da = plane(a)
+      for (const b of poly) {
+        const db = plane(b)
+        if (da < 0 !== db < 0) {
+          const k = da / (da - db)
+          const cross = a.map((v, j) => mix(v, b[j], k))
+          inside.push(cross)
+          outside.push(cross)
+        }
+        if (db < 0) outside.push(b)
+        else inside.push(b)
+        a = b
+        da = db
+      }
+      body.fan(outside)
+      poly = inside
+      if (poly.length < 3) break
+    }
+    door.fan(poly)
+  }
+  return { openL: body.done(1), openR: body.done(-1), leafL: door.done(1), leafR: door.done(-1) }
+}
+
+for (const type of Object.keys(shells)) {
+  for (const prefix of ['press_', 'seal_', 'tint_']) {
+    const name = prefix + type
+    for (const [suffix, g] of Object.entries(cutDoor(vehicleShapes[name], type)))
+      vehicleShapes[name + suffix] = g
+  }
+}

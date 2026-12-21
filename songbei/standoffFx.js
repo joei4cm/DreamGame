@@ -74,8 +74,9 @@ export function drawFire(g, put, sign, t) {
     const a = r.src,
       hue = r.enemy ? 0xff7739 : 0xffecaf
     const yaw = Math.atan2(r.x - a.x, r.z - a.z)
-    if (age < 0.31) {
-      const life = 1 - age / 0.31,
+    // A fast initial flash and a much shorter trail leave the sights readable.
+    if (age < 0.135) {
+      const life = (1 - age / 0.135) ** 2,
         size = life * (r.long ? 0.95 : 0.62)
       ribbon(put, a, r, 0.033 * life, hue)
       put('glow', a.x, a.y, a.z, size * 0.39, size * 0.44, size, 0xffe1a1, yaw)
@@ -83,7 +84,35 @@ export function drawFire(g, put, sign, t) {
       put('pool', a.x, 0.064, a.z, size * 9, size * 9, 1, 0xff9029, 0, 0, -Math.PI / 2)
       for (let k = 0; k < 5; k++) put('glow', a.x, a.y, a.z, 0.048, size, 0.048, hue, yaw, k * 0.64)
     }
-    const size = 0.1 + age * 0.83
+    if (!r.long) {
+      // One brass casing from the pistol slide. The break-action shotgun
+      // keeps its spent shells until the player reloads.
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw),
+        h = Math.max(0.1, a.y - 0.065)
+      const touchdown = (1.25 + Math.sqrt(1.25 ** 2 + 19.62 * h)) / 9.81
+      const elapsed = age * 1.55,
+        bounced = Math.max(0, elapsed - touchdown)
+      const y =
+        elapsed < touchdown
+          ? h + 1.25 * elapsed - 4.905 * elapsed * elapsed
+          : 0.019 + Math.max(0, bounced * (0.65 - 4.905 * bounced))
+      const drift = age * 1.57
+      put(
+        'pole',
+        a.x + c * drift - s * (0.16 + 0.62 * age),
+        y,
+        a.z - s * drift - c * (0.16 + 0.62 * age),
+        0.022,
+        0.055,
+        0.022,
+        0xf3bf66,
+        yaw + age * 17,
+        age * 22,
+      )
+    }
+    if (age > 0.49) continue
+    const size = 0.068 + age * 0.72
     for (const direction of [yaw, yaw + Math.PI / 2]) {
       put(
         'mist',
@@ -97,19 +126,6 @@ export function drawFire(g, put, sign, t) {
         direction,
       )
     }
-    const drift = age * 1.87
-    put(
-      'pole',
-      a.x + drift * Math.cos(yaw),
-      a.y + age * 1.3 - age * age * 6.6,
-      a.z - drift * Math.sin(yaw),
-      0.045,
-      0.119,
-      0.045,
-      0xffbd52,
-      yaw,
-      age * 20,
-    )
     if (r.hit && (r.kind === 'wall' || r.kind === 'ground' || r.kind === 'car')) {
       const swell = 0.18 + age * 1.6
       const dust = r.kind === 'car' ? 0x8891a3 : 0xbfac90

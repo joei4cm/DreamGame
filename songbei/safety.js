@@ -283,9 +283,12 @@ export function pursue(g, dt, walkable) {
   p.lost = visible ? 0 : (p.lost || 0) + dt
   if (p.lost >= searchTime(g)) return endChase(g, false)
 }
-export function impact(g, body) {
+export function impact(g, body, collision) {
   if (g.contact === '涉案车辆') return
-  if (!g.contact || (g.runup || 0) < (g.drive ? 1.55 : 1.3) || g.time < g.safeUntil) return
+  if (!g.contact || g.time < g.safeUntil) return
+  // Manual driving has an actual impulse. Legacy route controls only
+  // report distance, so retain the approach-distance rule for those.
+  if (collision ? collision.scrape : (g.runup || 0) < (g.drive ? 1.55 : 1.3)) return
   const human = g.contact === '行人'
   const other = g.contact === '来车' || g.contact === '路边车辆'
   if (!g.drive && !other) return
@@ -295,6 +298,11 @@ export function impact(g, body) {
   g.safeUntil = g.time + 1.1
   let damage = g.drive ? (human ? 9 : other ? 29 : 22) + (hard ? 9 : 0) : 0
   let hurt = g.drive ? (human ? 0 : hard ? 18 : 8) : 24
+  if (collision) {
+    const dv = collision.delta
+    damage = Math.max(1, Math.min(67, Math.round((dv - 1.4) * 3.2)))
+    hurt = Math.max(0, Math.min(37, Math.round((dv - 5) * 1.85)))
+  }
   if (g.gear?.wear?.motor === 'guard') damage = Math.ceil(damage / 2)
   if (g.gear?.wear?.coat === 'jacket') hurt = Math.ceil(hurt / 2)
   g.condition = Math.max(0, g.condition - damage)
@@ -311,10 +319,15 @@ export function impact(g, body) {
   } else if (other && g.drive) {
     g.rep -= 2
     alarm(g, 1, '交通事故')
-    const b = [...g.traffic, ...(g.parked || [])].find((b) => overlap(b, body))
+    const b = collision?.b ?? [...g.traffic, ...(g.parked || [])].find((b) => overlap(b, body))
     if (b) {
       b.crashed = g.time + 6
-      b.condition = Math.max(0, (b.condition ?? 100) - (hard ? 39 : 23))
+      const loss = collision
+        ? Math.max(1, Math.min(67, Math.round((collision.otherDelta - 1.4) * 3.2)))
+        : hard
+          ? 39
+          : 23
+      b.condition = Math.max(0, (b.condition ?? 100) - loss)
       if (b.own != null) g.block.garage[b.own] = b.condition
     }
   }

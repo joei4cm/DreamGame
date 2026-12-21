@@ -1,0 +1,150 @@
+// Planar rigid bodies. We retain the street's existing metre-sized oriented
+// boxes for consistent collision, navigation and line-of-sight queries.
+// Kinetic state is transient. Saving a knocked car preserves its displaced
+// position, orientation and damage, never a stale velocity after a load.
+import { getMotion } from './motion.js'
+const { abs, min, max, hypot, cos, sin } = Math
+const masses = { coupe: 1090, sedan: 1280, wagon: 1480, van: 1690, pickup: 2050, police: 1490 }
+const mass = (style) => masses[style] ?? 1280
+const clamp = (n, bound) => max(-bound, min(bound, n))
+const bodies = new WeakMap()
+
+// Select the last separating axis crossed during this integration step.
+// Merely picking the smallest penetration can swap front and side at a corner.
+export function span(b, x, z) {
+  const c = cos(b.angle),
+    s = sin(b.angle)
+  return abs(x * c - z * s) * b.w + abs(x * s + z * c) * b.l
+}
+export function manifold(a, b, before) {
+  let nx,
+    nz,
+    first = -Infinity
+  for (const obj of [a, b]) {
+    const c = cos(obj.angle),
+      s = sin(obj.angle)
+    for (const [x, z] of [
+      [c, -s],
+      [s, c],
+    ]) {
+      const center = (a.x - b.x) * x + (a.z - b.z) * z
+      const depth = span(a, x, z) + span(b, x, z) - abs(center)
+      if (depth <= 0) return
+      const gap = abs((before.x - b.x) * x + (before.z - b.z) * z) - span(before, x, z) - span(b, x, z)
+      const t = gap >= 0 ? gap / (gap + depth) : -depth - 1
+      if (t > first) {
+        first = t
+        nx = x * Math.sign(center || 1)
+        nz = z * Math.sign(center || 1)
+      }
+    }
+  }
+  // The overlapping part of the opposing faces determines the lever arm.
+  const offset = (b.x - a.x) * nz - (b.z - a.z) * nx
+  const ta = span(a, nz, -nx),
+    tb = span(b, nz, -nx)
+  const lever = (max(-ta, offset - tb) + min(ta, offset + tb)) * 0.5
+  const reach = span(a, nx, nz)
+  return {
+    nx,
+    nz,
+    x: a.x + lever * nz - reach * nx,
+    z: a.z - lever * nx - reach * nz,
+    lever,
+    other: lever - offset,
+  }
+}
+
+// Estimate the closing velocity of a yielding driver, even when the last
+// discrete movement was vetoed to keep the traffic grid overlap-free.
+export function roadVelocity(b, dt) {
+  const old = bodies.get(b)
+  const speed = b.braking ? max(0, (old?.speed ?? b.speed) - dt * 17) : b.speed
+  const v = speed * b.dir
+  bodies.set(b, { speed, vx: b.horizontal ? v : 0, vz: b.horizontal ? 0 : v })
+}
+
+// Move an impacted NPC only through verified free poses. Drift parallel to
+// a wall can continue, but secondary impacts never teleport or tunnel.
+export function coast(b, dt, free) {
+  const state = bodies.get(b)
+  if (!state?.coast) return false
+  if (dt <= 0) return true
+  const { vx, vz, spin } = state
+  const s = hypot(vx, vz)
+  const step = min(dt, 0.32 / max(0.1, s))
+  const speed = max(0, s - step * state.drag)
+  const k = s ? speed / s : 0
+  const next = { ...b, x: b.x + vx * step, z: b.z + vz * step, angle: b.angle + spin * step }
+  if (!free(next, b)) {
+    next.angle = b.angle
+    if (!free(next, b)) {
+      bodies.set(b, { speed: 0, vx: 0, vz: 0 })
+      return true
+    }
+    state.spin = 0
+  }
+  Object.assign(b, { x: next.x, z: next.z, angle: next.angle, braking: true })
+  state.vx *= k
+  state.vz *= k
+  state.spin *= Math.exp(-5 * step)
+  if (speed < 0.04 && abs(state.spin) < 0.02) bodies.set(b, { speed: 0, vx: 0, vz: 0 })
+  return true
+}
+
+export function feedback(g, contact, relative, delta, scrape, material) {
+  const m = getMotion(g)
+  // Renew a sustained scrape in short pulses, not a new hit every frame.
+  const last = m.crash
+  if (delta < 0.65 || (last && g.time - last.time < 0.18 && last.delta >= delta * 0.7)) return
+  const force = min(1, delta / 12)
+  const { x, z, nx, nz } = contact
+  m.crash = { time: g.time, x, z, nx, nz, relative, delta, force, scrape, material }
+  m.impact = max(m.impact, force)
+}
+
+// Equal and opposite impulses along the collision normal. The denominator
+// includes each car's yaw inertia about its centre, so an off-centre hit
+// rotates both cars while preserving more of their original travel.
+export function strikeCar(g, a, b, contact, vx, vz, parked) {
+  const { nx, nz, lever, other } = contact
+  const m = getMotion(g)
+  const v = bodies.get(b) || { vx: 0, vz: 0 }
+  const ma = mass(g.car.style || (g.block.car === 1 ? 'wagon' : g.role === 0 ? 'police' : 'sedan'))
+  const mb = mass(b.style)
+  const ia = (ma * (a.w * a.w + a.l * a.l)) / 3
+  const ib = (mb * (b.w * b.w + b.l * b.l)) / 3
+  const forward = (vx - v.vx) * nx + (vz - v.vz) * nz
+  const tangent = (vx - v.vx) * nz - (vz - v.vz) * nx
+  const relative = hypot(forward, tangent)
+  const closing = max(0, -forward + lever * m.spin - other * (v.spin || 0))
+  const scrape = closing < 3.4 || (closing < 4.8 && abs(tangent) > closing * 2)
+  const rebound = closing > 4 ? 0.14 : 0.02
+  const impulse = ((1 + rebound) * closing) / (1 / ma + 1 / mb + lever ** 2 / ia + other ** 2 / ib)
+  const friction = clamp(-tangent / (1 / ma + 1 / mb), impulse * 0.2)
+  const jx = impulse * nx + friction * nz,
+    jz = impulse * nz - friction * nx
+  const delta = impulse / ma
+  const c = cos(g.angle),
+    s = sin(g.angle)
+  const px = vx + jx / ma,
+    pz = vz + jz / ma
+  g.speed = px * s + pz * c
+  m.slip = px * c - pz * s
+  m.yawRate = 0
+  m.spin = clamp((m.spin || 0) - (impulse * lever) / ia, 2.75)
+  m.rollRate = clamp(m.rollRate + ((jx * c - jz * s) / ma) * 0.17, 1.9)
+  m.pitchRate = clamp(m.pitchRate - ((jx * s + jz * c) / ma) * 0.16, 1.5)
+  if (delta > 1.75) m.throttle = 0
+  if (!scrape) {
+    bodies.set(b, {
+      vx: v.vx - jx / mb,
+      vz: v.vz - jz / mb,
+      spin: clamp((impulse * other) / ib, 2.7),
+      coast: true,
+      drag: parked ? 13 : 10,
+    })
+  }
+  feedback(g, contact, relative, delta, scrape, 'metal')
+  return { delta, otherDelta: impulse / mb, closing, scrape, b, recoiling: !!v.coast }
+}

@@ -1,3 +1,4 @@
+import { handShapes } from './hands.js'
 import { tailor } from './humanFabric.js'
 import { visage } from './humanSkin.js'
 import * as T from 'three'
@@ -149,6 +150,7 @@ function knit() {
   })
 }
 export const humanShapes = {
+  ...handShapes,
   visageM: visage(false, 0),
   visageF: visage(true, 0),
   visageMature: visage(false, 0.61),

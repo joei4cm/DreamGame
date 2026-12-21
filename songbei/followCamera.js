@@ -60,3 +60,31 @@ export function followRig() {
     return { distance, height, fov, lean: vertical, look: 1.25 + speed * 2.6, turn: swing * 0.34 }
   }
 }
+
+// A projecting shop sign used to send the camera straight above the walker.
+// Slide along the facade towards the pavement while preserving the chosen side.
+export function streetBoom(x, z, sx, cz, distance, plots) {
+  const reach = cameraLimit(x, z, sx, cz, distance, plots)
+  const lost = distance - reach
+  const end = { dx: sx * reach, dz: cz * reach, lift: lost * 0.72 }
+  if (lost <= 0 || Math.abs(x) > 80 || z < -80 || z >= 120) return end
+  const edge = (n) => n - Math.round(n / 40) * 40
+  const a = edge(x),
+    b = edge(z)
+  const cross = Math.abs(a) < Math.abs(b)
+  const tangent = cross ? cz : sx
+  const normal = cross ? a : b
+  if (Math.abs(normal) > 12) return end
+  if ((cross ? sx : cz) * normal < 0) {
+    if (Math.abs(normal) < 11.28) return end
+    // The walker can stand just underneath the awning. A ray going back
+    // towards the street should not collide with it at the origin.
+    return { dx: sx * distance, dz: cz * distance, lift: 0 }
+  }
+  const slide = clamp(Math.abs(tangent) * 3.3, 0, 1) * clamp(lost / 3, 0, 1)
+  const along = tangent * distance
+  const out = -Math.sign(normal) * Math.min(1.22, lost * 0.38)
+  const dx = end.dx * (1 - slide) + (cross ? out : along) * slide
+  const dz = end.dz * (1 - slide) + (cross ? along : out) * slide
+  return { dx, dz, lift: lost * (0.72 - 0.61 * slide) }
+}

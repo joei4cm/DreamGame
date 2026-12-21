@@ -2,6 +2,8 @@ import { walkAlong, streetPoses } from './curb.js'
 import { weather } from './seasons.js'
 import { barriers } from './barriers.js'
 import { getMotion } from './motion.js'
+import { roadVelocity, coast, span } from './crash.js'
+import { outdoor } from './outskirts.js'
 import { identityFor } from './vehicles.js'
 import { note, gathering, commute } from './residents.js'
 import { remember, vehicle } from './living.js'
@@ -73,11 +75,6 @@ export function deliver(g) {
 // People are discs. Vehicles use oriented rectangles measured to the bumpers.
 export const taxi = (p, angle = p.angle ?? 0) => ({ x: p.x, z: p.z, angle, w: 1.02, l: 2.31 })
 export const walker = (p, r = 0.4) => ({ x: p.x, z: p.z, r })
-function radiusOn(b, c, s) {
-  const a = Math.cos(b.angle),
-    d = Math.sin(b.angle)
-  return b.w * Math.abs(c * a - s * d) + b.l * Math.abs(c * d + s * a)
-}
 export function overlap(a, b) {
   const x = a.x - b.x,
     z = a.z - b.z
@@ -97,10 +94,7 @@ export function overlap(a, b) {
     const c = Math.cos(q.angle),
       s = Math.sin(q.angle),
       p = q === a ? b : a
-    if (
-      Math.abs(x * c - z * s) >= q.w + radiusOn(p, c, s) ||
-      Math.abs(x * s + z * c) >= q.l + radiusOn(p, s, -c)
-    )
+    if (Math.abs(x * c - z * s) >= q.w + span(p, c, -s) || Math.abs(x * s + z * c) >= q.l + span(p, s, c))
       return false
   }
   return true
@@ -346,9 +340,13 @@ function startled(g, n, dt) {
 export function tickStreet(g, dt, route, assist = false) {
   if (!g.parked) populateCars(g)
   returnTraffic(g)
+  const clear = (pose, body) => outdoor(pose.x, pose.z, true) && free(g, pose, body)
+  for (const b of g.parked) coast(b, dt, clear)
   for (const b of g.traffic) {
+    if (coast(b, dt, clear)) continue
     if (b.speed === 0 || b.crashed > g.time) {
       b.braking = true
+      roadVelocity(b, dt)
       continue
     }
     const axis = b.horizontal ? 'x' : 'z'
@@ -360,8 +358,7 @@ export function tickStreet(g, dt, route, assist = false) {
       const parked = i < 0 ? g.car : g.parked[i]
       const gap = Math.abs(parked[axis] - b[axis])
       if (gap >= 18 || Math.abs(parked[cross] - lane) > 4) continue
-      const reach =
-        radiusOn(i < 0 ? taxi(parked) : parked, b.horizontal ? 0 : 1, b.horizontal ? 1 : 0) + 1.24
+      const reach = span(i < 0 ? taxi(parked) : parked, b.horizontal ? 0 : 1, b.horizontal ? 1 : 0) + 1.24
       const centre = Math.round(lane / 40) * 40
       const side = Math.sign(lane - centre)
       const outer = parked[cross] + reach * side
@@ -378,7 +375,15 @@ export function tickStreet(g, dt, route, assist = false) {
     if (next[axis] < -77) next[axis] = far
     const nose = { ...next, [axis]: next[axis] + b.dir * 1.62 }
     b.braking = !free(g, next, b) || !free(g, nose, b)
+    roadVelocity(b, dt)
     if (!b.braking) {
+      // Rejoin the traffic lane smoothly once the driver has recovered.
+      const target = b.horizontal ? b.dir * Math.PI * 0.5 : b.dir < 0 ? Math.PI : 0
+      const diff = Math.atan2(Math.sin(target - b.angle), Math.cos(target - b.angle))
+      if (Math.abs(diff) > 1e-6) {
+        const angle = b.angle + Math.sign(diff) * Math.min(dt * 1.8, Math.abs(diff))
+        if (free(g, { ...next, angle }, b)) b.angle = angle
+      }
       b[axis] = next[axis]
       b[cross] = next[cross]
     } else if (offset && free(g, { ...b, [cross]: next[cross] }, b)) b[cross] = next[cross]

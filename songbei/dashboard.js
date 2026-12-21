@@ -14,7 +14,20 @@ export function storefront(g) {
 }
 export function dashboard(
   g,
-  { popup, dlg, message, navigate, stop, refreshRoom, radio, persist, engine, nightShift, streetJobs },
+  {
+    popup,
+    dlg,
+    message,
+    navigate,
+    stop,
+    refreshRoom,
+    radio,
+    persist,
+    engine,
+    nightShift,
+    film,
+    streetJobs,
+  },
 ) {
   const here = storefront(g)
   const canBuy = () => !g.heat && here && business(g, here).open && !(g.tills?.[here.key] > g.minutes)
@@ -106,6 +119,7 @@ export function dashboard(
       '自由驾驶或跟着金标挑战计时赛。碰上警情、下车或超时会退赛。跑完三条线路，解锁红旗竞赛胎。',
       [
         ['静音的夜班', nightShift],
+        ['底片上的第九人', film],
         ['传呼台 · 城外来信', streetJobs],
         ...(here ? [['这里的收银台 · ' + here.name, counter]] : []),
         ['商店 · 买装备或抢店', stores],

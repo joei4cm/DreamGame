@@ -64,6 +64,33 @@ export function gunSound(kind, impact) {
     src.start(time)
     src.stop(time + duration + 0.01)
   }
+  if (kind === 'bell') {
+    for (const f of [648, 1316, 1796]) {
+      const src = ctx.createOscillator(),
+        amp = ctx.createGain()
+      src.frequency.value = f
+      const t = ctx.currentTime
+      amp.gain.setValueAtTime(0.025, t)
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.6)
+      src.connect(amp).connect(ctx.destination)
+      src.start(t)
+      src.stop(t + 0.61)
+    }
+    return
+  }
+  if (kind === 'swish') {
+    pulse(0, 0.13, 970, 0.095, 'bandpass')
+    pulse(0.042, 0.1, 1660, 0.071, 'highpass')
+    return
+  }
+  if (['heavy', 'thud', 'parry'].includes(kind)) {
+    const parry = kind === 'parry',
+      heavy = kind === 'heavy'
+    pulse(0, heavy ? 0.23 : 0.13, parry ? 318 : heavy ? 128 : 196, heavy ? 0.29 : 0.19, 'bass')
+    pulse(0.012, 0.1, parry ? 1980 : 790, 0.36, 'bandpass')
+    pulse(0.044, 0.18, 520, 0.12, 'lowpass')
+    return
+  }
   if (kind === 'load' || kind === 'ready') {
     pulse(0, 0.087, 2470, 0.19, 'bandpass')
     pulse(0.072, 0.095, 1240, 0.16, 'bandpass')

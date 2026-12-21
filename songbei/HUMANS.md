@@ -14,3 +14,14 @@
 | `targets/expression/units/asian/` | `eye-left-closure`、`eye-right-closure`、`mouth-open` |
 
 在该目录执行 `python3 /仓库路径/songbei/tools/humanMesh.py` 会更新脚本所在项目中的 `humanMesh.js`。日常运行和打包无需此步骤。
+
+## 手部和表情
+
+近景手部也取自上面同一版本的 CC0 模型。每只手 1,676 个顶点、3,328 个三角形。离线工具使用每手 15 个指关节的蒙皮权重生成不同手势，运行时根据角色动作混合。瞄准和受击时的眉眼及嘴角张力由额外五组表情数据组合。
+
+要重新生成 `actingMesh.js`，在上述目录补入下列数据，运行 `python3 /仓库路径/songbei/tools/acting.py`。
+
+- 将 `rigs/standard/weights.default.json` 保存为 `weights.json`。
+- 从 `targets/expression/units/asian/` 取出 `eye-left-slit`、`eye-right-slit`、`eyebrows-left-down`、`eyebrows-right-down`、`mouth-compression`，解压并去掉 `.target.gz` 后缀。
+
+运动曲线与上下车动画的来源见[真人动作资料](GAIT.md)。

@@ -1,4 +1,5 @@
 import { spec } from './vehicles.js'
+import { roadDistance } from './outskirts.js'
 // Transient pose, wheel slip and suspension. Loading a save restores the vehicle's
 // forward speed from the game state but never a half-latched button or a body lean.
 const states = new WeakMap()
@@ -25,6 +26,7 @@ export function getMotion(actor) {
       direction: 0,
       shift: 0,
       yawRate: 0,
+      spin: 0,
       slip: 0,
       roll: 0,
       pitch: 0,
@@ -101,7 +103,7 @@ export function bump(g) {
   const m = getMotion(g)
   m.impact = Math.max(m.impact, Math.min(1, Math.hypot(g.speed, m.slip) / 14))
   if (Math.abs(g.speed) > 1) m.pitch = Math.sign(g.speed) * m.impact * 0.057
-  m.slip = m.yawRate = m.rollRate = m.pitchRate = m.throttle = 0
+  m.slip = m.spin = m.yawRate = m.rollRate = m.pitchRate = m.throttle = 0
   g.speed = 0
 }
 
@@ -185,39 +187,62 @@ function steering(m, turn, car, traction, forward, h) {
   const yaw = (forward * Math.tan(m.steer)) / car.wheelbase
   const damping = release || turn === 0 ? Math.max(23, car.response) : car.response
   m.yawRate = forward === 0 ? 0 : follow(m.yawRate, slide ? yaw * 1.83 : yaw, damping, h)
-  return m.yawRate * h
+  // Angular impulses from an offset impact belong to the chassis,
+  // independent of wheel lock and the steering's self-centring spring.
+  const spin = m.spin
+  m.spin = approach(spin, 0, h * (4 + 4 * traction))
+  return (m.yawRate + (spin + m.spin) * 0.5) * h
 }
 
 // Bicycle steering with finite steering rack, separate forward/lateral speeds
 // and a grip budget. Integrate in body axes so turning never creates energy.
-export function drive(g, input, h, max, sky = '晴') {
-  const m = getMotion(g),
-    wear = g.gear?.wear
+export function tyreGrip(g, sky) {
+  const wear = g.gear?.wear
   const wet = sky.includes('雨') || sky === '雪'
-  const traction =
-    wear?.tires === 'wheels'
+  return wear?.tires === 'wheels'
+    ? wet
+      ? 1.01
+      : 0.98
+    : wear?.tires === 'slick'
       ? wet
-        ? 1.01
-        : 0.98
-      : wear?.tires === 'slick'
-        ? wet
-          ? 0.67
-          : 1.22
-        : wet
-          ? sky === '雪'
-            ? 0.84
-            : 0.78
-          : 1
+        ? 0.67
+        : 1.22
+      : wet
+        ? sky === '雪'
+          ? 0.84
+          : 0.78
+        : 1
+}
+export function drive(g, input, h, max, sky = '晴') {
+  const m = getMotion(g)
+  const wet = sky.includes('雨') || sky === '雪'
+  const tyre = tyreGrip(g, sky)
+  // Vehicles meet the broken shoulder first with their outside tyres.
+  // Road ink ends at 6.7 m in the outer districts. Blend loss of grip
+  // across the last two metres so clipping the line never snaps the wheel.
+  const outer = Math.abs(g.x) > 80 || g.z < -80
+  const verge = outer ? Math.min(1, Math.max(0, (roadDistance(g.x, g.z) - 5.65) / 1.85)) : 0
+  const loose = outer ? verge * Math.min(1, (Math.max(Math.abs(g.x), -g.z) - 80) / 5) : 0
+  const traction = tyre * (1 - loose * (wet ? 0.34 : 0.23))
+  m.verge = loose
   const before = g.speed || 0
   const car = spec(g)
   const turn = axis(input.turn, 0.07)
   let forward = longitudinal(g, m, input, turn, h, max, traction, car)
-  const da = steering(m, turn, car, traction, forward, h)
+  if (loose > 0) forward = approach(forward, 0, h * loose * (1.2 + 0.009 * forward ** 2))
+  // A tyre braking hard has less lateral grip available. A locked rear
+  // axle still allows the front to pull into the turn and start a slide.
+  const brakeLoad =
+    m.braking && !m.handbrake
+      ? Math.min(1, Math.abs(before - forward) / (h * car.brakes * traction + 1e-6))
+      : 0
+  const reserve = Math.sqrt(1 - 0.46 * brakeLoad ** 2)
+  const da = steering(m, turn, car, traction * reserve, forward, h)
   // Inertia preserves the previous world heading. The contact patches pull it back.
   const lateral = m.slip * Math.cos(da) - forward * Math.sin(da)
-  if (forward) forward = forward * Math.cos(da) + m.slip * Math.sin(da)
-  const grip = car.grip * traction * (m.handbrake ? 4.4 : 19.5)
-  m.slip = forward === 0 ? 0 : approach(lateral, 0, grip * h)
+  forward = forward * Math.cos(da) + m.slip * Math.sin(da)
+  const grip = car.grip * traction * reserve * (m.handbrake ? 4.4 : 19.5)
+  m.slip = approach(lateral, 0, grip * h)
   g.speed = forward
   const yaw = g.angle + da
   // Damped sprung mass. A tall body settles more slowly on the outside

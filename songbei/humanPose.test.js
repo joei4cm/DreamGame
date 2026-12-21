@@ -116,3 +116,81 @@ test('近景头部保留眼球、眼睑和下颌形变，表情不影响肤色',
   assert.equal(talk & 0xff00ff, idle)
   assert.ok(talk >> 8)
 })
+
+// Check the final render transforms rather than just the animation curves.
+function skeleton(actor, time = 2, step = 0, pace = 0) {
+  const parts = []
+  person(
+    (name, ...v) => {
+      assert.ok(v.every(Number.isFinite), name)
+      parts.push({ name, x: v[0], y: v[1], z: v[2], yaw: v[7], pitch: v[9] })
+    },
+    0,
+    0,
+    0,
+    0,
+    step,
+    time,
+    true,
+    pace,
+    false,
+    0,
+    null,
+    false,
+    actor,
+  )
+  return (name) => parts.find((p) => p.name === name)
+}
+
+test('左右撑墙时手掌锁住墙顶，过墙双脚抬离墙面', () => {
+  for (const side of [-1, 1]) {
+    for (const f of [0.45, 0.5, 0.55]) {
+      const g = { block: {} },
+        m = getMotion(g)
+      m.vault = { side, phase: f, reach: 1.16 * Math.cos(Math.PI * f), height: 0.92 }
+      m.height = 0.706 * Math.sin(f * Math.PI) ** 1.17
+      const joint = skeleton(g)
+      const palm = joint(side === 1 ? 'spreadL' : 'spreadR')
+      assert.ok(Math.abs(palm.z - m.vault.reach) < 0.025)
+      assert.ok(Math.abs(palm.y - 0.92) < 0.06)
+      assert.ok(joint('boot').y > 0.92)
+    }
+  }
+})
+
+test('直拳、后手和摆拳的前伸与命中帧对齐，起手和收拳均回防', () => {
+  for (const move of ['jab', 'cross', 'hook']) {
+    for (const side of [-1, 1]) {
+      const glove = (phase) => skeleton({ brawl: { move, phase, side } })(side === 1 ? 'fistL' : 'fistR')
+      assert.ok(glove(0.45).z > glove(0).z + 0.43)
+      assert.ok(glove(0.45).y > 1.36)
+      assert.ok(Math.abs(glove(0).z - glove(1).z) < 0.015)
+    }
+  }
+})
+
+test('抽枪、后坐、回正同一套连续姿态，收枪不遗留枪口', () => {
+  const actor = { block: {}, arms: { drawn: true } }
+  const barrel = (t) => skeleton(actor, t)('gripL')
+  const start = barrel(2),
+    aim = barrel(2.4)
+  assert.ok(aim.y > start.y + 0.26)
+  actor.arms.kick = 0.8
+  const peak = barrel(2.44)
+  assert.ok(peak.z < aim.z - 0.04)
+  actor.arms.kick = 0
+  assert.ok(Math.abs(barrel(2.6).z - aim.z) < 0.005)
+  actor.arms.drawn = false
+  assert.equal(barrel(3), undefined)
+})
+
+test('跨入驾驶室两足分时抬起，坐定脚跟不低于底盘', () => {
+  const floor = (side, phase, height) =>
+    footPose(side, 0, 0, 0, 0, false, null, 0, false, 0, null, null, { side: 1, phase, height }).heel[1]
+  assert.ok(floor(-1, 0.45, 0.45) > floor(1, 0.45, 0.45) + 0.19)
+  for (const side of [-1, 1]) {
+    assert.ok(floor(side, 0.65, 0.45) > 0.3)
+    assert.ok(floor(side, 1, 0.45) >= 0.29)
+    assert.ok(floor(side, 1, 0.99) >= 0.43)
+  }
+})

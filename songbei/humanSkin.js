@@ -1,3 +1,4 @@
+import { expression } from './actingMesh.js'
 import * as T from 'three'
 import packed from './humanMesh.js'
 
@@ -14,6 +15,14 @@ const pivot = [0, 1.624, 0.069]
 const indices = Array.from({ length: (view.byteLength - indexStart) / 2 }, (_, i) =>
   view.getUint16(indexStart + 2 * i, true),
 )
+// Sparse expression units use the same vertex order as the neutral head.
+const tension = new Float32Array(count * 3)
+const expr = new DataView(Uint8Array.from(atob(expression), (s) => s.charCodeAt(0)).buffer)
+for (let i = 0; i < expr.byteLength; i += 8) {
+  const vertex = expr.getUint16(i, true)
+  for (let j = 0; j < 3; j++)
+    tension[vertex * 3 + j] = (unit[j] * expr.getInt16(i + 2 + 2 * j, true)) / 10000
+}
 export function visage(female, age) {
   const g = new T.BufferGeometry(),
     positions = [],
@@ -34,7 +43,7 @@ export function visage(female, age) {
     }
     cells.push(i >= eyeStart ? 1 : 0, female ? 1 : 0, age)
   }
-  for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells }))
+  for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells, tension }))
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
   g.setIndex(indices)
   g.computeVertexNormals()
@@ -49,7 +58,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   const vars = 'varying vec3 uvw,features; varying vec2 action;\n'
   shader.vertexShader =
     vars +
-    'attribute vec3 delta,rest,cells;\n' +
+    'attribute vec3 delta,rest,cells,tension;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
@@ -60,7 +69,9 @@ skinMaterial.onBeforeCompile = (shader) => {
   #ifdef USE_INSTANCING_COLOR
    signal=instanceColor;
   #endif
-  action=signal.br;
+  float effort=smoothstep(.70,.89,signal.b);
+  action=vec2(mix(signal.b,.44,effort),signal.r);
+  transformed+=tension*effort;
   vColor.rgb=vec3(1.);
   transformed+=delta*(rest.y>-.27?signal.r:signal.g);
  `,

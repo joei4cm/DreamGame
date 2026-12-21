@@ -267,8 +267,9 @@ function advance(g, dx, dz, dt, assist, input) {
     const travel = assist ? Math.min(len, n) : len
     const u = x + (dx * travel) / n,
       v = z + (dz * travel) / n
+    let collision
     if (!tryMove(u, v)) {
-      if (steering) deflect(g, u - x, v - z, dt, obstructed)
+      if (steering) collision = deflect(g, u - x, v - z, dt, obstructed, angle)
       else {
         if (dx && dz && !tryMove(u, z)) tryMove(x, v)
         if (manual) {
@@ -283,7 +284,7 @@ function advance(g, dx, dz, dt, assist, input) {
     if (!g.drive) stepPose(g, moved, dt, manual)
     g.walk += moved
     if (!moved && g.contact && !assist) {
-      const msg = impact(g, g.drive ? taxi({ x: u, z: v }, angle) : walker({ x: u, z: v }))
+      const msg = impact(g, g.drive ? taxi({ x: u, z: v }, angle) : walker({ x: u, z: v }), collision)
       g.runup = 0
       if (msg) {
         if (!g.drive) restoreStreet(g)

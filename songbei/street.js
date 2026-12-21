@@ -1,4 +1,6 @@
-import { followRig } from './followCamera.js'
+import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
+import { seriesTarget } from './series.js'
+import { cameraLimit, followRig, streetBoom } from './followCamera.js'
 import { entrances } from './outskirts.js'
 import { noirCar, noirTarget } from './noir.js'
 import { buildBarriers } from './barrierArt.js'
@@ -190,7 +192,12 @@ export function street(canvas) {
     snow.material.opacity = !month ? 0.91 : 0.68
     snow.material.size = !month ? 0.16 : 0.22
     const moving = getMotion(g)
-    const suspension = !menu && g.drive ? { ...moving, occupied: true } : null
+    const entry = !menu && t !== 0 && sampleBoarding(g)
+    const suspension = entry
+      ? { ...moving, occupied: false, door: entry.door }
+      : !menu && g.drive
+        ? { ...moving, occupied: true }
+        : null
     const effects = t !== 0 && !menu && !high
     const aiming = !menu && !high && !g.drive && g.arms?.drawn && g.arms.free
     const delta = t - lastDraw
@@ -262,18 +269,20 @@ export function street(canvas) {
       }
       distance = T.MathUtils.lerp(distance, portrait ? 4.3 : 3.24, shoulder)
       height = T.MathUtils.lerp(height, 1.88, shoulder)
-      for (let i = 0.3; i < distance; i += 0.25) {
-        const edge = (n) => Math.abs(n - Math.round(n / 40) * 40)
-        const cx = x + i * sx + offset * cz,
-          czPos = z + i * cz - offset * sx
-        if (Math.abs(cx) <= 80 && czPos >= -80 && czPos < 120 && edge(cx) > 11.28 && edge(czPos) > 11.28) {
-          height += Math.sqrt(distance * distance - i * i)
-          distance = Math.max(0.1, i - 0.3)
-          break
-        }
+      const boom =
+        !high && !g.drive && shoulder < 0.01 ? streetBoom(x, z, sx, cz, distance, entrances) : null
+      if (boom) height += boom.lift
+      else {
+        const limit = cameraLimit(x + offset * cz, z - offset * sx, sx, cz, distance, entrances)
+        height += Math.sqrt(distance * distance - limit * limit)
+        distance = limit
       }
       const bob = !g.drive && effects ? 0.47 * moving.height - 0.076 * moving.landing : 0
-      camera.position.set(x + sx * distance + offset * cz, height + bob, z + cz * distance - offset * sx)
+      camera.position.set(
+        x + (boom?.dx ?? sx * distance) + offset * cz,
+        height + bob,
+        z + (boom?.dz ?? cz * distance) - offset * sx,
+      )
       camera.up.set(0, 1, 0)
       camera.lookAt(
         x + offset * cz,
@@ -295,6 +304,19 @@ export function street(canvas) {
         camera.rotateX(moving.pitch * 0.21 + moving.impact * 0.018 * Math.sin(15 * moving.impact))
       }
     }
+    if (!menu && !high) boardCamera(camera, g, entry, portrait, entrances)
+    if (g.spar && !menu && !high && !g.drive && !entry) {
+      const u = (x + g.spar.x) * 0.5,
+        v = (z + g.spar.z) * 0.5
+      const boom = zoom * (portrait ? 6.1 : 3.63)
+      const limit = cameraLimit(u, v, Math.sin(yaw), Math.cos(yaw), boom, entrances)
+      camera.position.set(
+        u + Math.sin(yaw) * limit,
+        1.5 + (boom - limit) * 0.95 + 0.16 * zoom,
+        v + Math.cos(yaw) * limit,
+      )
+      camera.lookAt(u, 1.03, v)
+    }
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
     for (const b of blocks) b.block.show(Math.hypot(x - b.x, z - b.z) < (software ? 71 : 93))
@@ -314,7 +336,7 @@ export function street(canvas) {
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
     tailLight.intensity = light * (moving.braking ? 5 : 1.15)
     if (!menu && !g.heat) {
-      const mark = noirTarget(g)
+      const mark = seriesTarget(g) || noirTarget(g)
       if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
         const beat = 0.5 + 0.5 * Math.sin(t * 3)
         put('pool', mark.x, 0.05, mark.z, 3 + beat, 3 + beat, 1, 0xffb445, 0, 0, -Math.PI / 2)
@@ -355,6 +377,16 @@ export function street(canvas) {
     }
     for (const n of g.people) {
       if (n.hidden) continue
+      // Hide a bystander only if their body occludes the cinematic action.
+      if (entry || (!menu && g.spar)) {
+        const target = entry || g
+        const ax = target.x - camera.position.x,
+          az = target.z - camera.position.z
+        const bx = n.x - camera.position.x,
+          bz = n.z - camera.position.z
+        const t = (ax * bx + az * bz) / Math.max(0.001, ax * ax + az * az)
+        if (t >= 0 && t < 1 && Math.hypot(bx - t * ax, bz - t * az) < 0.54 + 0.33 * t) continue
+      }
       const d = Math.hypot(n.x - x, n.z - z)
       if (d > 33 || (menu && d < 6)) continue
       // Pedestrians close to the player should never obscure the portrait or the car in the showroom.
@@ -437,6 +469,10 @@ export function street(canvas) {
         put('pool', p.x, 0.04, p.z, 5.4, 5.4, 1, light, 0, 0, -Math.PI / 2)
         put('halo', p.x, 1.57, p.z, 2, 2, 1, light, yaw)
       }
+    if (!menu && g.spar) {
+      const n = g.spar
+      person(put, n.x, n.z, n.angle, 3, n.step || 0, t, true, n.pace || 0, false, 7, null, false, n)
+    }
     const actor = menu ? (preview === 3 ? 1 : preview) : g.role,
       heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
@@ -456,6 +492,7 @@ export function street(canvas) {
     } else walking *= 0.63
     const phase = menu ? 0 : moving.phase
     if (!menu && g.block.boat) skiff(put, g, t)
+    else if (entry) boardPerson(put, g, entry, t, person)
     else if ((!g.drive || menu) && stud !== 2) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
       if (!month)
@@ -686,23 +723,47 @@ export function street(canvas) {
         )
       }
     }
-    if (!menu && g.drive && t - g.hit >= 0 && t - g.hit < 0.48) {
-      const age = t - g.hit
-      for (let i = 0; i < 17; i++) {
-        const a = car.angle + i * 2.39
+    // Each spark starts at the contact patch, including side swipes and rear impacts.
+    const hit = moving.crash
+    if (effects && hit && g.drive && t >= hit.time && t - hit.time < 0.65) {
+      const age = t - hit.time,
+        energy = hit.force
+      const a = Math.atan2(hit.nx, hit.nz)
+      const stone = hit.material === 'stone'
+      for (let i = 0; i < 4 + energy * 21; i++) {
+        const heading = a + (i % 2 ? 1 : -1) * (0.39 + ((i * 1.7) % 1) * 1.05)
+        const speed = (0.4 + (i % 5)) * (0.54 + energy)
+        const y = 0.48 + age * ((i % 6) * 0.86 - 1) - age * age * 7.2
+        if (y < 0.02) continue
         put(
-          'glow',
-          car.x + Math.sin(car.angle) * 2.15 + Math.cos(a) * age * 4,
-          0.49 + age * (1 + (i % 6)) - age * age * 9,
-          car.z + Math.cos(car.angle) * 2.15 + Math.sin(a) * age * 4,
-          0.05,
-          0.13,
-          0.04,
-          i % 2 ? 0xffc762 : 0xff7229,
-          0,
-          a,
+          stone ? 'rock' : 'glow',
+          hit.x + Math.sin(heading) * age * speed,
+          y,
+          hit.z + Math.cos(heading) * age * speed,
+          0.019,
+          0.035 + energy * (stone ? 0.025 : 0.091),
+          0.019,
+          stone ? 0xbca896 : i % 2 ? 0xffd888 : 0xff7126,
+          heading,
+          i + age * 12,
+          -age * 6,
         )
       }
+      if (stone || energy > 0.32)
+        for (let i = 0; i < 4; i++) {
+          const span = (age + 0.06) * (1 + energy)
+          put(
+            'mist',
+            hit.x + 0.21 * Math.sin(i * 2.1),
+            0.29 + age * (0.4 + 0.18 * i),
+            hit.z + 0.25 * Math.cos(i * 2.1),
+            span,
+            span,
+            1,
+            0xb7afa1,
+            yaw,
+          )
+        }
     }
     flush()
     for (let i = 0; i < coords.length; i += 3) {

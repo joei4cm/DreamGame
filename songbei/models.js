@@ -1,5 +1,17 @@
+import { doorTrim } from './boardingHinge.js'
 import { auto, axle } from './carTrim.js'
-import { frame, link, armPose, footPose, joint, gestureProps } from './humanPose.js'
+import { sampleGait, sampleRecoil } from './gait.js'
+import {
+  frame,
+  link,
+  armPose,
+  footPose,
+  joint,
+  gestureProps,
+  boxingPose,
+  ease,
+  aimWeight,
+} from './humanPose.js'
 import { glove, portrait, winterCoat } from './humanDetails.js'
 const women = new Set([2, 5, 6, 9, 10, 14, 17, 18, 20, 22, 26, 29, 30, 34])
 import { getMotion } from './motion.js'
@@ -51,20 +63,31 @@ export function person(
   const lift = player?.height || 0
   const vault = player?.vault ? { ...player.vault, lift } : null
   const roll = vault ? Math.max(0, sin(PI * vault.phase)) : 0
-  const aiming = arms?.drawn && !down && !vault
+  const ride = actor?.ride
+  const brawl = !down && !vault && !ride && actor?.brawl
+  const box = boxingPose(brawl)
+  const aiming = !!arms?.drawn && !down && !vault && !ride && !box
+  const ready = aimWeight(actor, time, aiming)
+  const kick = aiming && arms.kick ? sampleRecoil(1 - arms.kick) : 0
+  const reloadTime = aiming ? arms.reload || 0 : 0
+  const reload = sin(PI * reloadTime)
   const gesture = motion?.gesture ?? (player && actor.z >= 128 ? 'skate' : '')
   const skate = gesture === 'skate'
   const walk = min(
     1,
     max(0, down ? 0 : (motion?.run ?? motion ?? 0) * (hurt ? 0.67 + 0.28 * sin(step) : 1)),
   )
-  const run = down || aiming ? 0 : (player?.run ?? (actor?.arms || role === 6 ? walk : 0))
+  const run =
+    down || aiming || box || ride || vault ? 0 : (player?.run ?? (actor?.arms || role === 6 ? walk : 0))
   const slide =
-    player && aiming && walk
+    player && (aiming || box) && walk
       ? Math.atan2(player.vx * cos(yaw) - player.vz * sin(yaw), player.vz * cos(yaw) + player.vx * sin(yaw))
       : 0
   const tuck = min(1, lift * 1.29) * (vault ? 0.65 : 1)
-  const land = player?.landing ?? 0
+  // Compression peaks after contact, never in the first airborne frame.
+  const land = sin(PI * (player?.landing || 0))
+  const poses = walk ? [sampleGait(step, run, -1), sampleGait(step, run, 1)] : null
+  const gait = poses?.[1]
   const draw = local(put, x, z, yaw)
   const p = (type, u, y, v, w, h, d, ...args) =>
     draw(
@@ -90,57 +113,100 @@ export function person(
           ][variant % 11]
         : base
   const skin = [0xe6ac82, 0xe3b18e, 0xe4b28e, 0xd59b73][(variant + role) % 4]
-  const stride = sin(step) * walk
   const swing = sin(step - 0.34) * walk
   const breath = 0.005 * sin(time * 2.34 + variant)
-  const idle = (1 - walk) * (aiming || down || vault ? 0 : 1)
+  const idle = (1 - walk) * (aiming || down || vault || ride || box ? 0 : 1)
   const balance = idle * (0.018 * sin(time * 0.72 + variant) + 0.015)
-  const sway = balance + 0.031 * sin(step - 0.2) * walk - 0.085 * roll * (vault?.side || 0)
+  const door = ride?.bend || 0
+  const seat = ride?.sit || 0
+  const contact = vault?.side || 0
+  const sway =
+    balance +
+    (gait?.sway || 0) * walk -
+    0.085 * roll * contact +
+    (box?.sway || 0) +
+    door * (ride?.side || 0) * 0.054
+  const depth = (box?.depth || 0) - 0.029 * kick
   const bob = down
     ? -0.657
-    : breath - 0.051 * walk - 0.042 * stride ** 2 + 0.051 * run - 0.166 * land - 0.072 * tuck - 0.11 * roll
+    : ride
+      ? (ride.height - 0.878) * seat - door * 0.097
+      : breath +
+        walk * ((gait?.bob || 0) - 0.039) -
+        0.138 * land -
+        0.072 * tuck -
+        0.133 * roll +
+        (box?.drop || 0) -
+        0.052 * ready
   const lean = down
     ? 0.28
     : 0.023 +
-      0.245 * run +
+      0.193 * run * walk +
       0.092 * tuck +
       0.281 * land +
-      (aiming ? 0.138 : 0) +
-      roll * 0.398 +
+      ready * (0.149 - 0.122 * kick + 0.073 * reload) +
+      roll * 0.486 +
+      (box?.lean || 0) +
+      0.54 * door -
+      0.071 * seat +
       (hurt ? 0.092 : 0) +
       (gesture === 'read' ? 0.092 : skate ? 0.283 : gesture === 'fear' ? 0.175 : 0)
-  const twist = aiming ? -0.104 : -0.084 * idle + stride * (0.174 + 0.146 * run)
-  const tilt = -sway * 0.54 + 0.022 * idle - (vault?.side || 0) * roll * 0.821
-  const torso = frame(p, [0, 0.946, 0], [sway, 0.946 + bob, 0], twist, tilt, lean)
+  const twist = box
+    ? box.twist
+    : aiming
+      ? -0.146 * ready + 0.082 * kick - 0.109 * reload
+      : -0.084 * idle + (gait?.twist || 0) * walk - 0.157 * door * (ride?.side || 0)
+  const tilt =
+    -sway * 0.54 +
+    0.022 * idle -
+    contact * roll * 0.929 -
+    (box?.hit || 0) * (box?.side || 0) * 0.182 +
+    door * (ride?.side || 0) * 0.321
+  const torso = frame(p, [0, 0.946, 0], [sway, 0.946 + bob, depth], twist, tilt, lean)
   const pivot = torso.at(0, 1.485, 0.016)
   const nod = aiming
-    ? -(arms.pitch || 0) * 0.679
-    : gesture === 'read'
-      ? 0.368
-      : gesture === 'talk'
-        ? 0.071 * sin(time * 4)
-        : 0.027 * cos(time * 2 + variant)
-  const glance = aiming ? 0 : 0.16 * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
+    ? -(arms.pitch || 0) * 0.679 - 0.068 * kick + 0.226 * reload
+    : box?.hit
+      ? -0.39 * box.hit
+      : box?.block
+        ? 0.26
+        : ride?.bend
+          ? 0.481 * door
+          : gesture === 'read'
+            ? 0.368
+            : gesture === 'talk'
+              ? 0.071 * sin(time * 4)
+              : 0.027 * cos(time * 2 + variant)
+  const glance = aiming
+    ? 0
+    : box
+      ? box.hit * 0.452 * box.side
+      : ride
+        ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
+        : 0.16 * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
   const face = frame(p, [0, 1.485, 0.016], pivot, glance, tilt * 0.61, lean * 0.24 + nod)
-  const kick = arms?.kick || 0,
-    reload = sin(PI * (arms?.reload || 0))
-  const weaponZ = 0.507 - 0.096 * kick - 0.21 * reload
-  const weaponY = 1.38 - 0.24 * reload + 0.054 * kick
+  const low = 1 - ready
+  const weaponZ = 0.507 - 0.077 * kick - 0.181 * reload - 0.151 * low
+  const weaponY = 1.38 - 0.204 * reload + 0.041 * kick - 0.394 * low
   const gunPivot = [0, 1.38, 0.2]
-  const weapon = aiming ? frame(p, gunPivot, gunPivot, 0, 0, -(arms.pitch || 0)) : null
-  const aim = aiming ? { at: weapon.at, y: weaponY, z: weaponZ, long: arms.long } : null
+  const weapon = aiming ? frame(p, gunPivot, gunPivot, 0, 0, -(arms.pitch || 0) * ready) : null
+  const slope = (arms?.long ? 0.157 : 0.214) * kick - reload * 0.585 - low * 0.77
+  const aim = aiming
+    ? { at: weapon.at, y: weaponY, z: weaponZ, long: arms.long, slope, reload: reloadTime }
+    : null
   p('shade', 0, 0.025, 0, 1.24 - 0.33 * tuck, 1.04 - 0.27 * tuck, 1, 0x0a101a, 0, 0, -PI / 2)
   for (const s of [-1, 1]) {
-    const foot = footPose(s, step, walk, run, tuck, down, vault, roll, skate, slide)
+    const pose = poses?.[s > 0 ? 1 : 0]
+    const foot = footPose(s, step, walk, run, tuck, down, vault, roll, skate, slide, pose, box, ride, ready)
     const [fx, fy, fz] = foot.heel
-    const hip = [s * 0.082 + 0.67 * sway, 0.878 + bob, 0.018 * s * swing]
+    const hip = [s * 0.082 + 0.67 * sway, 0.878 + bob, 0.018 * s * swing + depth]
     const knee = joint(hip, foot.ankle, [0.12 * s - 0.69 * roll * (vault?.side || 0), 0, 1], 0.409)
     link(p, detail ? 'trouser' : 'limb', knee, foot.ankle, 0.147, 0.155, pants, 0.128)
     link(p, detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
-    const shoe = frame(p, [0, 0, 0], foot.heel, s * (skate ? 0.241 : 0.086), 0, foot.toe)
+    const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
     shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
     if (detail) {
-      if (fy < 0.14 && !lift) p('shade', fx, 0.024, fz, 0.42, 0.563, 1, 0x080a0e, 0, 0, -PI / 2)
+      if (fy < 0.14 && !lift && !ride) p('shade', fx, 0.024, fz, 0.42, 0.563, 1, 0x080a0e, 0, 0, -PI / 2)
       if (skate) shoe('round', 0, 0.003, 0.061, 0.014, 0.052, 0.363, chrome)
       if (hero) {
         for (let k = 0; k < 3; k++)
@@ -160,7 +226,22 @@ export function person(
       }
     }
     const shoulder = torso.at(s * 0.2, 1.339, -0.006)
-    const { wrist, elbow } = armPose(s, gesture, time, step, walk, run, tuck, down, vault, aim, shoulder)
+    const { wrist, elbow } = armPose(
+      s,
+      gesture,
+      time,
+      step,
+      walk,
+      run,
+      tuck,
+      down,
+      vault,
+      aim,
+      shoulder,
+      pose,
+      box,
+      ride,
+    )
     const thickness = wind ? 0.129 : 0.145
     const type = detail ? 'sleeve' : 'limb'
     link(p, type, shoulder, elbow, thickness + 0.026, 0.181, coat, 0.164)
@@ -184,6 +265,7 @@ export function person(
       aiming,
       detail,
       variant ? skin : leather,
+      { vault, ride, brawl },
     )
   }
   winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant)
@@ -199,13 +281,13 @@ export function person(
     hurt,
     detail,
     hero,
+    aiming || !!brawl,
   )
   if (gesture) gestureProps(p, gesture, time)
   if (aiming) {
     const long = arms.long
     const metal = 0x292d31,
       walnut = 0x6e3820
-    const slope = kick * 0.24 - reload * 0.7
     const gun = (type, x, y, z, w, h, d, c, a = 0) => {
       const cs = Math.cos(slope),
         sn = Math.sin(slope)
@@ -363,9 +445,10 @@ export function cruiser(
   p('nickel', 0, 1.59, -0.24, 1.239, 0.025, 0.312, chrome)
   p('round', 0, 1.67, -0.24, 0.231, 0.16, 0.261, 0xdeebea)
   for (const s of [-1, 1]) {
-    p('box', s * 0.915, 0.57, 0, 0.022, 0.25, 2.02, 0x185392)
-    sign(p, '公 安', s * 0.94, 0.661, 0.23, 0.72, 0.32, '#eff2f3', '#15437a', (s * Math.PI) / 2)
-    p('box', s * 0.919, 0.457, 0, 0.021, 0.039, 2.16, 0xeec853)
+    const sideTrim = doorTrim(p, pose?.door, s, 'sedan')
+    sideTrim('box', s * 0.915, 0.57, 0, 0.022, 0.25, 2.02, 0x185392)
+    sign(sideTrim, '公 安', s * 0.94, 0.661, 0.23, 0.72, 0.32, '#eff2f3', '#15437a', (s * Math.PI) / 2)
+    sideTrim('box', s * 0.919, 0.457, 0, 0.021, 0.039, 2.16, 0xeec853)
 
     const pulse = lights && Math.sin(t * 7) * s > 0,
       c = s > 0 ? 0xff2820 : 0x2977ff

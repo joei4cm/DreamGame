@@ -1,3 +1,4 @@
+import { doorLimits, doorTrim, swingPanel } from './boardingHinge.js'
 import { shells } from './coachwork.js'
 const black = 0x12161c
 const rubber = 0x24252a
@@ -69,7 +70,59 @@ export function axle(p, z, side, x, r, spin = 0, alloy = false, steer = 0) {
   }
 }
 
-function interior(p, body, style, occupied, steer) {
+// Wood veneer, pull, pressed seam, window crank, inner latch, sill and seal.
+// The cut panels retain their original exterior colour and chrome.
+function doorCard(draw, door, id, body, color) {
+  const [back, front] = doorLimits(id)
+  const s = door.side,
+    p = swingPanel(draw, door),
+    z = (front + back) / 2,
+    span = front - back
+  const { base, roof } = body
+  const lower = id === 'van' ? 0.607 : 0.312
+  const leather = id === 'wagon' ? 0x573731 : 0x292a2f
+  p('round', s * 0.835, (base + lower) / 2, z, 0.116, base - lower + 0.011, span, color)
+  p('round', s * 0.767, (base + lower) / 2, z, 0.061, base - lower - 0.034, span - 0.041, leather)
+  for (const dz of [-1, 1])
+    p(
+      'box',
+      s * 0.812,
+      (base + lower) / 2,
+      z + dz * (span - 0.015) * 0.5,
+      0.139,
+      base - lower - 0.012,
+      0.018,
+      black,
+    )
+  p('box', s * 0.725, base - 0.178, z, 0.055, 0.049, span - 0.075, 0x382e2b)
+  p('nickel', s * 0.716, base - 0.124, z + 0.124, 0.023, 0.023, 0.143, chrome)
+  p('round', s * 0.699, base - 0.259, z, 0.128, 0.059, 0.39, black)
+  p('pole', s * 0.665, base - 0.223, z, 0.038, 0.221, 0.038, 0x292929, 0, 0, half)
+  p('nickelCap', s * 0.703, base - 0.283, z + 0.259, 0.053, 0.041, 0.047, chrome, 0, half)
+  p('box', s * 0.724, base - 0.239, z + 0.289, 0.025, 0.101, 0.019, black, 0, 0, 0.606)
+  p('round', s * 0.694, base - 0.202, z + 0.313, 0.043, 0.041, 0.041, black)
+  p('glow', s * 0.803, lower + 0.076, back - 0.007, 0.071, 0.057, 0.008, 0xd22013)
+  p('box', s * 0.839, base + 0.03, z, 0.067, 0.04, span, black)
+  const dh = roof - base - 0.075
+  const inset = body.taper * 0.52
+  p(
+    'box',
+    s * (0.865 - inset),
+    base + dh / 2,
+    back + 0.01,
+    0.051,
+    Math.hypot(dh, inset * 2),
+    0.039,
+    black,
+    0,
+    s * Math.atan2(inset * 2, dh),
+  )
+  draw('round', s * 0.779, lower - 0.026, z, 0.189, 0.105, span + 0.067, black)
+  draw('nickel', s * 0.761, lower + 0.036, z, 0.096, 0.018, span - 0.055, chrome)
+  draw('box', s * 0.752, base * 0.65, back - 0.025, 0.13, base - 0.302, 0.066, black)
+}
+
+function interior(p, body, style, occupied, steer, door) {
   const { base, roof, top, front, rear, back } = body
   const van = style === 'van'
   const pickup = style === 'pickup'
@@ -82,7 +135,11 @@ function interior(p, body, style, occupied, steer) {
   p('box', 0.38, base + 0.11, front - 0.478, 0.31, 0.044, 0.056, black, 0, -steer * 0.51)
   p('box', 0, base + 0.048, rear + 0.14, 1.612, 0.072, 0.431, 0x242229)
   const frontSeat = van ? 0.907 : pickup ? 0.283 : 0.093
-  p('box', 0, base + 0.057, (front + rear) / 2, 1.683, 0.044, front - rear - 0.114, 0x18191d)
+  if (door) {
+    p('box', 0, 0.29, 0, 1.557, 0.082, 3.689, black)
+    for (const side of sides)
+      p('round', side * 0.397, roof - 0.99, frontSeat + 0.264, 0.578, 0.138, 0.566, cushion)
+  } else p('box', 0, base + 0.057, (front + rear) / 2, 1.683, 0.044, front - rear - 0.114, 0x18191d)
   if (occupied) {
     // LHD, with the vehicle facing +Z. Move the forearms with the steering wheel.
     const skin = 0xb38066,
@@ -125,7 +182,8 @@ function interior(p, body, style, occupied, steer) {
       p('round', s * 0.404, base + 0.092, seat - 0.054, 0.453, 0.379, 0.135, 0x372f2e, 0, 0, -0.163)
       p('round', s * 0.404, base + 0.36, seat - 0.052, 0.264, 0.173, 0.125, cushion, 0, 0, -0.177)
     }
-    p('box', s * 0.781, base, (front + rear) * 0.5, 0.144, 0.102, front - rear, rubber)
+    if (s !== door?.side)
+      p('box', s * 0.781, base, (front + rear) * 0.5, 0.144, 0.102, front - rear, rubber)
   }
   p('round', 0, roof - 0.096, (top + back) / 2, 1.43, 0.048, top - back, black)
   p('box', 0, roof - 0.058, top - 0.055, 0.033, 0.128, 0.027, black)
@@ -347,9 +405,19 @@ export function auto(
   for (const [j, w] of [3.61, 2.725, 2.553].entries())
     p('shade', 0, 0.022 + 0.001 * j, 0, w, w * 1.932, 1, 0x080719, 0, 0, -half)
   p('box', 0, 0.295, 0, 1.233, 0.197, 4.352, 0x19191b)
-  p('press_' + id, 0, 0, 0, 1, 1, 1, color)
-  p('seal_' + id, 0, 0, 0, 1, 1, 1, 0xffffff)
-  p('tint_' + id, 0, 0, 0, 1, 1, 1, 0x142536)
+  const door = pose?.door?.open > 0.0001 ? pose.door : null
+  const suffix = door?.side === 1 ? 'L' : 'R'
+  const open = door ? 'open' + suffix : ''
+  const paint = (emit, suffix) => {
+    emit('press_' + id + suffix, 0, 0, 0, 1, 1, 1, color)
+    emit('seal_' + id + suffix, 0, 0, 0, 1, 1, 1, 0xffffff)
+    emit('tint_' + id + suffix, 0, 0, 0, 1, 1, 1, 0x142536)
+  }
+  paint(p, open)
+  if (door) {
+    paint(swingPanel(p, door), 'leaf' + suffix)
+    doorCard(p, door, id, body, color)
+  }
   if (far) {
     // Keep silhouette, roof, lights, wheel positions and painted glass.
     // The camera can no longer resolve cabin hardware and individual spokes.
@@ -371,14 +439,15 @@ export function auto(
     if (taxi) p('box', 0, 1.612, -0.264, 0.568, 0.171, 0.225, 0xffc916)
     return
   }
-  interior(p, body, id, occupied, pose?.steer || 0)
+  interior(p, body, id, occupied, pose?.steer || 0, door)
   fascia(p, body, id, color, brake)
   for (const s of sides) {
     for (const end of sides) {
       axle(rolling, track * end, s, 0.812, r, spin, alloy || sport, end === 1 ? pose?.steer : 0)
       p('shade', s * 0.761, 0.033, track * end, 0.844, 1.284, 1, 0x060917, 0, 0, -half)
     }
-    doors(p, s, body, id, color)
+    const sideTrim = doorTrim(p, door, s, id)
+    doors(sideTrim, s, body, id, color)
     lamps(p, s, body, id, brake, reverse, condition)
     sign(
       p,
@@ -393,9 +462,9 @@ export function auto(
       s === 1 ? 0 : Math.PI,
     )
     if (taxi) {
-      p('box', s * 0.921, 0.592, -0.046, 0.014, 0.087, 1.929, black)
+      sideTrim('box', s * 0.921, 0.592, -0.046, 0.014, 0.087, 1.929, black)
       for (let i = 0; i < 15; i++)
-        p(
+        sideTrim(
           'box',
           s * 0.933,
           0.592 + ((i % 2) - 0.5) * 0.041,
@@ -405,7 +474,7 @@ export function auto(
           0.115,
           0xf4dfbe,
         )
-      sign(p, '出租', s * 0.927, 0.729, 0.344, 0.376, 0.121, '#186052', '#fff3be', s * half)
+      sign(sideTrim, '出租', s * 0.927, 0.729, 0.344, 0.376, 0.121, '#186052', '#fff3be', s * half)
       sign(
         p,
         'TAXI',
