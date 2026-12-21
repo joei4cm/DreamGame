@@ -161,6 +161,20 @@ export function sound(id, weapon = 0) {
       for (const hz of [49, 51, 69, 97]) note(hz, 1.15, 0.094, 'sawtooth', 0, 0.144, 27)
       note(317, 1.27, 0.64, 'air', 0, 0.24, 107)
       break
+    case 'sweep':
+      for (let j = 0; j < 4; j++) note(640, 0.47, 0.26, 'air', 0.51 * j, 0.12, 1860, j % 2 ? 0.4 : -0.4)
+      break
+    case 'pour':
+      note(2350, 1.66, 0.16, 'air', 0.52, 0.27, 590)
+      for (let i = 0; i < 21; i++) {
+        const f = 641 + 323 * Math.sin(i * 13.1)
+        note(f, 0.118, 0.044, 'sine', 0.56 + i * 0.073, 0.008, f * 1.87, Math.cos(i) * 0.39)
+      }
+      break
+    case 'bars':
+      for (const f of [113, 295, 465]) note(f, 1.46, 0.094, 'triangle', 0, 0.008, f * 0.98)
+      note(97, 1.74, 0.33, 'air', 0.26, 0.44, 48, -0.67)
+      break
     case 'step':
       bell(392, 0.065)
       note(530, 0.41, 0.14, 'air', 0, 0.032, 146)

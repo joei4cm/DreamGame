@@ -1,3 +1,5 @@
+import { validMemories, availableStop } from './tales.js'
+import { sites as journeySites } from './world.js'
 import { defaults, kit, validEquipment, eat } from './craft.js'
 import { contact } from './motion.js'
 import {
@@ -43,6 +45,7 @@ export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
     version: 1,
+    memories: {},
     look: defaults(),
     kit: kit(),
     pack: expedition(),
@@ -80,6 +83,7 @@ export function start(turn = false, third = false) {
 export function decode(raw) {
   const s = JSON.parse(raw)
   if (s?.version === 1) {
+    if (s.memories === undefined) s.memories = {}
     if (s.kit === undefined) s.kit = kit()
     if (s.look === undefined) s.look = defaults()
   }
@@ -112,11 +116,16 @@ export function decode(raw) {
       'slow',
     ].every((k) => Number.isFinite(s[k])) ||
     !validPack(s.pack) ||
+    !validMemories(s) ||
+    (journeySites[s.pack.pin]?.kind === 'tale' && !availableStop(s, journeySites[s.pack.pin])) ||
     !validEquipment(s) ||
     Math.abs(s.x) > width ||
     s.d < bounds(s)[0] ||
     s.d > bounds(s)[1] ||
     (s.battle && region(s) !== s.c) ||
+    (s.battle?.challenged !== undefined &&
+      (typeof s.battle.challenged !== 'boolean' ||
+        (s.battle.challenged && (s.practice || current(s).kind !== 'fiend')))) ||
     (s.battle?.focus !== undefined &&
       (!Number.isInteger(s.battle.focus) || s.battle.focus < 0 || s.battle.focus > 3)) ||
     (s.battle?.windup !== undefined &&
@@ -195,7 +204,7 @@ export function proceed(s, emit) {
   face(s)
   emit('checkpoint')
 }
-export function resolve(s, emit, wrong = false) {
+export function resolve(s, emit, wrong = false, confess = false) {
   const q = current(s)
   if (s.finished || s.dead || s.battle || distance(s, q) > 4) return
   if (refuge(s)) return
@@ -212,14 +221,18 @@ export function resolve(s, emit, wrong = false) {
   }
   switch (q.effect) {
     case 'duel': {
+      const ready = s.c === 10 && !s.practice && s.memories.sincere === 0
+      const challenged = confess && q.kind === 'fiend' && !s.practice
       const type = foeTypes[q.kind]
       s.battle = {
         hp: type.hp,
         x: q.x,
         d: q.d,
         round: 0,
-        intent: 0,
-        timer: 2.3,
+        intent: challenged ? 1 : 0,
+        challenged,
+        open: ready,
+        timer: ready ? 3.6 : 2.3,
         disarmed: false,
         fallen: false,
       }
@@ -302,7 +315,8 @@ export function enemyHit(s, emit) {
   const hit =
     s.turn || (range < [4.6, 22, 6.6, 7.4][k] && (!b.aim || distance(b.aim, s) < (k === 1 ? 1.35 : 1.9)))
   delete b.aim
-  const parry = s.guard > 0 && k !== 2,
+  const watchful = s.c === 10 && !s.practice && s.memories.sincere === 1 && b.round === 0
+  const parry = (watchful || s.guard > 0) && k !== 2,
     avoid = s.dash > 0
   emit('enemy', k)
   b.riposte = b.open = false
@@ -342,7 +356,9 @@ export function enemyHit(s, emit) {
         : current(s).kind === 'wraith'
           ? [0, 2, 1, 2, 3]
           : [0, 1, 2, 3]
-  b.intent = order[b.round % order.length]
+  b.intent = b.challenged
+    ? (b.fallen ? [3, 2, 1, 0, 3] : [1, 0, 1, 3, 2])[b.round % 5]
+    : order[b.round % order.length]
   b.timer = b.open ? 2.85 : current(s).kind === 'fiend' && b.hp < 110 ? 1.65 : 2.25
   if (s.turn) {
     s.guard = s.dash = 0
@@ -373,6 +389,11 @@ export function act(s, a, emit, prepared = false) {
       b.disarmed = false
       delete b.aim
       b.timer = 2.3
+      if (b.challenged) {
+        b.riposte = true
+        b.focus = 3
+        emit('perfect')
+      }
       s.weapon = 1
       s.sp = 100
       emit('armor')

@@ -1,3 +1,4 @@
+import { allStops, availableStop, done, unfinished } from './tales.js'
 import { road } from './story.js'
 
 // Saves and the story keep coordinates relative to the CURRENT STORY chapter.
@@ -41,6 +42,7 @@ export const names = {
   fruit: '摘取野果',
 }
 export const symbols = {
+  tale: '✧',
   ore: '◆',
   spring: '◉',
   bench: '☽',
@@ -134,6 +136,8 @@ for (const [c, x, d] of [
 ])
   add(c, 'ore', x, d)
 export const bridge = sites.find((p) => p.kind === 'bridge')
+// Append after the original site IDs so old pins and collected items remain valid.
+for (const encounter of allStops) sites.push({ ...encounter, id: sites.length })
 export const inDistrict = road.map((_, i) => sites.filter((p) => p.c === i))
 export const supplies = ['wood', 'herb', 'grain', 'flour']
 export function expedition() {
@@ -165,12 +169,35 @@ export function validPack(pack) {
     supplies.every((k) => Number.isInteger(pack[k]) && pack[k] >= 0 && pack[k] <= 100) &&
     Array.isArray(pack.used) &&
     new Set(pack.used).size === pack.used.length &&
-    pack.used.every((i) => Number.isInteger(i) && sites[i]) &&
+    pack.used.every((i) => Number.isInteger(i) && sites[i] && sites[i].kind !== 'tale') &&
     (pack.pin === null || (Number.isInteger(pack.pin) && !!sites[pack.pin])) &&
     typeof pack.quiet === 'boolean'
   )
 }
-export const used = (s, p) => s.pack.used.includes(p.id)
+export const used = (s, p) =>
+  p.kind === 'tale' ? Object.hasOwn(s.memories, p.key) : s.pack.used.includes(p.id)
+export function answer(s, p, n, witness) {
+  if (
+    !p ||
+    p.kind !== 'tale' ||
+    s.battle ||
+    s.dead ||
+    s.finished ||
+    nearest(s) !== p ||
+    used(s, p) ||
+    !Number.isInteger(n) ||
+    !p.answers[n]
+  )
+    return false
+  if (p.tale.parallel && unfinished(s, p.tale).length === 1 && witness !== 'pickthank') return false
+  s.memories[p.key] = n
+  if (s.pack.pin === p.id) s.pack.pin = null
+  if (done(s, p.tale)) {
+    s.sp = 100
+    s.hp = Math.min(capacity(s), s.hp + 20)
+  }
+  return true
+}
 export const single = (p) => ['wood', 'grain', 'herb', 'fruit', 'chest', 'bridge', 'ore'].includes(p.kind)
 export const capacity = (s) => 100 + 5 * (Math.floor(s.seals.length / 2) + s.wins) + 8 * s.gifts[0]
 const chests = sites.filter((p) => p.kind === 'chest')
@@ -180,6 +207,7 @@ export const nearest = (s) => {
   let best,
     radius = 2.83
   for (const p of inDistrict[region(s)]) {
+    if (p.kind === 'tale' && !availableStop(s, p)) continue
     if (single(p) && used(s, p)) continue
     const dist = Math.hypot(s.x - p.x, s.d - p.d - offset(s, p.c))
     if (p.id === s.pack.pin && dist < 2.83) return p
@@ -198,7 +226,7 @@ export function tracked(s) {
   return p ? locate(s, { c: p.c, x: p.x, d: p.d, name: '自定路标' }) : null
 }
 export function interact(s, p, action = 'use') {
-  if (!p || s.battle || s.dead || s.finished || nearest(s) !== p) return
+  if (!p || p.kind === 'tale' || s.battle || s.dead || s.finished || nearest(s) !== p) return
   const pack = s.pack
   const first = !used(s, p)
   let message

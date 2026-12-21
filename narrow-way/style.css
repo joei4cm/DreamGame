@@ -1651,3 +1651,190 @@ kbd {
     margin-top: 8px;
   }
 }
+#hud .trail-tools {
+  position: absolute;
+  right: var(--x);
+  top: calc(var(--y) + 61px);
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 7px;
+}
+#hud .trail-tools :is(#orbit, #atlas, #tales) {
+  display: flex;
+  position: static;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  font-size: 14px;
+  min-height: 37px;
+  border-radius: 7px;
+  border: 1px solid #cba26080;
+  padding: 8px 11px;
+  background: #0d1b23d9;
+  color: #ffe6b0;
+}
+#hud .trail-tools #orbit.lit {
+  background: #77511e;
+}
+#hud .trail-tools #tales.pending {
+  border-color: #7ad8dc;
+  color: #acf1ef;
+  background: #10252de6;
+}
+#tales.pending small {
+  color: #a4e1df;
+}
+#hud:has(#orbit.lit) #tales {
+  visibility: hidden;
+}
+#chronicle {
+  color: #ffe6b0;
+}
+.chronicle #panel {
+  width: min(94vw, 870px);
+}
+.stories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.stories article {
+  padding: 18px;
+  border: 1px solid #a48f6747;
+  background: linear-gradient(120deg, #6f8f9b12, #18283233);
+}
+.stories .active {
+  border-left: 3px solid #88cec1;
+}
+.stories .earned {
+  border-left: 3px solid #f5c980;
+}
+.stories h3 {
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: #ffe5ad;
+  margin: 5px 0 11px;
+}
+.stories .locked {
+  opacity: 0.68;
+}
+.stories summary {
+  font-size: 14px;
+  color: #9ddad5;
+  cursor: pointer;
+  margin-top: 12px;
+}
+.stories p {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.stories button {
+  padding: 9px;
+  font-size: 14px;
+  margin: 3px;
+}
+.stories button i {
+  margin-right: 4px;
+}
+.tale-pin b {
+  color: #96ebe6;
+}
+.parchment button.tale-pin {
+  background: #114346;
+  z-index: 2;
+}
+#screen.episode {
+  background: linear-gradient(#03050c80, transparent 16% 53%, #070d15e0);
+  padding-bottom: 5vh;
+}
+.episode #panel {
+  border-top: 2px solid #cfaa69;
+  background: linear-gradient(105deg, #07121dfc, #10262cf2);
+  padding-top: 19px;
+}
+.episode h2 {
+  font-size: clamp(19px, 2vw, 26px);
+  padding-right: 34px;
+}
+.episode .ribbon {
+  color: #9ad7ce;
+  letter-spacing: 0.12em;
+}
+.episode footer,
+.talk footer {
+  flex-wrap: wrap;
+}
+.episode .primary {
+  color: #2c1b08;
+}
+.talk .confess {
+  display: block;
+  color: #eac989;
+}
+@media (max-width: 720px), (max-height: 550px) {
+  #hud .trail-tools {
+    top: calc(var(--y) + 49px);
+    gap: 5px;
+  }
+  #hud .trail-tools :is(#orbit, #atlas, #tales) {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 6px 9px;
+    max-width: 132px;
+  }
+  #tales small,
+  .trail-tools kbd {
+    display: none;
+  }
+  .stories {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .stories article {
+    padding: 11px;
+  }
+  .episode #panel {
+    padding: 14px 17px;
+  }
+  .talk footer {
+    gap: 5px;
+  }
+  .talk footer button {
+    padding: 6px 11px;
+    font-size: 14px;
+  }
+  .episode .ribbon {
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-height: 500px) {
+  .trail-tools #tales span {
+    display: none;
+  }
+  #screen.episode {
+    padding-bottom: 1vh;
+  }
+  .episode #panel {
+    padding: 9px 17px;
+    max-height: 51vh;
+  }
+  .episode h2 {
+    display: inline-block;
+    margin: 0 16px 0 0;
+  }
+  .episode p {
+    margin: 2px auto;
+    line-height: 1.4;
+  }
+}
+.testimony details {
+  max-height: 22vh;
+  overflow: auto;
+  color: #f9d8a3;
+  margin-bottom: 9px;
+}
+.testimony summary {
+  cursor: pointer;
+}

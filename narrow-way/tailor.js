@@ -377,9 +377,9 @@ export function pilgrim(role, armor, burden, weapon, tools, state) {
     hero = role === 'hero',
     sage = role === 'sage',
     giant = role === 'giant'
-  const c = hero ? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2) : base
-  let look = hero ? state?.look : null
-  const face = portrait(head, look?.[0] ?? id, role, hair, c)
+  const c = hero ? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2) : (state?.portrait?.dye ?? base)
+  let look = hero ? state?.look : state?.portrait?.look
+  const face = portrait(head, look?.[0] ?? id, role, state?.portrait?.hair ?? hair, c)
   const acting = performanceFor(role, hero ? 0 : individual++)
   root.userData.head = head
   root.userData.features = face

@@ -1,3 +1,20 @@
+import {
+  tales,
+  opened,
+  done,
+  unfinished,
+  availableStop,
+  memory,
+  echo,
+  countTales,
+  recollection,
+  charge,
+  challenge,
+  confession,
+  confessionHint,
+  response,
+} from './tales.js'
+import { answer, locate } from './world.js'
 import { craft, missing, station, recipes, ingredients, defaults } from './craft.js'
 import { ground } from './land.js'
 import { atlas, supplies } from './atlas.js'
@@ -229,6 +246,13 @@ function ending() {
       ' / 12</span><span>' +
       Math.floor(s.elapsed / 60) +
       ' min</span></div>' +
+      '<p>路旁见闻　' +
+      countTales(s) +
+      ' / ' +
+      tales.length +
+      '</p><p>' +
+      recollection(s) +
+      '</p>' +
       btn('home', '返回标题', 'primary wide'),
     true,
   )
@@ -579,6 +603,10 @@ function fireMenu(p) {
 }
 function gather(p, action) {
   if (!p) return
+  if (p.kind === 'tale') {
+    face(s, locate(s, p))
+    return encounter(p)
+  }
   if (p.kind === 'oven' && !action)
     return show(
       'oven',
@@ -634,6 +662,158 @@ function navigate() {
   face(s, waypoints[0])
 }
 
+let episode = null
+const warning = ['看穿谄媚 · 网中残影开局露出破绽', '守望相助 · 自动格挡残影第一击']
+function nextStop(p) {
+  return sites.find((v) => v.key === p?.key && v.kind === 'tale')
+}
+function chronicle() {
+  const order = [...tales].sort((a, b) => Number(b.c === region(s)) - Number(a.c === region(s)))
+  const cards = order
+    .map((t) => {
+      const active = opened(s, t),
+        finish = done(s, t),
+        at = unfinished(s, t)
+      const known = t.stops.filter(([key]) => Object.hasOwn(s.memories, key))
+      return (
+        '<article class="' +
+        (finish ? 'earned' : active ? 'active' : 'locked') +
+        '">' +
+        '<small>' +
+        roman[t.c] +
+        '　' +
+        road[t.c].name +
+        '　·　' +
+        known.length +
+        ' / ' +
+        t.stops.length +
+        '</small>' +
+        '<h3>' +
+        (finish ? '✓ ' : '✧ ') +
+        t.title +
+        '</h3>' +
+        (finish ? '<p>' + memory(s, t) + '</p>' : at.length ? '' : '<small>推进主线后解锁</small>') +
+        at.map((p) => btn('trace' + nextStop(p).id, p.name, 'outline', 'compass')).join('') +
+        (known.length
+          ? '<details><summary>回看记录</summary>' +
+            known
+              .map(
+                ([key, , , name, , text, answers]) =>
+                  '<p><b>' +
+                  name +
+                  '</b>　' +
+                  text +
+                  '</p><small>↳ ' +
+                  answers[s.memories[key]] +
+                  '</small>',
+              )
+              .join('') +
+            '</details>'
+          : '') +
+        '</article>'
+      )
+    })
+    .join('')
+  show(
+    'chronicle',
+    '路旁见闻',
+    '<div class="tags"><span>' +
+      countTales(s) +
+      ' / ' +
+      tales.length +
+      '</span><span>每篇完成 · 生命 +20 · 体力全满</span></div><div class="stories">' +
+      cards +
+      '</div>' +
+      btn('resume', '追踪主线', 'outline wide'),
+  )
+}
+function followStop(p) {
+  if (!p || p.kind !== 'tale' || !availableStop(s, p) || s.battle) return
+  doAction('pin' + p.id)
+  doAction('guide')
+}
+function encounter(p, mode = 'meet') {
+  const replay = mode === 'meet' && used(s, p)
+  const t = p.tale
+  const left = unfinished(s, t)
+  const isDone = done(s, t)
+  const back = s.c > p.c || s.i > Math.max(t.after, t.echo)
+  const reply = mode === 'after'
+  const examine = mode === 'riddle' || mode === 'again'
+  episode = { site: p, mode }
+  let line = p.text,
+    review = ''
+  let actions = ''
+  if (examine) {
+    line = mode === 'again' ? '再听一遍，谁最想讨法官的欢心？' : '谁把对法官本人的议论也列为罪证？'
+    review =
+      '<details><summary>回看记录</summary>' +
+      t.stops.map(([, , , name, , text]) => '<p><b>' + name + '</b>　' + text + '</p>').join('') +
+      '</details>'
+    actions = t.stops.map(([key, , , name]) => btn('testimony' + key, name, 'outline')).join('')
+  } else if (!replay && !reply) {
+    actions = p.answers
+      .map((a, i) =>
+        btn('reply' + i, p.key === 'sincere' ? a + ' · ' + warning[i] : a, i ? 'outline' : 'primary'),
+      )
+      .join('')
+  } else {
+    if (reply) line = isDone ? memory(s, t) : response(p, s)
+    if (!left.length && !isDone) line += '　推进主线后解锁'
+    actions =
+      left.map((v) => btn('trace' + nextStop(v).id, v.name, 'primary', 'compass')).join('') +
+      btn('returnRoad', '继续前行', left.length ? 'outline' : 'primary')
+  }
+  const ribbon = examine
+    ? '辨认证词'
+    : reply
+      ? isDone
+        ? '见闻已收入手记'
+        : '线索已记录'
+      : back || replay
+        ? '往事'
+        : '路旁见闻'
+  show(
+    'episode',
+    examine ? t.title : reply ? '基督徒' : p.name,
+    '<small class="ribbon">✧　' +
+      ribbon +
+      '　·　' +
+      t.title +
+      '　' +
+      t.stops.filter(([k]) => Object.hasOwn(s.memories, k)).length +
+      ' / ' +
+      t.stops.length +
+      '</small><div class="testimony"><p>' +
+      line +
+      '</p>' +
+      review +
+      '</div><footer>' +
+      actions +
+      '</footer>',
+  )
+  $('screen').className = 'talk episode'
+}
+function recordStop(p, n, witness) {
+  if (p.tale.parallel && unfinished(s, p.tale).length === 1 && !witness) return encounter(p, 'riddle')
+  if (!answer(s, p, n, witness)) {
+    sound('knock')
+    return encounter(p, 'again')
+  }
+  const next = unfinished(s, p.tale)[0]
+  if (next) {
+    s.pack.pin = nextStop(next).id
+    s.pack.point = null
+  }
+  sound(
+    { broom: 'sweep', pitcher: 'pour', tether: 'armor', whisper: 'bars', bones: 'knock', lot: 'toll' }[
+      p.key
+    ] || (next ? 'unlock' : 'seal'),
+  )
+  save(0)
+  encounter(p, 'after')
+}
+
 function journal() {
   const list = road
     .map(
@@ -660,7 +840,10 @@ function journal() {
   show(
     'journal',
     '旅途手记',
-    (!s.battle ? btn('atlas', '旅途地图', 'outline wide', 'compass') : '') +
+    (!s.battle && !s.practice
+      ? btn('chronicle', '路旁见闻　' + countTales(s) + ' / ' + tales.length, 'primary wide', 'book')
+      : '') +
+      (!s.battle ? btn('atlas', '旅途地图', 'outline wide', 'compass') : '') +
       supplies(s) +
       '<p>' +
       current(s).name +
@@ -676,6 +859,7 @@ function help() {
     'help',
     '操作指南',
     '<p>你是基督徒。从毁灭城走到天城，循金色路标接近目标，按 E 互动。沿途紫金星印会强化你。</p><p>WASD 移动，拖动视野或用方向键转身。Shift 奔跑，F 自动引路，V 切换视角。触屏使用左摇杆，右侧划动视野。</p><p>鼠标轻点或 J 普攻，K 重击，Q 举盾，空格闪避，H 治疗。挡下攻击后趁隙反击，震地必须闪避。</p><p>T 切换战斗模式。回合制下敌人等你出招，格挡可恢复体力。I 行囊，M 手记，Esc 菜单。</p>' +
+      '<p>按 N 或点路旁见闻，选择人物或线索即可引路。错过的见闻可以折返补记。</p>' +
       '<p>按 L 切换鼠标视角，Esc 释放。持剑时两次普攻接重击可破防。</p>' +
       '<p>战斗中按 C 施展武器技能。命中或防御积蓄勇气。</p>' +
       btn('close', '明白了', 'primary wide'),
@@ -707,7 +891,9 @@ function unlock(next = false) {
   show(
     'lock',
     current(s).name,
-    '<p>依次点亮锁上的印记</p><div class="sequence">' +
+    '<p>依次点亮锁上的印记</p>' +
+      (s.memories.bones !== undefined ? '<small>盼望与你守夜，误触会保留已点亮的印记。</small>' : '') +
+      '<div class="sequence">' +
       pattern
         .map((k, i) => '<b class="' + (i < combo.length ? 'gold' : '') + '">' + icon(symbols[k]) + '</b>')
         .join('') +
@@ -772,8 +958,13 @@ function use() {
     'talk',
     q.name,
     '<p>' +
+      (echo(s) ? echo(s) + '<br>' : '') +
       q.text +
+      (q.kind === 'fiend' && !s.practice
+        ? '<br>' + charge + '<small class="confess">' + confessionHint + '</small>'
+        : '') +
       '</p><footer>' +
+      (q.kind === 'fiend' && !s.practice ? btn('confess', challenge, 'outline') : '') +
       (q.wrong && !s.detour ? btn('wrong', q.wrong) : '') +
       btn(
         'accept',
@@ -878,7 +1069,13 @@ function emit(id, n) {
     case 'fight':
       if (s.c === 4) sound('roar')
       save(0)
-      toast(s.c === 5 ? '使用万般祷告' : '格挡后反击，震地时闪避')
+      toast(
+        s.c === 10 && !s.practice && s.memories.sincere !== undefined
+          ? warning[s.memories.sincere]
+          : s.c === 5
+            ? '使用万般祷告'
+            : '格挡后反击，震地时闪避',
+      )
       break
     case 'danger':
       toast(n)
@@ -1016,6 +1213,26 @@ function doAction(id) {
   }
   if (id.startsWith('inspect')) return displayGear(id.slice(7))
   if (id === 'bag') return bag()
+  if (id === 'chronicle' && !s.practice && !s.battle) return chronicle()
+  if (id.startsWith('trace')) return followStop(sites[+id.slice(5)])
+  if (modal === 'episode') {
+    const p = episode.site
+    if (id === 'returnRoad') {
+      doAction('resume')
+      aim()
+      return
+    }
+    if (id.startsWith('reply') && episode.mode === 'meet') return recordStop(p, +id.slice(5))
+    if (id.startsWith('testimony') && ['riddle', 'again'].includes(episode.mode)) {
+      return recordStop(p, 0, id.slice('testimony'.length))
+    }
+  }
+  if (id === 'confess' && modal === 'talk') {
+    close()
+    resolve(s, emit, false, true)
+    toast(confession)
+    return
+  }
   if (id === 'journal') return journal()
   if (id === 'mode') return toggleMode()
   if (id === 'view') {
@@ -1035,8 +1252,8 @@ function doAction(id) {
       combo.push(+id.at(-1))
       sound('unlock')
     } else {
-      combo = []
-      sound('hurt')
+      if (s.memories.bones === undefined) combo = []
+      sound(s.memories.bones === undefined ? 'hurt' : 'bars')
     }
     return unlock(true)
   }
@@ -1122,6 +1339,7 @@ const bindings = {
   KeyE: 'use',
   KeyI: 'bag',
   KeyM: 'journal',
+  KeyN: 'chronicle',
   KeyG: 'atlas',
   KeyV: 'view',
   KeyT: 'mode',
@@ -1269,7 +1487,8 @@ function input(dt) {
       face(s, p)
       if (tracked(s)) {
         const here = local(s)
-        const height = { bell: 1.65, mill: 3, camp: 0.43, bridge: 0.48, oven: 1 }[p.kind] ?? 0.49
+        const height =
+          { tale: 1.47, bell: 1.65, mill: 3, camp: 0.43, bridge: 0.48, oven: 1 }[p.kind] ?? 0.49
         const y = ground(here.c, p.x, p.d - offset(s, here.c)) + height - ground(here.c, s.x, here.d) - 1.62
         s.pitch = clamp(Math.atan2(y, Math.max(1, distance(s, p))), -0.87, 0.5)
       }
@@ -1320,6 +1539,12 @@ function hud() {
     cache = val
     $('hud').className = b && s.turn ? 'turn' : ''
     $('atlas').hidden = !!b
+    $('tales').hidden = !!b || !!s.practice
+    label('taleCount', countTales(s) + ' / ' + tales.length)
+    $('tales').classList.toggle(
+      'pending',
+      tales.some((t) => t.c === region(s) && unfinished(s, t).length),
+    )
     $('quest').hidden = !!b || (s.pack.quiet && !pin)
     $('guide').hidden = !!b
     $('compass').hidden = $('distance').hidden = !!b || (s.pack.quiet && !pin)
@@ -1453,7 +1678,7 @@ function frame(now) {
     )
     return
   }
-  if (modal && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return
+  if (modal && modal !== 'episode' && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return
   if (!modal && s.practice && !s.battle) return practiceResult()
   const move = modal ? { f: 0, r: 0 } : input(dt)
   let moving = false,
@@ -1496,11 +1721,12 @@ function frame(now) {
     if (w === '风暴') sound('thunder')
     oldWeather = w
   }
-  score(local(s), w, footfall, modal === 'talk' || modal === 'recall')
+  score(local(s), w, footfall, modal === 'episode' || modal === 'talk' || modal === 'recall')
   $('hud').hidden = !!modal
   if (s.battle || !s.third) orbit = null
   $('orbit').hidden = !s.third || !!s.battle
   $('orbit').classList.toggle('lit', orbit !== null)
+  if (modal === 'episode') move.episode = { ...episode, line: $('panel').querySelector('p')?.textContent }
   move.orbit = orbit
   move.phase = stride
   view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true), move)

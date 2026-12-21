@@ -283,31 +283,33 @@ function prop(root, site, halo) {
   }
 }
 export function landmarks(root, c, ground, halo) {
-  const entries = inDistrict[c].map((site) => {
-    const { x, d, kind } = site
-    const obj = group(root, x, kind === 'bridge' ? 0 : ground(c, x, d), -d)
-    const action =
-      kind === 'mill'
-        ? windmill(obj)
-        : kind === 'bell'
-          ? beacon(obj)
-          : kind === 'camp'
-            ? camp(obj)
-            : kind === 'bridge'
-              ? bridge(obj, c, ground)
-              : prop(obj, site, halo)
-    const h =
-      { camp: 1.27, bell: 1.28, chest: 1.24, mill: 2, wood: 1, oven: 1.42, bridge: 1.24, fruit: 1.24 }[
-        kind
-      ] ?? 1
-    const star = halo(obj, 0, h, kind === 'mill' ? 2.55 : 0, 0.46, 0xffe697)
-    return (s, t) => {
-      const on = used(s, site)
-      action(t, on)
-      star.visible = !on && Math.hypot(s.x - x, s.d - d) < 25
-      star.position.y = h + 0.1 * Math.sin(2.21 * t + site.id)
-      star.material.opacity = 0.71 + 0.28 * Math.sin(t * 3.51)
-    }
-  })
+  const entries = inDistrict[c]
+    .filter((p) => p.kind !== 'tale')
+    .map((site) => {
+      const { x, d, kind } = site
+      const obj = group(root, x, kind === 'bridge' ? 0 : ground(c, x, d), -d)
+      const action =
+        kind === 'mill'
+          ? windmill(obj)
+          : kind === 'bell'
+            ? beacon(obj)
+            : kind === 'camp'
+              ? camp(obj)
+              : kind === 'bridge'
+                ? bridge(obj, c, ground)
+                : prop(obj, site, halo)
+      const h =
+        { camp: 1.27, bell: 1.28, chest: 1.24, mill: 2, wood: 1, oven: 1.42, bridge: 1.24, fruit: 1.24 }[
+          kind
+        ] ?? 1
+      const star = halo(obj, 0, h, kind === 'mill' ? 2.55 : 0, 0.46, 0xffe697)
+      return (s, t) => {
+        const on = used(s, site)
+        action(t, on)
+        star.visible = !on && Math.hypot(s.x - x, s.d - d) < 25
+        star.position.y = h + 0.1 * Math.sin(2.21 * t + site.id)
+        star.material.opacity = 0.71 + 0.28 * Math.sin(t * 3.51)
+      }
+    })
   return (s, t) => entries.forEach((update) => update(s, t))
 }

@@ -1,3 +1,4 @@
+import { availableStop } from './tales.js'
 import { local, inDistrict, recovered, west, east, symbols, used, single } from './world.js'
 import { ground, path } from './land.js'
 import { road } from './story.js'
@@ -125,13 +126,16 @@ export function atlas(s, c) {
           : { x: p.kind === 'wood' ? 11 : p.kind === 'fruit' ? -8 : -13, d: p.kind === 'fruit' ? 13 : 1 }
         : p,
     )
-  const show = inDistrict[c].filter((p) => !single(p) || !used(s, p))
+  const show = inDistrict[c].filter((p) =>
+    p.kind === 'tale' ? availableStop(s, p) : !single(p) || !used(s, p),
+  )
   const pin = (p, list) =>
     '<button data-a="pin' +
     p.id +
     '" class="' +
     (s.pack.pin === p.id ? 'pinned ' : '') +
     (list ? 'site' : 'marker') +
+    (p.kind === 'tale' ? ' tale-pin' : '') +
     '" ' +
     (list ? '' : 'style="' + symbolAt(p) + '" title="' + p.name + '"') +
     '><b>' +

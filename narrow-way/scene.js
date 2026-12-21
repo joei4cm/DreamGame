@@ -1,3 +1,4 @@
+import { storyCast, castMember } from './dramatis.js'
 import { showcase } from './showcase.js'
 import { stroke, duration, contact } from './motion.js'
 import { radiance } from './radiance.js'
@@ -29,6 +30,7 @@ function glowTex() {
   return new T.CanvasTexture(c)
 }
 const glowMap = glowTex()
+glowMap.userData.keep = true
 function halo(parent, x, y, z, k, color) {
   const o = new T.Sprite(
     new T.SpriteMaterial({
@@ -238,8 +240,10 @@ export function createView(canvas) {
     departing,
     ascent = 0
   const residents = group(scene)
+  let sideCast
   function settle(s) {
     clear(residents)
+    sideCast = storyCast(residents, s.c, ground, halo)
     departing = null
     chapterState = s.source || s
     const inhabit = (kind, x, d) => {
@@ -251,6 +255,12 @@ export function createView(canvas) {
     locals = road[s.c].steps.map((q) => {
       if (!['sage', 'friend', 'rich', 'keeper', 'angel', 'hope', 'giant'].includes(q.kind)) return null
       if (s.c > 6 && q.kind === 'hope') return null
+      if (s.c === 6 && q.kind === 'keeper') {
+        const judge = castMember('judge', 'judge')
+        point(judge, s.c, q.x, q.d)
+        residents.add(judge)
+        return judge
+      }
       return inhabit(q.kind, q.x, q.d)
     })
     party = s.party ? inhabit(s.party, s.x + 1.48, s.d - 0.8) : null
@@ -730,8 +740,10 @@ export function createView(canvas) {
     if (input.orbit != null && !talk && !b) cam.fov = cam.aspect < 1 ? 62 : 43
     cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
+    sideCast(s, t, dt, input.episode, cam)
+    if (input.episode) hero.visible = false
     cam.updateProjectionMatrix()
-    hand.visible = !talk && !hero.visible && !high && !s.finished
+    hand.visible = !input.episode && !talk && !hero.visible && !high && !s.finished
     if (!moving && ((free && c === 2) || (chariot.visible && ascent < 2.47))) hand.visible = false
     const ratio = Math.min(cam.aspect, 1),
       wr = s.weapon === 2
@@ -1040,7 +1052,24 @@ export function createView(canvas) {
     torches.forEach(
       (light, j) => (light.intensity = c === 0 ? 18 + 2 * Math.sin(t * 14 + j) + Math.sin(t * 25) : 0),
     )
-    project(scene, cam, closeUp, Math.max(force, injury, hit))
+    if (input.episode) {
+      guide.visible = aura.visible = seal.visible = footing.visible = net.visible = false
+      lantern.position.copy(cam.position)
+      lantern.position.y += 0.39
+      lantern.position.x += 0.34
+      flame.intensity = 0
+      lantern.intensity = input.episode.mode === 'after' ? 8 : 4.2
+    }
+    project(
+      scene,
+      cam,
+      input.episode
+        ? input.episode.mode !== 'after' &&
+            !!input.episode.site &&
+            !['grate', 'bones', 'salt', 'chain', 'prints'].includes(input.episode.site.costume)
+        : closeUp,
+      Math.max(force, injury, hit),
+    )
   }
   return {
     inspect: showcase(renderer),
