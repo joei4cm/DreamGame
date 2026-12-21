@@ -1149,3 +1149,24 @@ kbd {
     padding: 11px;
   }
 }
+#quest small {
+  color: #ffe6af;
+  font-size: 14px;
+  display: block;
+  line-height: 1.42;
+}
+#quest:has(small) {
+  background: linear-gradient(90deg, #04111aed, #04111a7a);
+  max-width: min(85vw, 365px);
+}
+#hud:has(#quest small) #weather {
+  display: none;
+}
+@media (max-width: 760px) {
+  #quest small {
+    font-size: 12px;
+  }
+  #quest:has(small) {
+    max-width: 64vw;
+  }
+}
