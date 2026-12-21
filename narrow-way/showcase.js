@@ -188,20 +188,34 @@ export function showcase(renderer) {
     age = 0,
     width = 1
   return (s, dt, id, angle, rect) => {
-    const k = [id, s.weapon, s.freed, s.bag.includes(4)].join()
-    const person = id === 'Hero' || id === 'R2'
+    const close = id === 'Face',
+      k = [
+        id,
+        s.weapon,
+        s.freed,
+        s.bag.includes(4),
+        s.look[0],
+        s.kit.staff,
+        s.kit.armor,
+        s.kit.socket,
+      ].join()
+    const person = close || id === 'Hero' || id === 'R2'
     if (key !== k) {
       key = k
       age = 0
       clear(pivot)
       const holder = group(pivot)
       if (person) {
-        root = id === 'Hero' ? actor('hero', s.bag.includes(4), !s.freed, s.weapon) : actor('hero')
+        root =
+          id !== 'R2'
+            ? actor('hero', s.bag.includes(4), !s.freed, s.weapon, s)
+            : actor('hero', false, false, 0, s)
         holder.add(root)
         root.userData.pose(t)
       } else {
         const n = Number(id[1])
-        root = id[0] === 'W' ? equip(holder, n) : id[0] === 'S' ? supply(holder, n) : relic(holder, n)
+        root =
+          id[0] === 'W' ? equip(holder, n, s.kit) : id[0] === 'S' ? supply(holder, n) : relic(holder, n)
         root.rotation.set(id === 'S0' ? 0.7 : 0, 0, id === 'W1' || id === 'W0' ? -0.35 : -0.09)
       }
       const bounds = new T.Box3().setFromObject(holder),
@@ -210,10 +224,20 @@ export function showcase(renderer) {
       width = Math.max(size.x, size.z) * scale
       holder.scale.setScalar(scale)
       holder.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-scale)
+      if (close) {
+        holder.scale.setScalar(4.65)
+        holder.position.set(0, -1.638 * 4.65, 0)
+        width = 1.04
+        root.userData.weapon.visible = false
+        if (root.userData.shield) root.userData.shield.visible = false
+      }
     }
     t += dt
     age += dt
-    if (person) root.userData.pose(t)
+    if (person) {
+      root.userData.customize(s.look)
+      root.userData.pose(t)
+    }
     pivot.rotation.y = angle - 0.25 + 0.45 * Math.exp(-age * 9) + Math.sin(t * 0.58) * 0.14
     pivot.rotation.x = person ? 0 : 0.095 * Math.cos(t)
     pivot.position.y = person ? 0 : 0.033 * Math.sin(t * 1.5)

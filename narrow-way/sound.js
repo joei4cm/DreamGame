@@ -6,7 +6,6 @@ let ctx,
   wind,
   filter,
   lastWind = '',
-  step = 0,
   muted = false
 export function enable() {
   if (!window.AudioContext) return
@@ -202,15 +201,15 @@ export function sound(id, weapon = 0) {
       note(392, 0.23, 0.053, 'sine', 0.02)
   }
 }
-export function score(s, w, moving, talking = false) {
+export function score(s, w, footfall, talking = false) {
   if (!ctx || muted) return
   const t = ctx.currentTime,
     fight = !!s?.battle,
     dark = fight || [5, 8].includes(s?.c)
-  if (moving && t > step) {
+  if (footfall) {
     const water = (s.c === 11 && Math.abs(s.d - 52) < 15) || (s.c === 0 && Math.abs(s.d - 52) < 13)
     const stone = s.c === 6 || s.c === 8 || (s.c === 0 && s.d < 20)
-    const pan = sin(t * 11) * 0.31
+    const pan = footfall * 0.27
     note(126 + Math.random() * 41, 0.186, 0.225, 'air', 0, 0.021, 62, pan)
     if (water) {
       for (let j = 0; j < 6; j++) {
@@ -222,7 +221,6 @@ export function score(s, w, moving, talking = false) {
       note(272, 0.097, 0.047, 'triangle', 0, 0.006, 96, pan)
     } else note(2170, 0.273, 0.104, 'air', 0.029, 0.061, 550, pan)
     if (s.bag.includes(4)) note(5489, 0.22, 0.038, 'air', 0.076, 0.022, 2233, pan)
-    step = t + (s.dash ? 0.18 : 0.302)
   }
   const storm = w === '风暴',
     rain = w === '雨幕' || storm

@@ -1,9 +1,13 @@
+import { performanceFor } from './performance.js'
+import { expressionKeys, express } from './visage.js'
+let individual = 0
 import { insignia, mantle } from './regalia.js'
 import { phrase, expression } from './speech.js'
 import * as T from 'three'
 import data from './head.bin'
+import handBytes from './hand.bin'
 import { group, cloth, mesh, line, ball, box, bake } from './forms.js'
-import { texture, finish, gust } from './materials.js'
+import { texture, finish, gust, temper } from './materials.js'
 
 const sets = {
   hero: [1, 0x6e2422, 0x39261e],
@@ -168,7 +172,9 @@ function portrait(parent, face, kind, hair, color) {
     geo.setAttribute(k, new T.Float32BufferAttribute(a, k === 'uv' ? 2 : 3))
   geo.computeVertexNormals()
   geo.morphTargetsRelative = true
-  geo.morphAttributes.position = [jaw, round, wide].map((a) => new T.Float32BufferAttribute(a, 3))
+  geo.morphAttributes.position = [jaw, round, wide]
+    .map((a) => new T.Float32BufferAttribute(a, 3))
+    .concat(expressionKeys(count))
   const faceMesh = new T.Mesh(
     geo,
     new T.MeshStandardMaterial({ map: texture('faces.webp'), vertexColors: true, roughness: 0.74 }),
@@ -268,6 +274,26 @@ function band(p, color, y, w, r, h = 0.009) {
     0.016,
   )
 }
+// Share the wrist mesh across characters. Weapons require a curled grip.
+function relaxedHand() {
+  const raw = new Int16Array(handBytes.buffer, handBytes.byteOffset, handBytes.byteLength / 2)
+  const end = 1 + 3 * raw[0]
+  const geo = new T.BufferGeometry()
+  geo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      Float32Array.from(raw.subarray(1, end), (v) => v * 0.0001),
+      3,
+    ),
+  )
+  geo.setIndex(
+    new T.BufferAttribute(new Uint16Array(raw.buffer, raw.byteOffset + end * 2, raw.length - end), 1),
+  )
+  geo.computeVertexNormals()
+  geo.userData.keep = true
+  return geo
+}
+const handGeometry = relaxedHand()
 function sleeve(a, f, c, metal, sign, clutch) {
   const trim = metal ? steel : leather
   cloth(
@@ -326,25 +352,23 @@ function sleeve(a, f, c, metal, sign, clutch) {
     0.015,
   )
   for (const y of [-0.244, -0.211, -0.089]) band(f, gold, y, 1, 0.041 - y * -0.03 + (0.26 + y) * 0.18)
-  ball(f, leather, 0, -0.293, 0, 0.036, 0.072, 0.046)
-  for (let j = 0; j < 4; j++) {
-    const z = 0.028 - j * 0.019
-    line(f, leather, [0, -0.32, z], [sign * 0.013, -0.36, z + 0.003], 0.012, 0.01)
-    line(
-      f,
-      leather,
-      [sign * 0.013, -0.36, z + 0.003],
-      [-sign * (clutch ? 0.051 : 0.006), clutch ? -0.351 : -0.388, z],
-      0.011,
-      0.009,
-    )
+  if (clutch) {
+    ball(f, leather, 0, -0.293, 0, 0.036, 0.072, 0.046)
+    for (let j = 0; j < 4; j++) {
+      const z = 0.028 - j * 0.019
+      line(f, leather, [0, -0.32, z], [sign * 0.013, -0.36, z + 0.003], 0.012, 0.01)
+      line(f, leather, [sign * 0.013, -0.36, z + 0.003], [-sign * 0.051, -0.351, z], 0.011, 0.009)
+    }
+    line(f, leather, [-sign * 0.012, -0.27, 0.035], [-sign * 0.051, -0.318, 0.031], 0.018, 0.011)
+  } else {
+    const hand = mesh(f, handGeometry, leather, 0, -0.24, 0, sign, 1, 1)
+    finish(hand, 8, 0.24, 1.8)
   }
-  line(f, leather, [-sign * 0.012, -0.27, 0.035], [-sign * 0.051, -0.318, 0.031], 0.018, 0.011)
   finish(f.children[0], 9, 0.51, 1.62)
   if (!metal) finish(f.children[1], 8, 0.38, 2.8)
   bake(f, metal ? 0.31 : 0.04)
 }
-export function pilgrim(role, armor, burden, weapon, tools) {
+export function pilgrim(role, armor, burden, weapon, tools, state) {
   const root = group(),
     body = group(root),
     coat = group(body),
@@ -354,7 +378,18 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     sage = role === 'sage',
     giant = role === 'giant'
   const c = hero ? (burden ? 0x74332a : armor ? 0x1c4262 : 0xede2c2) : base
-  const face = portrait(head, id, role, hair, c)
+  let look = hero ? state?.look : null
+  const face = portrait(head, look?.[0] ?? id, role, hair, c)
+  const acting = performanceFor(role, hero ? 0 : individual++)
+  root.userData.head = head
+  root.userData.features = face
+  face.material.roughness = 0.62
+  root.userData.customize = (value) => {
+    look = value
+    const tone = (value?.[5] ?? 0) * 0.004
+    face.material.color.setRGB(1 - tone * 0.81, 1 - tone, 1 - tone * 1.12)
+  }
+  root.userData.customize(look)
   const hem = hero ? 0.677 : sage || role === 'angel' ? 0.27 : 0.544
   finish(
     cloth(
@@ -419,6 +454,23 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     0.6,
     1.5,
   )
+  if (hero || sage) {
+    // Overlapping linen folds under the jaw, recessed inside the hood.
+    for (let j = 0; j < 3; j++) {
+      const fold = finish(
+        cloth(coat, j === 1 ? 0x664335 : 0x47322b, [
+          [1.454 + j * 0.033, 0.126 - j * 0.007, 1],
+          [1.486 + j * 0.033, 0.135 - j * 0.007, 1],
+          [1.507 + j * 0.033, 0.116 - j * 0.007, 1],
+        ]),
+        9,
+        0.46,
+        1.2,
+      )
+      fold.rotation.z = j % 2 ? 0.046 : -0.05
+      fold.position.x = 1.49 * fold.rotation.z
+    }
+  }
   if (burden) {
     const bag = group(coat, 0, 1.15, -0.326)
     finish(
@@ -476,7 +528,20 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     const upper = group(arm),
       lower = group(elbow)
     const grip = sign === -1 && hero
-    sleeve(upper, lower, c, armor, sign, grip)
+    sleeve(upper, lower, c, armor, sign, grip || (hero && armor))
+    if (hero && state?.kit.armor) {
+      const cuff = group(elbow)
+      for (let i = 0; i < 4; i++) {
+        const y = -0.225 + i * 0.038
+        mesh(cuff, new T.CylinderGeometry(0.062 + i * 0.004, 0.058 + i * 0.004, 0.044, 24), steel, 0, y, 0)
+        band(cuff, gold, y - 0.021, 1, 0.061 + 0.004 * i, 0.008)
+      }
+      if (state.kit.socket === 2 && grip) {
+        ball(cuff, gold, 0.071 * sign, -0.165, 0, 0.015, 0.049, 0.031)
+        mesh(cuff, 'gem', 0x22f4d6, 0.08 * sign, -0.165, 0, 0.019, 0.04, 0.024)
+      }
+      temper(bake(cuff, 0.45).material, true)
+    }
     const leg = group(root, sign * 0.102, 0.881, 0),
       shin = group(leg, 0, -0.415, 0.02),
       thigh = group(leg)
@@ -515,7 +580,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     bake(shin)
     let tool
     if (grip) {
-      tool = tools.equip(elbow, hero ? weapon : 0)
+      tool = tools.equip(elbow, weapon, state?.kit)
       tool.position.set(0.037, -0.332, 0.012)
       if (!hero || !weapon) tool.position.y = -0.392
     }
@@ -562,7 +627,7 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     const ease = 1 - Math.exp(-Math.max(0, t - prev) * 8)
     prev = t
     nod += ((pose?.[3] ?? 0) - nod) * ease
-    for (let i = 0; i < 3; i++) face.morphTargetInfluences[i] = pose?.[i] ?? 0
+
     const {
       swing = 0,
       wind = 0,
@@ -575,6 +640,11 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       run = 0,
       ready = 0,
     } = motion
+    const performance = acting(t, ease, walk, run, motion, talk, hurt)
+    const { gait, attack: cut, speaking, emphasis } = performance
+    const sword = hero && weapon === 1 && cut
+    const blend = sword ? power * 0.62 : 0
+    express(face, look, performance, pose, role, ready, power, t)
     const cycle = motion.phase ?? t * 8.87,
       step = Math.sin(cycle) * walk
     const book = hero && weapon === 2
@@ -584,7 +654,13 @@ export function pilgrim(role, armor, burden, weapon, tools) {
     const accent = talk ? (1 + Math.sin((t - start) * 2.1)) * 0.5 : 0
     const crouch = (slam ? 0.196 * reach : 0) + 0.099 * dodge + 0.047 * guard + 0.044 * wind + 0.038 * ready
     const twist =
-      0.108 * step + 0.018 * Math.sin(t) + 0.15 * ready - swing * (book ? 0.19 : 0.72) + guard * 0.21
+      gait[2] * walk * 0.74 +
+      (cut ? cut[2] * blend : 0) +
+      (speaking ? speaking[2] * emphasis * 0.42 : 0) +
+      0.018 * Math.sin(t) +
+      0.15 * ready -
+      swing * (book ? 0.19 : 0.72) +
+      guard * 0.21
     const lean =
       (slam ? 0.21 * reach : 0) +
       0.09 * gesture +
@@ -594,33 +670,42 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       0.128 * follow -
       0.08 * wind -
       0.156 * hurt
-    body.rotation.set(lean, twist, 0.019 * Math.cos(cycle) * walk - sideStep * (0.1 + 0.23 * dodge))
+    body.rotation.set(
+      lean + gait[1] * walk * 0.24,
+      twist,
+      gait[3] * walk * 0.82 - sideStep * (0.1 + 0.23 * dodge),
+    )
     // Rotate about the waist rather than orbiting the character's feet.
     body.position.set(
       sideStep * 0.078,
-      0.006 * Math.sin(2.4 * t) + Math.abs(step) * (0.03 + 0.043 * run) - crouch,
+      0.006 * Math.sin(2.4 * t) + walk * (gait[0] + 0.022) - crouch,
       -Math.sin(lean) * 0.92 + reach * 0.126,
     )
     head.rotation.set(
       -lean * 0.65 + 0.016 * Math.sin(t * 2) + nod * 0.084,
       -twist * 0.84 + (talk ? 0.024 : 0.062) * Math.sin(t * 1.25),
-      sideStep * 0.09,
+      sideStep * 0.09 + Math.sin(t * 1.6 + performance.phase) * 0.045 * emphasis,
     )
     for (const { arm, elbow, leg, shin, sign, tool, buckler } of limbs) {
-      const wave = step * sign,
-        lift = Math.max(0, -Math.cos(cycle) * sign) * walk
-      const bend = 0.15 * ready + 0.25 * guard + 0.32 * wind + 0.51 * dodge
-      leg.position.y = 0.881 - crouch * 0.58
-      leg.rotation.x =
-        (0.44 + 0.29 * run) * wave - 0.27 * lift - bend * 0.54 + sign * (0.18 * ready + 0.23 * follow)
-      leg.rotation.z = sign * (0.04 + 0.098 * ready + dodge * 0.18) + sideStep * wave * 0.47
-      shin.rotation.x = (0.66 + run * 0.58) * lift + 0.046 + bend
-      arm.rotation.z = sign * (0.126 + 0.025 * Math.sin(t * 1.4) + 0.12 * run + 0.12 * ready)
-      arm.rotation.x = -(0.34 + run * 0.22) * wave
-      elbow.rotation.x = -0.237 - lift * 0.19 - run * 0.57 - (sign > 0 ? nod * 0.92 : 0)
+      const wave = step * sign
+      const j = sign < 0 ? 4 : 10
+      const bend = (0.15 * ready + 0.25 * guard + 0.32 * wind + 0.51 * dodge) * (1 - 0.72 * walk)
+      leg.position.y = 0.881 - crouch * 0.58 + (gait[0] + 0.018) * walk
+      leg.rotation.x = gait[j] * walk - bend * 0.54 + sign * (0.18 * ready + 0.23 * follow) * (1 - walk)
+      leg.rotation.z =
+        sign * (0.04 + 0.098 * ready + dodge * 0.18) + sideStep * wave * 0.47 + gait[j + 1] * walk * 0.64
+      shin.rotation.x = gait[j + 2] * walk + 0.046 + bend
+      arm.rotation.z = sign * (0.126 + 0.025 * Math.sin(t * 1.4) + 0.12 * ready) + gait[j + 4] * walk * 0.66
+      arm.rotation.x = gait[j + 3] * walk
+      elbow.rotation.x = -0.237 * (1 - walk) + gait[j + 5] * walk - (sign > 0 ? nod * 0.92 : 0)
+      if (speaking) {
+        arm.rotation.x += speaking[j + 3] * emphasis * 0.73
+        arm.rotation.z += speaking[j + 4] * emphasis * 0.66
+        elbow.rotation.x += speaking[j + 5] * emphasis * 0.69
+      }
       if (!hero) {
         // The keeper reaches for the gate. The guide points ahead and Hope offers a hand.
-        const present = sign > 0 ? guard || accent * (sage ? 0.77 : role === 'hope' ? 0.95 : 0.46) : gesture
+        const present = sign > 0 ? guard || accent * (sage ? 0.47 : role === 'hope' ? 0.55 : 0.22) : gesture
         arm.rotation.x -= present * 1.08
         arm.rotation.z += sign * (0.28 * present + (role === 'angel' ? 0.42 : 0))
         elbow.rotation.x -= 0.42 * present
@@ -628,9 +713,19 @@ export function pilgrim(role, armor, burden, weapon, tools) {
       }
       if (tool) {
         arm.rotation.x =
-          -0.21 - 0.16 * wave - 0.18 * ready - 0.94 * power - (heavy ? 0.98 : 0) * wind - 0.24 * reach
+          -0.21 +
+          0.37 * gait[j + 3] * walk -
+          0.18 * ready -
+          0.94 * power -
+          (heavy ? 0.98 : 0) * wind -
+          0.24 * reach
         arm.rotation.z = -0.2 - 0.16 * ready - 0.53 * swing + 0.23 * guard
         elbow.rotation.x = -0.67 - 0.14 * wave - 0.49 * wind + 0.54 * reach - 0.21 * ready
+        if (sword) {
+          arm.rotation.x += (cut[7] - arm.rotation.x) * blend
+          arm.rotation.z += (cut[8] - 0.16 - arm.rotation.z) * blend * 0.66
+          elbow.rotation.x += (cut[9] - elbow.rotation.x) * blend
+        }
         if (slam) {
           arm.rotation.x += 1.38 * reach - 0.89 * wind
           arm.rotation.z += 0.53 * swing

@@ -1,3 +1,4 @@
+import { river, lightSky } from './river.js'
 import { west, east, edge, span, inDistrict } from './world.js'
 import { lions, oilVessel } from './tableaux.js'
 import { fire } from './fire.js'
@@ -85,6 +86,11 @@ export function sky(scene) {
    col+=night*vec3(.65,.78,1.)*((1.-smoothstep(.031,.034,moon))+.081*exp(-moon*7.)+star*smoothstep(.1,.37,y));
    col=mix(col,bottom*(.13+g*.27)+topColor*g+min(luma,.5)*.15,wet*.894);
    col=mix(bottom*.46,col,smoothstep(-.23,-.015,d.y));
+   float disc=length(d-normalize(vec3(-31.,26.,-38.)));
+   float daylight=(1.-night)*(1.-wet);
+   float cloud=smoothstep(.48,.63,g+.07*texture2D(grain,uv*7.+time*.001).r)*smoothstep(.06,.42,y);
+   col=mix(col,bottom*.65+sun*(.27+exp(-disc*4.)),cloud*daylight*.51);
+   col+=daylight*sun*(1.-cloud*.8)*(2.7*(1.-smoothstep(.018,.022,disc))+.36*exp(-disc*6.));
    col+=.05*(g-.47)*smoothstep(.07,.3,y);
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
@@ -117,6 +123,7 @@ export function sky(scene) {
       u[key].value += ((active ? 1 : 0) - u[key].value) * v
     u.topColor.value.lerp(rgb(a), v)
     u.bottom.value.lerp(rgb(b), v)
+    lightSky.value.copy(u.bottom.value)
     u.sun.value.lerp(rgb(d), v)
     dome.position.copy(cam.position)
     scene.fog.color.lerp(rgb(c), v)
@@ -356,7 +363,8 @@ function sway(material, trees) {
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
- float bend=${trees ? 'uv.y*uv.y' : 'color.r*1.6'};
+ float bend=${trees ? 'uv.y*uv.y' : 'float(gl_VertexID%3==2)*.37'};
+ transformed.z+=bend*strength*.09*sin(position.z*.65+position.x*.71+seconds*1.65);
  transformed.x+=bend*strength*(.14+.13*sin(seconds*2.5+position.z*.68)+.034*sin(position.x*4.+seconds*6.));`,
       )
   }
@@ -409,6 +417,22 @@ function plants(root, c, r, block, lite) {
       right = oak ? 0.998 : 0.416
     const size = scale * (oak ? 0.58 : 0.39)
     const b = h - 0.48
+    const bark = group(grove, x, h, -d)
+    line(bark, 0x573a2c, [0, -0.36, 0], [0.08, scale * 0.59, 0], 0.038 * scale, 0.009 * scale, 8)
+    for (let j = 0; j < 5; j++) {
+      const a = i * 17 + j * 2.4
+      line(
+        bark,
+        0x61422e,
+        [0, scale * (0.22 + j * 0.05), 0],
+        [scale * 0.129 * cos(a), scale * (0.36 + j * 0.05), scale * 0.129 * sin(a)],
+        0.014 * scale,
+        0.01,
+        5,
+      )
+      line(bark, 0x523328, [0, 0.52, 0], [0.61 * cos(a), -0.12, 0.61 * sin(a)], 0.12, 0.043, 5)
+    }
+    for (const part of bark.children) finish(part, 1, 1.6, 1.65)
     for (let q = 0; q < 2; q++) {
       const angle = i * 53.43 + q * 1.571
       for (const [f, v] of [
@@ -425,6 +449,7 @@ function plants(root, c, r, block, lite) {
     }
   }
   for (const o of grove.children) {
+    if (!o.isMesh) continue
     finish(o, 7, 2.2, 4.42)
     o.material.color.setHex(0x92877d)
   }
@@ -436,6 +461,7 @@ function plants(root, c, r, block, lite) {
     const m = new T.MeshLambertMaterial({ map: texture('grove.webp'), alphaTest: 0.42, side: T.DoubleSide })
     sway(m, true)
     const trees = new T.Mesh(geo, m)
+    trees.receiveShadow = true
     trees.castShadow = true
     root.add(trees)
   }
@@ -464,7 +490,18 @@ function plants(root, c, r, block, lite) {
     for (let j = 0; j < 5; j++) {
       const f = x + r() * 0.35,
         z = -d + r() * 0.35
-      a.push(f, y, z, f + 0.074, y, z + 0.04, f + r() * 0.32 - 0.1, y + k * (0.8 + r() * 0.8), z - 0.06)
+      const angle = i * 2.4 + j * 1.47
+      a.push(
+        f,
+        y,
+        z,
+        f + 0.061 * cos(angle),
+        y,
+        z + 0.061 * sin(angle),
+        f + 0.14 * sin(angle),
+        y + k * (0.86 + r() * 0.58),
+        z - 0.14 * cos(angle),
+      )
       for (const n of [0.32, 0.49, 1.42]) col.push(color.r * n, color.g * n, color.b * n)
     }
   }
@@ -705,22 +742,7 @@ export function scenery(root, c, lite) {
     finish(o, id, id === 6 ? 6.3 : 2.84, pale ? 1.78 : 4.5)
   })
   bake(city)
-  let water
-  if ([0, 5, 7, 11].includes(c)) {
-    water = new T.Mesh(
-      new T.PlaneGeometry(80, c === 5 || c === 7 ? 153 : c === 0 ? 26 : 29, 88, 116),
-      new T.MeshPhongMaterial({
-        color: c === 0 ? 0x61503a : c === 5 ? 0xd44822 : 0x2a96ab,
-        transparent: true,
-        opacity: 0.76,
-        specular: 0xffdfa8,
-        shininess: 33,
-      }),
-    )
-    water.geometry.rotateX(-Math.PI / 2)
-    water.position.set(c === 7 ? 47 : 0, c === 5 ? -1.03 : -0.196, -52)
-    root.add(water)
-  }
+  if ([0, 5, 7, 11].includes(c)) root.add(river(c, ground))
   return {
     openGate,
     canWalk(x, d) {
@@ -759,12 +781,6 @@ export function scenery(root, c, lite) {
     },
     update(t, d) {
       animateLions?.(t, d)
-      if (!water) return
-      const p = water.geometry.attributes.position
-      for (let i = 0; i < p.count; i++)
-        p.setY(i, sin(p.getX(i) * 2 + t * 2 + p.getZ(i)) * 0.052 + sin(p.getZ(i) * 3.9 + t) * 0.043)
-      p.needsUpdate = true
-      water.geometry.computeVertexNormals()
     },
   }
 }

@@ -341,3 +341,43 @@
 不写入旅程存档。每场开始时勇气已满，可直接施展武器技能。	Your journey saves are untouched. Start at full courage and use your weapon skill immediately.	旅のセーブには影響しません。勇気が満タンの状態で始まり、すぐに武器の技を使えます。	O progresso da viagem fica intacto. Começas com coragem máxima e podes usar já a habilidade da arma.	Tu partida se conserva. Empiezas con el valor al máximo y puedes usar tu habilidad de inmediato.
 再战一次	Fight again	再挑戦	Tentar de novo	Reintentar
 演练获胜	Practice victory	訓練勝利	Vitória no treino	Victoria de práctica
+环视	Orbit	見回す	Orbitar	Orbitar
+塑造面容	Shape face	顔を編集	Editar rosto	Editar rostro
+下颌宽度	Jaw width	顎の幅	Largura do maxilar	Ancho de mandíbula
+鼻翼宽度	Nose width	小鼻の幅	Largura do nariz	Ancho de nariz
+眼睛大小	Eye size	目の大きさ	Tamanho dos olhos	Tamaño de ojos
+眉骨角度	Brow angle	眉の角度	Ângulo das sobrancelhas	Ángulo de cejas
+肤色深浅	Skin tone	肌の濃さ	Tom de pele	Tono de piel
+恢复默认	Reset	初期設定	Repor	Restablecer
+确认面容	Keep face	決定	Guardar rosto	Guardar rostro
+行旅工坊	Wayfarer's workshop	旅人の工房	Oficina do peregrino	Taller del peregrino
+麦粥	Wheat porridge	麦粥	Papas de trigo	Gachas de trigo
+生命 +45 · 体力全满	+45 health · Full stamina	体力 +45 · スタミナ全回復	+45 de vida · Vigor completo	+45 de salud · Vigor completo
+铁箍行路杖	Iron-bound staff	鉄巻きの旅杖	Cajado com aros de ferro	Bastón reforzado
+杖击伤害 +5	Staff damage +5	杖の威力 +5	Dano do cajado +5	Daño del bastón +5
+护臂	Bracers	腕甲	Braçadeiras	Brazales
+受击伤害 −3	Damage taken −3	被ダメージ −3	Dano recebido −3	Daño recibido −3
+切磨宝石	Cut gemstone	宝石を研磨	Lapidar gema	Tallar gema
+原石磨成一枚宝石	Cut a rough stone into one gem	原石を宝石一つに磨く	Faz uma gema a partir de uma pedra bruta	Convierte una piedra en una gema
+镶嵌 · 行路杖	Socket · Staff	宝石装着 · 旅杖	Engastar · Cajado	Engarzar · Bastón
+杖击额外 +3	Extra staff damage +3	杖の追加威力 +3	Dano adicional do cajado +3	Daño adicional del bastón +3
+镶嵌 · 护臂	Socket · Bracers	宝石装着 · 腕甲	Engastar · Braçadeiras	Engarzar · Brazales
+额外减伤 2	2 less damage taken	被ダメージをさらに2軽減	Menos 2 de dano recebido	Recibes 2 menos de daño
+卸下宝石	Remove gem	宝石を外す	Retirar gema	Retirar gema
+取回完整宝石	Recover the gem intact	宝石を傷なく回収	Recupera a gema intacta	Recupera la gema intacta
+铁料	Iron	鉄	Ferro	Hierro
+原石	Rough stone	原石	Pedra bruta	Piedra en bruto
+宝石	Gem	宝石	Gema	Gema
+采集露矿	Mine outcrop	露頭を採掘	Extrair minério	Extraer mineral
+铁料 +3 · 原石 +1	Iron +3 · Rough stone +1	鉄 +3 · 原石 +1	Ferro +3 · Pedra bruta +1	Hierro +3 · Piedra en bruto +1
+露矿出产铁料和原石。宝石可在两件装备之间转移。	Outcrops yield iron and rough stone. Move a gem between your staff and bracers.	露頭で鉄と原石を入手。宝石は旅杖と腕甲の間で付け替えられます。	Os afloramentos dão ferro e pedra bruta. Podes mover a gema entre o cajado e as braçadeiras.	Extrae hierro y piedra en bruto. Puedes mover la gema entre el bastón y los brazales.
+请靠近面包炉或点燃的营火	Approach an oven or a lit campfire.	パン窯か火のついた焚き火に近づこう。	Aproxima-te de um forno ou de uma fogueira acesa.	Acércate al horno o a una hoguera encendida.
+尚未镶嵌	No gem set	装着なし	Sem gema	Sin gema
+请先制作装备	Craft the gear first	先に装備を作ろう	Cria o equipamento primeiro	Fabrica el equipo primero
+请先卸下宝石	Remove gem first	先に宝石を外そう	Retira a gema primeiro	Retira la gema primero
+材料不足	Missing materials	材料不足	Faltam materiais	Faltan materiales
+烹煮	Cook	調理	Cozinhar	Cocinar
+制作	Craft	製作	Criar	Fabricar
+切磨	Cut	研磨	Lapidar	Tallar
+镶嵌	Set gem	装着	Engastar	Engarzar
+取回	Recover	回収	Recuperar	Recuperar

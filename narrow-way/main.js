@@ -1,3 +1,4 @@
+import { craft, missing, station, recipes, ingredients, defaults } from './craft.js'
 import { ground } from './land.js'
 import { atlas, supplies } from './atlas.js'
 import { waypoint, region, offset, local, used, lit, nearest, interact, sites, tracked } from './world.js'
@@ -182,6 +183,7 @@ function select(slot) {
   else enter(state)
 }
 function enter(state) {
+  orbit = null
   try {
     view ??= createView($('land'))
     view.stage(state)
@@ -343,6 +345,9 @@ function virtues() {
       btn('bag', '行囊', 'outline wide', 'back'),
   )
 }
+let orbit = null,
+  draft,
+  stride = 0
 let exhibit = 'Hero',
   angle = 0
 function displayGear(id) {
@@ -364,6 +369,8 @@ function bag() {
     '行囊',
     '<div id="model"><div id="subject"></div><b id="modelLabel"></b><small>拖动旋转</small></div><div class="inventory"><div class="relics">' +
       btn('inspectHero', '基督徒') +
+      btn('faceEdit', '塑造面容') +
+      btn('forge', '行旅工坊') +
       s.bag.map((n) => btn('inspectR' + n, relics[n])).join('') +
       '</div><h3>武器</h3>' +
       items
@@ -375,7 +382,7 @@ function bag() {
             '">' +
             icon(['staff', 'sword', 'book'][n]) +
             '<span><b>' +
-            weapons[n] +
+            (n === 0 && s.kit.staff ? '铁箍行路杖' + (s.kit.socket === 1 ? ' ◆' : '') : weapons[n]) +
             '</b><small>' +
             skills[n] +
             ' · ' +
@@ -389,6 +396,15 @@ function bag() {
             '</div>',
         )
         .join('') +
+      (s.kit.armor
+        ? '<div class="row">' +
+          icon('shield') +
+          '<div><b>护臂' +
+          (s.kit.socket === 2 ? ' ◆' : '') +
+          '</b><small>受击伤害 −3' +
+          (s.kit.socket === 2 ? ' · 额外减伤 2' : '') +
+          '</small></div></div>'
+        : '') +
       '<h3>补给</h3>' +
       ['bread', 'leaves']
         .map(
@@ -409,6 +425,13 @@ function bag() {
             '</div>',
         )
         .join('') +
+      '<div class="row">' +
+      icon('bread') +
+      '<div>麦粥 × ' +
+      s.kit.soup +
+      '<small>生命 +45 · 体力全满</small></div>' +
+      (s.kit.soup && (s.hp < maxHp(s) || s.sp < 100) ? btn('soup', '使用') : '') +
+      '</div>' +
       '<small>星印 ' +
       s.seals.length +
       ' / 12 · 每两枚提升生命与攻击。</small>' +
@@ -416,6 +439,9 @@ function bag() {
       '</div>',
   )
   displayGear('Hero')
+  dragModel()
+}
+function dragModel() {
   const model = $('model')
   let start = 0
   model.onpointerdown = (e) => {
@@ -428,6 +454,112 @@ function bag() {
     start = e.clientX
   }
 }
+function faceEdit(look = s.look) {
+  draft = [...look]
+  show(
+    'bag',
+    '塑造面容',
+    '<div id="model"><div id="subject"></div><b id="modelLabel">基督徒</b><small>拖动旋转</small></div><div class="inventory sculpt">' +
+      '<div class="relics">' +
+      Array.from({ length: 6 }, (_, i) =>
+        btn('skin' + i, '0' + (i + 1), i === draft[0] ? 'outline sel' : 'outline'),
+      ).join('') +
+      '</div>' +
+      ['下颌宽度', '鼻翼宽度', '眼睛大小', '眉骨角度', '肤色深浅']
+        .map(
+          (name, i) =>
+            '<label><span>' +
+            name +
+            '</span><output>' +
+            draft[i + 1] +
+            '</output><input type="range" min="-100" max="100" value="' +
+            draft[i + 1] +
+            '"></label>',
+        )
+        .join('') +
+      '<div class="grid">' +
+      btn('faceReset', '恢复默认') +
+      btn('faceSave', '确认面容', 'primary') +
+      '</div></div>',
+  )
+  exhibit = 'Face'
+  angle = 0.2
+  dragModel()
+  document.querySelectorAll('.sculpt input').forEach(
+    (slider, i) =>
+      (slider.oninput = () => {
+        draft[i + 1] = +slider.value
+        slider.previousElementSibling.value = slider.value
+      }),
+  )
+}
+function workshop(done = '') {
+  const p = station(s),
+    k = s.kit
+  const nearby = sites
+    .filter(
+      (v) =>
+        v.c === region(s) &&
+        (['oven', 'camp'].includes(v.kind) || (['wood', 'grain', 'ore'].includes(v.kind) && !used(s, v))),
+    )
+    .sort((a, b) => Math.hypot(s.x - a.x, local(s).d - a.d) - Math.hypot(s.x - b.x, local(s).d - b.d))
+  const routeLinks =
+    !p && !s.battle
+      ? '<div class="relics">' +
+        [...new Set(nearby.map((v) => v.kind))]
+          .map((kind) => {
+            const target = nearby.find((v) => v.kind === kind)
+            return btn('pin' + target.id, target.name, 'outline', 'compass')
+          })
+          .join('') +
+        '</div>'
+      : ''
+  const available = Object.entries(ingredients)
+    .map(([key, label]) => '<span>' + label + ' × ' + (s.pack[key] ?? k[key]) + '</span>')
+    .join('')
+  show(
+    'forge',
+    '行旅工坊',
+    '<div class="tags">' +
+      available +
+      '</div><small>露矿出产铁料和原石。宝石可在两件装备之间转移。</small>' +
+      '<p>' +
+      (done || p?.name || '请靠近面包炉或点燃的营火') +
+      '</p>' +
+      routeLinks +
+      recipes
+        .map(([name, desc, cost], i) => {
+          const why = missing(s, i)
+          const list = Object.entries(cost)
+            .map(([key, n]) => ingredients[key] + ' × ' + n)
+            .join(' · ')
+          const title = name + ((i === 1 || i === 2) && i === k.socket ? ' ◆' : '')
+          return (
+            '<div class="row">' +
+            icon(['bread', 'staff', 'shield', 'heavy', 'staff', 'shield', 'bag'][i]) +
+            '<div><b>' +
+            title +
+            '</b><small>' +
+            desc +
+            '</small><small>' +
+            list +
+            '</small></div>' +
+            (!p
+              ? ''
+              : why
+                ? '<small>' + why + '</small>'
+                : btn(
+                    'craft' + i,
+                    ['烹煮', '制作', '制作', '切磨', '镶嵌', '镶嵌', '取回'][i],
+                    'outline',
+                  )) +
+            '</div>'
+          )
+        })
+        .join('') +
+      btn('bag', '行囊', 'outline wide', 'bag'),
+  )
+}
 function openAtlas(c = region(s)) {
   if (!s.battle) show('atlas', '旅途地图', atlas(s, c))
 }
@@ -436,6 +568,7 @@ function fireMenu(p) {
     'camp',
     '营火',
     supplies(s) +
+      btn('forge', '行旅工坊', 'outline wide', 'heavy') +
       btn('rest', '休息至黎明', 'primary wide') +
       btn('brew', '药草换生命树叶', 'outline wide', 'leaf') +
       lit(s)
@@ -446,6 +579,14 @@ function fireMenu(p) {
 }
 function gather(p, action) {
   if (!p) return
+  if (p.kind === 'oven' && !action)
+    return show(
+      'oven',
+      '面包炉',
+      supplies(s) +
+        btn('bake', '烘烤面包', 'primary wide', 'bread') +
+        btn('forge', '行旅工坊', 'outline wide', 'heavy'),
+    )
   if (p.kind === 'camp' && used(s, p) && !action) return fireMenu(p)
   const msg = interact(s, p, action)
   if (!msg) return
@@ -458,6 +599,7 @@ function gather(p, action) {
           bell: 'toll',
           bridge: 'timber',
           chest: 'unlock',
+          ore: 'armor',
           wood: 'timber',
           mill: 'mill',
           spring: 'water',
@@ -847,11 +989,37 @@ function doAction(id) {
     }
     return virtues()
   }
+  if (id === 'faceEdit') return faceEdit()
+  if (id === 'faceReset') return faceEdit(defaults())
+  if (id === 'faceSave') {
+    s.look = [...draft]
+    save(0)
+    return bag()
+  }
+  if (id.startsWith('skin')) {
+    draft[0] = +id.at(-1)
+    return faceEdit(draft)
+  }
+  if (id === 'bake') return gather(nearest(s), 'bake')
+  if (id === 'forge') return workshop()
+  if (id.startsWith('craft')) {
+    const i = +id.at(-1)
+    if (!craft(s, i)) return workshop()
+    save(0)
+    sound(i === 0 ? 'water' : i >= 3 ? 'seal' : 'armor')
+    return workshop('✓ ' + recipes[i][0])
+  }
+  if (id === 'orbit' && !s.battle) {
+    s.third = true
+    orbit = orbit === null ? Math.PI : null
+    return
+  }
   if (id.startsWith('inspect')) return displayGear(id.slice(7))
   if (id === 'bag') return bag()
   if (id === 'journal') return journal()
   if (id === 'mode') return toggleMode()
   if (id === 'view') {
+    orbit = null
     s.third = !s.third
     return
   }
@@ -922,6 +1090,7 @@ function doAction(id) {
     return
   }
   if (id === 'heal') id = s.bread ? 'bread' : 'leaves'
+  if (id === 'soup') close()
   if (id === 'bread' || id === 'leaves') {
     if (!s[id] || s.hp >= maxHp(s)) {
       toast(s[id] ? '生命已满' : '补给用尽')
@@ -958,6 +1127,7 @@ const bindings = {
   KeyT: 'mode',
   KeyH: 'heal',
   KeyJ: 'strike',
+  KeyO: 'orbit',
   KeyK: 'heavy',
   KeyC: 'skill',
   KeyQ: 'guard',
@@ -1022,6 +1192,10 @@ $('land').onpointerdown = (e) => {
 }
 $('land').onpointermove = (e) => {
   if (document.pointerLockElement && !modal && s && !(s.turn && s.battle)) {
+    if (orbit !== null) {
+      orbit += e.movementX * 0.004
+      return
+    }
     s.yaw += e.movementX * 0.0027
     s.pitch = clamp(s.pitch - e.movementY * 0.0027, -1.08, 1.1)
     auto = false
@@ -1033,6 +1207,10 @@ $('land').onpointermove = (e) => {
   drag.dist += Math.hypot(x, y)
   drag.x = e.clientX
   drag.y = e.clientY
+  if (orbit !== null) {
+    orbit += x * 0.009
+    return
+  }
   if (!s.turn || !s.battle) {
     s.yaw += x * 0.005
     s.pitch = clamp(s.pitch - y * 0.004, -1.08, 1.1)
@@ -1106,6 +1284,10 @@ function input(dt) {
   if (s.battle && s.turn) face(s, s.battle)
   else if (s.battle && !drag && !document.pointerLockElement && !k('ArrowRight') && !k('ArrowLeft')) {
     s.yaw += wrap(heading(s, s.battle) - s.yaw) * (1 - Math.exp(-dt * 9))
+  }
+  if (!auto && k('KeyC') && !move.run) {
+    move.f *= 0.34
+    move.r *= 0.34
   }
   return move
 }
@@ -1262,18 +1444,35 @@ function frame(now) {
   }
   if (modal === 'bag') {
     $('hud').hidden = true
-    view.inspect(s, dt, exhibit, angle, $('subject').getBoundingClientRect())
+    view.inspect(
+      exhibit === 'Face' ? { ...s, look: draft } : s,
+      dt,
+      exhibit,
+      angle,
+      $('subject').getBoundingClientRect(),
+    )
     return
   }
   if (modal && modal !== 'talk' && modal !== 'recall' && modal !== 'finish') return
   if (!modal && s.practice && !s.battle) return practiceResult()
   const move = modal ? { f: 0, r: 0 } : input(dt)
-  const moving = !!(move.f || move.r) && !(s.turn && s.battle)
+  let moving = false,
+    footfall = 0
   if (!modal) {
     const x = s.x,
       d = s.d
     tick(s, dt, move, emit, view.canWalk)
-    if (auto && Math.hypot(s.x - x, s.d - d) < dt * 0.2) {
+    // Use displacement after collision resolution, including partial stick travel.
+    const speed = Math.hypot(s.x - x, s.d - d) / Math.max(0.001, dt)
+    moving = !!(move.f || move.r) && speed > 0.09
+    if (moving) {
+      move.run = Math.max(0, Math.min(1, (speed - 2.2) / 4.6))
+      const previous = Math.floor(stride / Math.PI)
+      stride += dt * Math.min(speed * 3.98, 6.2 + speed * 0.92) * (move.f < 0 ? -1 : 1)
+      const now = Math.floor(stride / Math.PI)
+      if (previous !== now) footfall = now % 2 ? 1 : -1
+    }
+    if (auto && speed < 0.2) {
       stationary += dt
       if (stationary > 0.64) {
         auto = false
@@ -1297,8 +1496,13 @@ function frame(now) {
     if (w === '风暴') sound('thunder')
     oldWeather = w
   }
-  score(local(s), w, moving, modal === 'talk' || modal === 'recall')
+  score(local(s), w, footfall, modal === 'talk' || modal === 'recall')
   $('hud').hidden = !!modal
+  if (s.battle || !s.third) orbit = null
+  $('orbit').hidden = !s.third || !!s.battle
+  $('orbit').classList.toggle('lit', orbit !== null)
+  move.orbit = orbit
+  move.phase = stride
   view.draw(s, dt, moving, modal === 'talk' && ($('panel').querySelector('p')?.textContent || true), move)
   hud()
 }

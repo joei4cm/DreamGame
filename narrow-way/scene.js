@@ -1,7 +1,7 @@
 import { showcase } from './showcase.js'
 import { stroke, duration, contact } from './motion.js'
 import { radiance } from './radiance.js'
-import { region, span, offset, local, atBridge, tracked } from './world.js'
+import { region, span, offset, local, atBridge, tracked, inDistrict, used } from './world.js'
 import { landmarks, deck } from './landmarks.js'
 import { cinema } from './cinema.js'
 import { snare, carriage } from './tableaux.js'
@@ -72,6 +72,8 @@ export function createView(canvas) {
   scene.add(lantern)
   const flame = new T.PointLight(0xff762e, 5, 7)
   scene.add(flame)
+  const firelight = new T.PointLight(0xff892b, 0, 8)
+  scene.add(firelight)
   const aura = halo(scene, 0, 0, 0, 1, 0xffd376),
     guide = group(scene)
   mesh(guide, 'gem', 0xffc346, 0, 0, 0, 0.142, 0.277, 0.142)
@@ -335,22 +337,40 @@ export function createView(canvas) {
       loadout = encounter = null
     }
     const q = current(s) || awayTarget,
-      key = [s.c, s.i, s.weapon, s.battle?.disarmed, s.finished].join('-')
+      key = [
+        s.c,
+        s.i,
+        s.weapon,
+        s.battle?.disarmed,
+        s.finished,
+        s.look,
+        s.kit.staff,
+        s.kit.armor,
+        s.kit.socket,
+      ].join('-')
     if (key === index) return
     index = key
-    const equipment = [s.weapon, s.freed, s.bag.includes(4)].join('-')
+    const equipment = [
+      s.weapon,
+      s.freed,
+      s.bag.includes(4),
+      s.look,
+      s.kit.staff,
+      s.kit.armor,
+      s.kit.socket,
+    ].join('-')
     if (equipment !== loadout) {
       loadout = equipment
       clear(hero)
       clear(hand)
       const armor = s.bag.includes(4)
-      player = actor('hero', armor, !s.freed, s.weapon)
+      player = actor('hero', armor, !s.freed, s.weapon, s)
       hero.add(player)
       const grip = group(hand)
-      const w = equip(grip, s.weapon)
+      const w = equip(grip, s.weapon, s.kit)
       w.rotation.y = s.weapon === 2 ? 0 : Math.PI
       if (s.weapon === 2) w.rotation.x = 0.23
-      gauntlet(grip, armor)
+      gauntlet(grip, armor || s.kit.armor, s.kit)
       blade = grip
       guard = armor ? shield(hand) : null
     }
@@ -539,8 +559,8 @@ export function createView(canvas) {
     guardWeight += ((s.guard > 0 || parryTime > 0 ? 1 : 0) - guardWeight) * (1 - Math.exp(-dt * 19))
     gait += ((moving ? 1 : 0) - gait) * (1 - Math.exp(-dt * 12))
     ready += ((b ? 1 : 0) - ready) * (1 - Math.exp(-dt * 7))
-    const run = input.run && moving && s.sp > 1 ? 1 : 0
-    phase += dt * (9.8 + run * 4.8) * (input.f < 0 ? -1 : 1) * gait
+    const run = moving ? input.run : 0
+    phase = input.phase ?? phase
     injury = fade(injury, 2.8)
     hit = fade(hit, 3)
     swipe = fade(swipe, 1.8)
@@ -553,6 +573,11 @@ export function createView(canvas) {
       storm = w === '风暴',
       lightning = storm && s.weatherTime % 9.7 < 0.19
     air(cam, t, w, lightning ? 2.1 : 0)
+    const hearth = inDistrict[c].find(
+      (p) => (p.kind === 'oven' || (p.kind === 'camp' && used(s, p))) && distance(s, p) < 11,
+    )
+    firelight.intensity = hearth ? 7 + 1.3 * sin(t * 11) + 0.81 * sin(t * 17) : 0
+    if (hearth) point(firelight, c, hearth.x, hearth.d - (hearth.kind === 'oven' ? 1.1 : 0), 1.14)
     land.update(t, s.d)
     for (const [id, district] of districts) district.updateProps({ ...s, d: s.d + (s.c - id) * span }, t)
     const opening = land.openGate?.(dt, !!talk || s.i > 0 || !!s.source || s.d > 14)
@@ -597,9 +622,12 @@ export function createView(canvas) {
       }
     }
     if (talk || retreat < 1.15) hero.visible = false
-    const px = s.x - sin(a) * retreat,
-      pd = s.d - cos(a) * retreat
-    const eye = y + 1.62 + sin(clock * 11) * 0.036 + retreat * 0.26
+    // Rotate the boom around the pilgrim when looking down at a nearby landmark.
+    const dip = !talk && hero.visible && !b ? Math.max(0, -s.pitch) : 0
+    const boom = retreat * cos(dip)
+    const px = s.x - sin(a) * boom,
+      pd = s.d - cos(a) * boom
+    const eye = y + 1.62 + sin(clock * 11) * 0.036 + boom * 0.26 + retreat * sin(dip) * 0.98
     cam.position.set(px, Math.max(ground(c, px, pd) + 0.55, eye - (high ? 0.67 : 0) - s.dash * 0.36), -pd)
     if (!talk && hero.visible) {
       const lateral = (Math.min(1, cam.aspect) * (0.42 + 0.26 * ready) * retreat) / 3.52
@@ -622,6 +650,18 @@ export function createView(canvas) {
       cam.rotation.x = Math.atan2(ground(c, target.x, target.d) + lookHeight - cam.position.y, r + retreat)
     } else if (b && !s.third && !high)
       cam.rotation.x += clamp((3.7 - r) * 0.15, 0, 0.31) + (q.kind === 'fiend' ? 0.126 : 0.01)
+    if (s.third && input.orbit != null && !talk && !b) {
+      const direction = a + input.orbit
+      let dist = cam.aspect < 1 ? 1.26 : 1.31
+      for (let j = 0.28; j <= dist; j += 0.09)
+        if (!land.canWalk(s.x - sin(direction) * j, s.d - cos(direction) * j)) {
+          dist = Math.max(0.32, j - 0.086)
+          break
+        }
+      hero.visible = true
+      cam.position.set(s.x - sin(direction) * dist, y + 1.54, -s.d + cos(direction) * dist)
+      cam.lookAt(s.x, y + 1.5, -s.d)
+    }
     if (talk && q.kind === 'arch') {
       if (c === 1) {
         cam.position.set(-1.32, ground(c, -2, 14) + 1.54, -9.56 - opening * 1.91)
@@ -687,6 +727,7 @@ export function createView(canvas) {
             : 66) +
         s.dash * 16 +
         zoom * 14
+    if (input.orbit != null && !talk && !b) cam.fov = cam.aspect < 1 ? 62 : 43
     cam.fov -= force * 5.7
     if (talk && q.kind === 'glass') cam.fov = 28
     cam.updateProjectionMatrix()
@@ -715,12 +756,12 @@ export function createView(canvas) {
       blade.position.y += 0.13 * move.wind - 0.34 * move.reach
       blade.rotation.set(-0.88 + 0.57 * move.power, -0.24, 0.03 + 0.19 * move.reach)
     }
-    blade.scale.setScalar(wr ? 0.98 : 0.71)
+    blade.scale.setScalar(wr ? 1.04 : 0.89)
     if (guard) {
       guard.position.set((-0.49 + 0.26 * defend) * ratio, -0.45 + 0.222 * defend, -0.67 - 0.087 * defend)
       guard.rotation.y = 0.68 - 0.53 * defend
       guard.rotation.x = 0.16 * (1 - defend)
-      guard.scale.setScalar(0.762)
+      guard.scale.setScalar(0.84)
     }
     lantern.position.copy(cam.position)
     lantern.position.y += 0.93
@@ -971,7 +1012,7 @@ export function createView(canvas) {
         : cam.position.clone().addScaledVector(cam.getWorldDirection(new T.Vector3()), 8))
     effects.update(
       dt,
-      high || talk ? null : hero.visible ? player.userData.weapon : blade,
+      high || talk ? null : hero.visible ? player.userData.weapon : blade.children[0],
       move,
       s.weapon,
       aim,

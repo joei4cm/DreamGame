@@ -26,6 +26,7 @@ export const bounds = (s) => [-5 - s.c * span, 104 + (road.length - 1 - s.c) * s
 export const west = (c, d) => -31 + 7 * Math.sin((d + span * c) * 0.064)
 export const east = (c, d) => 30 + 9 * Math.cos((d + span * c) * 0.059)
 export const names = {
+  ore: '采集露矿',
   spring: '饮用泉水',
   bench: '长椅小憩',
   wood: '拾取木料',
@@ -40,6 +41,7 @@ export const names = {
   fruit: '摘取野果',
 }
 export const symbols = {
+  ore: '◆',
   spring: '◉',
   bench: '☽',
   wood: 'Ⅱ',
@@ -114,6 +116,23 @@ for (const [c, area] of road.entries()) {
     if (q.kind === 'spring' || q.kind === 'bench') add(c, q.kind, q.x, q.d)
   }
 }
+// Append only. Older saves store numeric site IDs.
+for (const [c, x, d] of [
+  [0, 3, 8],
+  [0, -6, 27],
+  [1, 9, 19],
+  [2, 6, 51],
+  [3, -6, 32],
+  [4, 8, 57],
+  [5, -6, 70],
+  [6, 3, 29],
+  [7, -4, 44],
+  [8, 6, 63],
+  [9, 9, 67],
+  [10, 10, 43],
+  [11, -6, 22],
+])
+  add(c, 'ore', x, d)
 export const bridge = sites.find((p) => p.kind === 'bridge')
 export const inDistrict = road.map((_, i) => sites.filter((p) => p.c === i))
 export const supplies = ['wood', 'herb', 'grain', 'flour']
@@ -152,7 +171,7 @@ export function validPack(pack) {
   )
 }
 export const used = (s, p) => s.pack.used.includes(p.id)
-export const single = (p) => ['wood', 'grain', 'herb', 'fruit', 'chest', 'bridge'].includes(p.kind)
+export const single = (p) => ['wood', 'grain', 'herb', 'fruit', 'chest', 'bridge', 'ore'].includes(p.kind)
 export const capacity = (s) => 100 + 5 * (Math.floor(s.seals.length / 2) + s.wins) + 8 * s.gifts[0]
 const chests = sites.filter((p) => p.kind === 'chest')
 export const recovered = (s) => chests.reduce((n, p) => n + Number(used(s, p)), 0)
@@ -184,6 +203,11 @@ export function interact(s, p, action = 'use') {
   const first = !used(s, p)
   let message
   switch (p.kind) {
+    case 'ore':
+      s.kit.iron += 3
+      s.kit.raw++
+      message = '铁料 +3 · 原石 +1'
+      break
     case 'spring':
       s.hp = Math.min(s.hp + 30, capacity(s))
       s.sp = 100

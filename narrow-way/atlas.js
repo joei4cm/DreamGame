@@ -120,7 +120,9 @@ export function atlas(s, c) {
   const symbolAt = (p) =>
     coords(
       p.c === 0 && p.d < 12
-        ? { x: p.kind === 'wood' ? 11 : p.kind === 'fruit' ? -8 : -13, d: p.kind === 'fruit' ? 13 : 1 }
+        ? p.kind === 'ore'
+          ? { x: 11, d: 14 }
+          : { x: p.kind === 'wood' ? 11 : p.kind === 'fruit' ? -8 : -13, d: p.kind === 'fruit' ? 13 : 1 }
         : p,
     )
   const show = inDistrict[c].filter((p) => !single(p) || !used(s, p))

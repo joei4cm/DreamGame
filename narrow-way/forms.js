@@ -109,7 +109,12 @@ export function bake(root, metal = 0) {
       const shade = 1.02 + 0.14 * p.y + 0.05 * p.x
       colors.push(col.r * shade, col.g * shade, col.b * shade)
     }
-    if (g.index) for (const v of g.index.array) index.push(l + v)
+    // Negative scaling (for example the opposite hand) reverses the winding.
+    if (m.determinant() < 0) {
+      const idx = g.index?.array
+      for (let j = 0; j < (idx?.length ?? pos.count); j += 3)
+        index.push(l + (idx?.[j] ?? j), l + (idx?.[j + 2] ?? j + 2), l + (idx?.[j + 1] ?? j + 1))
+    } else if (g.index) for (const v of g.index.array) index.push(l + v)
     else for (let i = 0; i < pos.count; i++) index.push(l + i)
   })
   root.clear()

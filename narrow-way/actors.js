@@ -1,4 +1,4 @@
-import { finish } from './materials.js'
+import { finish, temper } from './materials.js'
 import { apollyon } from './avenger.js'
 import { pilgrim } from './tailor.js'
 import * as T from 'three'
@@ -12,7 +12,7 @@ function badge(p, x, y, z, r) {
   ball(p, brass, x, y, z, r, r, r * 0.34)
   ball(p, 0x3c7180, x, y, z + 0.015, r * 0.66, r * 0.66, r * 0.31)
 }
-export function equip(p, id) {
+export function equip(p, id, kit) {
   const w = group(p)
   if (!id) {
     // Worn bronze shoe, crook with an inset stone and a bound leather grip.
@@ -133,7 +133,25 @@ export function equip(p, id) {
     for (let i = 0; i < 12; i++)
       box(w, i % 4 ? 0xffdf99 : hide, 0, 0, -0.045 - i * 0.003, 0.297, 0.38, 0.003)
   }
-  bake(w, 0.32)
+  if (id === 0 && kit?.staff) {
+    for (const y of [1.16, 0.74, 0.44, -0.39]) {
+      rod(w, iron, 0, y, 0, 0.049, 0.135)
+      for (const d of [-1, 1]) rod(w, brass, 0, y + d * 0.062, 0, 0.052, 0.014)
+    }
+    if (kit.socket === 1)
+      for (const z of [-1, 1]) {
+        ball(w, brass, 0.002, 1.16, 0.044 * z, 0.048, 0.07, 0.012)
+        mesh(w, 'gem', 0x18f8f0, 0.002, 1.16, 0.053 * z, 0.041, 0.06, 0.032)
+      }
+  }
+  const metal = bake(w, id === 1 ? 0.5 : 0.16)
+  if (id === 1) temper(metal.material)
+  const scale = [
+    [0.84, 0.82, 0.84],
+    [0.57, 0.69, 0.72],
+    [0.69, 0.69, 0.69],
+  ][id]
+  w.scale.set(...scale)
   return w
 }
 export function shield(p) {
@@ -175,9 +193,10 @@ export function shield(p) {
     for (const y of [-0.16, 0.16]) ball(h, brass, x, y, -0.077, 0.018)
   }
   bake(h, 0.38)
+  h.scale.setScalar(0.84)
   return h
 }
-export function gauntlet(parent, armored = false) {
+export function gauntlet(parent, armored = false, kit) {
   const palm = group(parent)
   finish(ball(palm, 0xf3dbcb, 0.048, -0.097, 0.032, 0.066, 0.095, 0.068), 8, 0.16, 1.7)
   for (let i = 0; i < 4; i++) {
@@ -236,7 +255,9 @@ export function gauntlet(parent, armored = false) {
       )
     }
   }
-  bake(palm, armored ? 0.35 : 0.063)
+  if (kit?.socket === 2) mesh(palm, 'gem', 0x21e1cc, 0.136, -0.206, 0.175, 0.03, 0.041, 0.022)
+  const glove = bake(palm, armored ? 0.35 : 0.063)
+  if (armored) temper(glove.material, true)
 }
 function wing(parent, i) {
   const a = group(parent, i * 0.15, 1.39, -0.11)
@@ -346,8 +367,8 @@ function specter(kind) {
   }
   return root
 }
-export function actor(role, armor = false, burden = false, weapon = 0) {
+export function actor(role, armor = false, burden = false, weapon = 0, state) {
   if (role === 'fiend') return apollyon()
   if (role === 'wraith' || role === 'shade') return specter(role)
-  return pilgrim(role, armor, burden, weapon, { equip, shield, wing })
+  return pilgrim(role, armor, burden, weapon, { equip, shield, wing }, state)
 }

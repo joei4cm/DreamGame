@@ -101,6 +101,23 @@ function camp(root) {
     line(p, oak, [-1.64 * side, 0, -0.82], [0, 1.53, -0.82], 0.053)
   }
   plank(p, 0, 1.524, -2.36, 0.102, 0.121, 3.3)
+  // Camp kitchen. The suspension loop is clear of the embers.
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3
+    line(
+      p,
+      oak,
+      [0.91 * Math.cos(a), 0, 0.91 * Math.sin(a)],
+      [-0.07 * Math.cos(a), 1.54, -0.07 * Math.sin(a)],
+      0.035,
+    )
+  }
+  line(p, iron, [0, 1.4, 0], [0, 1.18, 0], 0.016)
+  for (const side of [-1, 1]) line(p, iron, [0, 1.18, 0], [side * 0.255, 0.96, 0], 0.013)
+  ball(p, iron, 0, 0.795, 0, 0.252, 0.156, 0.252)
+  rod(p, iron, 0, 0.871, 0, 0.249, 0.172, 0.249)
+  rod(p, brass, 0, 0.949, 0, 0.262, 0.027, 0.262)
+  rod(p, 0xb4772d, 0, 0.966, 0, 0.231, 0.01, 0.231)
   const f = fire(root, 0, 0.11, 0, 1.52)
   bake(p)
   return (t, on) => {
@@ -150,6 +167,30 @@ export function deck(d, ground) {
 function prop(root, site, halo) {
   const p = group(root)
   switch (site.kind) {
+    case 'ore':
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4
+        const x = Math.cos(a) * j * 0.085,
+          z = Math.sin(a) * j * 0.073
+        finish(
+          mesh(p, 'rock', 0x97867a, x, 0.08, z, 0.44, 0.54 - j * 0.033, 0.38),
+          0,
+          1.1,
+          1.8,
+        ).rotation.z = a * 0.16
+        mesh(
+          p,
+          'gem',
+          j % 3 ? 0xc69e66 : 0x57e1e2,
+          x,
+          0.564 - j * 0.031,
+          z,
+          0.086,
+          0.215,
+          0.09,
+        ).rotation.z = 0.56 * Math.cos(a)
+      }
+      break
     case 'chest': {
       const lid = group(root, 0, 0.63, -0.39)
       plank(p, 0, 0.06, 0, 1.21, 0.12, 0.81)

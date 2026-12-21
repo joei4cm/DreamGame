@@ -4,6 +4,14 @@
 
 ## 实机画面
 
+| 塑造面容 | 城门前环视 |
+| --- | --- |
+| ![预览下颌、鼻翼等调整](screenshots/face.jpg) | ![第三人称正面](screenshots/orbit.jpg) |
+
+| 忧郁沼 · 暮光 | 营火 · 炊具 |
+| --- | --- |
+| ![浅滩与倒影](screenshots/pond.jpg) | ![行旅营地](screenshots/litcamp.jpg) |
+
 | 屈辱谷 · 剑刃轨迹 | 信德迎击 |
 | --- | --- |
 | ![越肩视角挥剑](screenshots/sword.jpg) | ![举盾迎击](screenshots/ward.jpg) |
@@ -50,6 +58,21 @@ python3 -m http.server 5194 --directory dist
 6. Esc 打开菜单。一个自动存档和三个手动槽使用当前浏览器同源 localStorage，键为 `dreamgame.narrow-way.v1.0` 至 `.3`。完成目标、进入战斗、收集星印、正常退出时自动记录。新旅程会替换自动槽，手动槽保留。无痕模式、清除站点数据和浏览器权限会影响存档。无跨设备同步。
 7. 游戏右侧的地球图标可以切换中、英、日、葡、西五种文字语言。音乐和环境音为器乐与合成音效，无旁白配音。
 
+## 面容和步态
+
+按 I 打开行囊，选「塑造面容」。在六幅基底之间切换，拖动调节下颌、鼻翼、眼睛、眉骨与肤色，拖动头像可看侧面。确认后写入当前旅程，关闭或取消不会应用草稿。V 切换第三人称，按 O 或点「环视」从正面查看，左右拖动绕行，再按一次回到越肩镜头。战斗时会自动退出环视。
+
+按住 C 配合 WASD 可慢走。摇杆小幅推移也能慢走。走跑混合、步频和脚步声跟随实际位移。受伤、交谈、眨眼、举盾、握杖和挥剑分别处理。举盾和持械时优先保持手掌与道具的接触。剑长约 1.1 米，行路杖约 1.76 米，盾宽约 0.66 米。
+
+## 城里的炉火和野外营地
+
+1. 按 G 点选地点，再按 F 引路，到达后按 E。毁灭城起点附近有木料、露矿、面包炉。每块露矿可采一次，得三份铁料和一枚原石。行囊里的「行旅工坊」也可查看配方和选择附近的目标。
+2. 在面包炉旁直接进入工坊。野外先用一份木料点燃营火，再按 E。麦穗可煮麦粥，食用恢复 45 生命并补满体力。要制作面包仍需先去磨坊加工。
+3. 一份木料和一份铁料加固行路杖，杖击基础伤害增加 5。两份铁料制作护臂，每次受击减伤 3。两件做好后自动生效，可在行囊里查看。
+4. 切磨原石后，在行路杖和护臂之间选择一处镶嵌。杖击再加 3，或额外减伤 2。卸下可收回宝石，换到另一件装备上。材料、装备、镶嵌位置和面容随存档保留。
+
+制作属于游戏增加的可选旅途活动。班扬笔下的救赎、卸下重担、领取全副军装和出示书卷仍由故事决定，工坊不能打造圣灵之剑、信德之盾或入城凭证。
+
 ## 试试剑与盾
 
 在标题页选「战斗演练」，可以直接进入亚玻伦、火口低语、深渊群影或网中残影的遭遇战。每场可选实时制或回合制，默认越肩视角。演练不读写旅程进度，退出后「继续旅程」仍回到原存档。
@@ -71,7 +94,7 @@ python3 -m http.server 5194 --directory dist
 - 第一局可以先不找传道者。去手推车取两份木料，出城后向东走，到栈桥处修桥。进入忧郁沼考验后，沿修好的栈桥走到对岸也能通过考验。另一处木料在城外西边。
 - 点燃营火需要一份木料。再按 E 可休息至黎明、用药草换生命树叶，或前往其他已点燃的营火。每区都有一个营地。到泉边饮水可以恢复生命，坐长椅会让时间向前推进。
 - 在麦田收麦，用风车磨成面粉，再去面包炉烤三份面包。木料、药草、野果、麦穗用掉后不会因往返而重生。
-- 每区敲钟可定位一件旅人遗物。开箱获得补给，并永久降低本局奔跑消耗。场景互动共 80 处，均可独立于剧情使用。自动存档会记录跨区、采集、建造和传送，旧档开始时没有采集材料。
+- 每区敲钟可定位一件旅人遗物。开箱获得补给，并永久降低本局奔跑消耗。场景互动共 93 处，均可独立于剧情使用。自动存档会记录跨区、采集、建造和传送，旧档开始时没有采集材料。
 - 这条可往返的山谷沿南北方向延伸约 1.69 公里，活动宽度约 108 米。主线仍按原著顺序推进，先走到后面的地区不会自动完成故事。修桥、寻物和制作是为探索设计的可选玩法。
 
 ## 途中可以尝试的事
@@ -104,8 +127,11 @@ python3 -m http.server 5194 --directory dist
 
 ## 资源与实现
 
-- 角色采用 [MakeHuman MPFB2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data) 的 CC0 头颈和眼球拓扑。原始网格署名为 Data Collection AB、Joel Palmius、Jonas Hauquier。离线处理只保留头部，使用本项目制作的皮肤贴图，衣装、武器、肢体和动作另行建模与编排。
+- 角色采用 [MakeHuman MPFB2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data) 的 CC0 头颈、眼球、手部拓扑及面部形变数据。原始网格署名为 Data Collection AB、Joel Palmius、Jonas Hauquier。使用本项目制作的皮肤贴图。衣装、武器、身体与握持手另行建模。表情由网格形变和对白节奏驱动，没有采集真人面部。
 - 重新生成 head.bin 时，在空目录放好上述版本的 3dobjs/base.obj，将 targets/macrodetails/caucasian-male-young.target.gz 解压为 caucasian-male-young。用带 NumPy 的 Python 3 运行 `python /path/to/narrow-way/tools/head.py /path/to/narrow-way/head.bin`。常规构建不需要 Python。
+- 在同一输入目录运行 `tools/hand.py` 和 `tools/features.py`，参数分别为输出的 hand.bin、features.bin 路径。后者读取 forge/ 下去掉 .target 后缀的 .gz 文件。取自同版 MPFB2 的 targets/chin、nose、eyes、eyebrows、mouth，文件基名见脚本中的列表。
+- [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) 的步行 02_01、跑步 02_03、剑术 02_07 和 02_08、对谈手势 18_08，使用 Bruce Hahne（cgspeed）转换的 [BVH 数据与使用说明](https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871)。原数据库和转换者允许在项目中使用。把 data/002 和 data/018 中这五份 .bvh 放在同一个目录，在该目录用装有 NumPy 和 SciPy 的 Python 运行 `python /path/to/tools/retarget.py /path/to/capture.json`。只随包分发提取出的关节曲线。performance.js 逐人混合动作，战斗命中时点由 motion.js 控制。
+- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - faces.webp、atlas.webp、grove.webp、sky.webp 为项目生成的面孔、九宫格材质、树木和天空纹理。近处为实时三维场景，树冠用交叉透明裁切面，远山用天空球。materials.js 合批采样材质，处理表面法线、粗糙度与湿度。cinema.js 使用场景深度做近景虚化、接触阴影和高光扩散。borough.js 负责街屋与门楼。tailor.js 处理人体关节与服装，avenger.js 负责亚玻伦的骨翼、鳞片与爪，fire.js 处理动态火烟。天气采用章节起始气象加速循环，并受剧情影响。
 - trials.js 管理落脚点、岔路和水流。旧版 v1 存档仍可读取。若加载位置在新墙体内，角色移到附近空地。旧档处于新设考验中时从该段的首个落脚点开始。
 

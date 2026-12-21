@@ -149,3 +149,36 @@ export function finish(o, id, size = 2, gain = 1.6) {
   o.userData.finish = [id, size, gain]
   return o
 }
+
+// Fine longitudinal grind marks over the fuller. Vary highlight density with
+// viewing angle, keeping grazing edges bright even in shadow.
+export function temper(material, bracer = false) {
+  material.metalness = 0.52
+  material.roughness = 0.36
+  material.customProgramCacheKey = () => (bracer ? 'brushed-bracer' : 'forged-steel')
+  material.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'varying vec3 localSteel;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalSteel=position;')
+    s.fragmentShader =
+      'varying vec3 localSteel;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+    float grainX=${bracer ? 'localSteel.y*690.+localSteel.z*16.' : 'localSteel.x*920.+localSteel.y*2.'};
+    float groove=sin(grainX)*sin(grainX*2.13)*.5+.5;
+    float polished=${bracer ? '1.-smoothstep(-.19,-.11,localSteel.y)' : 'smoothstep(.155,.215,localSteel.y)'};
+    roughnessFactor=mix(.49,.24+.16*groove,polished);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+   vec3 R=reflect(-normalize(vViewPosition),normal);
+   float glint=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
+   vec3 gleam=vec3(.17,.23,.29)*(.11+.52*max(R.y,0.)+glint);
+   outgoingLight+=polished*gleam*(.77+.23*groove);
+   #include <opaque_fragment>`,
+        )
+  }
+}

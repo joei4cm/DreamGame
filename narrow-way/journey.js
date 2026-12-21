@@ -1,3 +1,4 @@
+import { defaults, kit, validEquipment, eat } from './craft.js'
 import { contact } from './motion.js'
 import {
   capacity,
@@ -42,6 +43,8 @@ export const patterns = ['爪击', '火箭', '震地', '扑击']
 export function start(turn = false, third = false) {
   return {
     version: 1,
+    look: defaults(),
+    kit: kit(),
     pack: expedition(),
     footing: 0,
     c: 0,
@@ -76,6 +79,10 @@ export function start(turn = false, third = false) {
 }
 export function decode(raw) {
   const s = JSON.parse(raw)
+  if (s?.version === 1) {
+    if (s.kit === undefined) s.kit = kit()
+    if (s.look === undefined) s.look = defaults()
+  }
   if (s?.version === 1 && s.pack === undefined) s.pack = expedition()
   if (s?.version === 1 && s.gifts === undefined) s.gifts = [0, 0, 0]
   if (
@@ -105,6 +112,7 @@ export function decode(raw) {
       'slow',
     ].every((k) => Number.isFinite(s[k])) ||
     !validPack(s.pack) ||
+    !validEquipment(s) ||
     Math.abs(s.x) > width ||
     s.d < bounds(s)[0] ||
     s.d > bounds(s)[1] ||
@@ -300,7 +308,13 @@ export function enemyHit(s, emit) {
   b.riposte = b.open = false
   if (hit && !avoid && !parry) {
     b.combo = 0
-    const damage = foeTypes[current(s).kind].power + (k === 2 ? 8 : 0)
+    const damage = Math.max(
+      1,
+      foeTypes[current(s).kind].power +
+        (k === 2 ? 8 : 0) -
+        (s.kit.armor ? 3 : 0) -
+        (s.kit.socket === 2 ? 2 : 0),
+    )
     if (s.party === 'hope' && !b.rescued && s.hp <= damage) {
       b.rescued = true
       heal(s, 38)
@@ -366,7 +380,11 @@ export function act(s, a, emit, prepared = false) {
     return
   }
   if (s.cd > 0 && !tactical) return
-  if (a === 'bread' || a === 'leaves') {
+  if (a === 'soup') {
+    if (!eat(s)) return
+    emit('heal', 'bread')
+    s.cd = 0.3
+  } else if (a === 'bread' || a === 'leaves') {
     if (!s[a] || s.hp >= maxHp(s)) return
     s[a]--
     heal(s, a === 'bread' ? 38 : 75)
@@ -432,7 +450,9 @@ export function act(s, a, emit, prepared = false) {
     const ghost = s.c === 5
     const multiplier = ghost && w !== 2 ? 0.14 : w === 2 && ghost ? 1.36 : 1
     const damage = Math.round(
-      ([14, 26, 23][w] + power(s) * 2 + s.gifts[2] * 2) *
+      ([14 + (s.kit.staff ? 5 : 0) + (s.kit.socket === 1 ? 3 : 0), 26, 23][w] +
+        power(s) * 2 +
+        s.gifts[2] * 2) *
         (special ? [2.5, 2.25, 1.95][w] : big ? 1.85 : 1) *
         multiplier *
         (b.riposte ? 2.18 : b.open ? 1.65 : 1) *
