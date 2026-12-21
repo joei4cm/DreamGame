@@ -45,15 +45,19 @@ export function snapshot(room, id) {
     seat: id,
     limit,
     revision: version,
-    options: room.options,
+    advanced: !!room.options.advanced,
+    options: {
+      first: room.options.first,
+      variant: !!room.options.variant,
+      advanced: !!room.options.advanced,
+    },
     seats: room.seats.map((s) => ({ name: s.name, online: !!s.online, ai: !!s.ai })),
     game: room.game ? hidden(room.game, id) : null,
   }
 }
 export function applyAction(room, id, packet) {
   const g = room.game
-  if (!g || g.phase === 'end' || !room.seats[id]?.online || packet?.revision !== room.version)
-    return false
+  if (!g || g.phase === 'end' || !room.seats[id]?.online || packet?.revision !== room.version) return false
   if (!apply(g, packet.action, id)) return false
   room.version++
   return true

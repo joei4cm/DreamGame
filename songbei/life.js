@@ -1,4 +1,9 @@
-import { note, gathering } from './residents.js'
+import { walkAlong, streetPoses } from './curb.js'
+import { weather } from './seasons.js'
+import { barriers } from './barriers.js'
+import { getMotion } from './motion.js'
+import { identityFor } from './vehicles.js'
+import { note, gathering, commute } from './residents.js'
 import { remember, vehicle } from './living.js'
 import { buildings, busStop, streetLamp, oldTownCount } from './addresses.js'
 import { routine } from './clock.js'
@@ -137,6 +142,8 @@ for (const b of buildings) {
     for (const s of [-1, 1]) obstacle({ x: b.x + s * 1.706, z: b.z - 0.893, angle: 0, w: 0.71, l: 0.71 })
   if (b.id === 3) obstacle({ x: b.x - 2.486, z: b.z + 1, r: 0.5 })
 }
+for (const z of [10.86, -10.86, -29.14]) obstacle({ x: 12.8, z, angle: 0, w: 0.88, l: 0.36 })
+for (const b of barriers) obstacle({ x: b.x, z: b.z, angle: 0, w: b.halfX, l: b.halfZ })
 export function solid(body) {
   if (overlap(body, busStop)) return true
   const k = cell(body.x, body.z)
@@ -152,6 +159,7 @@ export function blocked(g, body, skip) {
   if (fleeing && skip !== fleeing && overlap(body, fleeing)) return '涉案车辆'
   if (solid(body)) return '路边设施'
   if (!g.drive && skip !== g.car && overlap(body, taxi(g.car))) return vehicle(g)
+  if (g.parked) for (const b of g.parked) if (b !== skip && overlap(body, b)) return '路边车辆'
   for (const b of g.traffic) if (b !== skip && overlap(body, b)) return '来车'
   for (const b of g.people) if (!b.hidden && b !== skip && overlap(body, b)) return '行人'
   return ''
@@ -161,7 +169,7 @@ export function populate(g) {
   g.sent ??= []
   g.visited ??= []
   g.memories ??= []
-  if (g.people && g.traffic) return
+  if (g.people && g.traffic) return populateCars(g)
   g.people = []
   g.traffic = []
   const available = (b) => !blocked(g, b) && !overlap(g.drive ? taxi(g) : walker(g), b)
@@ -206,6 +214,13 @@ export function populate(g) {
         wait: 0,
         lane,
       }
+      const pair = !offset && gathering(g, i)
+      if (pair) {
+        const site = buildings.find((v) => v.id === pair.place)
+        b.x = site.approach.x + (pair.a === i ? -1.44 : 1.44)
+        b.z = site.approach.z
+        b.angle = pair.a === i ? Math.PI / 2 : -Math.PI / 2
+      }
       if (i === 0 && !offset)
         Object.assign(b, {
           x: g.drive ? -2.23 : 0.67,
@@ -220,8 +235,60 @@ export function populate(g) {
       }
     }
   }
+  populateCars(g)
+}
+function populateCars(g) {
+  for (const [i, b] of g.traffic.entries()) if (!b.style) Object.assign(b, identityFor(i))
+  g.nextPlate ??= 40
+  if (g.parked) return
+  g.parked = []
+  // Curb parking bays are outside the main lanes. Check each one against
+  // pedestrians, furniture and the loaded player's car before spawning it.
+  const bays = [
+    [-6, 15, 2],
+    [6, -15, 0],
+    [34, 17, 0],
+    [-34, -16, 2],
+    [-46, -56, 0],
+    [-74, 58, 2],
+    [46, 57, 0],
+    [74, -58, 2],
+    [6, 60, 2],
+    [34, 104, 0],
+    [46, -20, 0],
+    [-34, 59, 2],
+  ]
+  for (const [i, [x, z, dir]] of bays.entries()) {
+    const b = { ...taxi({ x, z }, (dir * Math.PI) / 2), ...identityFor(i + 2, 20 + i) }
+    if (free(g, b, b)) g.parked.push(b)
+  }
+}
+function returnTraffic(g) {
+  for (let i = (g.inbound?.length || 0) - 1; i >= 0; i--) {
+    const incoming = g.inbound[i]
+    if (incoming.after > g.time) continue
+    const { horizontal, dir, lane, speed } = incoming
+    const edge = dir === 1 ? -76 : horizontal ? 76 : 123
+    const b = taxi(
+      { x: horizontal ? edge : lane, z: horizontal ? lane : edge },
+      horizontal ? (dir * Math.PI) / 2 : dir === 1 ? 0 : Math.PI,
+    )
+    if (Math.hypot(g.x - b.x, g.z - b.z) > 36 && free(g, b, b)) {
+      g.traffic.push({ ...b, horizontal, dir, lane, speed, ...identityFor(g.nextPlate++) })
+      g.inbound.splice(i, 1)
+    }
+  }
+  // Recovered abandoned vehicles are removed out of view. An owned car,
+  // including a damaged work vehicle, is never towed.
+  for (let i = g.parked.length - 1; i >= 0; i--) {
+    const b = g.parked[i]
+    if (b.stolen && g.time - b.abandoned > 120 && Math.hypot(g.x - b.x, g.z - b.z) > 45)
+      g.parked.splice(i, 1)
+  }
 }
 function free(g, body, actor) {
+  const flight = getMotion(g).vault
+  if (flight && (overlap(body, flight.start) || overlap(body, flight.end))) return false
   return !blocked(g, body, actor) && !overlap(body, g.drive ? taxi(g) : walker(g))
 }
 // Witnesses first look towards a drawn weapon. A shot sends them running.
@@ -241,7 +308,7 @@ function startled(g, n, dt) {
       n.alertUntil = g.time + 65
       note(g, n.id, '街头', '那一声响过去，我跑掉了一只鞋。')
     }
-    n.fleeUntil = g.time + (danger ? 1.35 + 0.18 * (n.id % 5) : 0.44)
+    n.fleeUntil = Math.max(n.fleeUntil || 0, g.time + (danger ? 1.35 + 0.18 * (n.id % 5) : 0.44))
     n.fleeX = g.x
     n.fleeZ = g.z
     n.running = danger || n.running
@@ -277,8 +344,10 @@ function startled(g, n, dt) {
   return true
 }
 export function tickStreet(g, dt, route, assist = false) {
+  if (!g.parked) populateCars(g)
+  returnTraffic(g)
   for (const b of g.traffic) {
-    if (b.crashed > g.time) {
+    if (b.speed === 0 || b.crashed > g.time) {
       b.braking = true
       continue
     }
@@ -287,14 +356,17 @@ export function tickStreet(g, dt, route, assist = false) {
     b.lane ??= b[cross]
     // Merge towards the free side of the road before reaching a parked taxi.
     let lane = b.lane
-    const gap = Math.abs(g.car[axis] - b[axis])
-    if (!g.drive && gap < 18) {
-      const reach = radiusOn(taxi(g.car), b.horizontal ? 0 : 1, b.horizontal ? 1 : 0) + 1.24
+    for (let i = g.drive ? 0 : -1; i < g.parked.length; i++) {
+      const parked = i < 0 ? g.car : g.parked[i]
+      const gap = Math.abs(parked[axis] - b[axis])
+      if (gap >= 18 || Math.abs(parked[cross] - lane) > 4) continue
+      const reach =
+        radiusOn(i < 0 ? taxi(parked) : parked, b.horizontal ? 0 : 1, b.horizontal ? 1 : 0) + 1.24
       const centre = Math.round(lane / 40) * 40
       const side = Math.sign(lane - centre)
-      const outer = g.car[cross] + reach * side
-      const inner = g.car[cross] - reach * side
-      if (Math.abs(g.car[cross] - lane) < reach) {
+      const outer = parked[cross] + reach * side
+      const inner = parked[cross] - reach * side
+      if (Math.abs(parked[cross] - lane) < reach) {
         const pass = Math.abs(outer - centre) < 7.33 ? outer : inner
         lane += (pass - lane) * Math.min(1, (18 - gap) / 10)
       }
@@ -311,8 +383,10 @@ export function tickStreet(g, dt, route, assist = false) {
       b[cross] = next[cross]
     } else if (offset && free(g, { ...b, [cross]: next[cross] }, b)) b[cross] = next[cross]
   }
+  const rainy = weather(g).endsWith('雨')
   for (const n of g.people) {
     n.moving = false
+    const stroll = walkAlong(g, n)
     if (n.hurtUntil > g.minutes) continue
     if (startled(g, n, dt)) continue
     // A pedestrian who sees a moving car coming has time to step aside.
@@ -370,14 +444,27 @@ export function tickStreet(g, dt, route, assist = false) {
       }
       if (n.moving) continue
     }
+    if (stroll?.wait) continue
     if (n.rest > 0) {
       n.rest -= dt
       continue
     }
     if (n.checkAt == null || g.minutes >= n.checkAt) {
       n.checkAt = g.minutes + 3
-      const plan = routine(n, g)
-      if (n.plan?.key !== plan.key || n.plan?.indoors !== plan.indoors) {
+      const date = !stroll && !gathering(g, n.id) && commute(g, n)
+      const plan = date
+        ? {
+            key: buildings.find((v) => v.id === date.place).key,
+            indoors: false,
+            approach: true,
+            right: date.b === n.id,
+          }
+        : routine(n, g)
+      if (
+        n.plan?.key !== plan.key ||
+        n.plan?.indoors !== plan.indoors ||
+        n.plan?.approach !== plan.approach
+      ) {
         n.plan = plan
         n.path = null
       }
@@ -385,10 +472,15 @@ export function tickStreet(g, dt, route, assist = false) {
     if (n.hidden && n.at === n.plan.key && n.plan.indoors) continue
     if (n.hidden && !free(g, n, n)) continue
     n.hidden = false
-    const date = gathering(g, n.id)
+    const date = !stroll && gathering(g, n.id)
     const dest = buildings[n.plan.key].approach
-    const door = date ? { ...dest, x: dest.x + (date.a === n.id ? -1.44 : 1.44) } : dest
-    if (Math.hypot(n.x - door.x, n.z - door.z) < 1.45) {
+    const sideSeat = date ? date.b === n.id : n.plan.right
+    const door = stroll
+      ? stroll.door
+      : date || n.plan.approach
+        ? { ...dest, x: dest.x + (sideSeat ? 1.44 : -1.44) }
+        : dest
+    if (!stroll && Math.hypot(n.x - door.x, n.z - door.z) < 1.45) {
       n.at = n.plan.key
       n.hidden = n.plan.indoors
       n.rest = 1.5
@@ -396,11 +488,13 @@ export function tickStreet(g, dt, route, assist = false) {
       continue
     }
     n.at = null
-    if (!n.path?.length) n.path = route(n, door)
+    if (stroll && n.path?.length && Math.hypot(n.path.at(-1).x - door.x, n.path.at(-1).z - door.z) > 1.5)
+      n.path = null
+    if (!n.path?.length) n.path = stroll ? [] : route(n, door)
     while (n.path.length && Math.hypot(n.x - n.path[0].x, n.z - n.path[0].z) < 0.26) n.path.shift()
     const goal = n.path[0] ?? door
     const heading = Math.atan2(goal.x - n.x, goal.z - n.z)
-    const pace = dt * (1.45 + (n.id % 5) * 0.14)
+    const pace = dt * (stroll ? stroll.speed : (1.45 + (n.id % 5) * 0.14) * (rainy ? 1.27 : 1))
     const side = n.id % 2 ? 1 : -1
     for (const turn of [0, 0.86 * side, -0.86 * side, 1.48 * side, -1.48 * side]) {
       const angle = heading + turn
@@ -432,25 +526,32 @@ export function tickStreet(g, dt, route, assist = false) {
       n.rest = 0.45
     }
   }
+  streetPoses(g)
 }
 
 // A time jump skips the commute. Re-enter through the last door when the
 // pavement is clear. A blocked exit must never spawn someone inside a car.
 export function reschedule(g) {
+  if (g.block) delete g.block.stroll
   for (const n of g.people) n.hidden = true
   for (const n of g.people) {
     n.plan = routine(n, g)
+    delete n.emote
+    delete n.pose
+    n.running = false
+    n.fleeUntil = 0
     n.path = null
     n.wait = n.rest = 0
     n.checkAt = g.minutes + 3
     n.hidden = true
-    n.at = n.plan.indoors ? n.plan.key : routine(n, { minutes: g.minutes + 1440 - 100 }).key
+    const date = gathering(g, n.id)
+    n.at = n.plan.indoors || date ? n.plan.key : routine(n, { minutes: g.minutes + 1440 - 100 }).key
     const door = buildings[n.at].approach
     n.x = door.x
     n.z = door.z
     if (!n.plan.indoors) {
       for (const offset of [0, 1.12, -1.12, 2.24, -2.24, 3.36, -3.36]) {
-        n.x = door.x + offset
+        n.x = door.x + offset + (date ? (n.id === date.a ? -1.44 : 1.44) : 0)
         if (free(g, n, n)) {
           n.hidden = false
           break

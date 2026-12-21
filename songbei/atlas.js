@@ -1,3 +1,4 @@
+import { barriers } from './barriers.js'
 import { landmarks, roadInk, yards } from './outskirts.js'
 import { localized } from '../languages/display.js'
 // Local street atlas. Coordinates agree with the collision grid, including the
@@ -254,7 +255,31 @@ function base(g) {
           }
       }
     }
+  for (const b of barriers) {
+    box(
+      c,
+      b.x - b.halfX,
+      b.z - b.halfZ,
+      b.halfX * 2,
+      b.halfZ * 2,
+      0.1,
+      b.kind === 'wall' ? '#da8559' : '#92b5bd',
+      '#291f20',
+      0.12,
+    )
+  }
   for (const b of buildings) {
+    if (b.outer) {
+      if (b.gate) continue
+      c.save()
+      c.translate(b.bx, b.bz)
+      c.rotate(-b.angle)
+      box(c, -5.5, -4.5, 11, 9, 0.46, '#856755', '#181b23', 0.47)
+      box(c, -5.3, -4.4, 10.6, 4, 0.31, '#b99371')
+      box(c, -1.1, 3.83, 2.2, 1.13, 0.2, '#efd590')
+      c.restore()
+      continue
+    }
     const w = b.big ? 15.6 : 7.63,
       h = b.id === 5 || b.id === 7 ? 15.6 : 7.55
     const x = b.x - w / 2,
@@ -362,11 +387,21 @@ function route(c, g, path, t) {
   c.restore()
 }
 function traffic(c, g, unit) {
-  for (const b of g.traffic) {
+  for (const b of [...g.traffic, ...(g.parked || [])]) {
     c.save()
     c.translate(b.x, b.z)
     c.rotate(-b.angle)
-    box(c, -1.14, -2.38, 2.28, 4.76, 0.51, '#d7ded8', ink, 0.35)
+    box(
+      c,
+      -1.14,
+      -2.38,
+      2.28,
+      4.76,
+      0.51,
+      b.own != null ? '#61bed7' : b.stolen ? '#e2ac66' : '#d7ded8',
+      ink,
+      0.35,
+    )
     box(c, -0.94, -1.42, 1.88, 2.82, 0.22, '#243747')
     box(c, -0.97, -0.96, 1.94, 1.72, 0.09, '#8698a2')
     for (const side of [-1, 1]) {
@@ -623,6 +658,7 @@ function landmark(g, { goal, destination }) {
 function doors(c, g, selected, parcel) {
   const { X, Y, k, sx } = atlas()
   for (const b of buildings) {
+    if (b.gate) continue
     const p = b.approach,
       x = X(p.x),
       y = Y(p.z),
@@ -641,12 +677,12 @@ function doors(c, g, selected, parcel) {
         0.96,
       )
       if (shop && size > 4) glyph(c, 'shop', x, y, ink, 0.56)
-      const u = X(b.x),
-        v = Y(b.z - b.face * 4)
+      const u = X(b.outer ? b.bx : b.x),
+        v = Y(b.outer ? b.bz : b.z - b.face * 4)
       spot(u, v, sx * 8, k * 7, ({ navigate }) => navigate(p))
       spot(x, y, 14, 14, ({ navigate }) => navigate(p))
       if (k > 5) {
-        const name = b.name.slice(2)
+        const name = b.outer ? b.name : b.name.slice(2)
         box(c, u - 6 * name.length - 3, v - 8, name.length * 12 + 6, 16, 2, '#061726cc')
         text(c, name, u, v, 11, shop ? mint : paper)
       }

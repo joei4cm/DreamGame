@@ -25,9 +25,7 @@ const rtc = {
     if (!Array.isArray(server.urls)) return server
     return {
       ...server,
-      urls: server.urls.flatMap((url) =>
-        url.startsWith('turn:') ? [url, url + '?transport=tcp'] : [url],
-      ),
+      urls: server.urls.flatMap((url) => (url.startsWith('turn:') ? [url, url + '?transport=tcp'] : [url])),
     }
   }),
 }
@@ -38,18 +36,20 @@ const options = loopback
       path: '/signal',
       secure: false,
       config: {
-        iceServers: [
-          { urls: 'turn:127.0.0.1:3499?transport=tcp', username: 'test', credential: 'local' },
-        ],
+        iceServers: [{ urls: 'turn:127.0.0.1:3499?transport=tcp', username: 'test', credential: 'local' }],
       },
     }
   : { config: rtc }
 
-export function connect({ name, limit, restore, first = 0, variant = false }, receiveState, onStatus) {
+export function connect(
+  { name, limit, restore, first = 0, variant = false, advanced = false },
+  receiveState,
+  onStatus,
+) {
   const onState = withNames(receiveState)
   const id = limit ? randomID() : invited()
   const hostID = 'manila1-' + id
-  const room = limit ? newRoom(name, limit, { first, variant }) : restore?.room
+  const room = limit ? newRoom(name, limit, { first, variant, advanced }) : restore?.room
   const token = restore?.token ?? randomID()
   if (room) for (const s of room.seats.slice(1)) s.online = false
   history.replaceState(null, '', '#room=' + id)
@@ -273,8 +273,8 @@ export function connect({ name, limit, restore, first = 0, variant = false }, re
 function delay(g) {
   return g.event?.type === 'roll' ? 1850 : g.event?.type === 'pay' ? 2100 : 820
 }
-export function local({ name, limit, humans = 1, first = 0, variant = false }, onState) {
-  const room = newRoom(name, limit, { first, variant })
+export function local({ name, limit, humans = 1, first = 0, variant = false, advanced = false }, onState) {
+  const room = newRoom(name, limit, { first, variant, advanced })
   for (let i = 1; i < Math.min(limit, humans); i++)
     room.seats.push({ name: '玩家' + (i + 1), online: true })
   begin(room)

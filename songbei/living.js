@@ -1,3 +1,4 @@
+import { spec, rideName } from './vehicles.js'
 import { initHistory, note, tension, calls, residents } from './residents.js'
 import { frozen, dateOf } from './seasons.js'
 // All transactions use the same wallet as street jobs. Absolute minutes survive midnight.
@@ -55,13 +56,20 @@ export function decorate(g, i) {
   return true
 }
 export function vehicle(g) {
-  return g.block?.car ? cars[g.block.car].name : g.role === 0 ? '警车' : '出租车'
+  return rideName(g)
 }
-// Only the active vehicle occupies street space. Preserve damage separately in the garage.
+// Exchanging cars at the dealership returns unowned vehicles to their
+// owners. Never overwrite a stored car's condition with that of a stolen car.
 export function switchCar(g, index, buy = false) {
   const b = g.block,
     c = cars[index]
-  if (!c || g.heat || g.inside || ['chase', 'act'].includes(g.duty?.phase) || b.car === index)
+  if (
+    !c ||
+    g.heat ||
+    g.inside ||
+    ['chase', 'act'].includes(g.duty?.phase) ||
+    (b.car === index && !g.car.stolen)
+  )
     return false
   if (index !== 0 && !at(g, 17) && !at(g, b.home)) return false
   if (index !== 0 && b.garage[index] == null) {
@@ -69,7 +77,11 @@ export function switchCar(g, index, buy = false) {
     g.cash -= c.price
     b.garage[index] = 100
   }
-  b.garage[b.car] = g.condition
+  if (g.car.stolen) {
+    const i = g.parked.findIndex((p) => p.own === b.car)
+    if (i >= 0) b.garage[b.car] = g.parked.splice(i, 1)[0].condition
+    g.car = { x: g.car.x, z: g.car.z, angle: g.car.angle }
+  } else b.garage[b.car] = g.condition
   b.car = index
   g.condition = b.garage[index] ?? 100
   return true
@@ -78,8 +90,7 @@ export function shift(g, id, correct) {
   const b = g.block
   const h = (g.minutes % 1440) / 60
   const rate = { 16: [5, 11, 28], 15: [8, 17, 32], 21: [0, 24, 20] }[id]
-  if (!rate || !at(g, id) || h < rate[0] || h >= rate[1] || !correct || b.shifts[id] === today(g))
-    return 0
+  if (!rate || !at(g, id) || h < rate[0] || h >= rate[1] || !correct || b.shifts[id] === today(g)) return 0
   b.shifts[id] = today(g)
   g.cash += rate[2]
   g.rep++
@@ -171,7 +182,7 @@ export function openShop(g) {
   return true
 }
 export function lot(g) {
-  return 6 + (cars[g.block.car].load || 0)
+  return 6 + spec(g).load
 }
 export function restock(g, i) {
   const s = g.block.shop
@@ -244,12 +255,8 @@ export function tradeTick(g) {
     const pick = (Math.floor(tick / 48) + 1) % 3
     const item = tick % 2 ? pick : (tick / 2) % 3
     const visitors = (tick * 7 + Math.floor(tick / 48)) % 5
-    if (visitors + regulars + (item === pick ? 1 : 0) + (item === s.brand ? 1 : 0) < s.price * 2)
-      continue
-    const qty = Math.min(
-      s.stock[item],
-      s.level + (s.price === 0 ? 1 : 0) + (regulars === 2 ? 1 : 0),
-    )
+    if (visitors + regulars + (item === pick ? 1 : 0) + (item === s.brand ? 1 : 0) < s.price * 2) continue
+    const qty = Math.min(s.stock[item], s.level + (s.price === 0 ? 1 : 0) + (regulars === 2 ? 1 : 0))
     if (!qty) continue
     s.stock[item] -= qty
     const sale = prices[s.price] * qty
@@ -291,7 +298,5 @@ export function skateTick(g, dt) {
   g.cash += cash
   b.best = b.best ? Math.min(b.best, time) : time
   delete b.race
-  return (
-    '滑完一圈！' + time + ' 秒　最佳 ' + b.best + ' 秒' + (cash ? '　奖金 ' + cash + ' 元' : '')
-  )
+  return '滑完一圈！' + time + ' 秒　最佳 ' + b.best + ' 秒' + (cash ? '　奖金 ' + cash + ' 元' : '')
 }

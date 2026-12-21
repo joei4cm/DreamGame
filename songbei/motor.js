@@ -1,3 +1,4 @@
+import { spec } from './vehicles.js'
 import { getMotion } from './motion.js'
 import { weather } from './seasons.js'
 // One shared context, unlocked by the menu gesture. A four-cylinder engine
@@ -60,7 +61,7 @@ export function motor(on, speed = 0, gas = false, g = null) {
   const t = ctx.currentTime,
     v = Math.abs(speed)
   const motion = g && getMotion(g)
-  const hz = (motion?.rpm || 850) / 30
+  const hz = ((motion?.rpm || 850) * spec(g).note) / 30
   const slide = on && motion ? Math.min(1, Math.abs(motion.slip) / 5 + (motion.braking ? v * 0.026 : 0)) : 0
   base.frequency.setTargetAtTime(hz, t, 0.043)
   rumble.frequency.setTargetAtTime(hz * 0.495, t, 0.057)
@@ -70,6 +71,15 @@ export function motor(on, speed = 0, gas = false, g = null) {
   squeal.frequency.setTargetAtTime(610 + v * 31 + slide * 64 + 18 * Math.sin(23 * t), t, 0.056)
   grind.gain.setTargetAtTime(0.42 * slide, t, 0.084)
   if (g && !g.inside && !g.block.boat) {
+    if (previous && previous.driving !== g.drive) {
+      // Latch, cabin thump, then starter. Tones follow the actual drivetrain.
+      sound(1650, 0.186, 0.055)
+      sound(198, 0.205, 0.146, 0.025, true)
+      if (on) {
+        sound(347, 0.11, 0.28, 0.138)
+        sound(133 * spec(g).note, 0.083, 0.21, 0.224, true)
+      }
+    }
     if (previous?.motion === motion) {
       if (on) {
         if (motion.gear !== previous.gear) sound(391, 0.078, 0.108)
@@ -95,6 +105,6 @@ export function motor(on, speed = 0, gas = false, g = null) {
       }
     }
     const { touchdown, takeoff, gear, impact, footsteps } = motion
-    previous = { motion, touchdown, takeoff, gear, impact, footsteps }
+    previous = { motion, touchdown, takeoff, gear, impact, footsteps, driving: g.drive }
   } else previous = null
 }

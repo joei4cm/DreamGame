@@ -1,3 +1,4 @@
+import { addOuterBlocks } from './doorplates.js'
 export const pins = [
   { x: 14, z: -9, frontX: 16, name: '工人文化宫', sign: '工 人 文 化 宫' },
   { x: -15, z: -9, frontX: -16, name: '红星录像厅', sign: '红 星 录 像 厅' },
@@ -50,14 +51,7 @@ const neighbours = [
   ['民居', '职工宿舍', '许师傅', '收听夜话', '宿舍墙上贴着夜班表，暖气片烘着棉手套。', '手套'],
   ['诊室', '卫生所', '白护士', '盘点纱布', '小药箱里压着好几封手写的感谢信。', '红十字'],
   ['值班室', '居委会', '林主任', '查看通知', '年夜饭凑桌的名单上又多了两个名字。', '红纸'],
-  [
-    '电话局',
-    '邮电所',
-    '李师傅',
-    '分拣家书',
-    '邮戳从天南海北来，信封上贴的都是一枚小小的虎。',
-    '邮票',
-  ],
+  ['电话局', '邮电所', '李师傅', '分拣家书', '邮戳从天南海北来，信封上贴的都是一枚小小的虎。', '邮票'],
   ['商店', '副食店', '梅姐', '称半斤瓜子', '铁皮桶刚揭开，炒瓜子的香味就飘到了街上。', '秤砣'],
 ]
 const streets = ['北岗', '工农', '东风', '红旗', '新安', '南岗', '厂前', '建设']
@@ -75,8 +69,7 @@ for (const bx of [-60, -20, 20, 60])
         id < 0
           ? neighbours[key % neighbours.length]
           : [venues[id][0], pins[id].name, ...venues[id].slice(1)]
-      const address =
-        streets[(bz + 60) / 20 + (face > 0 ? 1 : 0)] + '街 ' + (Math.round(x) + 70) + ' 号'
+      const address = streets[(bz + 60) / 20 + (face > 0 ? 1 : 0)] + '街 ' + (Math.round(x) + 70) + ' 号'
       const name = id < 0 ? address.slice(0, 2) + title : title
       buildings.push({
         key,
@@ -144,13 +137,14 @@ for (const [i, [name, kind, host, task, line, stamp]] of waterfront.entries()) {
     address: (face < 0 ? '红旗街 ' : '滨江路 ') + (x + 72) + ' 号',
   })
 }
+export const centralCount = buildings.length
+addOuterBlocks(buildings)
 export function doorway(g) {
   if (g.drive || g.inside) return null
-  return buildings.find(
-    (b) =>
-      Math.abs(g.x - b.x) < (b.big ? 8 : 4.15) &&
-      (g.z - b.z) * b.face > 0 &&
-      (g.z - b.z) * b.face < 5.61,
+  return buildings.find((b) =>
+    b.outer
+      ? Math.hypot(g.x - b.approach.x, g.z - b.approach.z) < 3.4 || Math.hypot(g.x - b.x, g.z - b.z) < 2.6
+      : Math.abs(g.x - b.x) < (b.big ? 8 : 4.15) && (g.z - b.z) * b.face > 0 && (g.z - b.z) * b.face < 5.61,
   )
 }
 

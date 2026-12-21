@@ -1,3 +1,4 @@
+import { spec } from './vehicles.js'
 // Equipment belongs to the save, including in the workshop and after an arrest.
 // Medical supplies share the existing hospital/radio counter.
 export const stock = {
@@ -215,6 +216,7 @@ export function raceTick(g) {
 export function topSpeed(g, rain, speed) {
   if (g.condition < 70) return !g.condition ? 4 : g.condition < 40 ? 9 : 13
   const wear = g.gear?.wear
-  return speed * (rain && wear?.tires !== 'wheels' ? 0.74 : 1) * (wear?.motor === 'race' ? 1.18 : 1)
+  const max = g.car?.style ? spec(g).speed : speed
+  return max * (rain && wear?.tires !== 'wheels' ? 0.74 : 1) * (wear?.motor === 'race' ? 1.18 : 1)
 }
 export { drive as wheel } from './motion.js'

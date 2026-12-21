@@ -79,7 +79,18 @@ export function floor(ctx, g) {
     box(x - w + 0.06, z - l + 0.12, w * 2, l * 2, 0.075, '#3023218c')
     box(x - w, z - l, w * 2, l * 2, 0.075, active ? '#ffda83' : '#392927')
     box(x - w + 0.046, z - l + 0.04, w * 2 - 0.092, l * 2 - 0.16, 0.075, active ? '#94452e' : '#634438')
-    if (o.kind === '餐桌') {
+    if (active && b.gate) {
+      // The active circuit and moving indicator share the 3D equipment switch.
+      const color = player.active ? '#7cedc1' : '#ffcd72'
+      box(x - w + 0.06, z - l + 0.06, w * 2 - 0.12, l * 2 - 0.12, 0.07, '#284959')
+      for (let i = 0; i < 5; i++) {
+        const h = player.active ? 0.14 + 0.061 * Math.sin(i + player.clock * 6) : 0.073
+        box(x - 0.47 + 0.21 * i, z - 0.42 - h * 0.5, 0.108, h, 0.014, color)
+      }
+      dot(x + 0.86, z - 0.35, 0.084, color)
+      box(x - 0.88, z + 0.346, 1.76, 0.042, 0, '#dfb880')
+      dot(x + (player.active ? 0.73 * Math.sin(player.clock * 2) : -0.72), z + 0.36, 0.081, color)
+    } else if (o.kind === '餐桌') {
       box(x - w + 0.16, z - l + 0.16, w * 2 - 0.32, l * 2 - 0.39, 0.06, '#9d5645')
       for (const j of [-1, 1])
         for (const k of [-1, 1]) {

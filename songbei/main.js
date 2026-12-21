@@ -1,3 +1,6 @@
+import { curbActions, curbCaption } from './curb.js'
+import { vaultHint } from './vault.js'
+import { nearestRide, rideName } from './fleet.js'
 import { fieldControls } from './fieldControls.js'
 import { initArms } from './standoff.js'
 import { streetTarget, streetNearby, streetBoard, streetTick } from './streetStories.js'
@@ -155,12 +158,22 @@ function toggleCamera() {
   dirty = true
 }
 $('#camera').onclick = toggleCamera
+const freeAim = () => role >= 0 && !g.inside && !g.drive && g.arms?.drawn && g.arms.free
+canvas.oncontextmenu = (e) => {
+  if (freeAim()) e.preventDefault()
+}
 canvas.onpointerdown = (e) => {
+  if (freeAim() && !flat && hitRadar(e.clientX, e.clientY)) return
+  if (freeAim() && field.pointer(e, flat, world)) {
+    dirty = true
+    return
+  }
   if (flat || g.inside || role < 0 || orbit) return
   canvas.setPointerCapture(e.pointerId)
   orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw, zoom }
 }
 canvas.onpointermove = (e) => {
+  if (!orbit && freeAim() && field.pointer(e, flat, world)) return
   if (orbit?.id !== e.pointerId || flat) return
   turnTo = null
   yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
@@ -543,6 +556,7 @@ function chat() {
     )
   }
   const meeting = gathering(g, n.id)
+  options.push(...curbActions(g, n, message))
   if (meeting) options.push(['听听街坊聊天', () => lifeBook().social().pairTalk(meeting)])
   if (g.met.includes(n.id)) options.push(['聊聊近况 · 送礼', () => lifeBook().friend(n.id)])
   const completed = done(g)
@@ -606,7 +620,7 @@ function roomAction() {
       ? caption(b.id)
       : parcel() === b
         ? '有捎给我的东西？辛苦你跑一趟！'
-        : '外边冷，进来暖和暖和。',
+        : (b.hint ?? '外边冷，进来暖和暖和。'),
     options,
   )
 }
@@ -625,31 +639,76 @@ function useItem() {
   else message(p.active ? line : '已复原')
   persist()
 }
-function directory() {
-  const list = [...buildings].sort((a, b) => dist(a.approach, g) - dist(b.approach, g))
+function directory(filter = 'all', page = 0) {
+  const size = 10
+  const list = buildings
+    .filter(
+      (b) =>
+        filter === 'all' ||
+        (filter === 'new' ? b.outer : filter === 'gates' ? b.gate : !g.visited.includes(b.key)),
+    )
+    .sort((a, b) => dist(a.approach, g) - dist(b.approach, g))
+  const pages = Math.max(1, Math.ceil(list.length / size))
   popup(
     '松北街区　' + g.visited.length + ' / ' + buildings.length,
     '按距离排列，点选门牌带路。✓ 已进屋　★ 已收集印记',
-    list.map((b) => [
-      (g.memories.includes(b.key) ? '★ ' : g.visited.includes(b.key) ? '✓ ' : '') +
-        b.name +
-        ' · ' +
-        b.address +
-        '　' +
-        Math.round(dist(b.approach, g)) +
-        ' 米 · ' +
-        business(g, b).text,
-      () => navigate(b.approach),
-    ]),
+    list
+      .slice(page * size, (page + 1) * size)
+      .map((b) => [
+        (g.memories.includes(b.key) ? '★ ' : g.visited.includes(b.key) ? '✓ ' : '') +
+          b.name +
+          ' · ' +
+          b.address +
+          '　' +
+          Math.round(dist(b.approach, g)) +
+          ' 米 · ' +
+          business(g, b).text,
+        () => navigate(b.approach),
+      ]),
   )
   dlg.classList.add('directory')
-  $('dialog div').scrollTop = 0
+  const shelf = document.createElement('fieldset')
+  shelf.className = 'districtTabs'
+  for (const [id, name] of [
+    ['all', '附近'],
+    ['new', '新城区'],
+    ['gates', '五处地标'],
+    ['fresh', '未探访'],
+  ]) {
+    const b = document.createElement('button')
+    b.textContent = name
+    b.setAttribute('aria-pressed', id === filter)
+    b.onclick = () => {
+      dlg.close()
+      directory(id)
+    }
+    shelf.append(b)
+  }
+  const listBox = $('dialog div')
+  listBox.before(shelf)
+  if (pages > 1) {
+    const bar = document.createElement('fieldset')
+    bar.className = 'pages'
+    for (const delta of [-1, 1]) {
+      const b = document.createElement('button')
+      b.textContent = delta < 0 ? '‹' : '›'
+      b.disabled = page + delta < 0 || page + delta >= pages
+      b.onclick = () => {
+        dlg.close()
+        directory(filter, page + delta)
+      }
+      bar.append(b)
+      if (delta < 0) bar.append(page + 1 + ' / ' + pages)
+    }
+    listBox.after(bar)
+  }
+  listBox.scrollTop = 0
 }
-$('#places').onclick = directory
+$('#places').onclick = () => directory()
 $('#talk').onclick = chat
 $('#enter').onclick = () => (g.inside ? useItem() : enterDoor())
 
-const carName = () => vehicle(g)
+const carName = () => (g.car.style ? rideName(g) : vehicle(g))
 function caseUI() {
   return desk(g, {
     popup,
@@ -791,8 +850,9 @@ $('#book').onclick = () => {
 $('#car').onclick = () => {
   if (g.block.boat) return year().land()
   if (g.inside) return leaveDoor()
-  if (!g.drive && dist(g, g.car) > 4 && !g.heat)
+  if (!g.drive && !nearestRide(g) && dist(g, g.car) > 4 && !g.heat)
     return navigate({ ...g.car, name: carName(), frontX: g.car.x })
+  delete g.boarding
   if (!changeSeat(g))
     return message(
       g.drive
@@ -807,7 +867,10 @@ $('#car').onclick = () => {
     turnTo = null
     zoom = 1
   }
-  if (!g.heat && !chasing(g)) {
+  if (g.boarding) {
+    message(g.boarding)
+    delete g.boarding
+  } else if (!g.heat && !chasing(g)) {
     if (g.drive) message(driveHint())
     else {
       const store = storefront(g)
@@ -822,7 +885,7 @@ $('#car').onclick = () => {
     }
   }
   if (onSite(g) && !flat && !orbit) turnTo = Math.atan2(g.x - scene(g).x, g.z - scene(g).z)
-  if (g.drive && role === 2 && !g.block.car) {
+  if (g.drive && !g.car.stolen && role === 2 && !g.block.car) {
     g.rep--
     message('私自开走别人的车，街坊好感下降。')
   }
@@ -874,7 +937,7 @@ window.onkeydown = (e) => {
       b: listen,
       h: shoot,
       p: openDesk,
-      l: $('#tail').onclick,
+      l: g.arms?.drawn ? () => field.operate('aim') : $('#tail').onclick,
       t: radio,
       r: $('#enter').onclick,
       q: g.inside ? roomAction : chat,
@@ -957,13 +1020,14 @@ $('article').onclick = () => {
 }
 bindAtlas(
   canvas,
-  () => flat && role >= 0 && !g.inside,
+  () => flat && role >= 0 && !g.inside && !freeAim(),
   () => {
     dirty = true
   },
 )
 canvas.onclick = (e) => {
   if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
+  if (freeAim()) return
   if (role === 0 && !flat && onSite(g) && !chasing(g)) {
     const mark = fieldLabels.find((m) => Math.abs(m.x - e.clientX) < m.w && Math.abs(m.y - e.clientY) < 20)
     if (mark) {
@@ -1006,6 +1070,16 @@ function draw() {
   if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
   driverHUD()
   field.draw(ctx, g, flat, world, yaw, keys.has('shift'))
+  if (!g.drive && !g.inside && !g.block.boat) {
+    const action = vaultHint(g) || '跳跃'
+    const btn = $('#jump')
+    if (btn.dataset.caption !== action) {
+      btn.querySelector('span').textContent = action
+      btn.dataset.caption = action
+      btn.setAttribute('aria-label', action)
+      btn.title = action + ' · Space'
+    }
+  }
   const badge = $('#almanac')
   const call = g.block.invite
   badge.textContent =
@@ -1207,7 +1281,19 @@ function draw() {
     if (!flat && !talk.hidden) {
       const [x, y, depth] = world.project(n, 2.29)
       if (depth > 0 && depth < 1 && x > 32 && x < innerWidth - 32 && y > 135 && y < innerHeight - 111)
-        label(x, y, identity(n))
+        label(x, y, curbCaption(g, n) || identity(n))
+    }
+  }
+  if (!flat && !inside && !freeAim() && !g.heat && !g.drive && !n) {
+    for (const person of g.people) {
+      if (person.hidden || dist(g, person) > 10) continue
+      const caption = curbCaption(g, person)
+      if (!caption) continue
+      const [x, y, d] = world.project(person, 2.34)
+      if (d > 0 && d < 1 && x > 70 && x < innerWidth - 70 && y > 165 && y < innerHeight - 130) {
+        label(x, y, caption)
+        break
+      }
     }
   }
   if (inside) {
@@ -1273,13 +1359,18 @@ function draw() {
     : near === -1
       ? '互动'
       : pins[near].name
+  const ride = !g.drive && nearestRide(g)
   $('#car').textContent = g.drive
     ? '下车'
-    : dist(g, g.car) > 4 && !g.heat
-      ? '找车'
-      : role === 0 && !g.block.car
-        ? '上警车'
-        : '上车'
+    : ride && ride !== g.car
+      ? ride.own != null || ride.stolen
+        ? '换乘'
+        : '夺车'
+      : dist(g, g.car) > 4 && !g.heat
+        ? '找车'
+        : role === 0 && !g.block.car && !g.car.stolen
+          ? '上警车'
+          : '上车'
   if (running) {
     const d = g.duty
     const gap = Math.ceil(range(g, d.fugitive))
@@ -1464,7 +1555,8 @@ function frame(now) {
         persist()
       }
       if (g.arms?.drawn && !flat && !orbit && !high && !g.drive) {
-        if (g.arms.target >= 0 && g.patrol) {
+        if (g.arms.free) yaw += field.edge() * step
+        else if (g.arms.target >= 0 && g.patrol) {
           const diff = g.arms.angle + Math.PI - yaw
           yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-7 * step))
         }
@@ -1602,7 +1694,7 @@ function frame(now) {
         break
       }
       if (goal && !path.length) {
-        if (!msg && dist(goal, g) < 4.9) {
+        if (!msg && dist(goal, g) < (!g.drive && buildings[goal.key]?.outer ? 3.23 : 4.9)) {
           message(
             goal.counter != null
               ? '到达' + goal.name + ' · ' + (g.drive ? '先下车，再点收银台' : '点收银台或 X')

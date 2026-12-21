@@ -1,8 +1,12 @@
+import { business } from './clock.js'
+import { buildings } from './addresses.js'
 import { local } from './geometry.js'
 import { person } from './models.js'
 import { landmarks } from './outskirts.js'
 import { streetTarget } from './streetStories.js'
 
+const kitchen = buildings.find((b) => b.id === 8),
+  hall = buildings.find((b) => b.id === 0)
 const brass = 0xe0ac53,
   iron = 0x242734,
   birch = 0xe7ddbe,
@@ -73,7 +77,9 @@ function keyTree(p, t, taken) {
 // Street tableaux use the ordinary actor rig and the town's dynamic mesh batch.
 // Their small props sit at the verge so a stopped car does not swallow the people.
 export function streetSet(g, put, sign, t) {
-  if (!g.streetJobs || g.inside) return
+  if (g.inside) return
+  corners(g, put, sign, t)
+  if (!g.streetJobs) return
   const target = streetTarget(g)
   const m = g.streetJobs.active
   const near = (p) => Math.hypot(g.x - p.x, g.z - p.z) < 34
@@ -107,4 +113,138 @@ export function streetSet(g, put, sign, t) {
   const pulse = Math.sin(t * 4)
   p('glow', gap, 2.49 + 0.064 * pulse, 0, 0.083, 0.35, 0.083, brass)
   p('glow', gap, 2.18 + 0.064 * pulse, 0, 0.101, 0.101, 0.101, brass)
+}
+
+// Three real rendezvous spots, all on the building side of the pavement.
+// Storefronts keep their normal doorways and opening hours.
+function counter(p, paint) {
+  p('shade', 0, 0.028, 0, 2.4, 1.08, 1, 0x201c25, 0, 0, -Math.PI / 2)
+  p('box', 0, 0.78, 0, 1.72, 0.09, 0.71, birch)
+  for (const s of [-1, 1]) {
+    p('box', s * 0.67, 0.41, 0, 0.09, 0.79, 0.5, dark)
+    p('box', s * 0.66, 0.53, 0.318, 0.062, 0.6, 0.042, birch)
+  }
+  p('box', 0, 0.52, 0.29, 1.64, 0.56, 0.05, paint)
+}
+
+function supper(p, sign, t, open) {
+  counter(p, 0x942623)
+  sign(p, '老 王 家', 0, 0.53, 0.325, 0.88, 0.29, '#922720', '#ffe4a4')
+  for (let i = 0; i < 3; i++) {
+    const y = 0.892 + i * 0.136
+    p('pole', -0.365, y, 0, 0.56, 0.14, 0.56, 0xb27032)
+    p('pole', -0.365, y + 0.059, 0, 0.57, 0.021, 0.57, brass)
+  }
+  if (!open) {
+    p('tip', -0.365, 1.336, 0, 0.61, 0.21, 0.61, 0x905933)
+    return
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = (i * Math.PI) / 3
+    p(
+      'ball',
+      -0.365 + 0.166 * Math.cos(a),
+      1.25,
+      i === 6 ? 0 : 0.166 * Math.sin(a),
+      0.122,
+      0.098,
+      0.099,
+      0xffebc3,
+      a,
+    )
+  }
+  for (let i = 0; i < 6; i++) {
+    const k = (t * 0.47 + i / 6) % 1
+    p(
+      'mist',
+      -0.365 + 0.13 * Math.sin(t * 1.8 + i) - 0.12 * k,
+      1.34 + k * 0.7,
+      0,
+      0.11 + 0.23 * k,
+      0.23 + 0.17 * k,
+      1,
+      0xffebcd,
+    )
+  }
+  for (let i = 0; i < 4; i++) {
+    p('pole', 0.24, 0.88 + 0.044 * i, 0.09, 0.238, 0.081, 0.238, 0xe5dfce)
+    p('pole', 0.24, 0.914 + 0.044 * i, 0.09, 0.244, 0.016, 0.244, 0x23446a)
+  }
+  p('pole', 0.61, 0.93, 0.1, 0.163, 0.215, 0.163, 0xa0241f)
+  for (let i = 0; i < 6; i++)
+    p(
+      'pole',
+      0.61 + 0.014 * (i - 3),
+      1.116,
+      0.1 + 0.041 * Math.sin(i),
+      0.018,
+      0.31,
+      0.018,
+      birch,
+      0,
+      0.083 * (3 - i),
+    )
+  p('glow', -0.36, 0.535, -0.09, 0.37, 0.15, 0.015, 0xff9944)
+  p('pool', 0, 0.047, 0.8, 2.5, 2.5, 1, 0xf4b55b, 0, 0, -Math.PI / 2)
+}
+
+function radioTable(p, t, open) {
+  counter(p, 0x31605d)
+  p('round', 0, 1.104, 0, 1.27, 0.56, 0.354, iron)
+  for (const s of [-1, 1]) {
+    p('tyre', s * 0.375, 1.1, 0.183, 0.39, 0.065, 0.39, 0x101620, 0, 0, Math.PI / 2)
+    p('wheel', s * 0.375, 1.1, 0.217, 0.364, 0.364, 0.2, 0x75716f)
+    p('ball', s * 0.375, 1.1, 0.222, 0.127, 0.127, 0.036, 0x555665)
+  }
+  p('box', 0, 1.024, 0.193, 0.312, 0.194, 0.026, 0x847464)
+  for (const s of [-1, 1]) p('tyre', s * 0.066, 1.024, 0.216, 0.061, 0.025, 0.061, birch, 0, 0, Math.PI / 2)
+  p('box', 0, 1.236, 0.181, 0.3, 0.104, 0.04, 0x11161b)
+  if (!open) return
+  for (let j = 0; j < 7; j++) {
+    const d = 0.021 + Math.abs(Math.sin(9 * t + j * 0.81)) * 0.069
+    p('glow', j * 0.036 - 0.108, 1.19 + d * 0.5, 0.211, 0.023, d, 0.014, j > 4 ? 0xf5b82b : 0x8adc63)
+  }
+  p('pole', -0.391, 1.733, 0, 0.02, 0.91, 0.02, 0xbdbac3, 0, -0.38)
+  p('ball', -0.223, 2.155, 0, 0.055, 0.055, 0.055, 0xbdbac3)
+}
+
+function bike(p) {
+  for (const s of [-1, 1]) {
+    p('wheel', s * 0.54, 0.329, 0, 0.652, 0.652, 0.43, iron)
+    p('wheel', s * 0.54, 0.329, 0, 0.575, 0.575, 0.21, 0xa1968c)
+    for (let i = 0; i < 5; i++)
+      p('box', s * 0.54, 0.329, 0, 0.011, 0.56, 0.012, 0x877b71, 0, (i * Math.PI) / 5)
+    p('ball', s * 0.54, 0.329, 0, 0.075, 0.075, 0.075, iron)
+  }
+  const bar = (x, y, u, v, c = 0x1e463f) =>
+    p(
+      'pole',
+      (x + u) / 2,
+      (y + v) / 2,
+      0,
+      0.048,
+      Math.hypot(u - x, v - y),
+      0.048,
+      c,
+      0,
+      -Math.atan2(u - x, v - y),
+    )
+  bar(-0.54, 0.325, -0.21, 0.838)
+  bar(-0.54, 0.325, 0, 0.33)
+  bar(-0.23, 0.89, 0, 0.33)
+  bar(-0.21, 0.83, 0.37, 0.83)
+  bar(0, 0.33, 0.37, 0.83)
+  bar(0.54, 0.325, 0.326, 0.996)
+  bar(0.326, 0.996, 0.185, 0.964, iron)
+  bar(-0.78, 0.707, -0.239, 0.707, iron)
+  p('round', -0.24, 0.93, 0, 0.26, 0.068, 0.142, dark)
+  p('wheel', 0, 0.328, 0.035, 0.253, 0.253, 0.37, iron)
+  p('box', 0.189, 0.967, 0, 0.053, 0.057, 0.456, iron)
+  p('ball', 0.19, 1.02, 0.107, 0.081, 0.082, 0.082, brass)
+}
+function corners(g, put, sign, t) {
+  const near = (x, z) => Math.hypot(g.x - x, g.z - z) < 29
+  if (near(12.8, 10.86)) supper(local(put, 12.8, 10.86, Math.PI), sign, t, business(g, kitchen).open)
+  if (near(12.8, -10.86)) radioTable(local(put, 12.8, -10.86), t, business(g, hall).open)
+  if (near(12.8, -29.14)) bike(local(put, 12.8, -29.14, Math.PI))
 }

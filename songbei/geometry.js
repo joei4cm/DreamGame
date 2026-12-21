@@ -1,3 +1,4 @@
+import { humanShapes, humanCloth } from './humanSculpt.js'
 import { profiles } from './profiles.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -38,6 +39,7 @@ star.closePath()
 const box = new T.BoxGeometry()
 const shapes = {
   ...profiles,
+  ...humanShapes,
   box,
   glow: box,
   star: new T.ExtrudeGeometry(star, { depth: 1, bevelEnabled: false }),
@@ -70,11 +72,7 @@ export function batch(scene, materials, dynamic = false) {
       group = { matrices: [], colors: [], count: 0 }
       groups.set(type, group)
     }
-    matrix.compose(
-      position.set(x, y, z),
-      quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')),
-      scale.set(w, h, d),
-    )
+    matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
     matrix.toArray(group.matrices, group.count * 16)
     color.set(c).toArray(group.colors, group.count * 3)
     group.count++
@@ -87,24 +85,17 @@ export function batch(scene, materials, dynamic = false) {
           scene.remove(mesh)
           mesh.dispose()
         }
-        const [shape, material] = materials[type] || [
-          type,
-          type === 'glow' || type === 'star' ? light : matte,
-        ]
+        const [shape, material] = materials[type] ||
+          (humanShapes[type] && [type, humanCloth]) || [
+            type,
+            type === 'glow' || type === 'star' ? light : matte,
+          ]
         const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
         mesh = g.mesh = new T.InstancedMesh(shapes[shape], material, cap)
         if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
-          mesh.castShadow = [
-            'brick',
-            'box',
-            'round',
-            'pole',
-            'limb',
-            'coat',
-            'shell',
-            'head',
-            'roof',
-          ].includes(type)
+          mesh.castShadow =
+            !!humanShapes[type] ||
+            ['brick', 'box', 'round', 'pole', 'limb', 'coat', 'shell', 'head', 'roof'].includes(type)
           mesh.receiveShadow = true
         }
         mesh.setColorAt(0, color)

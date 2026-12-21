@@ -2151,3 +2151,255 @@ body[data-state='game'] #sea {
     animation: none;
   }
 }
+
+/* The three local art schemes share the same public chart. */
+.harborThemes {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  padding: 6px;
+  border: 1px solid #d9bc7f90;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #152f32f5, #112426eb);
+  box-shadow:
+    0 4px 18px #041c24a6,
+    inset 0 1px #fff1c122;
+}
+#themes {
+  position: absolute;
+  z-index: 4;
+  bottom: 4.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(86%, 400px);
+}
+.harborThemes button {
+  flex: 1 1 0;
+  min-width: 0;
+  background: linear-gradient(120deg, var(--ocean), #12262f);
+  color: #fbf0d6;
+  border: 1px solid #f6f0d331;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: none;
+  padding: 6px 2px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.harborThemes button[aria-pressed='true'] {
+  color: #fff3bb;
+  border-color: #ffd384;
+  box-shadow: inset 0 0 0 1px #f0bf6d;
+}
+.harborThemes button .port {
+  height: 42px;
+  width: auto;
+  max-width: 85%;
+  filter: drop-shadow(1px 2px 1px #0004);
+}
+.harborThemes button:hover {
+  filter: brightness(1.2);
+}
+body[data-theme='lantern'] header {
+  background: linear-gradient(#602b3e, #301c31);
+}
+body[data-theme='lantern'] #hero h1 {
+  color: #ffe0a6;
+  text-shadow:
+    0 1px 8px #c43523,
+    2px 4px #401a23;
+}
+body[data-theme='jade'] header {
+  background: linear-gradient(#155f5c, #073938);
+}
+body[data-theme='jade'] #hero h1 {
+  color: #ffffdc;
+  text-shadow:
+    0 2px 4px #104a45,
+    1px 4px #114844;
+}
+#lounge:has(#edition) {
+  gap: clamp(7px, 1.3vh, 15px);
+  padding: clamp(12px, 1.4vw, 24px);
+}
+#edition {
+  border-block: 1px solid #90592655;
+  padding-top: 9px;
+  text-align: center;
+}
+#edition .segments button {
+  font-weight: 700;
+  font-family: var(--serif);
+}
+#edition .differences {
+  font-size: 12px;
+  box-shadow: none;
+  min-height: 28px;
+  font-weight: 600;
+  color: #874021;
+  background: none;
+  border: none;
+  padding: 4px;
+}
+#edition .differences:hover {
+  text-decoration: underline;
+}
+#steps .weather {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 32vw;
+  font-size: 13px;
+  min-height: 30px;
+  background: #f1d496;
+  color: #442610;
+  border: 1px solid #855b29;
+  box-shadow: none;
+}
+.contracts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.contracts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 2px;
+  font-size: 13px;
+  padding: 5px;
+  min-height: 39px;
+}
+.contracts .cargo {
+  font-size: 12px;
+  gap: 2px;
+  padding-inline: 4px;
+}
+@media (max-height: 760px) {
+  #lounge:has(#edition) .crest,
+  #lounge:has(#edition) .intro-note {
+    display: none;
+  }
+}
+@media (max-width: 720px), (max-aspect-ratio: 4/5) {
+  #themes {
+    width: min(91%, 380px);
+    bottom: 10px;
+    gap: 4px;
+    padding: 4px;
+  }
+  #themes button {
+    flex-direction: row;
+    padding: 5px 2px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #themes .port {
+    height: 21px;
+    max-width: 39%;
+  }
+  #lounge:has(#edition) {
+    padding: 10px 13px;
+    gap: 6px;
+  }
+  #lounge:has(#edition) .intro {
+    display: none;
+  }
+  #edition {
+    padding-top: 5px;
+  }
+  #edition .segments button {
+    min-height: 33px;
+    padding-block: 4px;
+  }
+  #steps .weather {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 3px 5px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  #steps:has(.weather) {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 7px;
+    row-gap: 1px;
+    text-align: center;
+  }
+  #steps:has(.weather) b {
+    font-size: 10px;
+  }
+  #steps:has(.weather) .active {
+    font-size: 11px;
+    padding: 1px 4px;
+  }
+  #steps .weather {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  #game:has(.contracts) .holding {
+    display: none;
+  }
+  .contracts button {
+    font-size: 12px;
+    padding: 2px;
+    min-height: 35px;
+  }
+}
+@media (max-height: 520px) {
+  #themes {
+    bottom: 7px;
+    padding: 3px;
+  }
+  #themes button {
+    flex-direction: row;
+    font-size: 11px;
+  }
+  #themes button .port {
+    height: 20px;
+  }
+  #lounge:has(#edition) {
+    gap: 4px;
+  }
+  #lounge:has(#edition) .intro {
+    display: none;
+  }
+}
+@media (max-height: 630px) {
+  #lounge:has(#edition) {
+    padding: 6px 10px;
+    gap: 3px;
+  }
+  #lounge:has(#edition) :is(.segments button, .field input, .field select, .big) {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+  #edition {
+    padding-top: 3px;
+  }
+  #edition .differences {
+    min-height: 24px;
+    padding: 2px;
+  }
+  #lounge:has(#edition) .big {
+    min-height: 37px;
+  }
+}
+@media (max-width: 355px) {
+  #themes button {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #themes .port {
+    max-width: 32%;
+  }
+  #themes {
+    bottom: 6px;
+  }
+}

@@ -1,6 +1,9 @@
+import { barrierAt } from './barriers.js'
+import { nearestRide, enterRide } from './fleet.js'
+import { vaultStep } from './vault.js'
 import { advanceArms } from './standoff.js'
 import { stride, stepPose, bump, resetMotion, getMotion } from './motion.js'
-import { bounds, outdoor } from './outskirts.js'
+import { bounds, outdoor, roadDistance } from './outskirts.js'
 import { topSpeed, wheel } from './garage.js'
 import { followUp } from './family.js'
 import { cityTalk } from './residents.js'
@@ -123,15 +126,18 @@ export function parkAtCurb(point) {
 }
 // Preserve the direction of the parked car, and step out onto the open side.
 export function changeSeat(g) {
-  if (g.inside || g.block.boat) return false
-  if (!g.drive && dist(g, g.car) > 4) return false
+  g.boarding = ''
+  if (g.inside || g.block.boat || getMotion(g).vault) return false
+  if (!g.drive) {
+    const next = nearestRide(g)
+    const switched = next !== g.car
+    const result = enterRide(g, next)
+    if (switched) g.boarding = result
+    return !!result
+  }
   g.speed = 0
   resetMotion(g)
   g.runup = 0
-  if (!g.drive) {
-    Object.assign(g, { x: g.car.x, z: g.car.z, angle: g.car.angle ?? 0, drive: true })
-    return true
-  }
   // Prefer the sidewalk that faces the nearest doorway. Either door works if the other is blocked.
   const exits = []
   for (const side of [-1, 1])
@@ -213,9 +219,10 @@ function advance(g, dx, dz, dt, assist, input) {
     if (g.drive) resetMotion(g)
   }
   const manual = input && !g.drive && !assist
-  if (manual) ({ dx, dz } = stride(g, dx, dz, dt, input, g.z >= 128))
-  const n = Math.hypot(dx, dz)
-  if (n <= 0.01 && !g.drive) stepPose(g, 0, dt, manual)
+  const vaulting = !g.drive && vaultStep(g, dx, dz, dt, manual ? input : null)
+  if (!vaulting && manual) ({ dx, dz } = stride(g, dx, dz, dt, input, g.z >= 128))
+  const n = vaulting ? 0 : Math.hypot(dx, dz)
+  if (n <= 0.01 && !g.drive && !vaulting) stepPose(g, 0, dt, manual)
   g.contact = ''
   if (n <= 0.01 || assist) g.runup = 0
   if (n > 0.01) {
@@ -257,8 +264,11 @@ function advance(g, dx, dz, dt, assist, input) {
       g.angle = angle
       return true
     }
-    const u = x + (dx * len) / n,
-      v = z + (dz * len) / n
+    // Stop at a turn before steering to the next waypoint. Overshooting a
+    // corner can strand a car on the wrong side of a curb or brick wall.
+    const travel = assist ? Math.min(len, n) : len
+    const u = x + (dx * travel) / n,
+      v = z + (dz * travel) / n
     if (!tryMove(u, v)) {
       if (steering) bump(g)
       else {
@@ -416,8 +426,9 @@ export function route(from, to, detour = false) {
   prev[start] = start
   // Rasterize each moving obstacle once. Scanning every actor at every
   // grid point caused stalls when several commuters replanned together.
-  if (detour) {
-    for (const actor of [...from.people, ...from.traffic]) {
+  if (detour || from.parked?.length) {
+    const obstacles = detour ? [...from.people, ...from.traffic, ...(from.parked || [])] : from.parked
+    for (const actor of obstacles) {
       if (actor.hidden) continue
       const reach = (actor.r || 2.55) + (drive ? 2.58 : 0.68)
       for (
@@ -447,7 +458,15 @@ export function route(from, to, detour = false) {
       const p = decode(k)
       if (inner && (Math.abs(p.x) > 80 || p.z < -80)) continue
       const body = walker(p, drive ? 2.58 : 0.68)
-      if (!mask[k]) mask[k] = walkable(p.x, p.z, drive) && !solid(body) ? 1 : -1
+      if (!mask[k]) {
+        // The route grid samples every metre. At the junction of two curved
+        // shoulders the midpoint may be off the road despite both ends being
+        // legal. Keep half a cell of reserve along those shoulders.
+        const outer = Math.abs(p.x) > 80 || p.z < -80
+        const clear =
+          drive && outer ? p.z < 126 && roadDistance(p.x, p.z) < 6.94 : walkable(p.x, p.z, drive)
+        mask[k] = clear && !solid(body) ? 1 : -1
+      }
       if (mask[k] < 0 || (p.z >= 128 && from.minutes != null && !frozen(from))) continue
       if (parked && dist(p, parked) < 4 && overlap(walker(p, 0.692), parked)) continue
       prev[k] = a
@@ -470,7 +489,7 @@ export function route(from, to, detour = false) {
 
 // Wait for crossing traffic, then route around obstacles that are still there.
 export function follow(g, path, destination, dt) {
-  while (path.length && dist(path[0], g) < 0.39) path.shift()
+  while (path.length && dist(path[0], g) < 0.09) path.shift()
   const p = path[0],
     before = g.walk
   if (path.backUp > 0) {
@@ -517,6 +536,7 @@ export function follow(g, path, destination, dt) {
 // The first version had no street furniture or traffic in its saves.
 // Find the closest free location only when a saved position has become occupied.
 export function restoreStreet(g) {
+  if (getMotion(g).vault) resetMotion(g)
   function relocate(p, driving, ignore) {
     const open = (x, z) => {
       const body = driving ? taxi({ x, z }, p.angle ?? 0) : walker({ x, z })
@@ -546,6 +566,14 @@ export function restoreStreet(g) {
   initNight(g)
   initPolice(g)
   populate(g)
+  // A pedestrian saved in a newly fenced spot cannot replan from inside
+  // the fence. Free the old position before relocating any occupied car.
+  for (const n of g.people) {
+    if (barrierAt(n.x, n.z) && solid(walker(n))) {
+      relocate(n, false, n)
+      n.path = null
+    }
+  }
   if (g.drive) {
     relocate(g, true, g.car)
     Object.assign(g.car, { x: g.x, z: g.z, angle: g.angle })

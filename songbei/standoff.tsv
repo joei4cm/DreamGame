@@ -36,3 +36,13 @@
 备用弹药已满	Reserve full	予備弾満タン	Reserva cheia	Reserva llena
 需要防弹背心	Requires vest	ベストが必要	Requer colete	Requiere chaleco
 护甲完好	Armor full	防御満タン	Colete intacto	Chaleco intacto
+自由瞄准	Free aim	自由照準	Mira livre	Manual
+辅助瞄准	Assist	照準補助	Assistida	Asistida
+惊吓街坊	Neighbor frightened	住民が逃げた	Vizinho assustado	Vecino asustado
+威胁街坊	Threatening a neighbor	住民を脅した	Ameaça a vizinho	Amenaza al vecino
+损坏车辆	Vehicle damage	車両損傷	Danos ao veículo	Daños al vehículo
+击中车辆	Vehicle hit	車両に命中	Veículo atingido	Impacto en vehículo
+墙体阻挡	Blocked by wall	壁に命中	Parede atingida	Bloqueado por pared
+点地图瞄准 · 按开火射击	Tap map to aim · Press Fire	地図で狙い、射撃を押す	Toque no mapa e prima Atirar	Toca el mapa y pulsa Disparar
+拖动瞄准 · 滑至边缘转身 · 按住开火	Drag to aim · Edge to turn · Hold Fire	ドラッグで狙う · 画面端で旋回 · 長押しで連射	Arraste para mirar · Borda para virar · Segure para disparar	Arrastra para apuntar · Gira en el borde · Mantén para disparar
+左键开火 · 按住右键转身	Left click to fire · Right drag to turn	左クリックで射撃 · 右ドラッグで旋回	Esquerdo para atirar · Arraste com o direito para virar	Clic para disparar · Arrastra con el derecho para girar

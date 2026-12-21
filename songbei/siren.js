@@ -32,7 +32,7 @@ export function setAudible(on) {
 
 // Short noise transients on the street audio context, with a quieter alley reflection.
 let grain
-export function gunSound(kind) {
+export function gunSound(kind, impact) {
   if (!context || context.state !== 'running') return
   const ctx = context
   if (!grain) {
@@ -68,6 +68,17 @@ export function gunSound(kind) {
     pulse(0, 0.087, 2470, 0.19, 'bandpass')
     pulse(0.072, 0.095, 1240, 0.16, 'bandpass')
     return
+  }
+  // Short, delayed material response to distinguish a hard stop from a miss.
+  if (impact === 'car') {
+    pulse(0.077, 0.17, 930, 0.22, 'bass')
+    pulse(0.116, 0.22, 3670, 0.27, 'bandpass')
+  } else if (impact === 'wall' || impact === 'ground') {
+    pulse(0.09, 0.115, 1780, 0.25, 'bandpass')
+    pulse(0.16, 0.125, 2620, 0.12, 'highpass')
+  } else if (impact === 'patrol') {
+    pulse(0.076, 0.095, 365, 0.24, 'bass')
+    pulse(0.102, 0.082, 1950, 0.17, 'bandpass')
   }
   const heavy = kind === 'coach',
     level = kind === 'reply' ? 0.19 : heavy ? 0.49 : 0.36

@@ -1,7 +1,9 @@
+import { barrierAt, skirtBarrier } from './barriers.js'
+import { impound } from './vehicles.js'
 import { outdoor } from './outskirts.js'
 import { exchangeFire } from './standoff.js'
 import { hurt as upset, note } from './residents.js'
-import { overlap, taxi, blocked } from './life.js'
+import { overlap, taxi, blocked, walker } from './life.js'
 import { buildings } from './addresses.js'
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -29,7 +31,7 @@ function dispatch(g, slot, delay, wantCar) {
           const a = g.angle + slot * 2.08 + ((j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI) / 18
           const x = g.x + Math.sin(a) * range,
             z = g.z + Math.cos(a) * range
-          if (!outdoor(x, z, car) || !clearLine({ x, z }, g, outdoor)) continue
+          if (barrierAt(x, z) || !outdoor(x, z, car) || !clearLine({ x, z }, g, outdoor)) continue
           const angle = Math.atan2(g.x - x, g.z - z)
           if (car && blocked(g, taxi({ x, z }, angle))) continue
           return { ...unit, x, z, angle, cruiser: car }
@@ -44,7 +46,7 @@ function dispatch(g, slot, delay, wantCar) {
         v = Math.min(120, Math.max(-76, street(side))) + lane
       const x = along ? u : v,
         z = along ? v : u
-      if (Math.abs(x) >= 76 || z <= -76 || z >= 125) continue
+      if (Math.abs(x) >= 76 || z <= -76 || z >= 125 || barrierAt(x, z)) continue
       const angle = Math.atan2(g.x - x, g.z - z)
       Object.assign(unit, { x, z, angle })
       if (!wantCar) return unit
@@ -120,10 +122,18 @@ export function endChase(g, caught) {
     })
     g.traces = []
   }
+  const recovered = caught && impound(g)
   if (caught) g.speed = 0
   g.heat = 0
   g.patrol = null
-  if (caught) return (loot ? '赃款被追回。' : '') + '带回派出所，实缴 ' + price + ' 元。'
+  if (caught)
+    return (
+      (recovered ? '涉案车辆已扣留。' : '') +
+      (loot ? '赃款被追回。' : '') +
+      '带回派出所，实缴 ' +
+      price +
+      ' 元。'
+    )
   return '摆脱追捕。' + (loot ? '赃款 +' + loot + ' 元。' : '') + '街坊还记得这件事。'
 }
 export const searchTime = (g) => 4 + g.heat * 1.5
@@ -135,9 +145,51 @@ function clearLine(a, b, walkable) {
   return true
 }
 
-function dismount(p) {
-  p.cruiser = false
-  p.parked = { ...point(p), angle: p.angle }
+function beside(car, side, forward) {
+  const c = Math.cos(car.angle),
+    s = Math.sin(car.angle)
+  return { x: car.x + side * c + forward * s, z: car.z + forward * c - side * s }
+}
+// Leave the cruiser at its actual stopping point. Prefer the forward door
+// facing the player and retry next tick if both sides are obstructed.
+export function dismount(g, p, walkable) {
+  const car = { ...point(p), angle: p.angle ?? 0 }
+  const options = []
+  for (const side of [-1.68, 1.68])
+    for (const offset of [1.6, 0.25, -1.6]) options.push(beside(car, side, offset))
+  options.sort((a, b) => distance(a, g) - distance(b, g))
+  options.push(beside(car, 0, 2.96), beside(car, 0, -2.96))
+  const player = g.drive ? taxi(g) : walker(g)
+  const exit = options.find((q) => {
+    const body = walker(q)
+    return walkable(q.x, q.z) && !overlap(body, player) && !blocked(g, body) && clearLine(p, q, walkable)
+  })
+  if (!exit) return false
+  Object.assign(p, exit, { cruiser: false, parked: car })
+  p.angle = Math.atan2(g.x - p.x, g.z - p.z)
+  return true
+}
+
+function stepAround(car, p, next, walkable, step) {
+  const c = Math.cos(car.angle),
+    s = Math.sin(car.angle)
+  const dx = p.x - car.x,
+    dz = p.z - car.z
+  const u = dx * c - dz * s,
+    v = dx * s + dz * c
+  const corners = []
+  for (const side of [-1.68, 1.68])
+    for (const depth of [-2.98, 2.98]) {
+      if (u * Math.sign(side) < 1.42 && v * Math.sign(depth) < 2.71) continue
+      const q = beside(car, side, depth)
+      if (distance(q, p) > 0.38 && walkable(q.x, q.z)) corners.push(q)
+    }
+  const cost = (q) => distance(q, p) + distance(q, next)
+  const q = corners.sort((a, b) => cost(a) - cost(b))[0]
+  if (!q) return
+  const f = Math.min(1, step / distance(q, p))
+  const spot = { x: p.x + f * (q.x - p.x), z: p.z + f * (q.z - p.z) }
+  if (walkable(spot.x, spot.z) && !overlap(walker(spot), taxi(car))) Object.assign(p, spot)
 }
 
 function chaseUnit(g, p, dt, walkable) {
@@ -148,9 +200,19 @@ function chaseUnit(g, p, dt, walkable) {
     p.restUntil = 0
     p.arms.down = false
   }
-  const d = distance(g, p)
-  const visible = d < 24 + g.heat * 2 && clearLine(p, g, walkable)
-  if (visible && p.cruiser && d < 15 && !g.drive && (g.arms?.drawn || g.patrol.hostile)) dismount(p)
+  let d = distance(g, p)
+  let visible = d < 24 + g.heat * 2 && clearLine(p, g, walkable)
+  if (
+    visible &&
+    p.cruiser &&
+    d < 15 &&
+    !g.drive &&
+    (g.arms?.drawn || g.patrol.hostile) &&
+    dismount(g, p, walkable)
+  ) {
+    d = distance(g, p)
+    visible = clearLine(p, g, walkable)
+  }
   if (exchangeFire(g, p, d, visible, walkable)) {
     p.path.length = 0
     return { visible, close: false }
@@ -166,13 +228,14 @@ function chaseUnit(g, p, dt, walkable) {
       p.path.length = 1
     }
   }
-  const next = p.path[0]
-  if (!next) return { visible, close: false }
+  const trail = p.path[0]
+  if (!trail) return { visible, close: false }
+  const next = skirtBarrier(p, trail) || trail
   const length = distance(p, next)
   p.angle = Math.atan2(next.x - p.x, next.z - p.z)
-  if (p.cruiser && !g.drive && length < 8) dismount(p)
+  if (p.cruiser && !g.drive && length < 8 && dismount(g, p, walkable)) return { visible, close: false }
   const radius = p.cruiser ? 5.2 : g.drive ? 2.95 : 1.75
-  const close = visible && d < radius
+  const close = visible && d < radius && next === trail && !barrierAt(g.x, g.z, 0)
   if (close && d < radius * 0.87) return { visible, close }
   const speed = (p.cruiser ? 10.5 : 5.75) + g.heat * 1.05
   const a = Math.min(1, (dt * speed) / Math.max(length, 0.001))
@@ -182,9 +245,16 @@ function chaseUnit(g, p, dt, walkable) {
     p.path.length = 0
     return { visible, close }
   }
-  if (p.cruiser && (!walkable(x, z, true) || blocked(g, taxi({ x, z }, p.angle)))) dismount(p)
+  if (p.cruiser && (!walkable(x, z, true) || blocked(g, taxi({ x, z }, p.angle)))) {
+    dismount(g, p, walkable)
+    return { visible, close: false }
+  }
+  if (p.parked && overlap(walker({ x, z }, 0.01), { ...taxi(p.parked), w: 1.42, l: 2.71 })) {
+    stepAround(p.parked, p, next, walkable, speed * dt)
+    return { visible, close: false }
+  }
   Object.assign(p, { x, z })
-  if (a === 1) p.path.shift()
+  if (a === 1 && next === trail) p.path.shift()
   return { visible, close }
 }
 
@@ -217,7 +287,7 @@ export function impact(g, body) {
   if (g.contact === '涉案车辆') return
   if (!g.contact || (g.runup || 0) < (g.drive ? 1.55 : 1.3) || g.time < g.safeUntil) return
   const human = g.contact === '行人'
-  const other = g.contact === '来车'
+  const other = g.contact === '来车' || g.contact === '路边车辆'
   if (!g.drive && !other) return
   if (!g.drive && !g.traffic.some((b) => overlap(body, b) && b.speed > 0)) return
   const hard = g.runup > 5
@@ -241,8 +311,12 @@ export function impact(g, body) {
   } else if (other && g.drive) {
     g.rep -= 2
     alarm(g, 1, '交通事故')
-    const b = g.traffic.find((b) => overlap(b, body))
-    if (b) b.crashed = g.time + 6
+    const b = [...g.traffic, ...(g.parked || [])].find((b) => overlap(b, body))
+    if (b) {
+      b.crashed = g.time + 6
+      b.condition = Math.max(0, (b.condition ?? 100) - (hard ? 39 : 23))
+      if (b.own != null) g.block.garage[b.own] = b.condition
+    }
   }
   if (!g.hp) {
     const caught = g.patrol ? endChase(g, true) : ''

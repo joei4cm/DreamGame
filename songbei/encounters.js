@@ -33,11 +33,7 @@ export const meetings = [
     '破了的手套',
     '有人正用牙撕胶布，指尖被铁丝划破了。',
     [
-      [
-        '送一卷绷带',
-        '伤口包好了，对方给你拧紧了车上的松螺丝。',
-        { kits: -1, rep: 4, condition: 20 },
-      ],
+      ['送一卷绷带', '伤口包好了，对方给你拧紧了车上的松螺丝。', { kits: -1, rep: 4, condition: 20 }],
       ['帮忙去卫生所挂号', '护士带他进屋换药，给你一卷备用绷带。', { kits: 1, rep: 1 }],
     ],
   ],
@@ -84,11 +80,7 @@ export const meetings = [
     '冰棍箱的棉被从后架滑下来，红豆冰棍正往下滴水。',
     [
       ['帮着吆喝', '收音机响起球赛解说，半条街的人都来买冰棍。', { cash: 6, rep: 1 }],
-      [
-        '买几根分给乘凉的街坊 · 4 元',
-        '一排小板凳上响起整齐的咔嚓声。',
-        { cash: -4, hp: 15, rep: 3 },
-      ],
+      ['买几根分给乘凉的街坊 · 4 元', '一排小板凳上响起整齐的咔嚓声。', { cash: -4, hp: 15, rep: 3 }],
     ],
     null,
     2,
@@ -137,6 +129,7 @@ export function encounter(g, random = Math.random) {
     .filter(
       (n) =>
         !n.hidden &&
+        g.block?.stroll?.id !== n.id &&
         !(n.hurtUntil > g.minutes) &&
         Math.hypot(n.x - g.x, n.z - g.z) < 26 &&
         [n.x, n.z].some((v) => Math.abs(v - Math.round(v / 40) * 40) >= 8),
@@ -165,8 +158,7 @@ export function settle(g, n, choice) {
     return
   const [, text, outcome] = meetings[g.meeting.id][2][choice]
   for (const key of ['hp', 'cash', 'kits']) {
-    if (g[key] + (outcome[key] || 0) < (key === 'hp' ? 1 : 0))
-      return '健康、零钱或绷带不足，换个办法吧。'
+    if (g[key] + (outcome[key] || 0) < (key === 'hp' ? 1 : 0)) return '健康、零钱或绷带不足，换个办法吧。'
   }
   const result = []
   for (const [k, name] of Object.entries({

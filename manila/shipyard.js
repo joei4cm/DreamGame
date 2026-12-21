@@ -1,3 +1,4 @@
+import { lamp, festival, rigging, headwear } from './stylesAtSea.js'
 import * as T from 'three'
 
 // Each building, vessel or figure is a single indexed mesh. All dimensions are in board units.
@@ -61,7 +62,7 @@ const cream = 0xffedbd,
   tile = 0xac4530,
   ivory = 0xfff7df
 const pi = Math.PI
-function pieces() {
+function pieces(style = 'classic') {
   const coords = [],
     norms = [],
     index = [],
@@ -80,13 +81,20 @@ function pieces() {
       base = coords.length / 3
     m.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), v.set(w, h, d))
     n.getNormalMatrix(m)
+    if (style === 'lantern') {
+      if (c === navy) c = 0xffbd3e
+      else if (c === tile) c = 0x25244c
+      else if (c === 0xcf6534) c = 0x943349
+    } else if (style === 'jade') {
+      if (c === tile) c = 0x137069
+      else if (c === 0xcf6534) c = 0x14aa81
+      else if (c === 0xe78842) c = 0xd8db9b
+    }
     color.set(c)
     for (let j = 0; j < position.count; j++) {
       v.fromBufferAttribute(position, j).applyMatrix4(m)
       coords.push(v.x, v.y, v.z)
-      flex.push(
-        type === 'pennant' ? position.getX(j) : type === 'palm' ? 0.32 * position.getX(j) : 0,
-      )
+      flex.push(type === 'pennant' ? position.getX(j) : type === 'palm' ? 0.32 * position.getX(j) : 0)
       const vertical = Math.max(-0.5, Math.min(0.5, position.getY(j)))
       v.fromBufferAttribute(normal, j).applyNormalMatrix(n)
       norms.push(v.x, v.y, v.z)
@@ -153,12 +161,7 @@ function pieces() {
         index.push(base, base + 2, base + 1, base, base + 3, base + 2)
       }
     for (const row of [0, 0.46, 1])
-      yard(
-        row === 0.46 ? 0xc38d54 : dark,
-        point(0, row),
-        point(1, row),
-        row === 0.46 ? 0.016 : 0.037,
-      )
+      yard(row === 0.46 ? 0xc38d54 : dark, point(0, row), point(1, row), row === 0.46 ? 0.016 : 0.037)
     yard(dark, [-0.865, 0.478, -0.177], [-0.865, 2.1, -0.608], 0.049)
     yard(cream, point(1, 1), [-1.357, 0.496, 0.291], 0.018)
     yard(cream, point(0, 1), [0.561, 0.638, -0.483], 0.021)
@@ -179,6 +182,7 @@ function pieces() {
       specular: 0x33322a,
     })
     const breeze = { value: 0 }
+    material.defines = style === 'lantern' ? { PORT_LANTERNS: 1 } : {}
     material.userData.breeze = breeze
     material.onBeforeCompile = (shader) => {
       shader.uniforms.windTime = breeze
@@ -204,6 +208,11 @@ function pieces() {
       #include <color_fragment>
       float grain=sin(wood.z*177.+1.15*sin(wood.x*14.)+wood.y*29.);
       diffuseColor.rgb*=.986+.056*grain;
+      #ifdef PORT_LANTERNS
+      if (diffuseColor.r>.6 && diffuseColor.g<.57 && diffuseColor.b<.12) {
+        totalEmissiveRadiance+=diffuseColor.rgb*(.72+.14*cos(wood.x*6.+wood.y*5.));
+      }
+      #endif
       `,
         )
     }
@@ -224,16 +233,15 @@ function cask({ rod }, x, y, z, s = 1) {
 function chest({ box }, x, y, z, s = 1) {
   box(oak, x, y + 0.14 * s, z, 0.421 * s, 0.278 * s, 0.324 * s)
   box(pine, x, y + 0.272 * s, z, 0.439 * s, 0.054 * s, 0.34 * s)
-  for (const a of [-1, 1])
-    box(dark, x + a * 0.12 * s, y + 0.162 * s, z, 0.035 * s, 0.304 * s, 0.347 * s)
+  for (const a of [-1, 1]) box(dark, x + a * 0.12 * s, y + 0.162 * s, z, 0.035 * s, 0.304 * s, 0.347 * s)
 }
 function flag({ put, rod }, x, y, z, c, s = 1) {
   rod(dark, x, y + 0.514 * s, z, 0.03 * s, 1.028 * s, 0.03 * s)
   rod(gold, x, y + 1.05 * s, z, 0.059 * s, 0.074 * s, 0.059 * s)
   put('pennant', c, x, y + 0.85 * s, z, 0.62 * s, 0.312 * s, 0.395 * s)
 }
-export function barge(color, pirate = false, kind = -1) {
-  const b = pieces(),
+export function barge(color, pirate = false, kind = -1, style = 'classic') {
+  const b = pieces(style),
     { put, box, rod } = b
   put('hull', dark, 0, 0.211, 0, 2.91, 0.585, 1.07)
   put('hull', pirate ? 0x181d25 : color, 0, 0.309, 0, 2.98, 0.431, 1.1)
@@ -303,7 +311,7 @@ export function barge(color, pirate = false, kind = -1) {
     cask(b, 0.418, 0.498, 0.197)
     cask(b, 0.419, 0.492, -0.132, 0.866)
     // Lashed bowsprit, scalloped rubbing strakes, bow fenders and stern rudder.
-    b.sail(color)
+    if (style === 'classic') b.sail(color)
     b.yard(dark, [1.119, 0.521, 0], [1.83, 0.823, 0], 0.053)
     for (const a of [-1, 1]) {
       b.yard(cream, [1.807, 0.804, 0], [0.868, 0.638, 0.444 * a], 0.017)
@@ -343,10 +351,12 @@ export function barge(color, pirate = false, kind = -1) {
       rod(0x03060a, k * 0.316, 0.634, 0.659, 0.088, 0.015, 0.088, 0, 0, pi * 0.5)
     }
   }
+  if (style !== 'classic') rigging(b, style, color, pirate)
   return b.finish()
 }
-export function sailor(color) {
-  const { rod, put, box, finish, yard } = pieces()
+export function sailor(color, style = 'classic') {
+  const b = pieces(style)
+  const { rod, put, box, finish, yard } = b
   const skin = 0xe4a575
   rod(0x362623, 0, 0.013, 0, 0.327, 0.041, 0.327)
   rod(gold, 0, 0.035, 0, 0.309, 0.014, 0.309)
@@ -369,10 +379,13 @@ export function sailor(color) {
   put('ball', skin, 0, 0.519, 0.032, 0.199, 0.19, 0.191)
   for (const s of [-1, 1]) put('ball', 0x2d1914, s * 0.037, 0.53, 0.118, 0.022, 0.031, 0.018)
   box(0x8a4638, 0, 0.478, 0.117, 0.048, 0.009, 0.011)
-  rod(color, 0, 0.593, -0.026, 0.307, 0.033, 0.308, 0, 0, -0.263)
-  rod(color, 0, 0.629, -0.034, 0.198, 0.073, 0.192, 0, 0, -0.253)
-  rod(gold, 0, 0.614, -0.031, 0.205, 0.018, 0.196, 0, 0, -0.253)
-  put('ball', ivory, 0, 0.636, 0.061, 0.042, 0.047, 0.035)
+  if (style !== 'classic') headwear(b, style, color)
+  else {
+    rod(color, 0, 0.593, -0.026, 0.307, 0.033, 0.308, 0, 0, -0.263)
+    rod(color, 0, 0.629, -0.034, 0.198, 0.073, 0.192, 0, 0, -0.253)
+    rod(gold, 0, 0.614, -0.031, 0.205, 0.018, 0.196, 0, 0, -0.253)
+    put('ball', ivory, 0, 0.636, 0.061, 0.042, 0.047, 0.035)
+  }
   return finish()
 }
 function palm({ put, rod }, x, y, z, h) {
@@ -427,18 +440,7 @@ function house(b, x, y, z, w, h, c) {
   for (const s of [-1, 1]) {
     box(tile, x, y + h + 0.131, z + s * 0.314, w + 0.15, 0.079, 0.769, 0, 0, s * 0.512)
     for (let k = -3; k <= 3; k++)
-      box(
-        0xcf6534,
-        x + w * k * 0.151,
-        y + h + 0.166,
-        z + s * 0.314,
-        0.044,
-        0.042,
-        0.77,
-        0,
-        0,
-        s * 0.512,
-      )
+      box(0xcf6534, x + w * k * 0.151, y + h + 0.166, z + s * 0.314, 0.044, 0.042, 0.77, 0, 0, s * 0.512)
     box(navy, x + w * s * 0.229, y + h * 0.42, z + 0.591, 0.246, h * 0.672, 0.03)
     put('arc', ivory, x + w * s * 0.229, y + h * 0.633, z + 0.612, 0.317, 0.301, 0.384)
     box(cream, x + w * s * 0.466, y + h * 0.462, z + 0.62, 0.087, h * 0.898, 0.116)
@@ -469,14 +471,15 @@ function house(b, x, y, z, w, h, c) {
   box(oak, x + 0.253, y + h + 0.317, z + 0.216, 0.159, 0.315, 0.145)
   box(cream, x + 0.253, y + h + 0.493, z + 0.216, 0.207, 0.071, 0.179)
 }
-export function town(length) {
-  const b = pieces(),
+export function town(length, style = 'classic') {
+  const b = pieces(style),
     { box, put } = b
   box(0x956742, 0, 0.067, 0, length, 0.441, 3.04)
   box(0xe8bf85, 0, 0.296, 0, length, 0.104, 3.024)
   const n = Math.ceil(length / 1.36)
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) * 0.5) * 1.36
+    if (style !== 'classic') festival(b, style, x, i)
     if (i % 5 === 2) tower(b, x, 0.316, -0.068, i % 10 === 2)
     else
       house(
@@ -499,14 +502,15 @@ export function town(length) {
   }
   return b.finish()
 }
-export function pier(repair = false) {
-  const b = pieces(),
+export function pier(repair = false, style = 'classic') {
+  const b = pieces(style),
     { box, rod } = b
   for (let i = 0; i < 13; i++)
     box(i % 3 ? 0xbf7c3e : 0xb47136, -0.066, 0.19, (i - 6) * 0.192, 1.796, 0.162, 0.18)
   for (const s of [-1, 1]) {
     box(oak, 0.767 * s, 0.094, 0, 0.144, 0.161, 2.719)
     for (let k = -1; k <= 1; k++) {
+      if (style === 'lantern') lamp(b, 0.781 * s, 0.72, 1.142 * k, 0.91)
       rod(dark, 0.781 * s, 0.147, 1.142 * k, 0.192, 0.722, 0.192)
       rod(cream, 0.781 * s, 0.441, 1.142 * k, 0.204, 0.072, 0.204)
       rod(pine, 0.781 * s, 0.517, 1.142 * k, 0.187, 0.025, 0.187)
@@ -534,8 +538,8 @@ export function pier(repair = false) {
   }
   return b.finish()
 }
-export function island(insurance = false, alt = false) {
-  const b = pieces(),
+export function island(insurance = false, alt = false, style = 'classic') {
+  const b = pieces(style),
     { put, rod } = b
   for (let i = 0; i < 16; i++) {
     const a = i * 0.393
@@ -569,6 +573,12 @@ export function island(insurance = false, alt = false) {
       for (const j of [-1, 1]) rod(dark, 0.164 * i, 1.934, -0.116 + 0.164 * j, 0.043, 0.449, 0.043)
     put('cap', alt ? 0x23558a : 0xbc402c, 0, 2.316, -0.116, 0.812, 0.384, 0.817)
     flag(b, 0, 2.374, -0.116, gold, 0.61)
+  }
+  if (style === 'lantern') {
+    for (let i = -1; i <= 1; i++) lamp(b, i * 0.397, 0.827, 0.806, 0.94)
+  } else if (style === 'jade') {
+    palm(b, 0.317, 0.292, -0.39, 1.93)
+    festival(b, style, 0.291, 2)
   }
   palm(b, -0.883, 0.267, -0.01, 1.36)
   palm(b, 0.821, 0.278, -0.167, 1.176)

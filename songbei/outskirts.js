@@ -200,7 +200,19 @@ export function outdoor(x, z, driving = false) {
     const limit = driving ? 8.48 : 11.5
     return z >= 120 || axis(x) < limit || axis(z) < limit
   }
-  return z <= 127 && roadDistance(x, z) < (driving ? 7.5 : 10.45)
+  if (z > 127) return false
+  if (roadDistance(x, z) < (driving ? 7.5 : 10.45)) return true
+  if (driving) return false
+  // Narrow paved walks connect each threshold to the verge, never through walls.
+  return (
+    footpaths.get(cell(x) * 100 + cell(z))?.some((p) => {
+      const u = x - p.x,
+        v = z - p.z
+      const across = u * p.cos - v * p.sin,
+        along = u * p.sin + v * p.cos
+      return Math.abs(across) < 1.75 && along > 0.47 && along < 7.4
+    }) ?? false
+  )
 }
 // Building centres, off the through lanes. The camera faces the named landmark on arrival.
 export const yards = [
@@ -214,6 +226,79 @@ export const yards = [
   const angle = Math.atan2(p.x - x, p.z - z)
   p.arrivalYaw = angle
   return { x, z, angle }
+})
+// Stable addresses. Coordinates follow the local road normal rather than world axes.
+// Append lots instead of reordering them: the index is part of the save format.
+export const lots = [
+  [-111, -58, 0.2],
+  [-108, 18, -3.065],
+  [47, -138, 0.606],
+  [133, 32, 2.765],
+  [130, -112, 2.365],
+  [-98, 61, 0.111],
+  [-117, -98, 0.263],
+  [-66, -128, -4.184],
+  [29, -155, 3.481],
+  [-107, -21, -2.709],
+  [-6, -132, -4.524],
+  [130, -49, -0.46],
+  [-135, -99, -1.081],
+  [-23, -135, 3.502],
+  [142, -6, 3.055],
+  [189, 44, -2.186],
+  [31, -132, 4.699],
+  [-196, 74, -4.564],
+  [90, -119, -0.468],
+  [-113, -157, 0.898],
+  [106, -108, -0.655],
+  [-97, 100, -2.473],
+  [199, 6, -1.343],
+  [76, -173, -0.719],
+  [-163, 3, -4.652],
+  [-85, -126, -0.594],
+  [-71, -170, -0.402],
+  [-180, -115, 0.832],
+  [-28, -172, 0.373],
+  [-194, 54, 1.288],
+  [-196, -57, -4.294],
+  [-199, -76, 1.472],
+  [174, -96, -1.77],
+  [116, -122, 2.801],
+  [-184, 99, -3.979],
+  [165, 69, -2.406],
+  [168, -59, -1.205],
+  [117, -159, -0.125],
+  [-170, 111, -3.747],
+  [-49, -165, 0.271],
+  [159, -135, -0.832],
+  [-127, -140, 0.57],
+  [-185, 34, 0.932],
+  [168, -80, -2.038],
+  [128, -68, 3.601],
+  [97, -161, -0.102],
+  [-93, -172, 0.293],
+].map(([x, z, angle]) => ({ x, z, angle }))
+const footpaths = new Map()
+export const entrances = [...yards, ...lots].map((place, i) => {
+  const gate = i < yards.length,
+    sin = Math.sin(place.angle),
+    cos = Math.cos(place.angle)
+  const forward = (distance) => ({ x: place.x + sin * distance, z: place.z + cos * distance })
+  const path = { ...forward(gate ? 9.84 : 4.58), sin, cos }
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dz = -1; dz <= 1; dz++) {
+      const id = (cell(path.x) + dx) * 100 + cell(path.z) + dz
+      if (!footpaths.has(id)) footpaths.set(id, [])
+      footpaths.get(id).push(path)
+    }
+  return {
+    ...path,
+    gate,
+    bx: place.x,
+    bz: place.z,
+    angle: place.angle,
+    porch: forward(gate ? 12.5 : 9.05),
+  }
 })
 // Both the overhead survey and the asphalt texture follow the drivable centreline.
 export function roadInk(c, asphalt, verge, scale = 1) {
@@ -229,6 +314,16 @@ export function roadInk(c, asphalt, verge, scale = 1) {
     c.lineWidth = width
     c.strokeStyle = colour
     c.stroke()
+  }
+  for (const { x, z, angle } of entrances) {
+    c.save()
+    c.translate(x, z)
+    c.rotate(-angle)
+    c.fillStyle = '#998c70'
+    c.fillRect(-1.82, 0, 3.64, 6)
+    c.fillStyle = '#c7baa0'
+    for (let j = 0; j < 6; j++) c.fillRect(-1.65, j + 0.06, 3.3, 0.88)
+    c.restore()
   }
   stroke(20.8, verge)
   stroke(15.8, '#18252e')

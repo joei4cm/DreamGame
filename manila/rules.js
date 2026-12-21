@@ -42,6 +42,47 @@ function random(g) {
 function log(g, text) {
   g.log.push(text)
 }
+// Optional Guild rules. A, B and C follow the order of the loaded ships, not
+// the goods left on shore. Dice always show natural values, even on a calm roll.
+const notices = [
+  '顺风 · 首段全船 +1',
+  '逆风 · 首段全船 −1',
+  '横风 · 首段 A +1 / C −1',
+  '回流 · 首段 C +1 / A −1',
+  '赶集 · 港口工位 +4',
+  '船坞节 · 修船工位 +4',
+]
+const winds = [
+  [1, 1, 1],
+  [-1, -1, -1],
+  [1, 0, -1],
+  [-1, 0, 1],
+]
+export const forecast = (g) => (g?.advanced ? notices[g.weather] : '')
+export const wind = (g, i) => (g.advanced ? (winds[g.weather]?.[i] ?? 0) : 0)
+const currentWind = (g, i) => (g.leg === 1 ? wind(g, i) : 0)
+export const premium = (g, bay) => (g.advanced && g.weather === (bay === 'dock' ? 4 : 5) ? 4 : 0)
+const deposit = 2
+export function contractLabel(g, seat) {
+  const c = g?.contracts?.[seat]
+  return c ? stockName(c.good) + ' · 合约 +' + c.reward : ''
+}
+function commission(g, i) {
+  const signed = g.contracts.filter((c) => c?.boat === i).length
+  return Math.max(4, 12 - g.boats[i].pos - signed)
+}
+function settleGuild(g) {
+  // This precedes the voyage reset and final crew removal. Check actual crew
+  // after pirate boarding, including replacements under the optional variant.
+  g.lastContracts = g.contracts.map((c, seat) => {
+    if (!c) return null
+    const b = g.boats[c.boat]
+    const fulfilled = b.dock != null && !b.looted && b.crew.includes(seat)
+    if (fulfilled) g.players[seat].cash += c.reward
+    log(g, seatName(seat) + ' · ' + stockName(c.good) + (fulfilled ? ' 履约 +' + c.reward : ' 合约落空'))
+    return { ...c, fulfilled }
+  })
+}
 function voyage(g) {
   Object.assign(g, {
     round: g.round + 1,
@@ -64,6 +105,14 @@ function voyage(g) {
     pilotIndex: 0,
     redemption: [],
   })
+  if (g.advanced) {
+    // No identical notices on consecutive voyages. The host draws before
+    // anyone bids and exposes only this result in the public snapshot.
+    const pick = Math.floor(random(g) * (notices.length - (g.weather == null ? 0 : 1)))
+    g.weather = g.weather != null && pick >= g.weather ? pick + 1 : pick
+    g.contracts = Array(g.count).fill(null)
+    log(g, forecast(g))
+  }
   for (const p of g.players) p.workers = workers(g)
   log(g, '第 ' + g.round + ' 航次，' + seatName(g.turn) + ' 率先竞价。')
 }
@@ -71,6 +120,7 @@ export function createGame({
   count = 3,
   first = 0,
   variant = false,
+  advanced = false,
   seed = Math.floor(Math.random() * 2 ** 32),
 } = {}) {
   if (!Number.isInteger(count) || count < 3 || count > 5) throw Error('需 3 至 5 名玩家')
@@ -78,6 +128,7 @@ export function createGame({
     count,
     rng: seed >>> 0,
     variant: !!variant,
+    advanced: !!advanced,
     round: 0,
     master: Number.isInteger(first) && first >= 0 && first < count ? first : 0,
     prices: [0, 0, 0, 0],
@@ -120,6 +171,8 @@ function hint(g) {
       return '指定一种货物留在岸上，余下三种装船'
     case 'start':
       return '分配 9 步，每船起点为 0 至 5'
+    case 'contract':
+      return '签金 2 元，派自己的船员随船平安进港才有奖金'
     case 'place':
       return '第 ' + (Math.floor(g.placement / g.count) + 1) + ' 次派工，选择一个空位或跳过'
     case 'roll':
@@ -151,7 +204,7 @@ function placements(g) {
   const bays = (key, table, positions, bay, name) =>
     table.forEach(({ fee, pay }, i) => {
       if (positions[i] == null && !g.boats.some((b) => b[bay] === i))
-        job(key + ':' + i, name + ' ' + label(i) + ' · 赚 ' + pay, fee)
+        job(key + ':' + i, name + ' ' + label(i) + ' · 赚 ' + (pay + premium(g, bay)), fee)
     })
   bays('dock', DOCK, g.dock, 'dock', '港口')
   bays('repair', REPAIR, g.repair, 'repair', '修船')
@@ -174,9 +227,7 @@ function placements(g) {
 function pilots(g) {
   const out = [act('skip', '放弃领航')]
   const add = (moves) => {
-    const names = moves
-      .map((m, i) => (m ? boatName(g, i) + (m > 0 ? ' +' : ' ') + m : ''))
-      .filter(Boolean)
+    const names = moves.map((m, i) => (m ? boatName(g, i) + (m > 0 ? ' +' : ' ') + m : '')).filter(Boolean)
     out.push(act('pilotMove:' + moves.join(':'), names.join(' · '), { moves }))
   }
   for (let a = -2; a <= 2; a++)
@@ -218,6 +269,21 @@ function choices(g, p) {
           )
         }
       break
+    case 'contract':
+      if (p.cash >= deposit) {
+        g.boats.forEach((b, i) => {
+          const reward = commission(g, i)
+          out.push(
+            act('contract:' + i, label(i) + ' ' + stockName(b.good) + ' · −2 / +' + reward, {
+              boat: i,
+              reward,
+              fee: deposit,
+            }),
+          )
+        })
+      }
+      out.push(act('skip', '不签约'))
+      break
     case 'place':
       return placements(g)
     case 'roll':
@@ -230,9 +296,7 @@ function choices(g, p) {
         else if (g.variant)
           b.crew.forEach((s, j) => {
             if (j !== b.protected)
-              out.push(
-                act('board:' + i + ':' + j, '挤下' + boatName(g, i) + '船 ' + seatName(s) + '船员'),
-              )
+              out.push(act('board:' + i + ':' + j, '挤下' + boatName(g, i) + '船 ' + seatName(s) + '船员'))
           })
       })
       out.push(act('skip', '留在海盗船'))
@@ -253,8 +317,7 @@ export function actions(g, seat = g.turn) {
   const p = g.players[seat],
     out = choices(g, p)
   for (const i of kinds) {
-    if (p.shares[i] && g.phase !== 'redeem')
-      out.push(act('mortgage:' + i, '抵押' + stockName(i) + '　+12'))
+    if (p.shares[i] && g.phase !== 'redeem') out.push(act('mortgage:' + i, '抵押' + stockName(i) + '　+12'))
     if (p.loans[i] && p.cash >= 15) out.push(act('redeem:' + i, '赎回' + stockName(i) + '　−15'))
   }
   return out
@@ -404,9 +467,10 @@ function nextLoot(g) {
 function roll(g) {
   const dice = g.boats.map((b) => (afloat(b) ? Math.floor(random(g) * 6) + 1 : 0))
   g.dice = dice
+  const shift = dice.map((d, i) => (d ? currentWind(g, i) : 0))
   for (const [i, b] of g.boats.entries()) {
     if (!dice[i]) continue
-    b.pos += dice[i]
+    b.pos += dice[i] + shift[i]
     // An unopposed exact 13 arrives together with the other final-roll ships.
     if (b.pos > 13 || (g.leg === 3 && b.pos === 13 && g.pirates[0] == null)) berth(g, b)
   }
@@ -434,7 +498,11 @@ function roll(g) {
     }
     nextLoot(g)
   }
-  return dice.map((d, i) => boatName(g, i) + ' ' + (d || '已靠岸')).join(' · ')
+  return dice
+    .map(
+      (d, i) => boatName(g, i) + ' ' + (d || '已靠岸') + (shift[i] > 0 ? '+1' : shift[i] < 0 ? '−1' : ''),
+    )
+    .join(' · ')
 }
 function final(g) {
   g.phase = 'end'
@@ -463,21 +531,14 @@ function pay(g) {
         for (const s of b.crew) g.players[s].cash += wage
         log(
           g,
-          stockName(b.good) +
-            '船 · ' +
-            b.crew.map(seatName).join('、') +
-            ' 每名船员领 ' +
-            wage +
-            ' 元。',
+          stockName(b.good) + '船 · ' + b.crew.map(seatName).join('、') + ' 每名船员领 ' + wage + ' 元。',
         )
       }
       const harbor = g.dock[b.dock]
       if (harbor != null) {
-        g.players[harbor].cash += DOCK[b.dock].pay
-        log(
-          g,
-          '港口 ' + label(b.dock) + ' · ' + seatName(harbor) + ' 领卸货费 ' + DOCK[b.dock].pay + ' 元。',
-        )
+        const unloading = DOCK[b.dock].pay + premium(g, 'dock')
+        g.players[harbor].cash += unloading
+        log(g, '港口 ' + label(b.dock) + ' · ' + seatName(harbor) + ' 领卸货费 ' + unloading + ' 元。')
       }
       g.prices[b.good] = PRICES[PRICES.indexOf(g.prices[b.good]) + 1]
       rises.push(stockName(b.good) + ' ' + g.prices[b.good])
@@ -486,11 +547,13 @@ function pay(g) {
       const due = REPAIR[b.repair].pay
       invoice += due
       if (shipwright != null) {
-        g.players[shipwright].cash += due
-        log(g, '修船区 ' + label(b.repair) + ' · ' + seatName(shipwright) + ' 领修理费 ' + due + ' 元。')
+        const income = due + premium(g, 'repair')
+        g.players[shipwright].cash += income
+        log(g, '修船区 ' + label(b.repair) + ' · ' + seatName(shipwright) + ' 领修理费 ' + income + ' 元。')
       }
     }
   }
+  if (g.advanced) settleGuild(g)
   if (g.insurer != null && invoice) {
     debit(g, g.insurer, invoice)
     log(g, seatName(g.insurer) + ' 保险理赔 ' + invoice + ' 元。')
@@ -564,7 +627,15 @@ export function apply(g, action, seat = g.turn) {
         break
       case 'start':
         g.boats.forEach((b, k) => (b.pos = a.positions[k]))
-        g.phase = 'place'
+        g.phase = g.advanced ? 'contract' : 'place'
+        break
+      case 'contract':
+        if (type === 'contract') {
+          p.cash -= deposit
+          g.contracts[seat] = { boat: i, good: g.boats[i].good, reward: a.reward }
+        }
+        g.turn = (g.turn + 1) % g.count
+        if (g.turn === g.master) g.phase = 'place'
         break
       case 'place':
         assign(g, type, i, a)
@@ -589,7 +660,7 @@ export function apply(g, action, seat = g.turn) {
       case 'pay': {
         const { delta, result } = pay(g)
         text = result
-        meta = { delta }
+        meta = g.advanced ? { delta, contracts: g.lastContracts } : { delta }
         break
       }
       case 'redeem':
@@ -629,7 +700,8 @@ function chanceCount(probs) {
 function raidChance(g, b, move = 0) {
   if (g.pirates[0] == null || !afloat(b)) return 0
   const future = sums[4 - g.leg]
-  return future.filter((d) => b.pos + move + d === 13).length / future.length
+  const drift = currentWind(g, g.boats.indexOf(b))
+  return future.filter((d) => b.pos + move + drift + d === 13).length / future.length
 }
 function jobsValue(g, a, probs, counts) {
   const [type, id] = a.id.split(':'),
@@ -640,8 +712,8 @@ function jobsValue(g, a, probs, counts) {
     // Existing repair jobs pay even if we decline the policy. The marginal
     // cost of taking insurance includes ALL claims, including our own.
     for (let n = 0; n <= 3; n++) reward -= counts[n] * sum(REPAIR.slice(0, 3 - n).map((v) => v.pay))
-  } else if (type === 'dock') reward = DOCK[i].pay * sum(counts.slice(i + 1))
-  else if (type === 'repair') reward = REPAIR[i].pay * sum(counts.slice(0, 3 - i))
+  } else if (type === 'dock') reward = (DOCK[i].pay + premium(g, 'dock')) * sum(counts.slice(i + 1))
+  else if (type === 'repair') reward = (REPAIR[i].pay + premium(g, 'repair')) * sum(counts.slice(0, 3 - i))
   else if (type === 'boat') {
     const b = g.boats[i],
       goods = GOODS[b.good],
@@ -651,6 +723,8 @@ function jobsValue(g, a, probs, counts) {
     const without = Math.min(goods.fees.length, crew + 0.5 * (3 - g.leg))
     const safe = probs[i] - raidChance(g, b)
     reward = safe * goods.pay * ((mine + 1) / crowd - (mine ? mine / without : 0))
+    const c = g.contracts?.[g.turn]
+    if (!mine && c?.boat === i) reward += safe * c.reward
   } else if (type === 'pilot') {
     reward = sum(
       g.boats.map((b, j) => {
@@ -663,7 +737,8 @@ function jobsValue(g, a, probs, counts) {
       g.boats.map((b) => {
         if (!afloat(b)) return 0
         const future = sums[4 - g.leg]
-        const hit = future.filter((d) => b.pos + d === 13).length / future.length
+        const hit =
+          future.filter((d) => b.pos + d + currentWind(g, g.boats.indexOf(b)) === 13).length / future.length
         return (hit * GOODS[b.good].pay) / (g.pirates[0] == null ? 1.3 : 2)
       }),
     )
@@ -713,13 +788,23 @@ function pick(g) {
       sum(
         g.boats.map((b, i) => {
           const gain = p.shares[b.good] * 9 + GOODS[b.good].pay / 22
-          return gain * expected({ ...b, pos: a.positions[i] }, 1)
+          return gain * expected({ ...b, pos: a.positions[i] }, 1, wind(g, i))
         }),
       ),
     )
   }
+  if (g.phase === 'contract') {
+    return best(options, (a) => {
+      if (a.id === 'skip') return 0
+      const b = g.boats[a.boat]
+      const prior = g.contracts.filter((c) => c?.boat === a.boat).length
+      const fees = GOODS[b.good].fees
+      if (prior >= fees.length || p.cash < deposit + fees[prior]) return -1
+      return expected(b, 1, wind(g, a.boat)) * a.reward - deposit - prior * 0.45
+    })
+  }
   if (g.phase === 'place') {
-    const probs = g.boats.map((b) => expected(b, g.leg))
+    const probs = g.boats.map((b, i) => expected(b, g.leg, currentWind(g, i)))
     const counts = chanceCount(probs)
     return best(options, (a) => jobsValue(g, a, probs, counts))
   }
@@ -728,9 +813,10 @@ function pick(g) {
       if (a.id === 'skip') return 1
       const [, i, j] = a.id.split(':'),
         b = g.boats[+i]
-      return j != null && b.crew[+j] === g.turn
-        ? 0
-        : GOODS[b.good].pay / Math.min(GOODS[b.good].fees.length, b.crew.length + 1)
+      if (j != null && b.crew[+j] === g.turn) return 0
+      const c = g.contracts?.[g.turn]
+      const bonus = c?.boat === +i && !b.crew.includes(g.turn) ? c.reward : 0
+      return bonus + GOODS[b.good].pay / Math.min(GOODS[b.good].fees.length, b.crew.length + 1)
     })
   }
   if (g.phase === 'pilot') {
@@ -754,13 +840,15 @@ function pick(g) {
         const price = g.prices[b.good]
         value += docking * p.shares[b.good] * (PRICES[PRICES.indexOf(price) + 1] - price)
         value += wage * (safe * crewShare + raid * pirateShare)
+        const c = g.contracts?.[g.turn]
+        if (c?.boat === i && b.crew.includes(g.turn)) value += safe * c.reward
         return docking
       })
       const counts = chanceCount(probabilities)
       for (let i = 0; i < 3; i++) {
-        if (g.dock[i] === g.turn) value += DOCK[i].pay * sum(counts.slice(i + 1))
+        if (g.dock[i] === g.turn) value += (DOCK[i].pay + premium(g, 'dock')) * sum(counts.slice(i + 1))
         const due = REPAIR[i].pay * sum(counts.slice(0, 3 - i))
-        if (g.repair[i] === g.turn) value += due
+        if (g.repair[i] === g.turn) value += due + premium(g, 'repair') * sum(counts.slice(0, 3 - i))
         if (g.insurer === g.turn) value -= due
       }
       return value
@@ -770,9 +858,11 @@ function pick(g) {
     const b = g.boats[g.lootQueue[0]]
     const d = g.boats.filter((x) => x.dock != null).length,
       r = g.boats.filter((x) => x.repair != null).length
-    const dock = p.shares[b.good] * 6 + (g.dock[d] === g.turn ? DOCK[d].pay : 0)
+    const dock = p.shares[b.good] * 6 + (g.dock[d] === g.turn ? DOCK[d].pay + premium(g, 'dock') : 0)
     const repair =
-      1 + (g.repair[r] === g.turn ? REPAIR[r].pay : 0) - (g.insurer === g.turn ? REPAIR[r].pay : 0)
+      1 +
+      (g.repair[r] === g.turn ? REPAIR[r].pay + premium(g, 'repair') : 0) -
+      (g.insurer === g.turn ? REPAIR[r].pay : 0)
     return action(dock >= repair ? 'send:0' : 'send:1')
   }
   return options[0]

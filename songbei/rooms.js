@@ -21,7 +21,7 @@ const layouts = {
   浴池: ['窗户', '浴池', '长椅', '水管'],
 }
 export const roomOf = buildings.map((b) => {
-  const [back, left, right, item] = layouts[b.kind]
+  const [back, left, right, item] = b.furniture ?? layouts[b.kind]
   const side = b.key % 2 ? 1 : -1
   const host = { x: side * 1.06, z: -2.29, r: 0.43 }
   const prop = (kind, x, z, w, l) => ({ kind, x, z, w, l, angle: 0 })
@@ -32,6 +32,14 @@ export const roomOf = buildings.map((b) => {
     prop(item, -side * 2.94, -1.94, 1.19, 0.652),
     prop('暖炉', side * 4.19, -2.983, 0.54, 0.561),
   ]
+  if (b.outer) {
+    const offset = (b.key % 4) * 0.14
+    objects[1].z += offset
+    objects[2].z += 0.45 - offset
+    if (b.key % 3 === 0) [objects[1].x, objects[2].x] = [objects[2].x, objects[1].x]
+    host.x += side * offset
+    host.z += offset
+  }
   return { host, objects, focus: objects[3] }
 })
 
@@ -44,7 +52,8 @@ export function enter(g) {
 }
 export function leave(g) {
   if (!g.inside) return
-  g.angle = buildings[g.inside.key].face === 1 ? 0 : Math.PI
+  const b = buildings[g.inside.key]
+  g.angle = b.angle ?? (b.face === 1 ? 0 : Math.PI)
   g.inside = null
 }
 export function moveRoom(g, dx, dz, dt) {
@@ -89,5 +98,6 @@ export function inspect(g) {
     g.rep++
   }
   p.active = !p.active
+  if (p.active) p.started = p.clock
   return buildings[p.key].line
 }

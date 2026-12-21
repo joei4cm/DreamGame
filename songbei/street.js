@@ -1,3 +1,4 @@
+import { buildBarriers } from './barrierArt.js'
 import { industrial } from './industrial.js'
 import { drawFire } from './standoffFx.js'
 import { getMotion } from './motion.js'
@@ -14,7 +15,7 @@ import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
-import { person, sedan, cruiser, chassis } from './models.js'
+import { person, sedan, cruiser, chassis, roadCar } from './models.js'
 import { interior } from './interior.js'
 
 export function street(canvas) {
@@ -101,6 +102,7 @@ export function street(canvas) {
     daySun = new T.Color('#fff6e3')
   const bank = riverBank(scene, art)
   const { vents, blocks } = district(scene, art)
+  buildBarriers(scene, art)
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
     flakes = new T.BufferGeometry(),
@@ -122,6 +124,8 @@ export function street(canvas) {
   scene.add(snow)
   let previous = 0,
     walking = 0,
+    shoulder = 0,
+    lastDraw = -1,
     footprints = [],
     wheels = null,
     skid = []
@@ -181,7 +185,15 @@ export function street(canvas) {
     const moving = getMotion(g)
     const suspension = !menu && g.drive ? moving : null
     const effects = t !== 0 && !menu && !high
-    const fov = effects ? 48 + (g.drive ? Math.min(14, Math.abs(g.speed || 0) * 0.72) : 3 * moving.run) : 48
+    const aiming = !menu && !high && !g.drive && g.arms?.drawn && g.arms.free
+    const delta = t - lastDraw
+    lastDraw = t
+    shoulder +=
+      ((aiming ? 1 : 0) - shoulder) * (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-14 * delta) : 1)
+    const offset = (portrait ? 0.46 : 0.81) * shoulder
+    const fov = effects
+      ? 48 - 5 * shoulder + (g.drive ? Math.min(14, Math.abs(g.speed || 0) * 0.72) : 3 * moving.run)
+      : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -200,10 +212,12 @@ export function street(canvas) {
         distance = T.MathUtils.lerp(distance, 10.2 * zoom, panorama)
         height = T.MathUtils.lerp(height, 2.55 * zoom, panorama)
       }
+      distance = T.MathUtils.lerp(distance, portrait ? 4.3 : 3.24, shoulder)
+      height = T.MathUtils.lerp(height, 1.88, shoulder)
       for (let i = 0.3; i < distance; i += 0.25) {
         const edge = (n) => Math.abs(n - Math.round(n / 40) * 40)
-        const cx = x + i * sx,
-          czPos = z + i * cz
+        const cx = x + i * sx + offset * cz,
+          czPos = z + i * cz - offset * sx
         if (Math.abs(cx) <= 80 && czPos >= -80 && czPos < 120 && edge(cx) > 11.28 && edge(czPos) > 11.28) {
           height += Math.sqrt(distance * distance - i * i)
           distance = Math.max(0.1, i - 0.3)
@@ -211,19 +225,23 @@ export function street(canvas) {
         }
       }
       const bob = !g.drive && effects ? 0.47 * moving.height - 0.076 * moving.landing : 0
-      camera.position.set(x + sx * distance, height + bob, z + cz * distance)
+      camera.position.set(x + sx * distance + offset * cz, height + bob, z + cz * distance - offset * sx)
       camera.up.set(0, 1, 0)
       const lookAhead = effects && g.drive ? Math.max(0, g.speed || 0) * 0.1 : 0
       camera.lookAt(
-        x + lookAhead * Math.sin(g.angle),
+        x + lookAhead * Math.sin(g.angle) + offset * cz,
         high
           ? 0.3
           : T.MathUtils.lerp(
-              Math.min(1.795, zoom * (g.drive ? 1.361 : 1.637)) * (portrait ? 0.937 : 1),
+              T.MathUtils.lerp(
+                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.637)) * (portrait ? 0.937 : 1),
+                1.6,
+                shoulder,
+              ),
               3.05 * zoom,
               panorama,
             ) + bob,
-        z + lookAhead * Math.cos(g.angle),
+        z + lookAhead * Math.cos(g.angle) - offset * sx,
       )
       if (effects && g.drive) {
         camera.rotateZ(moving.roll * 0.33)
@@ -242,7 +260,7 @@ export function street(canvas) {
     const car = menu ? { x: 2.985, z: -1.23, angle: -1.112 } : g.car
     if (!menu) {
       for (const b of buildings) {
-        if (Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
+        if (b.outer || Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
         const angle = b.face > 0 ? 0 : Math.PI
         const front = b.z + b.face * 0.51
         put('box', b.x, 1.36, front, 1.96, 2.73, 0.09, 0x485462)
@@ -272,7 +290,7 @@ export function street(canvas) {
         n.step * 2.69,
         t,
         d < 15,
-        n.moving ? 1 : 0,
+        n.pose || (n.moving ? 1 : 0),
         n.hurtUntil > g.minutes,
         n.id + 1,
       )
@@ -295,20 +313,21 @@ export function street(canvas) {
           )
       }
     }
-    for (const [i, b] of g.traffic.entries()) {
+    for (const b of [...g.traffic, ...(g.parked || [])]) {
       const d = Math.hypot(b.x - x, b.z - z)
       if (d > 43 || (menu && d < 10)) continue
-      sedan(
+      const spin = (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332
+      roadCar(
         put,
         art.sign,
-        b.x,
-        b.z,
-        b.angle,
-        [0x952f21, 0x214447, 0x494454, 0xfce8bf][i % 4],
-        false,
+        b,
         b.braking,
-        b.crashed > g.time ? 45 : 100,
-        (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332,
+        b.crashed > g.time ? 45 : (b.condition ?? 100),
+        spin,
+        false,
+        false,
+        null,
+        t,
       )
     }
     if (!menu && g.patrol)
@@ -503,7 +522,9 @@ export function street(canvas) {
         p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
       }
     }
-    if (police && !ownCar)
+    if (!menu && car.style)
+      roadCar(put, art.sign, car, braking, g.condition, spin, alloy, v < 0, suspension, t)
+    else if (police && !ownCar)
       cruiser(
         put,
         art.sign,
@@ -533,7 +554,7 @@ export function street(canvas) {
         v < 0,
         suspension,
       )
-    if (!menu && g.block.car === 1) {
+    if (!menu && !car.style && g.block.car === 1) {
       const p = chassis(put, car.x, car.z, car.angle, suspension)
       for (const s of [-1, 1]) p('box', s * 0.58, 1.56, 0, 0.07, 0.1, 2.25, 0x22232e)
       for (const s of [-1, 1]) p('box', 0, 1.61, 0.82 * s, 1.39, 0.066, 0.096, 0x22232e)
@@ -609,6 +630,13 @@ export function street(canvas) {
   return {
     draw,
     project,
+    ray(x, y) {
+      const direction = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0.5)
+        .unproject(camera)
+        .sub(camera.position)
+        .normalize()
+      return { origin: camera.position, direction }
+    },
     software,
     resize() {
       camera.aspect = innerWidth / innerHeight

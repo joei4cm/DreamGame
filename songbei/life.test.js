@@ -1,7 +1,7 @@
 import { business } from './clock.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildings, doorway, streetLamp } from './addresses.js'
+import { buildings, centralCount, doorway, streetLamp } from './addresses.js'
 import {
   begin,
   changeSeat,
@@ -16,9 +16,10 @@ import {
 import { blocked, converse, deliver, nearby, overlap, parcelFor, taxi, walker } from './life.js'
 import { enter, inspect, leave, moveRoom, roomOf, within } from './rooms.js'
 
-test('66 个独立地址，门口、首层、屋主和物件都能到达，出门保留原位置', () => {
-  assert.equal(buildings.length, 66)
-  assert.equal(new Set(buildings.map((b) => b.address)).size, 66)
+test('全城独立地址，门口、首层、屋主和物件都能到达，出门保留原位置', () => {
+  assert.equal(centralCount, 66)
+  assert.equal(buildings.length, 118)
+  assert.equal(new Set(buildings.map((b) => b.address)).size, buildings.length)
   const g = begin(0)
   for (const b of buildings) {
     const { x, z } = b.approach
@@ -38,9 +39,9 @@ test('66 个独立地址，门口、首层、屋主和物件都能到达，出�
     leave(g)
     assert.deepEqual([g.x, g.z], [x, z])
   }
-  assert.equal(g.visited.length, 66)
-  assert.equal(g.memories.length, 66)
-  assert.equal(g.rep, 66)
+  assert.equal(g.visited.length, buildings.length)
+  assert.equal(g.memories.length, buildings.length)
+  assert.equal(g.rep, buildings.length)
 })
 
 test('街坊对话、接单、存档、送错地址与一次性结算', () => {
@@ -123,9 +124,9 @@ test('旧存档位于路灯时迁移到相邻空地', () => {
   assert.equal(g.visited.length, 0)
 })
 
-test('驾驶巡访全城 66 栋楼并在入口下车，遇到车流自动绕行', () => {
+test('驾驶巡访老城 66 栋楼并在入口下车，遇到车流自动绕行', () => {
   const g = begin(1)
-  for (const b of buildings) {
+  for (const b of buildings.slice(0, centralCount)) {
     const path = route(g, b.approach)
     for (let i = 0; i < 1800 && path.length; i++) follow(g, path, b.approach, 0.025)
     assert.ok(changeSeat(g))

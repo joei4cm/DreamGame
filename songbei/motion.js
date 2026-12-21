@@ -1,3 +1,4 @@
+import { spec } from './vehicles.js'
 // Transient pose, wheel slip and suspension. Loading a save restores the vehicle's
 // forward speed from the game state but never a half-latched button or a body lean.
 const states = new WeakMap()
@@ -21,6 +22,8 @@ export function getMotion(actor) {
       slip: 0,
       roll: 0,
       pitch: 0,
+      rollRate: 0,
+      pitchRate: 0,
       impact: 0,
       rpm: 850,
       gear: 1,
@@ -92,7 +95,7 @@ export function bump(g) {
   const m = getMotion(g)
   m.impact = Math.min(1, Math.hypot(g.speed, m.slip) / 14)
   m.pitch = Math.sign(g.speed) * m.impact * 0.057
-  m.slip = m.yawRate = m.steer = 0
+  m.slip = m.yawRate = m.steer = m.rollRate = m.pitchRate = 0
   g.speed = 0
 }
 
@@ -122,13 +125,13 @@ export function drive(g, input, h, max, sky = '晴') {
   const before = g.speed || 0
   const inverse = gas * before < 0
   const amount = Math.abs(before)
-  const touring = g.block?.car === 1
-  const throttle = (touring ? 10.7 : 11.8) * (wear?.motor === 'race' ? 1.15 : 1)
+  const car = spec(g)
+  const throttle = car.thrust * (wear?.motor === 'race' ? 1.15 : 1)
   const drag = 2.5 + 0.011 * amount ** 2
   const force = brake
-    ? 31 * traction
+    ? car.brakes * traction
     : inverse
-      ? 23 * traction
+      ? car.brakes * 0.742 * traction
       : gas
         ? throttle * (1 - (0.25 * amount) / max)
         : drag
@@ -136,21 +139,29 @@ export function drive(g, input, h, max, sky = '晴') {
   let forward = approach(before, brake || inverse ? 0 : max * gas * (gas < 0 ? 0.42 : 1), force * h)
   // Slow turns need full lock. Limit steering and lateral acceleration at speed.
   m.steer = approach(m.steer, -turn * (0.73 - 0.021 * Math.min(19, amount)), h * (turn ? 3.96 : 5.4))
-  const turnRate = (forward * Math.tan(m.steer)) / 2.802
-  const limit = Math.min(2.3, (21.6 * traction) / Math.max(1, amount))
+  const turnRate = (forward * Math.tan(m.steer)) / car.wheelbase
+  const limit = Math.min(2.3, (21.6 * traction * car.grip) / Math.max(1, amount))
   const drift = brake && turn && amount > 4
   const target = clamp(turnRate, limit) * (drift ? 1.56 : 1)
-  m.yawRate = forward === 0 ? 0 : follow(m.yawRate, target, touring ? 10 : 14, h)
+  m.yawRate = forward === 0 ? 0 : follow(m.yawRate, target, car.response, h)
   const da = m.yawRate * h
   // Inertia preserves the previous world heading. The contact patches pull it back.
   const lateral = m.slip * Math.cos(da) - forward * Math.sin(da)
   forward = forward * Math.cos(da) + m.slip * Math.sin(da)
-  const grip = traction * (brake ? 4.4 : 19.5)
+  const grip = car.grip * traction * (brake ? 4.4 : 19.5)
   m.slip = forward === 0 ? 0 : approach(lateral, 0, grip * h)
   g.speed = forward
   const yaw = g.angle + da
-  m.roll = follow(m.roll, clamp(m.yawRate * forward * 0.0033, 0.069), 8, h)
-  m.pitch = follow(m.pitch, clamp(((before - forward) / h) * 0.0021, 0.051), 9, h)
+  // Damped sprung mass. A tall body settles more slowly on the outside
+  // suspension and dips more heavily during braking than a low coupe.
+  const spring = 168 / car.roll
+  const damping = 1.27 * Math.sqrt(spring)
+  const lean = clamp(m.yawRate * forward * 0.0033 * car.roll, 0.086)
+  const dive = clamp(((before - forward) / Math.max(h, 0.001)) * 0.0021 * car.roll, 0.067)
+  m.rollRate += h * ((lean - m.roll) * spring - m.rollRate * damping)
+  m.pitchRate += h * ((dive - m.pitch) * spring - m.pitchRate * damping)
+  m.roll = clamp(m.roll + h * m.rollRate, 0.097)
+  m.pitch = clamp(m.pitch + h * m.pitchRate, 0.078)
   m.impact = Math.max(0, m.impact - 3.4 * h)
   const ratios = [0, 527, 316, 216, 158, 122]
   const targetRpm = amount * ratios[m.gear] + 820

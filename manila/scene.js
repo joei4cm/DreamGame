@@ -1,6 +1,6 @@
 import { localized } from '../languages/display.js'
 import * as T from 'three'
-import { GOODS, DOCK, REPAIR } from './rules.js'
+import { GOODS, DOCK, REPAIR, wind, premium } from './rules.js'
 import { barge, sailor, pier, town, island } from './shipyard.js'
 import { ocean } from './sea.js'
 
@@ -37,8 +37,7 @@ function harbor3D(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
   const gl = renderer.getContext(),
     dbg = gl.getExtension('WEBGL_debug_renderer_info')
-  const software =
-    !!dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
+  const software = !!dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   const sun = new T.DirectionalLight(0xffedcb, 2.46)
@@ -78,14 +77,32 @@ function harbor3D(canvas) {
     pool.push(m)
     return m
   }
-  const boats = [...GOODS.map((g, i) => model(barge(g.color, false, i))), model(barge(0x9b6949))]
-  const workers = colors.map((c) => model(sailor(c)))
-  const port = model(town(30))
-  const mooring = [model(pier()), model(pier(true))]
-  const bank = model(island(true)),
-    light = model(island()),
-    second = model(island(false, true)),
-    raider = model(barge(0x992917, true))
+  let boats, workers, port, mooring, bank, light, second, raider, style
+  function releaseModels() {
+    for (const mesh of pool) {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+    pool.length = 0
+  }
+  function theme(id) {
+    if (style === id) return
+    style = id
+    releaseModels()
+    sea.material.uniforms.styleId.value = id === 'lantern' ? 1 : id === 'jade' ? 2 : 0
+    boats = [
+      ...GOODS.map((g, i) => model(barge(g.color, false, i, style))),
+      model(barge(0x9b6949, false, -1, style)),
+    ]
+    workers = colors.map((c) => model(sailor(c, style)))
+    port = model(town(30, style))
+    mooring = [model(pier(false, style)), model(pier(true, style))]
+    bank = model(island(true, false, style))
+    light = model(island(false, false, style))
+    second = model(island(false, true, style))
+    raider = model(barge(0x992917, true, -1, style))
+  }
+  theme('classic')
   let W = 0,
     H = 0,
     s = 1,
@@ -129,6 +146,21 @@ function harbor3D(canvas) {
     sun.color.copy(cool).lerp(amber, hour)
     sun.intensity = 2.371 + hour * 0.21
     fill.intensity = 1.604 - hour * 0.444
+    fill.color.set(0xfff4e2)
+    fill.groundColor.set(0x739caf)
+    if (style === 'lantern') {
+      sun.color.set(0xffd195)
+      sun.intensity = 1.52 + hour * 0.15
+      fill.color.set(0x9daaff)
+      fill.groundColor.set(0xe27053)
+      fill.intensity = 1.177
+    } else if (style === 'jade') {
+      sun.color.set(0xfff8dc)
+      sun.intensity = 2.96 - hour * 0.3
+      fill.color.set(0xddf9ff)
+      fill.groundColor.set(0x67d8bb)
+      fill.intensity = 1.643
+    }
     const townScale = tall ? Math.min(1.026, W * 0.135) : Math.min(1.161, W * 0.066)
     place(port, tall ? [0.5, 0.012] : [0.975, 0.5], townScale, tall ? 0.02 : -pi / 2 + 0.027)
     const size = tall ? Math.min(0.818, W * 0.096) : Math.min(1.047, W * 0.062, H * 0.071)
@@ -225,6 +257,7 @@ function harbor3D(canvas) {
   }
   return {
     build,
+    theme,
     resize,
     paint,
     software,
@@ -252,7 +285,8 @@ export function harbor(canvas, choose) {
   })
   canvas.parentElement.appendChild(ink)
   const c = ink.getContext('2d')
-  let model
+  let model,
+    style = 'classic'
   try {
     model = harbor3D(canvas)
   } catch (e) {
@@ -397,14 +431,42 @@ export function harbor(canvas, choose) {
       lastScene = now
     }
     c.clearRect(0, 0, w, h)
-    if (!model) paperChart(c, w, h, L, pixel, t)
+    if (!model) paperChart(c, w, h, L, pixel, t, style)
     hit = []
-    paintChart({ c, w, h, L, pixel, model, game, old, actions, options, hover, t, dt, points, hit })
+    paintChart({
+      c,
+      w,
+      h,
+      L,
+      pixel,
+      model,
+      style,
+      game,
+      old,
+      actions,
+      options,
+      hover,
+      t,
+      dt,
+      points,
+      hit,
+    })
     last = now
     force = false
   }
   return {
     draw,
+    theme(id) {
+      if (id === undefined) return style
+      const next = ['jade', 'lantern'].includes(id) ? id : 'classic'
+      if (next === style) return style
+      style = next
+      model?.theme(style)
+      if (game && L) model?.build(game, L, options.preview)
+      lastScene = -Infinity
+      force = true
+      return style
+    },
     pick,
     aim,
     dispose() {
@@ -430,6 +492,7 @@ function paintChart({
   L,
   pixel,
   model,
+  style,
   game,
   old,
   actions,
@@ -540,8 +603,60 @@ function paintChart({
       c.restore()
     }
   }
+  if (style === 'lantern') {
+    // Fireflies at the water's edge and heat halos around the market lights.
+    c.save()
+    c.globalCompositeOperation = 'screen'
+    for (let i = 0; i < 19; i++) {
+      const along = (i + 0.5) / 19
+      const reach = 0.097 + 0.014 * Math.sin(i * 2.2)
+      const x = tall ? w * along : w * (1 - reach),
+        y = tall ? h * reach : h * along
+      const radius = Math.min(w, h) * (0.051 + 0.004 * Math.sin(3 * t + i))
+      const halo = c.createRadialGradient(x, y, 0, x, y, radius)
+      halo.addColorStop(0, '#ffae3378')
+      halo.addColorStop(1, '#fe8a1100')
+      dot(x, y, radius, halo)
+      const p = (t * 0.18 + 0.64 * i) % 1
+      c.globalAlpha = Math.sin(p * pi) * 0.8
+      dot(x - 18 * p + 7 * Math.cos(t + i), y - 36 * p, 1.6, '#ffdf77')
+      c.globalAlpha = 1
+    }
+    c.restore()
+  }
+  if (style === 'jade') {
+    // Small schools swim between the shipping lanes, below the route overlay.
+    c.save()
+    c.fillStyle = '#00393e45'
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 6; i++) {
+        const course = (0.028 * t + j * 0.349 + 0.023 * (i % 3)) % 1
+        const mid = (tall ? 0.354 : 0.412) + j * (tall ? 0.245 : 0.187)
+        const offset = 0.014 * Math.sin(t * 1.54 + i) + 0.018 * Math.floor(i / 3)
+        const along = 0.13 + 0.572 * course
+        const x = tall ? w * (mid + offset) : w * along
+        const y = tall ? h * (1 - along) : h * (mid + offset)
+        if (points.some(([u, v]) => Math.abs(x - w * u) < 0.11 * w && Math.abs(y - h * v) < 0.12 * h))
+          continue
+        c.save()
+        c.globalAlpha = Math.sin(pi * course)
+        c.translate(x, y)
+        const scale = Math.min(w, h) * 0.002
+        c.scale(scale, scale)
+        c.rotate((tall ? -pi / 2 : 0) + 0.19 * Math.sin(3 * t + i))
+        c.beginPath()
+        c.ellipse(0, 0, 5, 1.8, 0, 0, 2 * pi)
+        c.moveTo(-3.6, 0)
+        c.lineTo(-8, 2.4 + Math.sin(t * 8 + i))
+        c.lineTo(-8, -2.4 + Math.sin(t * 8 + i))
+        c.closePath()
+        c.fill()
+        c.restore()
+      }
+    c.restore()
+  }
   // Lanterns are projected from the chart anchors, independent of render resolution.
-  if (model && !options.preview && (game.round - 1) % 4 === 2) {
+  if (model && (style === 'lantern' || (!options.preview && (game.round - 1) % 4 === 2))) {
     for (let i = 0; i < 2; i++) {
       const [x, y] = pixel(bay('pilot', i))
       const length = Math.min(h, w) * 0.257
@@ -626,6 +741,33 @@ function paintChart({
         if (Math.hypot(u - px, v - py) < gap) continue
         dot(u, v, k === 13 ? 4 : 2.33, k === 13 ? '#f99b37' : '#e2f7dcbd', seaInk)
       }
+      const drift = game.leg === 1 ? wind(game, i) : 0
+      if (drift) {
+        // Directional wakes stay on the affected lanes and out of the way of the hull.
+        const progress = reduced() ? 0.5 : (t * 0.55) % 1
+        const [sx, sy] = pixel(route(i, 9.5 + drift * (progress - 0.5) * 2))
+        c.save()
+        c.translate(sx, sy)
+        if (tall) c.rotate(-pi / 2)
+        if (drift < 0) c.rotate(pi)
+        const accent = drift > 0 ? '#b9fff2' : '#ffca95'
+        c.lineWidth = 2.5
+        c.strokeStyle = accent
+        c.shadowBlur = 3
+        c.shadowColor = '#021822'
+        for (let j = -1; j <= 1; j++) {
+          c.globalAlpha = 0.82 - 0.22 * Math.abs(j)
+          c.beginPath()
+          c.moveTo(j * 8 - 3, -5)
+          c.lineTo(j * 8 + 2, 0)
+          c.lineTo(j * 8 - 3, 5)
+          c.stroke()
+        }
+        c.restore()
+        const [tx, ty] = pixel(route(i, 11.6))
+        rect(tx, ty, 26, 16, seaInk, accent, 5)
+        letter(drift > 0 ? '+1' : '−1', tx, ty, accent, 11)
+      }
     }
   if (!options.preview)
     for (let i = 0; i <= 13; i++) {
@@ -656,21 +798,21 @@ function paintChart({
       const filled = game.boats.find((b) => b[key] === i)
       const label =
         (key === 'dock' ? '港' : '修') + 'ABC'[i] + (filled ? ' ' + GOODS[filled.good].name : '')
-      const berthChoice =
-        game.phase === 'plunder' && i === game.boats.filter((b) => b[key] != null).length
+      const berthChoice = game.phase === 'plunder' && i === game.boats.filter((b) => b[key] != null).length
       const action = berthChoice ? (key === 'dock' ? 'send:0' : 'send:1') : key + ':' + i
-      const details = (key === 'dock' ? DOCK : REPAIR)[i]
+      const details = (key === 'dock' ? DOCK : REPAIR)[i],
+        bonus = premium(game, key)
       const at = pixel([
         x,
         y + (key === 'dock' && tall ? -0.061 : key === 'repair' && !tall ? 0.044 : 0.056),
       ])
       chip(
         at,
-        label,
+        label + (bonus && !filled ? ' +' + bonus : ''),
         action,
         game[key][i],
         filled ? GOODS[filled.good].color : '#e8b95c',
-        filled ? '已停靠' : '收 ' + details.pay,
+        filled ? '已停靠' : '收 ' + (details.pay + bonus),
       )
       const job = actions.find((a) => a.id === action)
       if (job)
@@ -689,8 +831,7 @@ function paintChart({
     const [x, y] = bay(key, i)
     const label =
       key === 'insurance' ? '保险' : key === 'pirate' ? '海盗' : (small ? '领' : '领航') + (i + 1)
-    const seat =
-      key === 'insurance' ? game.insurer : key === 'pirate' ? game.pirates[0] : game.pilots[i]
+    const seat = key === 'insurance' ? game.insurer : key === 'pirate' ? game.pirates[0] : game.pilots[i]
     chip(
       pixel([x, y + (tall ? 0.053 : 0.042)]),
       label,
@@ -726,6 +867,58 @@ function paintChart({
       c.translate(x, y)
       if (tall) c.rotate(-pi / 2)
       rect(0, 0, 64, 20, color, cream, 9)
+      {
+        c.shadowColor = '#0008'
+        c.shadowBlur = 5
+        c.shadowOffsetY = 4
+        rect(0, 0, 61, 18, '#874725', '#ebbf6d')
+        c.shadowBlur = 0
+        c.shadowOffsetY = 0
+        for (let j = -2; j < 3; j++) rect(j * 9, 0, 8, 15, j % 2 ? '#be8346' : '#da9b59', null, 1)
+        rect(3, 0, 36, 13, color, null, 2)
+        dot(17, 1, 5, '#925c32', '#ffe29c')
+        for (const [j, seat] of (boat?.crew || []).entries()) {
+          if (seat != null) dot(-8 + j * 7, 0, 3.3, colors[seat], cream)
+        }
+        const night = style === 'lantern'
+        c.beginPath()
+        c.moveTo(-15, -2)
+        c.lineTo(-19, -27)
+        c.lineTo(night ? -33 : 6, night ? -21 : -3)
+        if (night) c.lineTo(-36, 0)
+        c.closePath()
+        c.fillStyle = night ? '#a12a28' : '#f7eed1'
+        c.fill()
+        c.lineWidth = 1.35
+        c.strokeStyle = night ? '#ffc262' : style === 'jade' ? '#12665d' : '#896439'
+        c.stroke()
+        if (night) dot(-26, -13, 4, color, '#ffde7e')
+        else if (style === 'classic') {
+          c.beginPath()
+          c.moveTo(-19, -27)
+          c.lineTo(-7, -25)
+          c.lineTo(-18, -20)
+          c.closePath()
+          c.fillStyle = color
+          c.fill()
+          c.stroke()
+          for (const side of [-1, 1]) rect(7, side * 9, 28, 2, '#ffd985', null, 1)
+        } else
+          for (let k = 0; k < 3; k++) {
+            c.fillStyle = '#198563'
+            c.fillRect(-16, -18 + 5 * k, 5 + 5 * k, 2.6)
+          }
+      }
+      if (style === 'lantern') {
+        for (const i of [-1, 1]) dot(-19, i * 9, 4, '#fb6921', '#ffe168')
+        rect(-19, 0, 11, 13, '#783049', '#ffbe4c')
+      } else if (style === 'jade') {
+        for (const i of [-1, 1]) {
+          c.fillStyle = '#e2c379'
+          c.fillRect(i * 16 - 1, -16, 2, 32)
+          rect(0, i * 16, 48, 4, '#087864', cream, 2)
+        }
+      }
       c.restore()
     }
     if (options.preview) continue
@@ -805,9 +998,10 @@ function paintChart({
         (tall
           ? (previewing && draft < boat.pos ? -1 : 1) * Math.min(h * 0.063, 50)
           : Math.min(h * 0.055, 34))
-    const id = game.phase === 'board' ? 'board:' + i : 'boat:' + i
+    const signing = game.phase === 'contract'
+    const id = (signing ? 'contract:' : game.phase === 'board' ? 'board:' : 'boat:') + i
     const label = good.name + (boat.looted ? ' 遭劫' : (compact ? ' ' : ' · ') + boat.pos)
-    chip([qx, qy], label, id, null, color, null, true)
+    chip([qx, qy], signing ? 'ABC'[i] + ' ' + good.name : label, id, null, color, null, true)
     const act = actions.find((a) => a.id === id)
     if (act) {
       hit.push({ x, y: y - h * 0.018, w: Math.min(w * 0.159, 153), h: h * 0.117, action: act })
@@ -916,11 +1110,17 @@ function paintChart({
 }
 
 // Keep the same chart geometry and hit regions when the browser cannot create a WebGL context.
-function paperChart(c, w, h, { bay, tall }, pixel, t) {
+function paperChart(c, w, h, { bay, tall }, pixel, t, style) {
   const water = c.createLinearGradient(0, h, w, 0)
-  water.addColorStop(0, '#185962')
-  water.addColorStop(0.73, '#168383')
-  water.addColorStop(1, '#5cbcb3')
+  const stops =
+    style === 'lantern'
+      ? ['#080f32', '#253870', '#df743c']
+      : style === 'jade'
+        ? ['#046877', '#31bd94', '#ade7ab']
+        : ['#185962', '#168383', '#5cbcb3']
+  water.addColorStop(0, stops[0])
+  water.addColorStop(0.73, stops[1])
+  water.addColorStop(1, stops[2])
   c.fillStyle = water
   c.fillRect(0, 0, w, h)
   c.strokeStyle = '#c5ead736'
@@ -932,9 +1132,34 @@ function paperChart(c, w, h, { bay, tall }, pixel, t) {
     c.quadraticCurveTo(x, y + 2, x + 4, y - 0.53)
     c.stroke()
   }
-  c.fillStyle = '#dca864'
+  c.fillStyle = style === 'lantern' ? '#663549' : style === 'jade' ? '#f6d590' : '#dca864'
   if (tall) c.fillRect(0, 0, w, h * 0.085)
   else c.fillRect(w * 0.92, 0, w * 0.08, h)
+  if (style !== 'classic')
+    for (let j = 0; j < 16; j++) {
+      const u = (j + 0.5) / 16
+      c.save()
+      c.translate(w * (tall ? u : 0.958), h * (tall ? 0.042 : u))
+      if (style === 'lantern') {
+        c.shadowBlur = 15
+        c.shadowColor = '#ff8e0a'
+        c.fillStyle = '#ff691b'
+        c.beginPath()
+        c.ellipse(0, 0, 7, 9, 0, 0, pi * 2)
+        c.fill()
+        c.fillStyle = '#ffde75'
+        c.fillRect(-7, -2, 14, 4)
+      } else {
+        for (let i = 0; i < 6; i++) {
+          c.rotate(pi / 3)
+          c.fillStyle = i % 2 ? '#027961' : '#3da03c'
+          c.beginPath()
+          c.ellipse(9, 0, 13, 4, 0.21, 0, pi * 2)
+          c.fill()
+        }
+      }
+      c.restore()
+    }
   for (let i = 0; i < 3; i++) {
     for (const key of ['dock', 'repair']) {
       const [x, y] = pixel(bay(key, i))

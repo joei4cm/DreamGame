@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
-import { roads, yards, landmarks, roadDistance, roadInk } from './outskirts.js'
+import { roads, yards, landmarks, entrances, roadDistance, roadInk } from './outskirts.js'
+import { buildings } from './addresses.js'
 const iron = 0x253245,
   orange = 0xda6725,
   cream = 0xf0d4a1,
@@ -188,15 +189,12 @@ export function industrial(scene, art, asphalt, compact) {
     (Math.abs(x) < 80 + r && z > -80 - r) ||
     z > 128 - r ||
     yards.some((p) => Math.hypot(x - p.x, z - p.z) < r + 15) ||
-    roadDistance(x, z) < 10.9 + r
-  const plots = []
-  for (let i = 0; i < 940; i++) {
-    const x = rand() * 448 - 224,
-      z = rand() * 271 - 132
-    if (reserved(x, z, 8) || plots.some((p) => Math.hypot(x - p.x, z - p.z) < 16)) continue
-    plots.push({ x, z })
-    const p = at(x, z, Math.atan2(-x, 20 - z) + rand() * 0.23)
-    const storeys = 1 + Math.floor(rand() * 4),
+    roadDistance(x, z) < 10.9 + r ||
+    entrances.some((e) => Math.hypot(e.x - x, e.z - z) < 6.2 + r)
+  const plots = buildings.filter((b) => b.outer && !b.gate)
+  for (const { bx: x, bz: z, angle, key: i, name, kind } of plots) {
+    const p = at(x, z, angle)
+    const storeys = kind === '职工宿舍' ? 4 : kind === '供热站' ? 2 : 1 + Math.floor(rand() * 3),
       h = storeys * 3.13
     p('brick', 0, h / 2, 0, 11, h, 9, [0xa08767, 0xa25d3e, 0x9d9a93, 0x675d5c][i % 4])
     p('box', 0, h, 0, 11.54, 0.35, 9.54, iron)
@@ -204,6 +202,7 @@ export function industrial(scene, art, asphalt, compact) {
     for (const k of [-1, 1])
       for (let n = 0; n < storeys; n++)
         for (let j = -2; j <= 2; j++) {
+          if (k === 1 && !n && j === 0) continue
           p(
             rand() < 0.51 ? 'warm' : 'cold',
             j * 1.99,
@@ -218,11 +217,44 @@ export function industrial(scene, art, asphalt, compact) {
           p('box', j * 1.99, 0.85 + n * 3.13, 4.56 * k, 1.42, 0.1, 0.26, gray)
         }
     p('pole', 3, h + 0.62, 1, 0.64, 2.27, 0.64, red)
+    p('box', 0, 1.14, 4.58, 1.65, 2.3, 0.18, iron)
+    for (const dir of [-1, 1]) {
+      p('box', dir * 0.382, 1.105, 4.68, 0.723, 2.19, 0.086, i % 2 ? 0x41695a : 0x783c32)
+      p('warm', dir * 0.382, 1.59, 4.729, 0.55, 0.91, 1, cream)
+      p('box', dir * 0.105, 1.02, 4.775, 0.047, 0.29, 0.052, amber)
+    }
+    p('box', 0, 2.33, 5.07, 3.1, 0.112, 1.3, iron)
+    p('snowCap', 0, 2.413, 5.07, 3.12, 0.06, 1.31, 0xfffafa)
+    p('box', 0, 2.75, 4.61, 4.31, 0.73, 0.19, iron)
+    art.sign(p, name, 0, 2.75, 4.72, 4.18, 0.69, i % 2 ? '#295255' : '#762e27', '#f7edac')
+    p('glow', 0, 2.24, 5.33, 0.9, 0.08, 0.11, amber)
+    p('pool', 0, 0.013, 6.12, 4.8, 5, 1, amber, 0, 0, -pi / 2)
+    if (kind === '供热站') {
+      for (let j = 0; j < 7; j++)
+        p(
+          'pole',
+          3.88,
+          1.15 + j * 2.27,
+          -2.07,
+          1.12 - j * 0.061,
+          2.29,
+          1.12 - j * 0.061,
+          j % 2 ? red : cream,
+        )
+    } else if (kind === '卫生所') {
+      for (const edge of [0.26, 1.22]) p('box', 4.34, 2.44, 4.77, edge, 1.48 - edge, 0.15, red)
+    } else if (kind === '职工宿舍') {
+      for (let n = 1; n < storeys; n++) {
+        p('box', 0, n * 3.13 + 0.1, 5.02, 3.9, 0.18, 1.08, gray)
+        p('box', 0, n * 3.13 + 0.97, 5.49, 3.9, 0.049, 0.064, iron)
+        for (let j = -7; j <= 7; j++) p('box', j * 0.268, n * 3.13 + 0.57, 5.49, 0.029, 0.8, 0.032, iron)
+      }
+    }
   }
   for (let i = 0; i < 1700; i++) {
     const x = rand() * 462 - 231,
       z = rand() * 334 - 207
-    if (reserved(x, z, 0.1) || plots.some((p) => Math.hypot(x - p.x, z - p.z) < 7.8)) continue
+    if (reserved(x, z, 0.1) || plots.some((p) => Math.hypot(x - p.bx, z - p.bz) < 7.8)) continue
     const p = at(x, z),
       h = 3.56 + rand() * 9
     if (z < -122 && i % 2) {
@@ -273,6 +305,24 @@ export function industrial(scene, art, asphalt, compact) {
     terrain.specular.copy(asphalt.specular)
     for (const b of tiles.values())
       b.block.show((x - b.x) ** 2 + (z - b.z) ** 2 < (compact ? 107 : 141) ** 2)
+    for (const e of entrances) {
+      if (Math.hypot(x - e.x, z - e.z) > 26) continue
+      const p = local(put, e.x, e.z, e.angle)
+      const u = 0.918 + 0.11 * Math.sin(t * 3)
+      p('pool', 0, 0.036, e.gate ? 2.2 : 4.42, 3.96 * u, 4 * u, 1, 0x71eff3, 0, 0, -pi / 2)
+      for (const dir of [-1, 1])
+        p(
+          'glow',
+          dir * 0.24,
+          0.045,
+          (e.gate ? 2.2 : 4.42) + 0.13 * Math.sin(t * 3),
+          0.64,
+          0.036,
+          0.097,
+          0x87e8ee,
+          -dir * 0.63,
+        )
+    }
     // Operational headframe, beacon and suspended hook use the same local axes
     // as the static yards. Avoid sending distant moving parts to the renderer.
     for (const [i, s] of yards.entries()) {

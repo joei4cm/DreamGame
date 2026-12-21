@@ -1,0 +1,30 @@
+南洋灯市	Lantern Port	南洋の灯市	Porto das Lanternas	Puerto de los Faroles
+翡翠群岛	Jade Isles	翡翠諸島	Ilhas de Jade	Islas de Jade
+经典版	Classic	クラシック	Clássico	Clásico
+丰富版	Advanced	上級	Avançado	Avanzado
+标准航程 · 查看版本区别	Standard voyage · Compare modes	通常航海・モード比較	Viagem normal · Comparar modos	Viaje normal · Comparar modos
+季风预报 · 签约押船	Forecasts & contracts	季節風予報・船の契約	Previsão e contratos	Pronóstico y contratos
+版本区别	Compare modes	モード比較	Comparar modos	Comparar modos
+竞标、装船、派工、三段航行和分红。两个版本均可另选海盗变体。	Bid, load cargo, assign workers, sail three legs and collect payouts. Both modes support the optional pirate variant.	競り、積み込み、労働者の配置、3区間の航海と配当。どちらのモードでも海賊の追加ルールを選べます。	Faça lances, carregue os navios, posicione trabalhadores, navegue três etapas e receba os ganhos. Os dois modos permitem a variante dos piratas.	Puja, carga, coloca trabajadores, navega tres etapas y cobra. Ambos modos admiten la variante de piratas.
+丰富版 · 季风商会	Advanced · Monsoon Guild	上級・季節風商会	Avançado · Guilda das Monções	Avanzado · Gremio del Monzón
+每航竞价前公布一次预报。点顶部公报查看本航事件、各船首段修正和公开合约。	The forecast arrives before each auction. Tap the top bulletin for this voyage’s event, first-leg adjustments and public contracts.	毎航海の競りの前に予報を発表。画面上の掲示をタップすると、今回の出来事、第一区間の補正、公開契約を確認できます。	A previsão sai antes de cada leilão. Toque no aviso superior para ver o evento desta viagem, os ajustes da primeira etapa e os contratos públicos.	El pronóstico llega antes de cada subasta. Toca el aviso superior para ver el evento de este viaje, los ajustes de la primera etapa y los contratos públicos.
+风向与港务	Wind and port events	風向と港の行事	Vento e eventos do porto	Viento y eventos del puerto
+顺风或逆风让所有船首段多走或少走一步。横风或回流只影响 A、C 两船，方向相反。港务或修船奖励给有船停靠的对应工位各加 4 元，保险赔付不变。	On leg one, a tailwind adds one step to every ship and a headwind takes one away. Crosswinds and backflows affect only A and C in opposite directions. Port or yard bonuses pay ₱4 extra to each worker whose spot receives a ship. Insurance costs stay the same.	第一区間の全船が追い風で1マス多く、向かい風で1マス少なく進みます。横風と逆流はA船とC船に逆向きに作用します。港や造船所の特典は船が着いた対象区画の労働者に各4ペソ。保険負担は変わりません。	Na primeira etapa, o vento a favor dá um passo a todos e o contrário tira um. Vento lateral e refluxo afetam só A e C em sentidos opostos. O bônus do cais ou estaleiro paga mais ₱4 a cada trabalhador que recebe navio no posto indicado. O seguro não muda.	En la primera etapa el viento a favor suma un paso a todos y el contrario resta uno. El viento lateral y el reflujo afectan solo a A y C en sentidos opuestos. El bono de puerto o astillero añade ₱4 por trabajador que reciba un barco en el puesto indicado. El seguro no cambia.
+贸易合约	Trade contracts	交易契約	Contratos comerciais	Contratos comerciales
+排好起点后，从船长起每人可以付 2 元选一船，或放弃。让自己的船员随这艘船正常入港，且未被劫，才能领赏。失败不退签金。	After setting starting positions, each player from the captain onward may pay ₱2 to pick one ship or pass. Earn the bonus if it docks unlooted with your crew aboard. No refunds.	初期位置の決定後、船長から順に2ペソを払って1隻を選ぶか見送ります。略奪されず自分の船員を乗せて入港すれば報奨金が出ます。失敗しても返金はありません。	Depois de definir a partida, a começar pelo capitão, cada um pode pagar ₱2 para escolher um navio ou passar. Receba o bônus se ele atracar sem saque e com um tripulante seu. Sem reembolso.	Tras fijar la salida, empezando por el capitán, cada uno puede pagar ₱2 para elegir un barco o pasar. Cobra si atraca sin saqueo con tripulación tuya a bordo. No hay reembolso.
+签约顺序	Signing order	契約順	Ordem de assinatura	Orden de firma
+赏金为 12 减起点步数，再减该船已有合约数，最低 4 元。起点越远、签得越早，赏金越高。	Subtract the starting position and earlier contracts on this ship from ₱12, with a minimum of ₱4. Sign early on a ship farther from port for a bigger bonus.	12から初期位置とその船の既存契約数を引いた額が報奨金で、最低4ペソ。港から遠い船ほど、また早く契約するほど高額です。	Subtraia de ₱12 a posição inicial e os contratos anteriores deste navio. O mínimo é ₱4. Assinar cedo num navio mais distante do porto rende mais.	Resta de ₱12 la posición inicial y los contratos previos de ese barco. El mínimo es ₱4. Firmar antes en un barco más alejado del puerto da más.
+顺风 · 首段全船 +1	Tailwind · Leg 1 all +1	追い風・第1区間 全船 +1	A favor · Etapa 1 todos +1	A favor · Etapa 1 todos +1
+逆风 · 首段全船 −1	Headwind · Leg 1 all −1	向かい風・第1区間 全船 −1	Contra · Etapa 1 todos −1	En contra · Etapa 1 todos −1
+横风 · 首段 A +1 / C −1	Crosswind · Leg 1 A +1 / C −1	横風・第1区間 A +1 / C −1	Lateral · Etapa 1 A +1 / C −1	Lateral · Etapa 1 A +1 / C −1
+回流 · 首段 C +1 / A −1	Backflow · Leg 1 C +1 / A −1	逆流・第1区間 C +1 / A −1	Refluxo · Etapa 1 C +1 / A −1	Reflujo · Etapa 1 C +1 / A −1
+赶集 · 港口工位 +4	Market · Dock jobs +4	市の日・港の仕事 +4	Feira · Cais +4	Feria · Puerto +4
+船坞节 · 修船工位 +4	Yard festival · Repairs +4	造船祭・修理 +4	Festa · Estaleiro +4	Fiesta · Astillero +4
+签金 2 元，派自己的船员随船平安进港才有奖金	Pay ₱2. Your crew must dock safely to collect.	契約料2ペソ。自分の船員が無事に入港すれば報奨金。	Pague ₱2. Seu tripulante deve chegar a salvo.	Paga ₱2. Tu tripulante debe llegar a salvo.
+合约落空	Contract failed	契約失敗	Contrato perdido	Contrato fallido
+合约	Contract	契約	Contrato	Contrato
+履约	Contract fulfilled	契約達成	Contrato cumprido	Contrato cumplido
+不签约	No contract	契約なし	Sem contrato	Sin contrato
+未兑现	Unfulfilled	未達成	Não cumprido	Incumplido
+首段步数修正	First-leg adjustments	第1区間の補正	Ajustes da primeira etapa	Ajustes de la primera etapa
+最近结算	Last payout	前回の配当	Último pagamento	Último pago

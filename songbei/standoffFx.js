@@ -110,7 +110,24 @@ export function drawFire(g, put, sign, t) {
       yaw,
       age * 20,
     )
-    if (r.hit && age < 0.35) {
+    if (r.hit && (r.kind === 'wall' || r.kind === 'ground' || r.kind === 'car')) {
+      const swell = 0.18 + age * 1.6
+      const dust = r.kind === 'car' ? 0x8891a3 : 0xbfac90
+      for (const orientation of [yaw, yaw + Math.PI / 2]) {
+        put(
+          'mist',
+          r.x - Math.sin(yaw) * age * 0.93,
+          r.y + age * 0.88,
+          r.z - Math.cos(yaw) * age * 0.93,
+          swell,
+          swell,
+          1,
+          dust,
+          orientation,
+        )
+      }
+    }
+    if (r.hit && r.kind !== 'bystander' && age < 0.35) {
       for (let k = 0; k < 9; k++) {
         const speed = 2 + (k % 3)
         put(

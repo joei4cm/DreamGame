@@ -1,4 +1,4 @@
-import { fight, statusArms } from './standoff.js'
+import { fight, statusArms, setSight } from './standoff.js'
 import { getMotion } from './motion.js'
 import { chasing } from './police.js'
 import { walkable } from './town.js'
@@ -13,6 +13,7 @@ const moves = [
   ],
   ['jump', '跳跃', 'Space', 'M12 17V3m-6 6 6-6 6 6M4 16v5h16v-5'],
   ['draw', '拔枪', 'Z', 'M3 6h18v5h-8l-2 3H9l-1 6H3l2-9H3zM5 11h8m3-5v5'],
+  ['aim', '自由瞄准', 'L', 'M4 12h4m8 0h4M12 4v4m0 8v4M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M11 12h2'],
   [
     'cycle',
     '切换目标',
@@ -29,9 +30,70 @@ export function fieldControls(player, message, persist, manual) {
   let sprint = false,
     jump = false,
     flash = -1
+  let cursor = null,
+    drag = null,
+    trigger = null
+  const endPointer = () => {
+    trigger = drag = null
+  }
+  function sight(g, flat, world) {
+    if (!g.arms?.free || !g.arms.drawn) return
+    const map = flat ? atlas() : null
+    if (!cursor || cursor.flat !== flat) {
+      cursor = {
+        x: flat ? map.X(g.x + 12 * Math.sin(g.angle)) : innerWidth * 0.5,
+        y: flat ? map.Y(g.z + 12 * Math.cos(g.angle)) : innerHeight * 0.425,
+        flat,
+      }
+    }
+    if (flat) {
+      const point = { x: (cursor.x - map.X(0)) / map.sx, z: (cursor.y - map.Y(0)) / map.k }
+      return setSight(g, { point }, walkable)
+    }
+    return setSight(g, world.ray(cursor.x, cursor.y), walkable)
+  }
+  function pointer(e, flat, world) {
+    const g = player()
+    if (!g?.arms?.free || !g.arms.drawn || tray.hidden || document.querySelector('dialog').open)
+      return false
+    const mouse = e.pointerType === 'mouse'
+    const down = e.type === 'pointerdown'
+    if (mouse && (e.buttons & 2 || (down && e.button !== 0))) return false
+    if (drag !== null && drag !== e.pointerId) return true
+    if (!down && (!mouse || flat) && drag === null) return true
+    if (down) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      e.currentTarget.addEventListener(
+        'lostpointercapture',
+        (e) => {
+          if (trigger === e.pointerId) trigger = null
+          drag = null
+        },
+        { once: true },
+      )
+      drag = e.pointerId
+      manual()
+    }
+    // In map view keep the reticle pinned as the mouse moves to the fire button.
+    cursor = { x: e.clientX, y: e.clientY, flat }
+    sight(g, flat, world)
+    if (down && mouse && !flat) {
+      trigger = e.pointerId
+      operate('fire')
+    }
+    return true
+  }
+  function edge() {
+    if (!cursor || cursor.flat || drag === null) return 0
+    const band = Math.min(85, innerWidth * 0.17)
+    if (cursor.x < band) return Math.min(2.6, ((band - cursor.x) / band) * 2.6)
+    if (cursor.x > innerWidth - band) return -Math.min(2.6, ((cursor.x - innerWidth + band) / band) * 2.6)
+    return 0
+  }
   const operate = (id) => {
     const g = player()
-    if (document.querySelector('dialog').open || tray.hidden || el(id)?.hidden) return
+    const cycleFree = id === 'cycle' && g.arms?.free && g.arms.drawn && g.heat
+    if (document.querySelector('dialog').open || tray.hidden || (el(id)?.hidden && !cycleFree)) return
     if (id === 'run') {
       sprint = !sprint
       return
@@ -40,9 +102,21 @@ export function fieldControls(player, message, persist, manual) {
       jump = true
       return
     }
+    if (['draw', 'aim', 'cycle'].includes(id)) {
+      endPointer()
+      cursor = null
+    }
     const before = statusArms(g, walkable).ammo
     const hint = fight(g, id, walkable)
-    if (hint) message(hint)
+    if (id === 'aim' && g.arms?.free) {
+      message(
+        document.body.classList.contains('flat')
+          ? '点地图瞄准 · 按开火射击'
+          : matchMedia('(pointer: coarse)').matches
+            ? '拖动瞄准 · 滑至边缘转身 · 按住开火'
+            : '左键开火 · 按住右键转身',
+      )
+    } else if (hint) message(hint)
     if (id === 'fire' && statusArms(g, walkable).ammo < before) flash = g.time
     if (g.arms.drawn) {
       sprint = false
@@ -63,12 +137,28 @@ export function fieldControls(player, message, persist, manual) {
       '</span><kbd>' +
       key +
       '</kbd>'
-    btn.onclick = () => operate(id)
+    if (id === 'fire') {
+      btn.onpointerdown = (e) => {
+        if (e.button !== 0) return
+        btn.setPointerCapture(e.pointerId)
+        trigger = e.pointerId
+        operate('fire')
+      }
+      btn.onlostpointercapture = () => {
+        trigger = null
+      }
+      btn.onclick = (e) => {
+        if (!e.detail) operate(id)
+      }
+    } else btn.onclick = () => operate(id)
     tray.append(btn)
   }
   const reset = () => {
     sprint = jump = false
     flash = -1
+    endPointer()
+    cursor = null
+    document.body.classList.remove('freeAim')
   }
   function draw(ctx, g, flat, world, yaw, shift) {
     const m = getMotion(g)
@@ -77,10 +167,22 @@ export function fieldControls(player, message, persist, manual) {
       el('dash').classList.toggle('skid', Math.abs(m.slip) > 3)
     }
     tray.hidden = !!(g.drive || g.inside || g.block.boat)
+    const path = tray.hidden ? null : sight(g, flat, world)
+    if (
+      !tray.hidden &&
+      trigger !== null &&
+      g.arms?.drawn &&
+      !(g.arms.next > g.time || g.arms.loadUntil > g.time)
+    ) {
+      const { ammo, reserve } = statusArms(g, walkable)
+      if (ammo || reserve) operate('fire')
+    }
     const a = statusArms(g, walkable)
     const armed = !tray.hidden && a.drawn
     const battle = !!g.heat && !tray.hidden
+    document.body.classList.toggle('freeAim', !!path && !flat)
     document.body.classList.toggle('armed', armed)
+    if (!armed) endPointer()
     document.body.classList.toggle('hot', !!g.heat)
     meter.hidden = !(armed || battle)
     if (tray.hidden) {
@@ -101,7 +203,17 @@ export function fieldControls(player, message, persist, manual) {
       el('draw').setAttribute('aria-label', drawText)
     }
     el('reload').hidden = el('cycle').hidden = el('fire').hidden = !armed
-    el('cycle').hidden = !armed || !g.heat
+    el('cycle').hidden = !armed || !g.heat || !!path
+    const aim = el('aim')
+    aim.hidden = !armed
+    const mode = path ? '辅助瞄准' : '自由瞄准'
+    if (aim.dataset.mode !== mode) {
+      aim.dataset.mode = mode
+      aim.querySelector('span').textContent = mode
+      aim.title = mode + ' · L'
+      aim.setAttribute('aria-label', mode)
+      aim.setAttribute('aria-pressed', String(!!path))
+    }
     if (meter.hidden) return
     el('armsInfo').textContent = a.weapon + '  ' + a.ammo + ' / ' + a.reserve
     el('vest').textContent = '◈ ' + a.armor
@@ -109,7 +221,10 @@ export function fieldControls(player, message, persist, manual) {
     el('combatCue').textContent = a.label || ''
     el('fire').classList.toggle('held', g.time - flash < 0.14)
     el('reload').classList.toggle('warn', !a.ammo || a.reloading)
-    if (!armed || !a.target) return
+    if (!armed) return
+    hitMarker(ctx, g, flat, world)
+    if (path) return crosshair(ctx, g, cursor, path)
+    if (!a.target) return
     const q = a.target
     const [x, y, d] = flat
       ? [atlas().X(q.x), atlas().Y(q.z), 0.5]
@@ -151,6 +266,8 @@ export function fieldControls(player, message, persist, manual) {
   }
   return {
     operate,
+    pointer,
+    edge,
     reset,
     draw,
     consumeJump() {
@@ -159,5 +276,77 @@ export function fieldControls(player, message, persist, manual) {
       return value
     },
     sprinting: () => sprint,
+  }
+}
+
+// The reticle marks the sight line, the short-lived X marks the actual
+// intersection. They can differ if the barrel is behind a wall.
+function crosshair(ctx, g, cursor, path) {
+  const { x, y, flat } = cursor
+  const color = path.kind === 'patrol' ? '#ff7565' : path.kind === 'bystander' ? '#ffbf4f' : '#f8fcf8'
+  ctx.save()
+  if (flat) {
+    const map = atlas()
+    ctx.strokeStyle = '#ffd693'
+    ctx.lineWidth = 2
+    ctx.setLineDash([4, 3])
+    ctx.beginPath()
+    ctx.moveTo(map.X(g.x), map.Y(g.z))
+    ctx.lineTo(map.X(path.x), map.Y(path.z))
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+  ctx.translate(x, y)
+  ctx.shadowBlur = 3
+  ctx.shadowColor = '#111'
+  ctx.fillStyle = color
+  ctx.fillRect(-1.5, -1.5, 3, 3)
+  const gap = 6 + g.arms.kick * 9
+  ctx.beginPath()
+  for (let i = 0; i < 4; i++) {
+    ctx.moveTo(gap, 0)
+    ctx.lineTo(gap + 7, 0)
+    ctx.rotate(Math.PI * 0.5)
+  }
+  ctx.lineWidth = 4
+  ctx.strokeStyle = '#0a111daf'
+  ctx.stroke()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = color
+  ctx.stroke()
+  if (path.kind !== 'air') {
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 12px monospace'
+    ctx.fillText(Math.round(path.distance) + ' m', 0, gap + 22)
+  }
+  ctx.restore()
+}
+function hitMarker(ctx, g, flat, world) {
+  for (const r of g.traces || []) {
+    if (r.enemy || !r.hit) continue
+    const t = g.time - r.time
+    if (t > 0.49) continue
+    const [x, y, d] = flat ? [atlas().X(r.x), atlas().Y(r.z), 0.5] : world.project(r, r.y)
+    if (d <= 0 || d >= 1) continue
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.globalAlpha = Math.min(1, (0.5 - t) * 4)
+    ctx.shadowColor = '#250e0b'
+    ctx.shadowBlur = 4
+    ctx.strokeStyle = ctx.fillStyle = r.damage ? '#ffbd75' : '#ffe9ce'
+    ctx.lineWidth = 2.5
+    if (r.damage) {
+      ctx.font = 'bold 16px monospace'
+      ctx.fillText('−' + r.damage, 13, -12 - t * 64)
+    }
+    ctx.rotate(Math.PI / 4)
+    ctx.beginPath()
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(5 + 10 * t, 0)
+      ctx.lineTo((r.damage ? 15 : 8) + 10 * t, 0)
+      ctx.rotate(Math.PI / 2)
+    }
+    ctx.stroke()
+    ctx.restore()
   }
 }

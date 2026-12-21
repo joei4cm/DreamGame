@@ -526,11 +526,7 @@ export function cityTalk(g) {
   for (let h = b.socialHour + 1; h <= hour; h++)
     for (const m of appointments(h)) {
       const { a, b: other, what } = m
-      if (
-        b.invite?.accepted &&
-        b.invite.day === Math.floor(h / 24) &&
-        [a, other].includes(b.invite.id)
-      )
+      if (b.invite?.accepted && b.invite.day === Math.floor(h / 24) && [a, other].includes(b.invite.id))
         continue
       const key = linkKey(a, other)
       b.ties[key] = (b.ties[key] || 0) + 1
@@ -559,4 +555,18 @@ export function exchange(g, m) {
   if (b?.ending) return ['听说你那桩心事有着落了？', b.ending]
   if (ties(g, m.a, m.b) > 1) return [m.first, '又说到一块儿去了。' + m.last]
   return [m.first, m.last]
+}
+
+// A conversation lasts one game hour (30s). Start walking from work before
+// that hour begins so a distant relative can actually turn up to the meeting.
+export function commute(g, n) {
+  if (g.block?.invite?.accepted && g.block.invite.id === n.id) return
+  const now = Math.floor(g.minutes / 60)
+  for (let h = now + 1; h <= now + 2; h++) {
+    const meet = appointments(h).find((m) => m.a === n.id || m.b === n.id)
+    if (!meet || h * 60 - g.minutes > 100) continue
+    const call = g.block?.invite
+    if (call?.accepted && call.day === day(g) && [meet.a, meet.b].includes(call.id)) continue
+    return meet
+  }
 }

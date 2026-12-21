@@ -46,10 +46,7 @@ const description = [
   '开店 · 查账',
   '码头短工 · 20 元',
 ]
-export function neighbourhood(
-  g,
-  { year, popup, stop, navigate, dialog, enterDoor, leaveDoor, message },
-) {
+export function neighbourhood(g, { year, popup, stop, navigate, dialog, enterDoor, leaveDoor, message }) {
   const b = g.block
   const show = (title, body, ops, kind) => {
     stop()
@@ -83,9 +80,7 @@ export function neighbourhood(
         () => (g.drive ? garage() : travel({ ...g.car, name: vehicle(g), frontX: g.car.x })),
       ],
       [
-        b.family
-          ? '♥ ' + (b.family.married != null ? '家庭相册' : '恋爱手记')
-          : '街坊小报 · 听街坊聊天',
+        b.family ? '♥ ' + (b.family.married != null ? '家庭相册' : '恋爱手记') : '街坊小报 · 听街坊聊天',
         () => (b.family ? social().family() : social().paper()),
       ],
       [dayTitle(g) + ' · 翻日历与赴约', () => year().open()],
@@ -134,8 +129,7 @@ export function neighbourhood(
     if (id === 20) return shop()
     if (id === 19) return skating()
     if (id === 15 || id === 16 || id === 21) {
-      const open =
-        id === 21 || (id === 15 ? hour(g) >= 8 && hour(g) < 17 : hour(g) >= 5 && hour(g) < 11)
+      const open = id === 21 || (id === 15 ? hour(g) >= 8 && hour(g) < 17 : hour(g) >= 5 && hour(g) < 11)
       const paid = b.shifts[id] === today(g)
       const line =
         id === 15
@@ -218,8 +212,7 @@ export function neighbourhood(
       owned = b.owned.includes(id)
     const ops = []
     if (!g.inside) ops.push([b.home === id ? '进家门' : '看房', () => front(id)])
-    if (!g.inside && b.home === id && Object.keys(b.garage).length)
-      ops.push(['车库 · 换车', garage])
+    if (!g.inside && b.home === id && Object.keys(b.garage).length) ops.push(['车库 · 换车', garage])
     if (!owned)
       ops.push([
         '买下这套房 · ' + houses[id] + ' 元',
@@ -242,10 +235,7 @@ export function neighbourhood(
       ])
     if (homeRoom(g)) {
       if (b.family)
-        ops.push([
-          b.family.married != null ? '家庭相册' : '恋爱手记 · 我们俩',
-          () => social().family(),
-        ])
+        ops.push([b.family.married != null ? '家庭相册' : '恋爱手记 · 我们俩', () => social().family()])
       ops.push([
         '睡到明早六点 · 回满健康',
         () => {
@@ -258,10 +248,7 @@ export function neighbourhood(
           notice('炉火还温着。今天小铺的热门货是' + goods[demand(g)] + '。', () => housing(id))
         },
       ])
-      ops.push([
-        '装修布置 · 移家具',
-        () => workshop(g, show, message, ['返回家里', () => housing(id)]),
-      ])
+      ops.push(['装修布置 · 移家具', () => workshop(g, show, message, ['返回家里', () => housing(id)])])
       ops.push(['邀好友来串门', contacts])
       if (g.inside.guest != null)
         ops.push(['与' + identity({ id: g.inside.guest }) + '聊天', () => friend(g.inside.guest)])
@@ -278,9 +265,12 @@ export function neighbourhood(
   }
   function garage() {
     const options = []
+    const parked = g.parked?.find((p) => p.own === b.car)
+    if (parked && !g.drive && !g.inside)
+      options.push(['找回原车', () => travel({ ...parked, frontX: parked.x, name: '找回原车' })])
     if (!g.inside) {
       for (const [i, c] of cars.entries()) {
-        if (i === b.car) continue
+        if (i === b.car && !g.car.stolen) continue
         const own = i === 0 || b.garage[i] != null
         const title = i === 0 ? (g.role === 0 ? '警车' : '出租车') : c.name
         const choose = () => {
@@ -303,18 +293,14 @@ export function neighbourhood(
         else if (at(g, 17))
           options.push([
             '买' + title + ' · ' + c.price + ' 元',
-            () =>
-              confirm(title, c.price, hint + '。在车行或家门口可切换已购车辆。', choose, garage),
+            () => confirm(title, c.price, hint + '。在车行或家门口可切换已购车辆。', choose, garage),
           ])
       }
     }
     if (!at(g, 17)) options.push(['去汽车行', () => go(17)])
     if (g.inside) options.push(['出门选车', leaveDoor])
     if (!g.drive && !g.inside)
-      options.push([
-        '找车 · ' + vehicle(g),
-        () => travel({ ...g.car, name: vehicle(g), frontX: g.car.x }),
-      ])
+      options.push(['找车 · ' + vehicle(g), () => travel({ ...g.car, name: vehicle(g), frontX: g.car.x })])
     show(
       '松北汽车行',
       vehicle(g) +
@@ -330,18 +316,11 @@ export function neighbourhood(
     const s = b.shop
     show(
       '批发进货',
-      wallet() +
-        '\n每批 ' +
-        lot(g) +
-        ' 件　单价 ' +
-        (id === 16 ? 1 : 2) +
-        ' 元　每类上限 ' +
-        s.level * 24,
+      wallet() + '\n每批 ' + lot(g) + ' 件　单价 ' + (id === 16 ? 1 : 2) + ' 元　每类上限 ' + s.level * 24,
       [
         ...goods.map((x, i) => [
           x + ' · 库存 ' + s.stock[i],
-          () =>
-            restock(g, i) ? supply(id) : notice('现金不足或货架放不下这一批。', () => supply(id)),
+          () => (restock(g, i) ? supply(id) : notice('现金不足或货架放不下这一批。', () => supply(id))),
         ]),
         ['回店里', () => go(20)],
         back,
@@ -359,13 +338,7 @@ export function neighbourhood(
           [
             '接手小铺 · 38 元',
             () =>
-              confirm(
-                '滨江小铺',
-                38,
-                '买下经营权和首批货。早市可以低价补货。',
-                () => openShop(g),
-                shop,
-              ),
+              confirm('滨江小铺', 38, '买下经营权和首批货。早市可以低价补货。', () => openShop(g), shop),
           ],
           back,
         ],
@@ -514,9 +487,7 @@ export function neighbourhood(
             ...food.map((v, i) => [
               v,
               () =>
-                connect(g, id, 'gift', i)
-                  ? friend(id)
-                  : notice('还差点钱，下回再送吧。', () => friend(id)),
+                connect(g, id, 'gift', i) ? friend(id) : notice('还差点钱，下回再送吧。', () => friend(id)),
             ]),
             back,
           ]),

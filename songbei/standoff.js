@@ -1,7 +1,24 @@
+import { scare } from './curb.js'
+import { aimPath, vehicleCover } from './freeAim.js'
 import { getMotion } from './motion.js'
 // Timers use the town clock. Pause, save and reload all preserve a confrontation.
-import { alarm } from './safety.js'
+import { alarm, dismount } from './safety.js'
 import { gunSound } from './siren.js'
+
+// A sight ray belongs to the current viewport. Never serialize the camera
+// or a reference to a live actor into the save.
+const sights = new WeakMap()
+export function setSight(g, ray, walkable) {
+  const a = g.arms,
+    w = info(g)
+  if (!a?.drawn || !a.free || !w) return null
+  const path = aimPath(g, ray, walkable, w.range, getMotion(g).height)
+  sights.set(g, ray)
+  a.angle = path.angle
+  a.pitch = path.pitch
+  a.target = path.kind === 'patrol' ? units(g).indexOf(path.body) : -1
+  return path
+}
 
 const weapons = {
   pistol: { name: '手枪', capacity: 8, range: 25, cooldown: 0.31, reload: 1.23 },
@@ -60,7 +77,7 @@ export function statusArms(g, walkable) {
     w = info(g),
     p = g.patrol
   const drawn = !!a?.drawn && canDraw(g)
-  const target = drawn ? locked(g, candidates(g, walkable)) : null
+  const target = drawn ? (a.free ? units(g)[a.target] || null : locked(g, candidates(g, walkable))) : null
   const ammo = a?.clips[armed(g)] || 0
   const reloading = a?.loadUntil > g.time
   const label = reloading
@@ -72,13 +89,15 @@ export function statusArms(g, walkable) {
         : drawn
           ? !ammo
             ? '弹匣已空'
-            : target
-              ? target.cruiser
-                ? '锁定警车'
-                : '锁定巡警'
-              : p
-                ? '目标不在射程内'
-                : '鸣枪会报警'
+            : a.free
+              ? '自由瞄准'
+              : target
+                ? target.cruiser
+                  ? '锁定警车'
+                  : '锁定巡警'
+                : p
+                  ? '目标不在射程内'
+                  : '鸣枪会报警'
           : p?.hostile
             ? '巡警追击中'
             : ''
@@ -101,6 +120,8 @@ function refresh(g, walkable) {
   if (!canDraw(g) || !info(g)) a.drawn = false
   a.vest = g.gear.wear.armor === 'vest'
   a.long = armed(g) === 'coach'
+  if (a.drawn && a.free) return units(g)[a.target] || null
+  a.pitch = 0
   const selected = a.drawn ? locked(g, candidates(g, walkable)) : null
   if (!selected) a.lock = null
   a.target = selected ? units(g).indexOf(selected) : -1
@@ -130,6 +151,7 @@ export function advanceArms(g, dt, walkable) {
   if (!a.drawn) {
     a.loadUntil = 0
     a.lock = null
+    sights.delete(g)
   }
   if (a.loadUntil && g.time >= a.loadUntil) {
     const count = Math.min(a.reserve, info(g).capacity - a.clips[armed(g)])
@@ -145,22 +167,24 @@ export function advanceArms(g, dt, walkable) {
     p.arms.kick = Math.max(0, p.arms.kick - dt * 5)
   }
 }
-function trace(g, actor, x, z, y, hit) {
+function trace(g, actor, x, z, y, hit, kind = '') {
   const a = actor.arms
-  const length = a.long ? 1.1 : 0.78
+  const pitch = a.pitch || 0
+  const barrel = a.long ? 0.9 : 0.58
+  const length = 0.2 + Math.cos(pitch) * barrel
   const s = Math.sin(a.angle),
     c = Math.cos(a.angle)
   const src = {
     x: actor.x + c * 0.08 + s * length,
-    y: 1.38 + getMotion(actor).height,
+    y: 1.38 + getMotion(actor).height + Math.sin(pitch) * barrel,
     z: actor.z - s * 0.08 + c * length,
   }
   const effects = (g.traces ??= [])
-  effects.push({ time: g.time, src, x, z, y, enemy: actor !== g, hit, long: a.long })
+  effects.push({ time: g.time, src, x, z, y, enemy: actor !== g, hit, kind, long: a.long })
   if (effects.length > 12) effects.shift()
   a.shot = g.time
   a.kick = 1
-  gunSound(a.long ? 'coach' : actor === g ? 'pistol' : 'reply')
+  gunSound(a.long ? 'coach' : actor === g ? 'pistol' : 'reply', kind)
 }
 function stray(g, w, walkable) {
   const s = Math.sin(g.angle),
@@ -175,7 +199,19 @@ export function fight(g, action, walkable) {
   const a = g.arms,
     w = info(g)
   if (!a || !w) return '请从背包装备武器'
+  if (action === 'aim') {
+    a.free = !a.free
+    a.drawn = true
+    a.lock = null
+    a.messageUntil = 0
+    a.target = -1
+    sights.delete(g)
+    refresh(g, walkable)
+    return a.free ? '自由瞄准' : '辅助瞄准'
+  }
   if (action === 'draw') {
+    sights.delete(g)
+    a.target = -1
     a.drawn = !a.drawn
     a.lock = null
     a.messageUntil = 0
@@ -189,7 +225,8 @@ export function fight(g, action, walkable) {
   }
   if (!['fire', 'cycle', 'reload'].includes(action)) return ''
   a.drawn = true
-  const target = refresh(g, walkable)
+  if (action === 'cycle') a.free = false
+  let target = refresh(g, walkable)
   if (action === 'cycle') {
     const list = candidates(g, walkable)
     if (!list.length) return '目标不在射程内'
@@ -203,15 +240,37 @@ export function fight(g, action, walkable) {
   a.next = g.time + w.cooldown
   a.clips[armed(g)]--
   const first = !g.patrol
+  let point = null
+  if (a.free) {
+    point = setSight(g, sights.get(g), walkable)
+    target = point.kind === 'patrol' ? point.body : null
+    trace(g, g, point.x, point.z, point.y, point.kind !== 'air', point.kind)
+    if (point.kind === 'bystander') {
+      scare(g, point.body)
+      alarm(g, 2, '威胁街坊')
+      g.rep -= 8
+      return cue(g, '惊吓街坊')
+    }
+    if (point.kind === 'car') {
+      if (point.body === g.car) g.condition = Math.max(0, g.condition - (a.long ? 22 : 9))
+      else {
+        point.body.crashed = g.time + 3
+        point.body.condition = Math.max(0, (point.body.condition ?? 100) - (a.long ? 22 : 9))
+      }
+      alarm(g, 1, '损坏车辆')
+      g.rep -= 2
+      return cue(g, '击中车辆')
+    }
+  }
   if (!target) {
-    stray(g, w, walkable)
+    if (!point) stray(g, w, walkable)
     if (first) {
       alarm(g, 1, '街头鸣枪')
       g.rep -= 2
       return cue(g, '巡警出动')
     }
     g.crime = g.time
-    return cue(g, '未命中')
+    return cue(g, point?.kind === 'wall' ? '墙体阻挡' : '未命中')
   }
   if (!g.patrol.hostile) {
     g.rep -= 4
@@ -220,17 +279,15 @@ export function fight(g, action, walkable) {
   }
   const d = distance(g, target)
   const damage = a.long ? (d <= 8 ? 105 : 58) : d < 13 ? 40 : 34
-  trace(g, g, target.x, target.z, 1.18, true)
+  if (!point) trace(g, g, target.x, target.z, 1.18, true, 'patrol')
+  g.traces.at(-1).damage = Math.min(target.health ?? 100, damage)
   target.impact = g.time
   target.health = Math.max(0, (target.health ?? 100) - damage)
   target.next = Math.max(target.next || 0, g.time + 0.54)
   target.aim = null
   if (!target.health) {
     target.restUntil = g.time + 11
-    if (target.cruiser) {
-      target.parked = { x: target.x, z: target.z, angle: target.angle }
-      target.cruiser = false
-    }
+    if (target.cruiser) dismount(g, target, walkable)
     target.arms = { down: true, drawn: false, kick: 0 }
     refresh(g, walkable)
     return cue(g, '巡警暂时失去行动力')
@@ -271,6 +328,13 @@ export function exchangeFire(g, p, d, visible, walkable) {
   p.aim = null
   p.next = g.time + 1.15
   if (!clearShot(p, aim, walkable)) return hold
+  const cover = vehicleCover(g, p, aim)
+  if (cover) {
+    trace(g, p, cover.x, cover.z, cover.y, true, 'car')
+    if (cover.body === g.car) g.condition = Math.max(0, g.condition - 6)
+    else cover.body.condition = Math.max(0, (cover.body.condition ?? 100) - 6)
+    return hold
+  }
   const hit = distance(g, aim) < (g.drive ? 1.8 : 1.07)
   trace(g, p, aim.x, aim.z, g.drive ? 1.21 : 1.09, hit)
   if (!hit) return hold
