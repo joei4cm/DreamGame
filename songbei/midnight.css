@@ -89,7 +89,7 @@ section button i {
   white-space: normal;
 }
 #roam,
-#premiere {
+:is(#premiere, #film) {
   position: relative;
   border-radius: 5px;
 }
@@ -98,7 +98,7 @@ section button i {
   background: linear-gradient(108deg, #84311e, #bf4f26 70%, #aa411c);
   padding: 0.59em 0.9em;
 }
-#premiere {
+:is(#premiere, #film) {
   display: block;
   width: 100%;
   margin-bottom: 8px;
@@ -108,11 +108,11 @@ section button i {
   padding: 0.62em 1em;
   padding-right: 63px;
 }
-#premiere span {
+:is(#premiere, #film) span {
   font-size: 1.11em;
   letter-spacing: 0.08em;
 }
-#premiere:after {
+:is(#premiere, #film):after {
   content: '';
   position: absolute;
   right: 16px;
@@ -127,7 +127,7 @@ section button i {
     radial-gradient(circle at 73% 45%, #153136 8%, #e1af71 9% 15%, transparent 16%),
     linear-gradient(transparent 75%, #e1af71 76% 83%, transparent 84%);
 }
-#premiere:hover,
+:is(#premiere, #film):hover,
 #roam:hover {
   filter: brightness(1.2);
 }
@@ -264,7 +264,7 @@ section button i {
   #roam {
     margin-top: 9px;
   }
-  #premiere {
+  :is(#premiere, #film) {
     padding-block: 0.5em;
   }
 }
@@ -324,13 +324,13 @@ section button i {
     font-size: 10vh;
   }
   #roam,
-  #premiere,
+  :is(#premiere, #film),
   section button {
     padding: 0.4em 0.6em;
     margin-bottom: 4px;
     font-size: 13px;
   }
-  #premiere i {
+  :is(#premiere, #film) i {
     display: none;
   }
   #dash:not([hidden]) {
@@ -348,4 +348,26 @@ article.noir {
   border-color: #f3b954;
   color: #ffedc7;
   font-weight: bold;
+}
+#film {
+  background: linear-gradient(114deg, #4e2026f7, #6c3021ef);
+  border-left-color: #ffc181;
+}
+#film:after {
+  border: 1px solid #e8af77;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 3px, #ffcf88 3px 6px) 0 2px / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 3px, #ffcf88 3px 6px) 0 calc(100% - 2px) / 100% 3px
+      no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 2px, #d38a57 2px 16px) 3px center / 100% 12px no-repeat;
+}
+@media (max-height: 670px) {
+  section small,
+  section p {
+    display: none;
+  }
+  section :is(#film, #premiere) i {
+    display: none;
+  }
 }
