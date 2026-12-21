@@ -1603,3 +1603,388 @@ body:not(.flat) #tail {
     max-width: calc(100vw - 425px);
   }
 }
+/* Street HUD. Keep physical controls in the thumb zone and secondary tasks above them. */
+:root {
+  --language-y: 46%;
+  --edge: 22px;
+  --deck: 92px;
+  --reach: 56px;
+}
+#field:not([hidden]),
+#loadout:not([hidden]) {
+  position: fixed;
+  right: var(--edge);
+  bottom: var(--deck);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#field button {
+  touch-action: manipulation;
+  background: linear-gradient(#1a343ee8, #0d1924ee);
+  box-shadow:
+    0 2px 6px #07090e88,
+    inset 0 1px #ffffff24;
+  border: 1px solid #d5e8e6aa;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: var(--reach);
+  height: var(--reach);
+  font-size: 11px;
+  line-height: 1.25;
+  padding: 2px;
+  gap: 3px;
+}
+#field [hidden],
+#field button[hidden] {
+  display: none;
+}
+#field span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#field svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  width: 22px;
+  height: 22px;
+}
+#field kbd {
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  letter-spacing: -0.4px;
+  font: 600 10px monospace;
+  border: 1px solid #af9c77;
+  border-radius: 4px;
+  background: #292120;
+  padding: 0 3px;
+  color: #ffcf76;
+}
+#field #fire {
+  background: linear-gradient(#c55032, #8b261a);
+  border-color: #ffa466;
+}
+#field button:hover,
+#field button[aria-pressed='true'],
+#field .warn {
+  background: #714323;
+  color: #ffd58a;
+  border-color: #ffd58a;
+}
+#field button:active,
+#field button.held {
+  transform: translateY(2px);
+  background: #c99143;
+}
+#loadout:not([hidden]) {
+  bottom: calc(var(--deck) + var(--reach) + 12px);
+  pointer-events: none;
+  color: #fff3cd;
+  background: linear-gradient(120deg, #0a1823ec, #1c2e37f5);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  border-radius: 7px;
+  padding: 8px 11px;
+  border-left: 3px solid #f1ae51;
+  box-shadow: 0 3px 10px #090c1738;
+  font: 600 14px monospace;
+}
+#vest {
+  color: #93dedb;
+}
+#rounds {
+  grid-column: 1/-1;
+  height: 3px;
+  background: linear-gradient(to right, #ffd28b var(--loaded), #52616c var(--loaded));
+}
+#combatCue {
+  grid-column: 1/-1;
+  letter-spacing: 0;
+  font: 12px sans-serif;
+  color: #eee2c6;
+}
+#combatCue:empty {
+  display: none;
+}
+#dash {
+  border-bottom: none;
+  padding-bottom: 4px;
+  overflow: hidden;
+}
+#dash:after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  content: '';
+  height: 4px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, #121a27 6px 8px),
+    linear-gradient(to right, #ffbc55 var(--rpm), #344752 var(--rpm));
+}
+#dash.skid #speed {
+  color: #ff9b61;
+}
+body:has(#field:not([hidden])) aside {
+  bottom: calc(var(--deck) + var(--reach) + 11px);
+}
+body.armed aside,
+body.hot :is(nav, #almanac, #duty, #tail),
+body.hot article {
+  display: none;
+}
+body.hot #wanted {
+  cursor: pointer;
+}
+body.hot:not(.indoors):has(#field:not([hidden])) aside {
+  bottom: calc(var(--deck) + var(--reach) + 96px);
+}
+body:not(.flat) #hub {
+  right: 14px;
+}
+body:not(.flat) #radio,
+body:not(.flat) article {
+  background: linear-gradient(105deg, #091523eb, #14232caa);
+  backdrop-filter: blur(6px);
+}
+body:not(.flat):has(main:not([hidden])) header {
+  background: linear-gradient(95deg, #0c1921eb, #16212a91 32%, #0c1921dc);
+}
+body:not(.flat) #counter {
+  background: #782f20;
+}
+body:not(.flat):has(main:not([hidden])) header button {
+  background: #1a2b34cc;
+}
+body:not(.flat):has(main:not([hidden])) header button:hover {
+  background: #744338;
+}
+@media (pointer: coarse), (max-width: 720px), (max-height: 480px) {
+  #field kbd {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (pointer: fine) {
+  body:not(.flat) #pad {
+    opacity: 0.38;
+  }
+  body:not(.flat) #pad:hover {
+    opacity: 1;
+  }
+  body:not(.flat) output {
+    max-width: calc(100vw - 640px);
+    bottom: 24px;
+  }
+  #car:before,
+  #book:before,
+  #act:before,
+  #counter:before,
+  #hub:before {
+    color: #ffe3ab;
+    margin-right: 6px;
+    font: 600 12px monospace;
+  }
+  #car:before {
+    content: 'F';
+  }
+  #book:before {
+    content: 'J';
+  }
+  #act:before {
+    content: 'E';
+  }
+  #counter:before {
+    content: 'X';
+  }
+  #hub:before {
+    content: 'V';
+  }
+}
+@media (max-width: 900px) {
+  body:not(.indoors):has(#field:not([hidden])) output {
+    bottom: calc(var(--deck) + var(--reach) + 72px);
+    max-width: 70vw;
+  }
+  body:is(.armed, .hot):has(#field:not([hidden])) output {
+    bottom: calc(var(--deck) + var(--reach) + 99px);
+  }
+}
+@media (max-width: 720px), (max-height: 480px) {
+  :root {
+    --edge: 7px;
+    --deck: 78px;
+    --reach: 46px;
+  }
+  #field:not([hidden]) {
+    gap: 4px;
+  }
+  #field button {
+    border-radius: 13px;
+    font-size: 10px;
+  }
+  #field svg {
+    width: 20px;
+    height: 20px;
+  }
+  #loadout:not([hidden]) {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  body.armed #field {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100vw - 122px);
+  }
+  body.armed #field #cycle {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--reach) + 7px);
+  }
+  body.armed #loadout:not([hidden]) {
+    right: calc(var(--edge) + var(--reach) + 8px);
+  }
+  body:has(#field:not([hidden])):not(.flat) #duty {
+    right: 7px;
+    left: auto;
+    bottom: 190px;
+  }
+  .flat:has(#field:not([hidden])) #duty {
+    bottom: 182px;
+  }
+  body:not(.flat) #hub {
+    right: 6px;
+  }
+  body.hot #wanted {
+    left: auto;
+    right: 6px;
+    top: 157px;
+    transform: none;
+    max-width: 96vw;
+  }
+  body.hot #radio {
+    max-width: calc(100vw - 100px);
+  }
+  body.hot:not(.flat) #camera {
+    top: 65px;
+  }
+  body:is(.armed, .hot) output {
+    pointer-events: none;
+  }
+}
+@media (max-width: 370px) {
+  :root {
+    --reach: 43px;
+  }
+  #field button {
+    font-size: 9px;
+    gap: 1px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --reach: 41px;
+    --deck: 68px;
+  }
+  body:is(.armed, .hot) :is(nav, #almanac, #camera, #hub) {
+    display: none;
+  }
+  body.hot #wanted {
+    top: 65px;
+    right: 6px;
+  }
+  body.hot #radio {
+    top: 64px;
+  }
+  body:not(.indoors):has(#field:not([hidden])) output {
+    bottom: auto;
+    top: 118px;
+    right: 6px;
+    left: auto;
+    transform: none;
+    max-width: 32vw;
+  }
+  body:has(#field:not([hidden])):not(.flat) #duty {
+    right: auto;
+    left: 115px;
+    bottom: 68px;
+  }
+  .flat:has(#field:not([hidden])) #duty {
+    left: 115px;
+    bottom: 68px;
+  }
+  body:not(.flat) #hub {
+    right: 200px;
+  }
+}
+dialog.pager {
+  background: linear-gradient(135deg, #3f484b, #1d272d 56%, #353a3e);
+  border: 2px solid #77736b;
+  box-shadow:
+    0 20px 70px #060e16b8,
+    inset 0 1px 2px #d2e3d7;
+  color: #f5ebd7;
+  border-radius: 18px;
+}
+dialog.pager h2 {
+  color: #ffc787;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-size: 1.12em;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+dialog.pager h2:before {
+  content: '';
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: #ff9764;
+  box-shadow: 0 0 7px #f90;
+}
+dialog.pager p {
+  color: #223326;
+  line-height: 1.7;
+  background:
+    repeating-linear-gradient(#33471512 0 1px, transparent 1px 3px),
+    linear-gradient(100deg, #acc379, #ccd699);
+  border: 3px solid #141a1c;
+  box-shadow:
+    inset 2px 3px 7px #14251066,
+    0 1px #788481;
+  border-radius: 8px;
+  padding: 1em;
+  white-space: pre-line;
+  font-family: monospace;
+  font-size: 1.05em;
+}
+dialog.pager div button {
+  border-radius: 8px;
+  background: #343d3f;
+  color: #faf3dd;
+  border: 1px solid #70777a;
+  box-shadow: 0 3px 0 #101517;
+  letter-spacing: 0.04em;
+}
+dialog.pager div button:is(:hover, :focus-visible) {
+  background: #535a59;
+  border-color: #ffc566;
+}
+dialog.pager div button:active {
+  transform: translateY(2px);
+}
+body.hot #wanted {
+  pointer-events: auto;
+  z-index: 8;
+}
