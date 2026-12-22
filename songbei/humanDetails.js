@@ -2,7 +2,31 @@ const black = 0x1c1c20,
   leather = 0x412e28,
   gold = 0xd8ae5c
 const { sin, cos, abs, min, max } = Math
-export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail, hero, focus = false) {
+// R is eyelid closure, G is articulation, B packs affect, eye direction and skin tone.
+export function expressionCode(time, v, role, blink, talk, tense, acting) {
+  const t = time + v * 0.29
+  const speech = talk ? Math.max(0, 0.7 + 0.7 * sin(t * 3.9) + 0.45 * sin(t * 7.7)) : 0
+  const jaw = Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
+  const mood = tense ? 1 : (acting?.mood ?? 0)
+  const gaze = tense ? 0 : (acting?.look ?? Math.round(1.6 * sin(t * 1.9) + 0.38 * sin(t * 2.68)))
+  const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
+  return (Math.round(blink * 255) << 16) | (Math.round(jaw * 255) << 8) | flags
+}
+export function portrait(
+  f,
+  role,
+  v,
+  female,
+  skin,
+  hat,
+  time,
+  talk,
+  hurt,
+  detail,
+  hero,
+  focus = false,
+  acting,
+) {
   const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x392424 : 0x29232a
   if (!detail) {
     f('head', 0, 0, 0, 1, 1, 1, skin)
@@ -12,26 +36,33 @@ export function portrait(f, role, v, female, skin, hat, time, talk, hurt, detail
   const blink = 1 - 0.95 * max(0, 1 - abs(((time + 0.2 * v) % 3.87) - 1.57) * 11.1)
   const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
   const width = (female ? 0.972 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1) + (v % 4) * 0.008
-  const warmth = [151, 186, 211, 164][(v + role) % 4]
-  const jaw = talk ? Math.round(133 + 42 * sin(time * 19)) : 0
-  const signal = (Math.round(255 * (1 - blink)) << 16) | (jaw << 8) | (focus || hurt ? 247 : warmth)
-  f(
-    female ? (mature ? 'visageElder' : 'visageF') : mature ? 'visageMature' : 'visageM',
-    0,
-    0,
-    0,
-    width,
-    1,
-    1,
-    signal,
-  )
+  const face = female
+    ? mature
+      ? 'visageElder'
+      : v % 2
+        ? 'visageBelle'
+        : 'visageF'
+    : v && v % 11 === 0
+      ? 'visageSilver'
+      : mature
+        ? 'visageMature'
+        : role === 2 || v % 3 === 1
+          ? 'visageLean'
+          : v % 3 === 2
+            ? 'visageRound'
+            : 'visageM'
+  const signal = expressionCode(time, v, role, 1 - blink, talk, focus || hurt, acting)
+  f(face, 0, 0, 0, width, 1, 1, signal)
   f(female ? 'longHair' : 'croppedHair', 0, 0, -0.001, width, role === 2 || !role ? 0.992 : 1, 1, hair)
+  if (female && v % 2 && v % 3 !== 2) {
+    for (const shape of ['leftHair', 'rightHair', 'fringeHair']) f(shape, 0, 0, 0, width, 1, 1, hair)
+  }
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
     if (v > 0 && v % 6 === 2) {
-      f('wheel', s * 0.035, 1.624, 0.108, 0.062, 0.044, 0.029, black, s * 0.122)
-      f('box', s * 0.076, 1.628, 0.049, 0.005, 0.005, 0.113, black, -s * 0.177)
-      f('box', 0, 1.632, 0.112, 0.017, 0.005, 0.005, black)
+      f('wheel', s * 0.035, 1.624, 0.108, 0.062, 0.045, 0.016, 0x443328, s * 0.122)
+      f('box', s * 0.076, 1.628, 0.049, 0.003, 0.003, 0.113, black, -s * 0.177)
+      f('box', 0, 1.632, 0.112, 0.017, 0.003, 0.003, black)
     }
   }
   if (hurt) f('round', -0.031, 1.669, 0.093, 0.058, 0.015, 0.007, 0xf5dfbf, -0.292, 0.128)

@@ -93,7 +93,16 @@ for f in faces:
             head.setdefault(i, len(head))
 tense = (.73*(delta('eyebrows-left-down')+delta('eyebrows-right-down')) +
          .42*(delta('eye-left-slit')+delta('eye-right-slit')) + .53*delta('mouth-compression'))
-sparse = [[v,*np.rint(tense[i]*10000)] for i,v in head.items() if np.linalg.norm(tense[i])>.0006]
+def pack(morph):
+    return [[v,*np.rint(morph[i]*10000)] for i,v in head.items() if np.linalg.norm(morph[i])>.0006]
+
+
+sparse = pack(tense)
+worry = pack(.78*(delta('eyebrows-left-inner-up')+delta('eyebrows-right-inner-up')) +
+             .24*(delta('eye-left-opened-up')+delta('eye-right-opened-up')) +
+             .35*delta('mouth-depression'))
+smile = pack(.54*delta('mouth-corner-puller') + .25*(delta('eye-left-slit')+delta('eye-right-slit')))
+purse = pack(.45*delta('mouth-pursing'))
 
 
 def encode(chunks):
@@ -103,6 +112,7 @@ def encode(chunks):
 Path(__file__).resolve().parents[1].joinpath('actingMesh.js').write_text(
     "// CC0 MakeHuman. See HUMANS.md and tools/acting.py.\n"
     "export const palms = '" + encode(data) + "'\n"
-    "export const expression = '" + encode([np.array(sparse, '<i2')]) + "'\n"
+    + ''.join("export const " + key + " = '" + encode([np.array(rows, '<i2')]) + "'\n"
+              for key, rows in [('expression', sparse), ('worry', worry), ('smile', smile), ('purse', purse)])
 )
 print(len(ids), len(index)//3, len(head), len(sparse))

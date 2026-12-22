@@ -26,6 +26,7 @@ export function dashboard(
     engine,
     nightShift,
     film,
+    echo,
     streetJobs,
   },
 ) {
@@ -118,6 +119,7 @@ export function dashboard(
       '松北街头',
       '自由驾驶或跟着金标挑战计时赛。碰上警情、下车或超时会退赛。跑完三条线路，解锁红旗竞赛胎。',
       [
+        ['空号来电', echo],
         ['静音的夜班', nightShift],
         ['底片上的第九人', film],
         ['传呼台 · 城外来信', streetJobs],

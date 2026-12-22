@@ -77,7 +77,10 @@ export function batch(scene, materials, dynamic = false) {
     }
     matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
     matrix.toArray(group.matrices, group.count * 16)
-    color.set(c).toArray(group.colors, group.count * 3)
+    // Portrait instances store linear control channels rather than sRGB pigment.
+    if (type.startsWith('visage')) color.setRGB((c>>>16)/255, ((c>>8)&255)/255, (c&255)/255)
+    else color.set(c)
+    color.toArray(group.colors, group.count * 3)
     group.count++
   }
   function flush() {

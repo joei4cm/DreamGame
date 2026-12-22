@@ -21,6 +21,8 @@ const black = 0x18191d,
   leather = 0x412e28,
   gold = 0xd8ae5c,
   chrome = 0xb1b6b7
+// Variant and coat used by both the room host and the interview camera.
+export const operators = { 9: [9, 5], 1: [8, 4] }
 const uniforms = [
   [0x455a4a, 0x303f43, 0x2e3935, 0x6e2c29],
   [0x78492e, 0x334554, 0x463529, 0x87312e],
@@ -30,6 +32,9 @@ const uniforms = [
   [0x5e4250, 0x282132, 0x764534, 0xdbad72],
   [0x343642, 0x26212b, 0x221d2d, 0x792c29],
 ]
+export function statureOf(variant) {
+  return variant ? (women.has(variant) ? 0.916 : 0.964) + (variant % 6) * 0.013 : 1
+}
 export function person(
   put,
   x,
@@ -49,7 +54,7 @@ export function person(
   const { sin, cos, abs, max, min, PI } = Math
   const female = women.has(variant)
   const hero = variant === 0 && role < 3
-  const stature = variant ? (female ? 0.916 : 0.964) + (variant % 6) * 0.013 : 1
+  const stature = statureOf(variant)
   const girth = variant
     ? (female ? 0.855 : 0.943) + (variant % 5) * 0.033
     : role === 1
@@ -184,7 +189,15 @@ export function person(
       : ride
         ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
         : 0.16 * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
-  const face = frame(p, [0, 1.485, 0.016], pivot, glance, tilt * 0.61, lean * 0.24 + nod)
+  const acting = motion?.acting
+  const face = frame(
+    p,
+    [0, 1.485, 0.016],
+    pivot,
+    glance + (acting?.turn || 0),
+    tilt * 0.61,
+    lean * 0.24 + nod + (acting?.nod || 0),
+  )
   const low = 1 - ready
   const weaponZ = 0.507 - 0.077 * kick - 0.181 * reload - 0.151 * low
   const weaponY = 1.38 - 0.204 * reload + 0.041 * kick - 0.394 * low
@@ -277,11 +290,12 @@ export function person(
     skin,
     hat,
     time,
-    gesture === 'talk' || gesture === 'fear',
+    acting?.speaking ?? (gesture === 'talk' || gesture === 'fear'),
     hurt,
     detail,
     hero,
     aiming || !!brawl,
+    acting,
   )
   if (gesture) gestureProps(p, gesture, time)
   if (aiming) {

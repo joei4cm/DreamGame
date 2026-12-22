@@ -149,12 +149,46 @@ function knit() {
     return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
   })
 }
+// A swept part and tapered locks follow the temples down to the scarf.
+// Strands use the same view-filtered fibre shader as the main hair mass.
+function sweep(side) {
+  return rings(30, 20, (j, a) => {
+    const t = j / 29
+    const tip = 0.07 + 0.93 * Math.pow(sin(t * Math.PI), 0.72)
+    const flow = 1 + 0.053 * cos(a * 8 + t * 4)
+    const x = side * (0.082 - 0.023 * (1 - t) ** 3 + 0.009 * sin(4 * t))
+    const z = 0.065 - 0.034 * t - 0.062 * t * t
+    const light = 0.93 + 0.26 * sin(8 * a + t * 3) + 0.16 * cos(3 * a - t * 7)
+    return [x + 0.012 * tip * flow * sin(a), 1.732 - 0.174 * t, z + 0.026 * tip * flow * cos(a), light]
+  })
+}
+function fringe() {
+  return rings(34, 22, (j, a) => {
+    const t = j / 33
+    const thick = Math.pow(Math.sin(Math.PI * t) + 0.001, 0.6)
+    const x = 0.081 - 0.123 * t
+    const wave = 0.86 + 0.26 * sin(a * 6 - t * 2)
+    return [
+      x,
+      1.673 + 0.067 * t + 0.012 * thick * sin(a),
+      0.112 - 0.064 * (x / 0.083) ** 2 + 0.014 * thick * cos(a),
+      wave,
+    ]
+  })
+}
 export const humanShapes = {
+  leftHair: sweep(-1),
+  rightHair: sweep(1),
+  fringeHair: fringe(),
   ...handShapes,
   visageM: visage(false, 0),
   visageF: visage(true, 0),
-  visageMature: visage(false, 0.61),
-  visageElder: visage(true, 0.78),
+  visageMature: visage(false, 0.61, 0.82),
+  visageLean: visage(false, 0.23, -1),
+  visageRound: visage(false, 0.16, 1),
+  visageSilver: visage(false, 0.98, -0.78),
+  visageBelle: visage(true, 0.17, -0.82),
+  visageElder: visage(true, 0.78, 0.65),
   lapelL: lapel(-1),
   lapelR: lapel(1),
   scarfTail: knit(),

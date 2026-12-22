@@ -1,4 +1,4 @@
-import { expression } from './actingMesh.js'
+import { expression, worry, smile, purse } from './actingMesh.js'
 import * as T from 'three'
 import packed from './humanMesh.js'
 
@@ -16,14 +16,23 @@ const indices = Array.from({ length: (view.byteLength - indexStart) / 2 }, (_, i
   view.getUint16(indexStart + 2 * i, true),
 )
 // Sparse expression units use the same vertex order as the neutral head.
-const tension = new Float32Array(count * 3)
-const expr = new DataView(Uint8Array.from(atob(expression), (s) => s.charCodeAt(0)).buffer)
-for (let i = 0; i < expr.byteLength; i += 8) {
-  const vertex = expr.getUint16(i, true)
-  for (let j = 0; j < 3; j++)
-    tension[vertex * 3 + j] = (unit[j] * expr.getInt16(i + 2 + 2 * j, true)) / 10000
+function unpack(source) {
+  const result = new Float32Array(count * 3)
+  const stream = new DataView(Uint8Array.from(atob(source), (s) => s.charCodeAt(0)).buffer)
+  for (let i = 0; i < stream.byteLength; i += 8) {
+    const vertex = stream.getUint16(i, true)
+    for (let j = 0; j < 3; j++)
+      result[vertex * 3 + j] = (unit[j] * stream.getInt16(i + 2 + 2 * j, true)) / 10000
+  }
+  return new T.BufferAttribute(result, 3)
 }
-export function visage(female, age) {
+const muscles = {
+  tension: unpack(expression),
+  alarmed: unpack(worry),
+  relief: unpack(smile),
+  rounded: unpack(purse),
+}
+export function visage(female, age, build = 0) {
   const g = new T.BufferGeometry(),
     positions = [],
     colors = [],
@@ -41,10 +50,26 @@ export function visage(female, age) {
       delta.push(unit[axis] * (read(j, 3) + read(j, 4)))
       colors.push(1)
     }
+    // Cheek, chin, nose and lower jaw change independently of the eyeball.
+    if (i < eyeStart) {
+      const k = i * 3,
+        x = rest[k],
+        y = rest[k + 1],
+        z = rest[k + 2]
+      const pad = (cx, cy, w, h) =>
+        Math.exp(-(((Math.abs(x) - cx) / w) ** 2 + ((y - cy) / h) ** 2)) * Math.min(1, Math.max(0, z + 1))
+      const jaw = pad(0.45, -0.84, 0.31, 0.33),
+        cheek = pad(0.47, -0.31, 0.24, 0.18)
+      positions[k] += build * x * (0.018 * jaw - 0.009 * cheek)
+      positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
+      positions[k + 2] +=
+        build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.008 * pad(0, -1, 0.39, 0.24)) + 0.005 * cheek
+    }
     cells.push(i >= eyeStart ? 1 : 0, female ? 1 : 0, age)
   }
-  for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells, tension }))
+  for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells }))
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
+  for (const [key, attr] of Object.entries(muscles)) g.setAttribute(key, attr)
   g.setIndex(indices)
   g.computeVertexNormals()
   return g
@@ -55,10 +80,10 @@ export const skinMaterial = new T.MeshPhongMaterial({
   shininess: 15,
 })
 skinMaterial.onBeforeCompile = (shader) => {
-  const vars = 'varying vec3 uvw,features; varying vec2 action;\n'
+  const vars = 'varying vec3 uvw,features; varying vec4 action;\n'
   shader.vertexShader =
     vars +
-    'attribute vec3 delta,rest,cells,tension;\n' +
+    'attribute vec3 delta,rest,cells,tension,alarmed,relief,rounded;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
@@ -69,11 +94,20 @@ skinMaterial.onBeforeCompile = (shader) => {
   #ifdef USE_INSTANCING_COLOR
    signal=instanceColor;
   #endif
-  float effort=smoothstep(.70,.89,signal.b);
-  action=vec2(mix(signal.b,.44,effort),signal.r);
-  transformed+=tension*effort;
+  float packedFace=floor(signal.b*255.+.5);
+  float mood=floor(packedFace/32.);
+  float look=mod(floor(packedFace/4.),8.)-3.;
+  float jaw=signal.g;
+  action=vec4(.25+.15*mod(packedFace,4.),signal.r,look,mood);
+  if(mood==1.)transformed+=tension;
+  if(mood==2.)transformed+=alarmed;
+  if(mood==3.)transformed+=relief;
+  if(mood==4.)transformed+=.56*tension;
+  if(mood==5.)transformed+=.52*alarmed;
+  if(mood==6.)transformed+=.58*relief;
   vColor.rgb=vec3(1.);
-  transformed+=delta*(rest.y>-.27?signal.r:signal.g);
+  transformed+=delta*(rest.y>-.27?signal.r:jaw);
+  transformed+=rounded*max(0.,sin(8.5*jaw))*(1.-smoothstep(.28,.5,jaw));
  `,
     )
   shader.fragmentShader =
@@ -86,12 +120,13 @@ skinMaterial.onBeforeCompile = (shader) => {
   float female=features.y,age=features.z;
   vec2 eye=vec2(x-.294,y);
   if(features.x>.5){
-    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(0.,.006);
+    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.0055*action.z,.003-(action.w==2.?.009:0.));
     float d=length(a);
-    vec3 eyeball=mix(vec3(.62,.51,.44),vec3(.026,.012,.009),1.-smoothstep(.052,.059,d));
+    vec3 eyeball=mix(vec3(.52,.43,.37),vec3(.026,.012,.009),1.-smoothstep(.052,.059,d));
     eyeball+=vec3(.09,.042,.015)*gauss(vec2((d-.041)/.009,0.))*smoothstep(.0,.04,-y);
     eyeball*=.25+.75*smoothstep(.023,.029,d);
-    return eyeball*(.9-.5*smoothstep(.0,.05,y))+vec3(.9)*gauss((a-vec2(.017,.019))/.010);
+    eyeball*=1.+.12*cos(atan(a.y,a.x)*34.)*(1.-smoothstep(.045,.055,d));
+    return eyeball*(.92-.56*smoothstep(.0,.05,y))+vec3(1.45)*gauss((a-vec2(.017,.015))/.008)+vec3(.35)*gauss((a+vec2(.021,.011))/.005);
   }
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.56,.25,.146),vec3(.87,.493,.307),action.x);
@@ -123,6 +158,17 @@ skinMaterial.onBeforeCompile = (shader) => {
   float stubble=gauss(vec2(x/.55,(y+.954)/.222))+.7*gauss(vec2(x/.24,(y+.588)/.059));
   tint*=1.-stubble*(.2+.4*age)*(.28+n)*(1.-female);
   tint*=1.-age*.26*gauss(vec2((x-.166+.53*(y+.447))/.022,(y+.578)/.193));
+  float lines=0.;
+  for(int i=-1;i<=1;i++){
+    float crease=y-.34-float(i)*.065+.026*cos(8.*x+float(i))+.008*sin(38.*x);
+    lines+=gauss(vec2((x-.18)/.32,crease/.009));
+    float wrinkle=y-.14*(x-.4)*float(i)+.027;
+    lines+=gauss(vec2((x-.477)/.073,wrinkle/.008));
+  }
+  tint*=1.-lines*age*.31;
+  tint*=1.-age*.16*gauss(vec2((x-.31)/.15,(y+.109-.23*eye.x)/.014));
+  tint+=vec3(.05,.036,.018)*gauss(vec2(eye.x/.14,(y+.048)/.011));
+  tint*=1.-.29*gauss(vec2((x-.22)/.022,(y+.697)/.025));
   return tint;
  }
  ` +

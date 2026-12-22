@@ -1,3 +1,4 @@
+import { echoTarget } from './echo.js'
 import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
 import { seriesTarget } from './series.js'
 import { cameraLimit, followRig, streetBoom } from './followCamera.js'
@@ -232,10 +233,10 @@ export function street(canvas) {
       if (stud) {
         const face = stud === 1
         const a = showcase.yaw + pan * 0.45
-        const d = (face ? (portrait ? 2.27 : 1.66) : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
+        const d = (face ? (portrait ? 1.91 : 1.31) : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
         const u = face ? 0 : car.x,
           v = face ? 0 : car.z
-        const y = face ? 1.49 : 0.91
+        const y = face ? 1.539 : 0.91
         camera.position.set(u + Math.sin(a) * d, y + d * (face ? 0.075 : 0.21), v + Math.cos(a) * d)
         camera.lookAt(u, portrait ? y - 0.085 : y, v)
       }
@@ -336,7 +337,7 @@ export function street(canvas) {
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
     tailLight.intensity = light * (moving.braking ? 5 : 1.15)
     if (!menu && !g.heat) {
-      const mark = seriesTarget(g) || noirTarget(g)
+      const mark = echoTarget(g) || seriesTarget(g) || noirTarget(g)
       if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
         const beat = 0.5 + 0.5 * Math.sin(t * 3)
         put('pool', mark.x, 0.05, mark.z, 3 + beat, 3 + beat, 1, 0xffb445, 0, 0, -Math.PI / 2)

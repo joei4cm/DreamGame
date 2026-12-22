@@ -1,4 +1,4 @@
-// Audio is created only by an explicit press of the siren control.
+// Shared by street effects and radio cues after a player gesture.
 let context,
   level,
   audible = false
@@ -114,4 +114,41 @@ export function gunSound(kind, impact) {
   pulse(0.012, 0.29, 573, level * 0.87, 'lowpass')
   pulse(0.12, 0.32, 1247, level * 0.35, 'bandpass')
   pulse(0.29, 0.15, 4060, level * 0.27, 'bandpass')
+}
+
+// Route the telephone bell and the pulse traces through the unlocked street
+// context. A new scrub cancels the previous audition, including scheduled notes.
+let monitor
+export function endCue() {
+  if (monitor) {
+    monitor.disconnect()
+    monitor = null
+  }
+}
+export function cueSound(rows) {
+  if (!context || context.state === 'closed') return
+  endCue()
+  monitor = context.createGain()
+  monitor.connect(context.destination)
+  const cue = (hz, delay, duration, level, type) => {
+    const o = context.createOscillator(),
+      e = context.createGain(),
+      t = context.currentTime + delay
+    o.type = type
+    o.frequency.value = hz
+    e.gain.setValueAtTime(0, t)
+    e.gain.linearRampToValueAtTime(level, t + 0.006)
+    e.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    o.connect(e).connect(monitor)
+    o.start(t)
+    o.stop(t + duration + 0.01)
+  }
+  if (rows)
+    rows.forEach((row, i) =>
+      row.forEach((v, j) => cue(190 + v * 39, i * 1.08 + j * 0.12, 0.145, v * 0.011, 'triangle')),
+    )
+  else
+    for (const delay of [0, 0.58])
+      for (const hz of [809, 1317, 2027])
+        for (let k = 0; k < 4; k++) cue(hz, delay + k * 0.067, 0.29, 0.033, 'sine')
 }

@@ -6,7 +6,7 @@ import * as T from 'three'
 import { batch, local } from './geometry.js'
 import { buildings } from './addresses.js'
 import { roomOf } from './rooms.js'
-import { person } from './models.js'
+import { person, operators } from './models.js'
 
 const ink = 0x25212b,
   oak = 0x813d23,
@@ -448,19 +448,20 @@ export function interior(art) {
       fire.intensity = 11
       fire.position.set(host.x > 0 ? 3.624 : -3.624, 1.35, -2.24)
     }
+    const operator = !b.outer ? operators[b.id] : null
     if (!home || room.guest != null)
       person(
         put,
         host.x,
         host.z,
         Math.atan2(room.x - host.x, room.z - host.z),
-        home ? 3 + (room.guest % 3) : b.id === 4 ? 0 : 3 + (b.key % 3),
+        home ? 3 + (room.guest % 3) : operator?.[1] ?? (b.id === 4 ? 0 : 3 + (b.key % 3)),
         0,
         t,
         true,
         b.outer ? { run: 0, gesture: room.active ? 'wave' : b.gesture } : 0,
         false,
-        home ? room.guest + 1 : b.outer ? b.key + 1 : 0,
+        home ? room.guest + 1 : b.outer ? b.key + 1 : operator?.[0] ?? 0,
       )
     const kin = occupants(g)
 

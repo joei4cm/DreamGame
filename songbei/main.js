@@ -1,3 +1,6 @@
+import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
+import { testimonyFrame, witness as closeUp } from './testimony.js'
+import { echoStage } from './echoStage.js'
 import { beginBoarding } from './boarding.js'
 import { seriesBoard, seriesTarget, seriesTick, seriesActive, seriesNearby, seriesHint } from './series.js'
 import { chaseYaw } from './followCamera.js'
@@ -23,7 +26,7 @@ import { at, homeRoom, vehicle, gates, switchCar } from './living.js'
 import { camera } from './camera.js'
 import { album } from './album.js'
 import { tracks, byKey, done, venueFor, page, available, closeTo, ending } from './night.js'
-import { startSiren, setAudible } from './siren.js'
+import { startSiren, setAudible, endCue } from './siren.js'
 import {
   file,
   scene,
@@ -128,7 +131,11 @@ const field = fieldControls(
     dirty = true
   },
 )
+function echo() {
+  echoBoard(g, { popup, stop, message, navigate, stage: (scene, s) => echoStage(dlg, scene, s, !!world) })
+}
 function film() {
+  if (echoActive(g)) return message('请先搁置来电调查。')
   const loaded = () => {
     turnTo = null
     yaw = g.angle + Math.PI
@@ -139,11 +146,13 @@ function film() {
   seriesBoard(g, { popup, message, navigate, stop, dlg, loaded })
 }
 function nightShift() {
+  if (echoActive(g)) return message('请先搁置来电调查。')
   if (seriesActive(g) && g.noir?.end == null) return message('先搁置底片调查。')
   if (g.inside) return message('请先出门。')
   noirBoard(g, { popup, message, navigate, stop, dlg })
 }
 function streetJobs() {
+  if (echoActive(g)) return echo()
   if (seriesActive(g)) return film()
   if (noirActive(g)) return nightShift()
   if (g.inside || g.heat || g.block.boat || g.circuit || chasing(g)) return
@@ -308,11 +317,16 @@ function choose(i, reset = false, free = false) {
   persist()
 }
 $('#roam').onclick = () => choose(1, false, true)
-for (const id of ['#roam', '#premiere', '#film']) {
+for (const id of ['#roam', '#premiere', '#film', '#echo']) {
   $(id).onfocus = $(id).onpointerenter = () => {
     preview = 3
     dirty = true
   }
+}
+$('#echo').onclick = () => {
+  choose(1, false, true)
+  message('')
+  echo()
 }
 $('#film').onclick = () => {
   choose(1, false, true)
@@ -349,6 +363,7 @@ $('#menu').onclick = () => {
 }
 function popup(title, body, options) {
   field.reset()
+  endCue()
   dlg.className = ''
   dlg.querySelectorAll('fieldset,canvas,.replay').forEach((el) => el.remove())
   keys.clear()
@@ -372,6 +387,9 @@ function popup(title, body, options) {
   dlg.showModal()
   dlg.scrollTop = 0
 }
+dlg.addEventListener('close', () => {
+  if (!dlg.open) endCue()
+})
 $('#close').onclick = () => dlg.close()
 function stop() {
   path = []
@@ -448,7 +466,9 @@ function listen() {
   playerAlbum().open()
 }
 $('#night').onclick = listen
-const destination = (job = !chasing(g) && (seriesTarget(g) || noirTarget(g) || streetTarget(g))) =>
+const destination = (
+  job = !chasing(g) && (echoTarget(g) || seriesTarget(g) || noirTarget(g) || streetTarget(g)),
+) =>
   g.circuit
     ? checkpoint(g)
     : g.heat
@@ -627,14 +647,21 @@ function chat() {
   const b = parcelFor(n),
     [job, line, item] = trade(n),
     options = []
+  function showPortrait(...args) {
+    popup(...args)
+    if (world && !flat) {
+      const affect = n.hurtUntil > g.minutes ? 2 : history(g, n.id).upset ? 4 : g.met.includes(n.id) ? 3 : 0
+      closeUp(dlg, n.id + 3, affect)
+    }
+  }
   if (n.hurtUntil > g.minutes)
-    return popup(identity(n) + ' · 扭伤', '他扶着膝盖，正在等人帮忙。', [
+    return showPortrait(identity(n) + ' · 扭伤', '他扶着膝盖，正在等人帮忙。', [
       ['扶到路旁并呼叫急诊', () => message(aid(g, n))],
     ])
   if (g.heat) return radio()
   if (witness(g) === n) {
     const [title, intro, choices] = meetings[g.meeting.id]
-    return popup(
+    return showPortrait(
       title + ' · ' + identity(n),
       intro,
       choices.map(([name], i) => [name, () => message(settle(g, n, i))]),
@@ -663,7 +690,7 @@ function chat() {
     : parcel()
       ? '路上可别急，东西送到就好。'
       : '能把这份' + item + '捎给' + b.name + '的' + b.host + '吗？就在' + b.address + '。'
-  popup(
+  showPortrait(
     residents[n.id].name + ' · ' + job,
     residents[n.id].trait +
       '。' +
@@ -827,6 +854,7 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (echoNear(g)) return echo()
   if (seriesNearby(g)) return film()
   if (noirNearby(g)) return nightShift()
   if (!g.inside && !g.heat && !g.circuit && !g.block.boat && !chasing(g) && streetNearby(g))
@@ -1028,6 +1056,7 @@ window.onkeydown = (e) => {
       5: nightShift,
       6: () => field.operate('spar'),
       7: film,
+      8: echo,
       ' ': () => field.operate('jump'),
       i: () => panel().bag(),
       x: () => panel().counter(),
@@ -1113,6 +1142,8 @@ function navigate(place) {
 }
 $('article').onclick = () => {
   if (g.heat) return radio()
+  const wire = echoTarget(g)
+  if (wire) return echoNear(g) ? echo() : navigate(wire)
   const chapter = seriesTarget(g)
   if (chapter) return chapter.manual || seriesNearby(g) ? film() : navigate(chapter)
   const clue = noirTarget(g)
@@ -1573,8 +1604,12 @@ function draw() {
   } else if (g.free && !goal && !dst) $('article').textContent = '传呼台 · 城外来信 ↗'
   const chapter = seriesTarget(g)
   const nightTarget = noirTarget(g)
-  $('article').classList.toggle('noir', !!nightTarget)
-  if (chapter) {
+  const wire = echoTarget(g)
+  $('article').classList.toggle('noir', !!nightTarget || !!wire)
+  if (wire) {
+    $('article').textContent = wire.task + ' · ' + wire.name + ' ' + Math.round(dist(g, wire)) + ' 米 ↗'
+    if (echoNear(g)) $('#act').textContent = '来电'
+  } else if (chapter) {
     $('article').textContent =
       seriesHint(g) + ' · ' + chapter.name + ' ' + Math.round(dist(g, chapter)) + ' 米 ↗'
     if (seriesNearby(g)) $('#act').textContent = '底片'
@@ -1600,6 +1635,7 @@ function panel() {
   return dashboard(g, {
     nightShift,
     film,
+    echo,
     streetJobs,
     popup,
     dlg,
@@ -1688,6 +1724,7 @@ function frame(now) {
     draw()
     dirty = false
   }
+  if (!document.hidden) testimonyFrame(dlg, now, reduce.matches)
   if (dlg.open || document.hidden) {
     last = now
     return
@@ -1808,7 +1845,16 @@ function frame(now) {
         message(msg)
         path = []
       }
-      if (goal?.story && (goal.series ? seriesNearby(g) : goal.noir ? noirNearby(g) : streetNearby(g))) {
+      if (
+        goal?.story &&
+        (goal.echo
+          ? echoNear(g)
+          : goal.series
+            ? seriesNearby(g)
+            : goal.noir
+              ? noirNearby(g)
+              : streetNearby(g))
+      ) {
         const facing = goal.arrivalYaw
         stop()
         if (!flat && !orbit && !high && facing != null) turnTo = facing

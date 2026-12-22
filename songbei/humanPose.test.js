@@ -194,3 +194,41 @@ test('跨入驾驶室两足分时抬起，坐定脚跟不低于底盘', () => {
     assert.ok(floor(side, 1, 0.99) >= 0.43)
   }
 })
+
+test('不同脸型保留眼位，近景肌肉和对话表情随时间变化', () => {
+  const keys = ['visageLean', 'visageRound', 'visageMature', 'visageSilver', 'visageBelle']
+  for (const key of keys) {
+    const a = humanShapes[key].attributes
+    for (const name of ['alarmed', 'relief', 'rounded']) {
+      assert.equal(a[name].count, a.position.count)
+      assert.ok(a[name].array.some((x) => Math.abs(x) > 0.001))
+    }
+  }
+  const lean = humanShapes.visageLean.attributes,
+    wide = humanShapes.visageRound.attributes
+  let widthDelta = 0
+  for (let i = 0; i < lean.position.count; i++)
+    if (!lean.cells.getX(i)) {
+      widthDelta = Math.max(widthDelta, Math.abs(lean.position.getX(i) - wide.position.getX(i)))
+    }
+  assert.ok(widthDelta > 0.008)
+  const codes = []
+  for (const mood of [0, 2, 3, 4]) {
+    person(
+      (type, ...a) => {
+        if (type.startsWith('visage')) codes.push((a[6] & 255) >> 5)
+      },
+      0,
+      0,
+      0,
+      3,
+      0,
+      2,
+      true,
+      { run: 0, acting: { mood, speaking: true, look: -2 } },
+      false,
+      9,
+    )
+  }
+  assert.deepEqual(codes, [0, 2, 3, 4])
+})
