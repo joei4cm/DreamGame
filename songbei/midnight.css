@@ -89,7 +89,7 @@ section button i {
   white-space: normal;
 }
 #roam,
-:is(#premiere, #film) {
+:is(#premiere, #film, #echo) {
   position: relative;
   border-radius: 5px;
 }
@@ -98,7 +98,7 @@ section button i {
   background: linear-gradient(108deg, #84311e, #bf4f26 70%, #aa411c);
   padding: 0.59em 0.9em;
 }
-:is(#premiere, #film) {
+:is(#premiere, #film, #echo) {
   display: block;
   width: 100%;
   margin-bottom: 8px;
@@ -108,11 +108,11 @@ section button i {
   padding: 0.62em 1em;
   padding-right: 63px;
 }
-:is(#premiere, #film) span {
+:is(#premiere, #film, #echo) span {
   font-size: 1.11em;
   letter-spacing: 0.08em;
 }
-:is(#premiere, #film):after {
+:is(#premiere, #film, #echo):after {
   content: '';
   position: absolute;
   right: 16px;
@@ -127,7 +127,7 @@ section button i {
     radial-gradient(circle at 73% 45%, #153136 8%, #e1af71 9% 15%, transparent 16%),
     linear-gradient(transparent 75%, #e1af71 76% 83%, transparent 84%);
 }
-:is(#premiere, #film):hover,
+:is(#premiere, #film, #echo):hover,
 #roam:hover {
   filter: brightness(1.2);
 }
@@ -264,7 +264,7 @@ section button i {
   #roam {
     margin-top: 9px;
   }
-  :is(#premiere, #film) {
+  :is(#premiere, #film, #echo) {
     padding-block: 0.5em;
   }
 }
@@ -324,13 +324,13 @@ section button i {
     font-size: 10vh;
   }
   #roam,
-  :is(#premiere, #film),
+  :is(#premiere, #film, #echo),
   section button {
     padding: 0.4em 0.6em;
     margin-bottom: 4px;
     font-size: 13px;
   }
-  :is(#premiere, #film) i {
+  :is(#premiere, #film, #echo) i {
     display: none;
   }
   #dash:not([hidden]) {
@@ -367,7 +367,178 @@ article.noir {
   section p {
     display: none;
   }
-  section :is(#film, #premiere) i {
+  section :is(#film, #premiere, #echo) i {
     display: none;
+  }
+}
+#echo {
+  background: linear-gradient(115deg, #19353a, #134754f7);
+  border-color: #6ab4ab;
+  border-left-color: #70ead3;
+}
+#echo:after {
+  border: 0;
+  background: repeating-linear-gradient(90deg, #93efda 0 2px, transparent 2px 4px);
+  clip-path: polygon(
+    0 43%,
+    15% 38%,
+    24% 0,
+    31% 40%,
+    41% 27%,
+    50% 42%,
+    63% 12%,
+    79% 40%,
+    100% 45%,
+    100% 55%,
+    79% 60%,
+    63% 88%,
+    50% 58%,
+    41% 73%,
+    31% 60%,
+    24% 100%,
+    15% 62%,
+    0 57%
+  );
+  transform: translateY(-50%);
+}
+dialog.wire {
+  background: linear-gradient(155deg, #1b343b, #0a171e);
+  border: 1px solid #618b86;
+  width: min(94vw, 33em);
+  padding: 1em 1.25em;
+}
+.wire h2 {
+  font-size: 1.27em;
+  color: #ffdca8;
+  letter-spacing: 0.06em;
+}
+.wire figure {
+  margin: 0.8em 0 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.wire figure svg,
+.wire figure canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+}
+.wire p {
+  line-height: 1.58;
+  color: #f2e6cf;
+  margin: 0.68em 0;
+}
+.wire .witness {
+  background:
+    radial-gradient(circle at 73% 54%, #ffd588bb 0 2%, transparent 4%),
+    radial-gradient(circle at 81% 57%, #e16c35b0 0 3%, transparent 5%),
+    radial-gradient(circle at 76% 31%, #daf9ff9f, transparent 8%),
+    linear-gradient(96deg, #02141c 35%, #266475 52%, #17363e 65%, #080e12 67%, #325055);
+}
+.wire:not(.streetChat) .witness:after {
+  content: '00:17  ●';
+  position: absolute;
+  inset: 0;
+  padding: 0.75em;
+  text-align: right;
+  color: #ffc875;
+  font: 600 12px monospace;
+  box-shadow: inset 0 -10px 34px #061922c7;
+}
+.wire .seat1 {
+  background:
+    repeating-linear-gradient(0deg, #08151a21 0 2px, transparent 3px 6px),
+    radial-gradient(ellipse at 15% 45%, #bd5142, #502729 19%, #060e16 31%, #103048 73%, #296266);
+}
+.wire .seat2 {
+  background:
+    radial-gradient(circle at 77% 40%, #ffd88fbb 2%, transparent 6%),
+    repeating-linear-gradient(115deg, #040f1888 3%, transparent 7% 16%),
+    linear-gradient(90deg, #0b1522, #425965);
+}
+.wire button {
+  margin: 0.2em 0;
+}
+.wire div button:first-child {
+  background: linear-gradient(105deg, #136663, #29595c);
+  border-color: #8ac8b7;
+}
+.wire.tracks div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.wire.tracks div button:nth-last-child(5) {
+  grid-column: 1/-1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playhead {
+    animation: scanTape 1.06s linear 2;
+  }
+}
+@keyframes scanTape {
+  to {
+    transform: translateX(328px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .wire figure {
+    float: left;
+    width: 42%;
+    margin-right: 1em;
+  }
+  dialog.wire {
+    width: min(94vw, 56em);
+  }
+  .wire div,
+  .wire #close {
+    width: 54%;
+    margin-left: auto;
+    display: block;
+  }
+  section {
+    bottom: 2.3vh;
+  }
+}
+
+.wire.streetChat figure {
+  max-height: min(27vh, 202px);
+}
+.wire.streetChat figure canvas {
+  max-height: inherit;
+  object-fit: cover;
+  object-position: 50% 37%;
+}
+@media (max-height: 640px) {
+  .wire.streetChat figure {
+    max-height: 22vh;
+  }
+}
+@media (max-height: 430px) {
+  section small,
+  section p,
+  section button i {
+    display: none;
+  }
+  section {
+    max-height: 81dvh;
+    overflow: auto;
+  }
+  section h1 {
+    font-size: 8vh;
+  }
+}
+@media (min-width: 660px) and (min-height: 541px) and (max-height: 740px) {
+  dialog.wire.streetChat {
+    width: min(94vw, 37em);
+  }
+  .wire.streetChat figure {
+    max-height: 24vh;
+  }
+  .wire.streetChat button {
+    padding-block: 0.48em;
+    margin-block: 0.12em;
   }
 }
