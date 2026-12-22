@@ -1,5 +1,6 @@
 import { expression, worry, smile, purse } from './actingMesh.js'
 import * as T from 'three'
+import scanData from './skinScan.js'
 import packed from './humanMesh.js'
 
 // Instanced heads share all topology. Eyelid and jaw weights stay independent
@@ -26,6 +27,14 @@ function unpack(source) {
   }
   return new T.BufferAttribute(result, 3)
 }
+// Reuse the otherwise white vertex colour for UV and blend weight. WebGL 2 may only have 16 vertex attributes.
+const surface = new T.BufferAttribute(
+  Float32Array.from(
+    new Int16Array(Uint8Array.from(atob(scanData), (c) => c.charCodeAt(0)).buffer),
+    (v) => v / 16000,
+  ),
+  4,
+)
 const muscles = {
   tension: unpack(expression),
   alarmed: unpack(worry),
@@ -48,10 +57,11 @@ export function visage(female, age, build = 0) {
       positions.push(pivot[axis] + unit[axis] * shape)
       rest.push(male)
       delta.push(unit[axis] * (read(j, 3) + read(j, 4)))
-      colors.push(1)
+      colors.push(surface.array[4 * i + axis])
     }
     // Cheek, chin, nose and lower jaw change independently of the eyeball.
     if (i < eyeStart) {
+      positions[3 * i + 2] += surface.array[4 * i + 3] * 0.105
       const k = i * 3,
         x = rest[k],
         y = rest[k + 1],
@@ -79,8 +89,10 @@ export const skinMaterial = new T.MeshPhongMaterial({
   specular: 0x15110e,
   shininess: 15,
 })
+let pores
 skinMaterial.onBeforeCompile = (shader) => {
-  const vars = 'varying vec3 uvw,features; varying vec4 action;\n'
+  shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
+  const vars = 'varying vec3 reliefUV,axisX,axisY; varying vec3 uvw,features; varying vec4 action;\n'
   shader.vertexShader =
     vars +
     'attribute vec3 delta,rest,cells,tension,alarmed,relief,rounded;\n' +
@@ -88,6 +100,9 @@ skinMaterial.onBeforeCompile = (shader) => {
       '#include <begin_vertex>',
       `
   #include <begin_vertex>
+  reliefUV=color.rgb;
+  axisX=(modelViewMatrix*instanceMatrix)[0].xyz;
+  axisY=(modelViewMatrix*instanceMatrix)[1].xyz;
   uvw=rest;
   features=cells;
   vec3 signal=vec3(0.,0.,.48);
@@ -97,8 +112,13 @@ skinMaterial.onBeforeCompile = (shader) => {
   float packedFace=floor(signal.b*255.+.5);
   float mood=floor(packedFace/32.);
   float look=mod(floor(packedFace/4.),8.)-3.;
-  float jaw=signal.g;
-  action=vec4(.25+.15*mod(packedFace,4.),signal.r,look,mood);
+  float jaw=mod(floor(signal.g*255.+.5),64.)/100.;
+  float pucker=floor(signal.g*255.+.5)/64.;
+  float browPower=floor(signal.r*255.+.5);
+  float shut=mod(browPower,32.)/31.;
+  float browForce=floor(browPower/32.)/7.;
+  transformed+=alarmed*(browForce-.43)*.64*smoothstep(-.1,.2,rest.y);
+  action=vec4(.25+.15*mod(packedFace,4.),shut,look,mood);
   if(mood==1.)transformed+=tension;
   if(mood==2.)transformed+=alarmed;
   if(mood==3.)transformed+=relief;
@@ -106,13 +126,14 @@ skinMaterial.onBeforeCompile = (shader) => {
   if(mood==5.)transformed+=.52*alarmed;
   if(mood==6.)transformed+=.58*relief;
   vColor.rgb=vec3(1.);
-  transformed+=delta*(rest.y>-.27?signal.r:jaw);
-  transformed+=rounded*max(0.,sin(8.5*jaw))*(1.-smoothstep(.28,.5,jaw));
+  transformed+=delta*(rest.y>-.27?shut:jaw);
+  transformed+=rounded*floor(pucker)*.27;
  `,
     )
   shader.fragmentShader =
     vars +
     `
+ uniform sampler2D pores;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  vec3 skin(){
@@ -172,11 +193,20 @@ skinMaterial.onBeforeCompile = (shader) => {
   return tint;
  }
  ` +
-    shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
+    shader.fragmentShader
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+    vec2 bump=texture2D(pores,reliefUV.xy).rg*2.-1.;
+    vec3 sx=normalize(axisX),sy=normalize(axisY);
+    vec3 raised=bump.x*sx+bump.y*sy;
+    normal=normalize(normal+reliefUV.z*.73*(raised-normal*dot(normal,raised)));`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `
  #include <color_fragment>
  diffuseColor.rgb*=skin();
  `,
-    )
+      )
 }

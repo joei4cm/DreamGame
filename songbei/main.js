@@ -1,3 +1,6 @@
+import { caseArt } from './caseArt.js'
+import { threadBoard, threadTarget, threadNear } from './thread.js'
+import { silence } from './speech.js'
 import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
 import { testimonyFrame, witness as closeUp } from './testimony.js'
 import { echoStage } from './echoStage.js'
@@ -131,8 +134,35 @@ const field = fieldControls(
     dirty = true
   },
 )
+function thread(evidence) {
+  threadBoard(g, {
+    stop,
+    popup,
+    navigate,
+    message,
+    evidence,
+    illustrate: (done) => caseArt(dlg, done),
+    open: [nightShift, film, echo],
+    interview: (id, mood, line) => {
+      dlg.className = 'wire serial'
+      closeUp(dlg, id, mood, line, !!world)
+    },
+  })
+}
+function casePopup(key) {
+  return (title, body, options) => {
+    if (g[key]?.end != null) options.push(['拼合案卷', () => thread(key)])
+    popup(title, body, options)
+  }
+}
 function echo() {
-  echoBoard(g, { popup, stop, message, navigate, stage: (scene, s) => echoStage(dlg, scene, s, !!world) })
+  echoBoard(g, {
+    popup: casePopup('echo'),
+    stop,
+    message,
+    navigate,
+    stage: (scene, s) => echoStage(dlg, scene, s, !!world),
+  })
 }
 function film() {
   if (echoActive(g)) return message('请先搁置来电调查。')
@@ -143,15 +173,16 @@ function film() {
     released = 1
     dirty = true
   }
-  seriesBoard(g, { popup, message, navigate, stop, dlg, loaded })
+  seriesBoard(g, { popup: casePopup('series'), message, navigate, stop, dlg, loaded })
 }
 function nightShift() {
   if (echoActive(g)) return message('请先搁置来电调查。')
   if (seriesActive(g) && g.noir?.end == null) return message('先搁置底片调查。')
   if (g.inside) return message('请先出门。')
-  noirBoard(g, { popup, message, navigate, stop, dlg })
+  noirBoard(g, { popup: casePopup('noir'), message, navigate, stop, dlg })
 }
 function streetJobs() {
+  if (threadTarget(g)) return thread()
   if (echoActive(g)) return echo()
   if (seriesActive(g)) return film()
   if (noirActive(g)) return nightShift()
@@ -317,11 +348,16 @@ function choose(i, reset = false, free = false) {
   persist()
 }
 $('#roam').onclick = () => choose(1, false, true)
-for (const id of ['#roam', '#premiere', '#film', '#echo']) {
+for (const id of ['#roam', '#premiere', '#film', '#echo', '#thread']) {
   $(id).onfocus = $(id).onpointerenter = () => {
     preview = 3
     dirty = true
   }
+}
+$('#thread').onclick = () => {
+  choose(1, false, true)
+  message('')
+  thread()
 }
 $('#echo').onclick = () => {
   choose(1, false, true)
@@ -364,6 +400,7 @@ $('#menu').onclick = () => {
 function popup(title, body, options) {
   field.reset()
   endCue()
+  silence()
   dlg.className = ''
   dlg.querySelectorAll('fieldset,canvas,.replay').forEach((el) => el.remove())
   keys.clear()
@@ -388,7 +425,10 @@ function popup(title, body, options) {
   dlg.scrollTop = 0
 }
 dlg.addEventListener('close', () => {
-  if (!dlg.open) endCue()
+  if (!dlg.open) {
+    endCue()
+    silence()
+  }
 })
 $('#close').onclick = () => dlg.close()
 function stop() {
@@ -467,7 +507,8 @@ function listen() {
 }
 $('#night').onclick = listen
 const destination = (
-  job = !chasing(g) && (echoTarget(g) || seriesTarget(g) || noirTarget(g) || streetTarget(g)),
+  job = !chasing(g) &&
+    (threadTarget(g) || echoTarget(g) || seriesTarget(g) || noirTarget(g) || streetTarget(g)),
 ) =>
   g.circuit
     ? checkpoint(g)
@@ -651,7 +692,7 @@ function chat() {
     popup(...args)
     if (world && !flat) {
       const affect = n.hurtUntil > g.minutes ? 2 : history(g, n.id).upset ? 4 : g.met.includes(n.id) ? 3 : 0
-      closeUp(dlg, n.id + 3, affect)
+      closeUp(dlg, n.id + 5, affect)
     }
   }
   if (n.hurtUntil > g.minutes)
@@ -854,6 +895,7 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (threadNear(g)) return thread()
   if (echoNear(g)) return echo()
   if (seriesNearby(g)) return film()
   if (noirNearby(g)) return nightShift()
@@ -1057,6 +1099,8 @@ window.onkeydown = (e) => {
       6: () => field.operate('spar'),
       7: film,
       8: echo,
+      9: thread,
+      0: () => field.operate('swap'),
       ' ': () => field.operate('jump'),
       i: () => panel().bag(),
       x: () => panel().counter(),
@@ -1142,6 +1186,7 @@ function navigate(place) {
 }
 $('article').onclick = () => {
   if (g.heat) return radio()
+  if (threadTarget(g)) return threadNear(g) ? thread() : navigate(threadTarget(g))
   const wire = echoTarget(g)
   if (wire) return echoNear(g) ? echo() : navigate(wire)
   const chapter = seriesTarget(g)
@@ -1604,10 +1649,11 @@ function draw() {
   } else if (g.free && !goal && !dst) $('article').textContent = '传呼台 · 城外来信 ↗'
   const chapter = seriesTarget(g)
   const nightTarget = noirTarget(g)
-  const wire = echoTarget(g)
+  const wire = threadTarget(g) || echoTarget(g)
   $('article').classList.toggle('noir', !!nightTarget || !!wire)
   if (wire) {
     $('article').textContent = wire.task + ' · ' + wire.name + ' ' + Math.round(dist(g, wire)) + ' 米 ↗'
+    if (threadNear(g)) $('#act').textContent = '放映'
     if (echoNear(g)) $('#act').textContent = '来电'
   } else if (chapter) {
     $('article').textContent =
@@ -1636,6 +1682,7 @@ function panel() {
     nightShift,
     film,
     echo,
+    thread,
     streetJobs,
     popup,
     dlg,
@@ -1701,15 +1748,19 @@ function driverHUD() {
       '　' +
       (p.arrival > g.time
         ? '出警中 ' + Math.ceil(p.arrival - g.time) + '秒'
-        : p.hold > 0
-          ? '抓捕 ' + Math.floor(p.hold * 100) + '%'
-          : p.lost > 0
-            ? '脱离视线 · ' + Math.ceil(searchTime(g) - p.lost) + '秒'
-            : p.hostile
-              ? '交火中'
-              : p.challenge > g.time && g.arms?.drawn
-                ? '收枪 ' + Math.max(0, Math.ceil(p.challenge - g.time)) + '秒'
-                : '被追捕') +
+        : p.breaking
+          ? '正在挣脱'
+          : p.hold > 0
+            ? '抓捕 ' + Math.floor(p.hold * 100) + '%'
+            : p.lost > 0
+              ? '脱离视线 · ' + Math.ceil(searchTime(g) - p.lost) + '秒'
+              : p.hostile
+                ? '交火中'
+                : p.challenge > g.time && g.arms?.drawn
+                  ? '收枪 ' + Math.max(0, Math.ceil(p.challenge - g.time)) + '秒'
+                  : p.grace > g.time
+                    ? '警告 ' + Math.ceil(p.grace - g.time) + '秒'
+                    : '被追捕') +
       (p.loot ? '　赃款 ¥' + p.loot : '')
   }
 }
@@ -1847,13 +1898,15 @@ function frame(now) {
       }
       if (
         goal?.story &&
-        (goal.echo
-          ? echoNear(g)
-          : goal.series
-            ? seriesNearby(g)
-            : goal.noir
-              ? noirNearby(g)
-              : streetNearby(g))
+        (goal.thread
+          ? threadNear(g)
+          : goal.echo
+            ? echoNear(g)
+            : goal.series
+              ? seriesNearby(g)
+              : goal.noir
+                ? noirNearby(g)
+                : streetNearby(g))
       ) {
         const facing = goal.arrivalYaw
         stop()

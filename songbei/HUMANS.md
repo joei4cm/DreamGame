@@ -25,3 +25,10 @@
 - 从 `targets/expression/units/asian/` 取出 `eye-left-slit`、`eye-right-slit`、`eyebrows-left-down`、`eyebrows-right-down`、`mouth-compression`、`mouth-depression`、`mouth-corner-puller`、`mouth-pursing`、`eyebrows-left-inner-up`、`eyebrows-right-inner-up`、`eye-left-opened-up`、`eye-right-opened-up`，解压并去掉 `.target.gz` 后缀。
 
 运动曲线与上下车动画的来源见[真人动作资料](GAIT.md)。
+
+## 三案访谈的头部扫描与表演
+
+- 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。不同角色共用一份皮肤细节。
+- [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。只取眨眼、眉毛、视线和眯眼的相对时序。不同角色错开使用这个片段，未分发原 GLB。
+- 小乔、小孟、卢师傅、宋晓梅和小周使用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 通用合成声线，模型许可为 Apache-2.0。东北口语写在 `voices.json`，发音偏普通话。要重新生成，在工作目录解压 [sherpa-onnx 语音包](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 `kokoro-multi-lang-v1_1` 子目录。安装 Python 3、NumPy、ONNX Runtime 和 FFmpeg，运行 `python3 /仓库路径/songbei/tools/dub.py`。输出 `speech/*.mp3` 和 `speech.json`，客户端无需语音模型。
+- `speech.js` 以实际音频时间定位音素，用每 600 个采样点的响度控制下颌和重音，按声韵切换闭唇、圆唇和张口。眉眼融合通用面捕和台词情绪，点头与注视由程序补间。重听会从第一帧开始。没有为每句台词分别录制真人表演。

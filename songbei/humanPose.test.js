@@ -110,11 +110,11 @@ test('近景头部保留眼球、眼睑和下颌形变，表情不影响肤色',
   const idle = signal(0, ''),
     blink = signal(1.57, ''),
     talk = signal(0, 'talk')
-  assert.equal(idle >> 8, 0)
-  assert.ok(blink >> 16)
-  assert.equal(blink & 65535, idle)
+  assert.equal((idle >> 8) & 0x1fff, 0)
+  assert.ok(((blink >> 16) & 31) > 25)
+  assert.equal(blink & ~0x1f0000, idle)
   assert.equal(talk & 0xff00ff, idle)
-  assert.ok(talk >> 8)
+  assert.ok((talk >> 8) & 63)
 })
 
 // Check the final render transforms rather than just the animation curves.

@@ -120,7 +120,7 @@ export function fieldControls(player, message, persist, manual) {
       jump = true
       return
     }
-    if (['draw', 'aim', 'cycle'].includes(id)) {
+    if (['draw', 'aim', 'cycle', 'swap'].includes(id)) {
       endPointer()
       cursor = null
     }
@@ -171,6 +171,7 @@ export function fieldControls(player, message, persist, manual) {
     } else btn.onclick = () => operate(id)
     tray.append(btn)
   }
+  el('swap').onclick = () => operate('swap')
   const reset = () => {
     sprint = jump = false
     flash = -1
@@ -250,6 +251,9 @@ export function fieldControls(player, message, persist, manual) {
       aim.setAttribute('aria-label', mode)
       aim.setAttribute('aria-pressed', String(!!path))
     }
+    el('swap').hidden = !armed || !g.gear.items.coach
+    meter.classList.toggle('swappable', !el('swap').hidden)
+    el('rounds').classList.toggle('loading', a.reloading)
     if (meter.hidden) return
     if (boxing || score) {
       const { p, stamina, cue } = round
@@ -262,8 +266,13 @@ export function fieldControls(player, message, persist, manual) {
     }
     el('armsInfo').textContent = a.weapon + '  ' + a.ammo + ' / ' + a.reserve
     el('vest').textContent = '◈ ' + a.armor
-    el('rounds').style.setProperty('--loaded', 100 * (a.ammo / Math.max(1, a.capacity)) + '%')
-    el('combatCue').textContent = a.label || ''
+    el('rounds').style.setProperty(
+      '--loaded',
+      100 * (a.reloading ? g.arms.reload : a.ammo / Math.max(1, a.capacity)) + '%',
+    )
+    el('combatCue').textContent = a.reloading
+      ? a.label + ' ' + Math.round(100 * g.arms.reload) + '%'
+      : a.label || ''
     el('fire').classList.toggle('held', g.time - flash < 0.14)
     el('reload').classList.toggle('warn', !a.ammo || a.reloading)
     if (!armed) return

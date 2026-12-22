@@ -1,5 +1,6 @@
 // One small interview stage shared by all witnesses. Reuse the character meshes,
 // clothing and expression channels from the street. No second animation loop.
+import { performanceAt, speak } from './speech.js'
 import * as T from 'three'
 import { batch } from './geometry.js'
 import { person, statureOf, operators } from './models.js'
@@ -9,6 +10,8 @@ const cast = [
   [...operators[9], 0.24, 0xffce98, 0x65e6ed],
   [...operators[1], -0.28, 0x95cbff, 0xff693e],
   [11, 3, 0.31, 0xffd4ac, 0x7ba8ff],
+  [2, 4, -0.21, 0xffd2ac, 0xe55f34],
+  [7, 3, 0.15, 0xffbb85, 0x82cdee],
 ]
 function booth() {
   const canvas = document.createElement('canvas')
@@ -31,10 +34,10 @@ function booth() {
   )
   return {
     canvas,
-    render(id, mood, time) {
+    render(id, mood, time, voice) {
       const [v, role, angle, warm, cool] = cast[id] ?? [
-        id - 2,
-        3 + ((id - 3) % 3),
+        id - 4,
+        3 + ((id - 5) % 3),
         id % 2 ? -0.23 : 0.22,
         0xffd4ac,
         0x7ba8ff,
@@ -54,9 +57,16 @@ function booth() {
         turn: sign * (0.045 - beat * 0.18),
         look: beat > 0.37 ? -sign * 3 : sign,
       }
-      const y = 1.61 * statureOf(v)
+      if (voice) {
+        Object.assign(acting, voice)
+        acting.nod += 0.051 * voice.emphasis
+        acting.mood =
+          mood === 4 || mood === 5 || mood === 6 ? mood : voice.emphasis > 0.38 ? mood : mood ? mood + 3 : 0
+      }
+      const cap = v % 3 === 2 && v !== 8 && v !== 11
+      const y = (cap ? 1.639 : 1.61) * statureOf(v)
       const focus = sign * 0.084
-      camera.position.set(focus, y + 0.034, 0.982 - 0.058 * response)
+      camera.position.set(focus, y + 0.034, (cap ? 1.102 : 1.011) - 0.045 * response)
       camera.lookAt(focus, y, 0.056)
       person(put, 0, 0, angle, role, 0, time, true, { run: 0, acting }, false, v)
       flush()
@@ -65,7 +75,9 @@ function booth() {
   }
 }
 let stage, active
-export function witness(dlg, id, mood) {
+export function witness(dlg, id, mood, line, gl = true) {
+  const clip = line ? speak(dlg, line) : null
+  if (!gl) return
   if (stage === undefined) {
     try {
       stage = booth()
@@ -74,12 +86,12 @@ export function witness(dlg, id, mood) {
     }
   }
   if (!stage) return
-  if (id > 2) dlg.classList.add('wire', 'streetChat')
+  if (id > 4) dlg.classList.add('wire', 'streetChat')
   const strip = document.createElement('figure')
   strip.className = 'replay witness seat' + (id % 3)
   strip.append(stage.canvas)
   dlg.querySelector('p').before(strip)
-  active = { id, mood, start: performance.now(), last: -Infinity }
+  active = { id, mood, clip, line, start: performance.now(), last: -Infinity }
 }
 export function testimonyFrame(dlg, now, still) {
   if (!active) return
@@ -87,8 +99,17 @@ export function testimonyFrame(dlg, now, still) {
     active = null
     return
   }
-  if (now - active.last < (still ? Infinity : 67) && active.last !== -Infinity) return
+  if (now - active.last < (still ? Infinity : active.clip ? 33 : 67) && active.last !== -Infinity) return
   const time = (now - active.start) / 1000
-  stage.render(active.id, active.mood, still ? 5 : Math.max(0, time))
+  stage.render(
+    active.id,
+    active.mood,
+    still ? 5 : Math.max(0, time),
+    active.clip
+      ? still || active.clip.ended || active.clip.paused
+        ? { jaw: 0, emphasis: 0 }
+        : performanceAt(active.line, active.clip.currentTime)
+      : null,
+  )
   active.last = now
 }

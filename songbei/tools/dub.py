@@ -1,0 +1,89 @@
+import json, numpy as np, onnxruntime as rt
+from pathlib import Path
+
+model = Path("kokoro-multi-lang-v1_1")
+opt = rt.SessionOptions()
+opt.intra_op_num_threads = 1
+session = rt.InferenceSession(
+    str(model / "model.onnx"), opt, providers=["CPUExecutionProvider"]
+)
+voices = np.fromfile(model / "voices.bin", dtype="float32").reshape(-1, 510, 1, 256)
+tokens = {
+    s.rsplit(" ", 1)[0]: int(s.rsplit(" ", 1)[1])
+    for s in (model / "tokens.txt").read_text().splitlines()
+}
+lex = {
+    s.split()[0]: "".join(s.split()[1:])
+    for s in (model / "lexicon-zh.txt").read_text().splitlines()
+    if s.split()
+}
+lex.update(dict(zip("，。？！、：；“”　", ',.?!,:;"" ')))
+
+
+def read(line, voice, speed):
+    phonemes = phones(line)
+    ids = [tokens[c] for c in phonemes]
+    wave, dur = session.run(
+        None,
+        dict(
+            tokens=np.array([[0, *ids, 0]], np.int64),
+            style=voices[voice, len(ids)],
+            speed=np.array([speed], np.float32),
+        ),
+    )
+    return wave.ravel(), dur.ravel(), phonemes
+
+
+# Correct polyphones and tone sandhi before synthesis.
+def phones(line):
+    arr = [lex[c] for c in line]
+    for i, c in enumerate(line):
+        pair = line[i : i + 2]
+        if pair == "着。": arr[i] = "ㄓㄠ2"
+        if pair == "藏住": arr[i] = "ㄘㄤ2"
+        if pair == "行李": arr[i] = "ㄒ应2"
+        if pair in ("还留","还蹲","还响"): arr[i] = "ㄏㄞ2"
+        if pair == "卡了": arr[i] = "ㄎㄚ3"
+        if pair == "打表": arr[i] = "ㄉㄚ3"
+        if c == "一" and i + 1 < len(arr) and line[i - 1] != "第":
+            if arr[i + 1][-1] == "4":
+                arr[i] = "ㄧ2"
+            elif arr[i + 1][-1] in "123":
+                arr[i] = "ㄧ4"
+        if c == "不" and i + 1 < len(arr) and arr[i + 1][-1] == "4":
+            arr[i] = "ㄅㄨ2"
+    for i in range(len(arr) - 1):
+        if arr[i].endswith("3") and arr[i + 1].endswith("3"):
+            arr[i] = arr[i][:-1] + "2"
+    return "".join(arr)
+
+
+
+import subprocess
+out=Path(__file__).resolve().parents[1]
+clips=out/'speech'
+clips.mkdir(exist_ok=True)
+cast=[(9,1.10,1.0),(86,1.14,1.04),(74,1.02,.91),(6,1.14,.92),(90,1.08,1.03)]
+tracks={}
+lines=json.loads((out/'voices.json').read_text())
+for name,(actor,line) in lines.items():
+    try: [tokens[k] for k in phones(line)]
+    except KeyError as e: print(name,e); raise
+for name,(actor,line) in lines.items():
+    sid,speed,pitch=cast[actor]
+    rate=round(24000*pitch)
+    wave,dur,ph=read(line,sid,speed)
+    assert wave.size==dur.sum()*600 and len(ph)+2==len(dur)
+    rms=np.sqrt(np.mean(wave.reshape(-1,600)**2,axis=1))
+    energy=np.clip(rms/np.percentile(rms,94),0,1)
+    shape=[]
+    for i,n in enumerate(dur):
+        c=(' '+ph+' ')[i]
+        code=0 if c in 'ㄅㄆㄇ ,.!?' else 1 if c in 'ㄨㄩㄛ中欧又元' else 2 if c in 'ㄚㄞㄠㄢㄤ' else 3
+        if c.isdigit(): code=shape[-1] if shape else 0
+        shape.extend([code]*int(n))
+    frames=[int(energy[i]*63)*4+code for i,code in enumerate(shape)]
+    tracks[name]=[rate,frames]
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(rate),'-ac','1','-i','-','-af','highpass=f=78,equalizer=f=2400:t=q:w=1:g=2,loudnorm=I=-18:TP=-2:LRA=8','-ar','24000','-b:a','64k',str(clips/(name+'.mp3'))],input=wave.tobytes(),check=True)
+    print(name,len(wave)/rate,flush=True)
+(out/'speech.json').write_text(json.dumps(tracks,separators=(',',':'))+'\n')

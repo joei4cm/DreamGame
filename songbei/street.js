@@ -1,3 +1,4 @@
+import { threadTarget } from './thread.js'
 import { echoTarget } from './echo.js'
 import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
 import { seriesTarget } from './series.js'
@@ -337,7 +338,7 @@ export function street(canvas) {
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
     tailLight.intensity = light * (moving.braking ? 5 : 1.15)
     if (!menu && !g.heat) {
-      const mark = echoTarget(g) || seriesTarget(g) || noirTarget(g)
+      const mark = threadTarget(g) || echoTarget(g) || seriesTarget(g) || noirTarget(g)
       if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
         const beat = 0.5 + 0.5 * Math.sin(t * 3)
         put('pool', mark.x, 0.05, mark.z, 3 + beat, 3 + beat, 1, 0xffb445, 0, 0, -Math.PI / 2)

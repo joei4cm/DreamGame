@@ -38,8 +38,8 @@ export function echoStage(dlg, scene, s, gl) {
   dlg.className = 'wire'
   const tape = scene === 'tape'
   if (Array.isArray(scene)) {
-    if (!s || s.found.length === 0 || scene[2]) cueSound()
-    if (gl) witness(dlg, scene[0], scene[1])
+    if (!s || s.found.length === 0 || scene[2] === 'box') cueSound()
+    witness(dlg, scene[0], scene[1], scene[2], gl)
     if (dlg.querySelector('.witness')) return
   }
   const figure = document.createElement('figure')

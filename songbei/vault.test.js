@@ -129,12 +129,12 @@ test('隔墙时巡警不能直接逮捕，绕过墙角后可继续追捕', () =>
   Object.assign(officer, { x: 10.2, z: -20, cruiser: false })
   assert.equal(vaultHint(g), '落点被挡')
   let around = false
-  for (let frame = 0; frame < 180 && g.patrol; frame++) {
+  for (let frame = 0; frame < 400 && g.patrol; frame++) {
     g.time += 0.025
     pursue(g, 0.025, outdoor)
     assert.equal(barrierAt(officer.x, officer.z), undefined)
     if (Math.abs(officer.z + 20) > 3.3) around = true
-    if (!around) assert.equal(officer.hold, 0)
+    if (!around || g.time < officer.grace) assert.equal(officer.hold, 0)
   }
   assert.ok(around)
   assert.equal(g.heat, 0)

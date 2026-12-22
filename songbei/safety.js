@@ -66,7 +66,7 @@ function reinforcements(g) {
   if (p.backup.length >= g.heat) p.backup.length = g.heat - 1
   while (p.backup.length < g.heat - 1) {
     const slot = p.backup.length + 1
-    const delay = Math.max(0, p.arrival - g.time) + (slot === 1 ? 1.1 : 2.4)
+    const delay = Math.max(0, p.arrival - g.time) + (slot === 1 ? 2.8 : 5.4)
     p.backup.push(dispatch(g, slot, delay, true))
   }
 }
@@ -79,6 +79,8 @@ export function alarm(g, level, reason) {
   g.patrol ??= dispatch(g, 0, delay, g.drive || robbery)
   const p = g.patrol
   p.dispatched = true
+  // The grace period runs once per pursuit. Further offences cannot renew it.
+  p.grace ??= g.time + [0, 5.4, 4.5, 4][g.heat]
   p.hold ??= 0
   p.lost = 0
   p.reason = reason
@@ -237,7 +239,7 @@ function chaseUnit(g, p, dt, walkable) {
   const radius = p.cruiser ? 5.2 : g.drive ? 2.95 : 1.75
   const close = visible && d < radius && next === trail && !barrierAt(g.x, g.z, 0)
   if (close && d < radius * 0.87) return { visible, close }
-  const speed = (p.cruiser ? 10.5 : 5.75) + g.heat * 1.05
+  const speed = p.cruiser ? 9.8 + g.heat * 1.1 : 4.95 + g.heat * 0.55
   const a = Math.min(1, (dt * speed) / Math.max(length, 0.001))
   const x = p.x + (next.x - p.x) * a,
     z = p.z + (next.z - p.z) * a
@@ -277,8 +279,13 @@ export function pursue(g, dt, walkable) {
     g.cash = Math.max(0, g.cash - 8)
     return result + '紧急送医，体力恢复至 65。'
   }
-  // A passing encounter is survivable. Being boxed in for over a second is not.
-  p.hold = Math.max(0, (p.hold || 0) + (close ? dt / (g.drive ? 1.35 : 1.1) : -dt * 1.65))
+  // Sample displacement, including keyboard/route movement which may have no g.speed.
+  const pace = p.lastSpot && dt > 0 ? distance(g, p.lastSpot) / dt : 0
+  p.lastSpot = point(g)
+  p.breaking = close && (g.drive ? pace > 3.4 : pace > 4.7)
+  const canHold = close && !p.breaking && !(p.grace > g.time)
+  const duration = (g.drive ? 4.2 : 3.6) - 0.32 * g.heat
+  p.hold = Math.max(0, (p.hold || 0) + (canHold ? dt / duration : -dt * 0.86))
   if (p.hold >= 1) return endChase(g, true)
   p.lost = visible ? 0 : (p.lost || 0) + dt
   if (p.lost >= searchTime(g)) return endChase(g, false)

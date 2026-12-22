@@ -145,7 +145,8 @@ function reload(g) {
   if (a.loadUntil > g.time) return ''
   if (!a.reserve) return '请从背包补充弹药'
   if (a.clips[armed(g)] >= w.capacity) return '弹匣已满'
-  a.loadUntil = g.time + w.reload
+  a.loadStart = g.time
+  a.loadUntil = g.time + (a.long ? w.reload / 2 : w.reload)
   gunSound('load')
   return '换弹中'
 }
@@ -161,13 +162,24 @@ export function advanceArms(g, dt, walkable) {
     sights.delete(g)
   }
   if (a.loadUntil && g.time >= a.loadUntil) {
-    const count = Math.min(a.reserve, info(g).capacity - a.clips[armed(g)])
-    a.clips[armed(g)] += count
-    a.reserve -= count
-    a.loadUntil = 0
-    gunSound('ready')
+    const id = armed(g)
+    // Seat each shell separately. A trigger press can interrupt after one.
+    while (a.loadUntil && g.time >= a.loadUntil) {
+      const count = Math.min(a.reserve, info(g).capacity - a.clips[id], a.long ? 1 : Infinity)
+      a.clips[id] += count
+      a.reserve -= count
+      a.loadStart = a.loadUntil
+      a.loadUntil =
+        a.long && a.reserve && a.clips[id] < info(g).capacity ? a.loadStart + info(g).reload / 2 : 0
+      gunSound('ready')
+    }
   }
-  a.reload = a.loadUntil ? 1 - (a.loadUntil - g.time) / info(g).reload : 0
+  a.reload = a.loadUntil
+    ? Math.max(
+        0,
+        1 - (a.loadUntil - g.time) / (a.loadUntil - (a.loadStart ?? a.loadUntil - info(g).reload)),
+      )
+    : 0
   if (g.traces?.length) g.traces = g.traces.filter((r) => r.time > g.time - 0.53)
   for (const p of units(g)) {
     if (!p.arms) continue
@@ -207,6 +219,20 @@ export function fight(g, action, walkable) {
     w = info(g)
   if (!a || !w) return '请从背包装备武器'
   if (!a.drawn && g.brawl) leaveBout(g)
+  if (action === 'swap') {
+    const id = armed(g) === 'coach' ? 'pistol' : 'coach'
+    if (!g.gear.items[id]) return '先在背包购入双管猎枪'
+    g.gear.wear.weapon = id
+    a.drawn = true
+    a.loadUntil = a.reload = a.kick = 0
+    a.next = Math.max(a.next || 0, g.time + 0.32)
+    a.lock = null
+    a.target = -1
+    sights.delete(g)
+    refresh(g, walkable)
+    gunSound('ready')
+    return cue(g, weapons[id].name, 0.48)
+  }
   if (action === 'aim') {
     a.free = !a.free
     a.drawn = true
@@ -242,7 +268,10 @@ export function fight(g, action, walkable) {
     refresh(g, walkable)
     return '切换目标'
   }
-  if (a.loadUntil > g.time) return ''
+  if (a.loadUntil > g.time) {
+    if (action !== 'fire' || !a.long || !a.clips.coach) return ''
+    a.loadUntil = a.reload = 0
+  }
   if (action === 'reload' || !a.clips[armed(g)]) return reload(g)
   if (a.next > g.time) return ''
   a.next = g.time + w.cooldown

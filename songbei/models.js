@@ -105,7 +105,10 @@ export function person(
       d * girth,
       ...args,
     )
-  const [base, pants, hat, scarf] = uniforms[role] || uniforms[3]
+  const [base, pants, cap, wool] = uniforms[role] || uniforms[3]
+  // Witnesses keep their colours in the street and in close-ups.
+  const hat = variant === 11 ? 0x353f48 : variant === 2 ? 0x97322e : cap
+  const scarf = variant === 7 ? 0x376065 : variant === 11 ? 0x857162 : wool
   const wind = outfit === 'wind'
   const coat = wind
     ? 0x207c7d
@@ -212,7 +215,10 @@ export function person(
     const pose = poses?.[s > 0 ? 1 : 0]
     const foot = footPose(s, step, walk, run, tuck, down, vault, roll, skate, slide, pose, box, ride, ready)
     const [fx, fy, fz] = foot.heel
-    const hip = [s * 0.082 + 0.67 * sway, 0.878 + bob, 0.018 * s * swing + depth]
+    // The hip socket is under the coat, not at its hem. At rest the ankle
+    // is 10.2 cm above the floor. Blend back into the authored crouches.
+    const plant = box || down || skate ? 0 : 1 - Math.min(1, walk + tuck + land + ready + door + seat)
+    const hip = [s * 0.082 + 0.67 * sway, 0.878 + 0.041 * plant + bob, 0.018 * s * swing + depth]
     const knee = joint(hip, foot.ankle, [0.12 * s - 0.69 * roll * (vault?.side || 0), 0, 1], 0.409)
     link(p, detail ? 'trouser' : 'limb', knee, foot.ankle, 0.147, 0.155, pants, 0.128)
     link(p, detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
@@ -323,19 +329,44 @@ export function person(
       gun('round', 0, -0.055, -0.234, 0.08, 0.113, 0.389, walnut, -0.12)
       gun('box', 0, -0.078, -0.423, 0.087, 0.134, 0.022, rubber)
       gun('round', 0, -0.024, 0.03, 0.079, 0.089, 0.208, metal)
-      gun('round', 0, -0.039, 0.224, 0.082, 0.072, 0.244, walnut)
-      for (let j = 0; j < 7; j++) gun('box', 0, -0.058, 0.149 + 0.024 * j, 0.08, 0.026, 0.006, leather)
-      for (const x of [-0.018, 0.018]) {
-        gun('pole', x, 0, 0.34, 0.035, 0.515, 0.035, metal, Math.PI / 2)
-        gun('pole', x, 0, 0.601, 0.027, 0.012, 0.027, black, Math.PI / 2)
+      // Break action around the breech, keeping the fore-end on the same axis.
+      const hinge = 0.45 * reload
+      const tube = (type, x, y, z, w, h, d, c, a = 0) => {
+        const u = z - 0.08
+        gun(
+          type,
+          x,
+          y * Math.cos(hinge) - u * Math.sin(hinge),
+          0.08 + u * Math.cos(hinge) + y * Math.sin(hinge),
+          w,
+          h,
+          d,
+          c,
+          a + hinge,
+        )
       }
-      gun('box', 0, 0.021, 0.572, 0.014, 0.016, 0.009, chrome)
+      if (reload > 0.05) {
+        for (const x of [-0.018, 0.018]) {
+          tube('pole', x, 0, 0.065, 0.03, 0.055, 0.03, 0xb36f32, Math.PI / 2)
+          tube('pole', x, 0, 0.034, 0.031, 0.009, 0.031, gold, Math.PI / 2)
+        }
+      }
+      tube('round', 0, -0.039, 0.224, 0.082, 0.072, 0.244, walnut)
+      for (let j = 0; j < 7; j++) tube('box', 0, -0.058, 0.149 + 0.024 * j, 0.08, 0.026, 0.006, leather)
+      for (const x of [-0.018, 0.018]) {
+        tube('pole', x, 0, 0.34, 0.035, 0.515, 0.035, metal, Math.PI / 2)
+        tube('pole', x, 0, 0.601, 0.027, 0.012, 0.027, black, Math.PI / 2)
+      }
+      tube('box', 0, 0.021, 0.572, 0.014, 0.016, 0.009, chrome)
     } else {
       gun('round', 0, -0.097, -0.006, 0.052, 0.174, 0.068, black, -0.18)
-      gun('round', 0, 0, 0.103, 0.058, 0.068, 0.314, metal)
+      const slideBack = 0.047 * kick
+      gun('round', 0, -0.18 - 0.13 * reload, 0.012 + 0.025 * reload, 0.042, 0.115, 0.058, metal, -0.18)
+      gun('round', 0, 0, 0.103 - slideBack, 0.058, 0.068, 0.314, metal)
       gun('pole', 0, -0.002, 0.261, 0.035, 0.028, 0.035, black, Math.PI / 2)
-      gun('box', 0, 0.042, 0.224, 0.012, 0.017, 0.009, chrome)
-      for (let j = 0; j < 5; j++) gun('box', 0, 0.008, -0.03 + 0.009 * j, 0.06, 0.036, 0.003, black)
+      gun('box', 0, 0.042, 0.224 - slideBack, 0.012, 0.017, 0.009, chrome)
+      for (let j = 0; j < 5; j++)
+        gun('box', 0, 0.008, -0.03 - slideBack + 0.009 * j, 0.06, 0.036, 0.003, black)
     }
   }
 }

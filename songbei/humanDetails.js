@@ -6,11 +6,13 @@ const { sin, cos, abs, min, max } = Math
 export function expressionCode(time, v, role, blink, talk, tense, acting) {
   const t = time + v * 0.29
   const speech = talk ? Math.max(0, 0.7 + 0.7 * sin(t * 3.9) + 0.45 * sin(t * 7.7)) : 0
-  const jaw = Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
+  const jaw = acting?.jaw ?? Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
   const mood = tense ? 1 : (acting?.mood ?? 0)
   const gaze = tense ? 0 : (acting?.look ?? Math.round(1.6 * sin(t * 1.9) + 0.38 * sin(t * 2.68)))
   const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
-  return (Math.round(blink * 255) << 16) | (Math.round(jaw * 255) << 8) | flags
+  const lids = Math.round(31 * (acting?.blink ?? blink)) + 32 * Math.round(7 * (acting?.brow ?? 0.43))
+  const lips = Math.round(jaw * 100) + 64 * Math.round(3 * (acting?.round ?? 0))
+  return (lids << 16) | (lips << 8) | flags
 }
 export function portrait(
   f,
@@ -82,7 +84,7 @@ export function portrait(
       f('furTrim', s * 0.105, 1.613, 0.057, 0.042, 0.139, 0.032, fur, 0, 0.051 * s, 0.134)
       f('pole', s * 0.102, 1.528, -0.048, 0.012, 0.045, 0.011, hat, 0, 0.123 * s, 0.176)
     }
-  } else if (role === 2 || (!female && v % 4 === 1)) {
+  } else if (role === 2 || v === 11 || (!female && v % 4 === 1)) {
     f('flatCap', 0, 0, 0, 1, 1, 1, hat)
     f('ball', 0, 1.679, 0.116, 0.184, 0.016, 0.114, hat, 0, 0, 0.162)
     f('ball', 0, 1.781, -0.017, 0.025, 0.012, 0.022, hat)
@@ -92,7 +94,7 @@ export function portrait(
     }
   } else if (role === 6) {
     f('furTrim', 0, 1.557, 0.043, 0.184, 0.122, 0.185, 0x25272c)
-  } else if (v % 3 === 2) {
+  } else if (v % 3 === 2 && v !== 8) {
     f('furCap', 0, 0, 0, 0.99, 1, 1, hat)
     f('furTrim', 0, 1.69, 0, 0.237, 0.074, 0.278, hat)
     f('ball', 0, 1.81, -0.024, 0.094, 0.091, 0.09, hat)

@@ -1,3 +1,4 @@
+import lines from './voices.json' with { type: 'json' }
 import { pins } from './addresses.js'
 import { news } from './residents.js'
 
@@ -102,7 +103,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
   if (!s)
     return show(
       echoTitle,
-      '昨夜 00:17，小乔接到一通电话。\n“把红铁盒放进车站十七号柜。一个人来。”\n“那是我爸的声音。他去年冬天就没了。”',
+      lines.call[1] + '\n“把红铁盒放进车站十七号柜。一个人来。”',
       [
         [
           '陪小乔查来电',
@@ -112,7 +113,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
           },
         ],
       ],
-      [0, 2],
+      [0, 2, 'call'],
     )
   if (s.paused)
     return show(echoTitle, notes() || '线索已保存。', [
@@ -155,7 +156,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
   function station() {
     show(
       '火车站 · 卢师傅',
-      '“电话线都剪了。你听见的肯定是录像厅放的带子。昨晚我在行李房，连门都没出。”',
+      lines.porter[1],
       [
         [
           '翻看转接单',
@@ -167,12 +168,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
                 [
                   '追问 317',
                   () =>
-                    show(
-                      '火车站 · 卢师傅',
-                      '“317？那是我的分机。可要是胶带都能剪，单子上这几个字就不能改？”',
-                      [['记下证词', () => file(2)]],
-                      [2, 2],
-                    ),
+                    show('火车站 · 卢师傅', lines.slip[1], [['记下证词', () => file(2)]], [2, 2, 'slip']),
                 ],
                 ['追问 371', () => mistake('再看时间。第二通电话晚了二十四分钟。', station)],
               ],
@@ -180,7 +176,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
             ),
         ],
       ],
-      [2, 4],
+      [2, 4, 'porter'],
     )
   }
   function mistake(text, retry) {
@@ -217,13 +213,13 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
   function reveal() {
     show(
       '铁盒背面',
-      '“爸说过，那个扳道工没睡着。出事那天，是信号灯坏了。签了假证词的，正是卢师傅。”\n听筒里又传来两声短铃。',
+      lines.box[1] + '\n听筒里又传来两声短铃。',
       [
         ['请民警守住取件门', () => finish(0)],
         ['陪小乔递交原件', () => finish(1)],
         ['独自照做', () => finish(2)],
       ],
-      [0, 5, true],
+      [0, 5, 'box'],
     )
   }
   function visit() {
@@ -232,17 +228,12 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
     if (s.site === 0)
       return show(
         '17 号电话亭 · 小乔',
-        '“听，两声短铃。我把电话接进录音机时，他咳了两下。爸生前在站里报幕，只有小孟给他录过像。”',
+        lines.booth[1],
         [['掀开机盖查线路', () => show('剪断的铜线', facts[0], [['收好拆线单', () => file(0)]], 'file')]],
-        [0, 2],
+        [0, 2, 'booth'],
       )
     if (s.site === 1)
-      return show(
-        '红星录像厅 · 小孟',
-        '“借带子的人说，想再听一回老爷子报幕。你看，原来那段的咳嗽声还在。”',
-        [['比对两段录音', tape]],
-        [1, 4],
-      )
+      return show('红星录像厅 · 小孟', lines.video[1], [['比对两段录音', tape]], [1, 4, 'video'])
     if (s.site === 2) return station()
     deduction()
   }
