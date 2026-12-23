@@ -78,10 +78,7 @@ export function person(
   const reload = sin(PI * reloadTime)
   const gesture = motion?.gesture ?? (player && actor.z >= 128 ? 'skate' : '')
   const skate = gesture === 'skate'
-  const walk = min(
-    1,
-    max(0, down ? 0 : (motion?.run ?? motion ?? 0) * (hurt ? 0.67 + 0.28 * sin(step) : 1)),
-  )
+  const walk = min(1, max(0, down ? 0 : (motion?.run ?? motion ?? 0) * (hurt ? 0.67 + 0.28 * sin(step) : 1)))
   const run =
     down || aiming || box || ride || vault ? 0 : (player?.run ?? (actor?.arms || role === 6 ? walk : 0))
   const slide =
@@ -146,19 +143,21 @@ export function person(
         0.133 * roll +
         (box?.drop || 0) -
         0.052 * ready
-  const lean = down
-    ? 0.28
-    : 0.023 +
-      0.193 * run * walk +
-      0.092 * tuck +
-      0.281 * land +
-      ready * (0.149 - 0.122 * kick + 0.073 * reload) +
-      roll * 0.486 +
-      (box?.lean || 0) +
-      0.54 * door -
-      0.071 * seat +
-      (hurt ? 0.092 : 0) +
-      (gesture === 'read' ? 0.092 : skate ? 0.283 : gesture === 'fear' ? 0.175 : 0)
+  const lean =
+    (motion?.acting?.lean || 0) +
+    (down
+      ? 0.28
+      : 0.023 +
+        0.193 * run * walk +
+        0.092 * tuck +
+        0.281 * land +
+        ready * (0.149 - 0.122 * kick + 0.073 * reload) +
+        roll * 0.486 +
+        (box?.lean || 0) +
+        0.54 * door -
+        0.071 * seat +
+        (hurt ? 0.092 : 0) +
+        (gesture === 'read' ? 0.092 : skate ? 0.283 : gesture === 'fear' ? 0.175 : 0))
   const twist = box
     ? box.twist
     : aiming
@@ -260,6 +259,7 @@ export function person(
       pose,
       box,
       ride,
+      acting,
     )
     const thickness = wind ? 0.129 : 0.145
     const type = detail ? 'sleeve' : 'limb'

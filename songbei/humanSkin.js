@@ -70,10 +70,10 @@ export function visage(female, age, build = 0) {
         Math.exp(-(((Math.abs(x) - cx) / w) ** 2 + ((y - cy) / h) ** 2)) * Math.min(1, Math.max(0, z + 1))
       const jaw = pad(0.45, -0.84, 0.31, 0.33),
         cheek = pad(0.47, -0.31, 0.24, 0.18)
-      positions[k] += build * x * (0.018 * jaw - 0.009 * cheek)
+      positions[k] += build * x * (0.021 * jaw - 0.011 * cheek)
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
-        build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.008 * pad(0, -1, 0.39, 0.24)) + 0.005 * cheek
+        build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.008 * pad(0, -1, 0.39, 0.24)) + 0.006 * cheek
     }
     cells.push(i >= eyeStart ? 1 : 0, female ? 1 : 0, age)
   }
@@ -151,7 +151,12 @@ skinMaterial.onBeforeCompile = (shader) => {
   }
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.56,.25,.146),vec3(.87,.493,.307),action.x);
-  tint*=.96+n*.08;
+  tint*=.967+n*.066;
+  // Colder temples and blood flow in the ears, nose and upper cheeks.
+  float blush=gauss((vec2(x,y)-vec2(.48,-.24))/vec2(.24,.21));
+  tint=mix(tint,tint*vec3(1.12,.89,.94),blush);
+  tint*=1.-vec3(.015,.11,.08)*smoothstep(.62,.95,x);
+  tint*=1.-.125*gauss(vec2((x-.106)/.055,(y+.27)/.17));
   float front=smoothstep(-.25,.04,z);
   tint*=.68+.32*front;
   tint*=1.-.22*smoothstep(.36,.9,y);
@@ -166,8 +171,8 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=1.-.85*gauss((vec2(x,y)-vec2(.085,-.472))/vec2(.043,.024));
   float lid=.018+.019*(1.-pow(abs(eye.x)/.126,2.))+.115*eye.x;
   tint*=1.-(.68+.18*female)*gauss(vec2(pow(abs(eye.x)/.149,4.),(y-lid+.06*action.y)/.011));
-  float brow=.171+.28*eye.x-2.8*pow(max(0.,eye.x-.026),2.)+female*.024;
-  float width=(.028-.007*female)*clamp(1.-eye.x*2.3,.4,1.23);
+  float brow=.171+.28*eye.x+.018*(x-.3)+.009*(female-.5)-2.8*pow(max(0.,eye.x-.026),2.)+female*.024;
+  float width=(.025-.007*female)*clamp(1.-eye.x*2.3,.4,1.23);
   float strand=.009*(n-.5)+.004*sin(x*310.-y*70.);
   float mask=(1.-smoothstep(.68,1.23,abs(y-brow+strand)/width))*smoothstep(.097,.153,x)*(1.-smoothstep(.41,.51,x));
   tint=mix(tint,vec3(.017,.009,.008)*(.6+n),mask*.96);
@@ -177,7 +182,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=1.-.82*gauss(vec2(x/.213,lip/.009));
   tint*=1.-vermilion*.91*(1.-smoothstep(.185,.245,z+x*x));
   float stubble=gauss(vec2(x/.55,(y+.954)/.222))+.7*gauss(vec2(x/.24,(y+.588)/.059));
-  tint*=1.-stubble*(.2+.4*age)*(.28+n)*(1.-female);
+  tint*=1.-stubble*(.23+.46*age)*(.25+n)*(1.-female);
   tint*=1.-age*.26*gauss(vec2((x-.166+.53*(y+.447))/.022,(y+.578)/.193));
   float lines=0.;
   for(int i=-1;i<=1;i++){
@@ -186,7 +191,9 @@ skinMaterial.onBeforeCompile = (shader) => {
     float wrinkle=y-.14*(x-.4)*float(i)+.027;
     lines+=gauss(vec2((x-.477)/.073,wrinkle/.008));
   }
-  tint*=1.-lines*age*.31;
+  tint*=1.-lines*age*.36;
+  float beardEdge=smoothstep(-.89,-.67,-x)*smoothstep(.39,.72,-y+.19*x);
+  tint=mix(tint,tint*vec3(.65,.80,.91),beardEdge*age*(1.-female)*(.5+n*.5));
   tint*=1.-age*.16*gauss(vec2((x-.31)/.15,(y+.109-.23*eye.x)/.014));
   tint+=vec3(.05,.036,.018)*gauss(vec2(eye.x/.14,(y+.048)/.011));
   tint*=1.-.29*gauss(vec2((x-.22)/.022,(y+.697)/.025));

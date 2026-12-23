@@ -152,3 +152,42 @@ export function cueSound(rows) {
       for (const hz of [809, 1317, 2027])
         for (let k = 0; k < 4; k++) cue(hz, delay + k * 0.067, 0.29, 0.033, 'sine')
 }
+
+// A low string pulse under the station search, two warning beats and the
+// shutter cue. Disconnect the whole phrase when the current shot changes.
+export function scorePlatform(kind) {
+  if (!context || context.state !== 'running') return
+  endCue()
+  monitor = context.createGain()
+  monitor.connect(context.destination)
+  function note(hz, at, len, amp, attack = 0.06) {
+    const t = context.currentTime + at
+    const n = context.createOscillator(),
+      a = context.createGain()
+    n.type = 'triangle'
+    n.frequency.value = hz
+    a.gain.setValueAtTime(0.00001, t)
+    a.gain.linearRampToValueAtTime(amp, t + attack)
+    a.gain.exponentialRampToValueAtTime(0.00001, t + len)
+    n.connect(a).connect(monitor)
+    n.start(t)
+    n.stop(t + len)
+  }
+  if (kind === 'photo') {
+    note(554, 0, 0.65, 0.055)
+    note(830, 0.11, 0.95, 0.044)
+    return
+  }
+  if (kind === 'warn') {
+    note(104, 0, 0.24, 0.17, 0.01)
+    note(84, 0.25, 0.3, 0.14, 0.01)
+    return
+  }
+  const track = kind === 'trail'
+  for (let i = 0; i < 12; i++) {
+    const t = i * (track ? 0.59 : 1.24)
+    note([55, 55, 82.41, 58.27][i % 4], t, 2.4, 0.086)
+    note([220, 329.63, 246.94, 233.08, 164.81, 110][i % 6], t + 0.16, 1.8, 0.023)
+    if (i % 3 === 0) note(111, t, 4.8, 0.047, 0.72)
+  }
+}

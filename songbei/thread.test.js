@@ -66,7 +66,7 @@ test('三份旧卷按角色并案，异地不能直接结案，泄密影响署�
     assert.deepEqual(prev, g)
   }
 })
-test('20 段字幕和音素帧与 MP3 齐备，闭口音和元音随时钟变化', () => {
+test('主线字幕和音素帧与 MP3 齐备，闭口音和元音随时钟变化', () => {
   const subs = new Set(loadRows('.').map((row) => row[0]))
   for (const [id, [, line]] of Object.entries(lines)) {
     assert.ok(subs.has(line), id)
@@ -148,4 +148,100 @@ test('双管逐发装填，装入一发即可打断，换枪不复制备弹', ()
   assert.equal(g.gear.wear.weapon, 'pistol')
   assert.equal(g.arms.loadUntil, 0)
   assert.equal(g.arms.reserve, 15)
+})
+
+import { newRun, resetTrail, shadow, signal, question, inspectDesk, photograph, deposit } from './platform.js'
+test('手电只记录命中的物件，驻足过久跟丢，盲目紧跟被发现，交接前不能取相', () => {
+  const s = newRun()
+  for (const [x, y, expected] of [
+    [75, 65, 0],
+    [537, 360, 4],
+    [232, 303, 5],
+    [235, 320, 5],
+    [760, 152, 7],
+  ]) {
+    inspectDesk(s, x, y)
+    assert.equal(s.finds, expected)
+  }
+  for (const [hold, result] of [
+    [false, 'lost'],
+    [true, 'caught'],
+  ]) {
+    resetTrail(s)
+    assert.equal(photograph(s), false)
+    for (let i = 0; i < 210; i++) shadow(s, hold, 0.05)
+    assert.equal(s.phase, result)
+    assert.equal(s.finds, 7)
+  }
+  resetTrail(s)
+  for (let i = 0; i < 600 && signal(s) !== 'photo'; i++)
+    shadow(s, ['walk', 'approach'].includes(signal(s)), 0.05)
+  assert.equal(photograph(s), true)
+  assert.equal(s.phase, 'swear')
+  assert.equal(question(s, 'ticket'), 'dodge')
+  assert.equal(question(s, 'press'), 'push')
+  assert.equal(question(s, 'promise'), 'promise')
+  assert.equal(question(s, 'photo'), 'snap')
+  assert.equal(question(s, 'stub'), 'dodge')
+  assert.equal(question(s, 'ticket'), 'stamp')
+})
+test('现场退出再进不丢物证，证词只收一次，终局旧档仍可调查且不改写结算', () => {
+  for (const legacy of [true, false]) {
+    const g = begin(1)
+    if (legacy) g.thread = { end: 1, reward: '¥84', opened: true }
+    const state = () => g.thread.station
+    let choices = [],
+      place
+    const ui = {
+      stop() {},
+      message: assert.fail,
+      navigate: (t) => {
+        place = t
+      },
+      popup(h, b, o) {
+        choices = o
+      },
+      interview() {},
+      desk() {},
+      trail() {},
+      open: [],
+    }
+    const pick = (k) => {
+      const row = choices.find(([name]) => name.includes(k))
+      assert.ok(row, k)
+      row[1]()
+    }
+    const show = () => threadBoard(g, ui)
+    show()
+    pick('查胶片')
+    pick('去车站')
+    assert.equal(place.task, '搜查')
+    Object.assign(g, { x: place.x, z: place.z })
+    show()
+    inspectDesk(state(), 238, 304)
+    g.thread = structuredClone(g.thread)
+    show()
+    assert.equal(state().finds, 1)
+    Object.assign(state(), { phase: 'swear', finds: 7 })
+    show()
+    pick('站台照片')
+    pick('注销')
+    pick('收起')
+    pick('拼合')
+    assert.equal(state().trust, true)
+    assert.equal(g.thread.atStation, false)
+    assert.equal(threadTarget(g), null)
+    if (legacy) {
+      assert.equal(g.thread.reward, '¥84')
+      pick('回看')
+      pick('拼合')
+      assert.equal(g.thread.end, 1)
+      assert.equal(g.cash, 18)
+    } else {
+      const n = g.block.paper.length
+      assert.equal(deposit(g, g.thread), true)
+      assert.equal(deposit(g, g.thread), false)
+      assert.equal(g.block.paper.length, n + 1)
+    }
+  }
 })

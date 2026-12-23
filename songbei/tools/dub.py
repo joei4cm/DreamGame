@@ -36,7 +36,23 @@ def read(line, voice, speed):
 
 # Correct polyphones and tone sandhi before synthesis.
 def phones(line):
+    # Colloquial readings in these particular Songbei lines. Keep the
+    # written subtitles intact, including suffixes pronounced as a light r.
     arr = [lex[c] for c in line]
+    for word, sounds in {
+        "这": "ㄓㄟ4", "那": "ㄋㄟ4", "寻思": "ㄒ阴2 ㄙㄭ5", "一宿": "ㄧ1 ㄒ又3",
+        "歇": "ㄒㄝ1", "旮旯": "ㄍㄚ1 ㄌㄚ2", "奔站": "ㄅㄣ4 ㄓㄢ4",
+        "得多": "ㄉㄟ3 ㄉ我1", "得让": "ㄉㄟ3 ㄖㄤ4", "得他": "ㄉㄟ3 ㄊㄚ1",
+        "脑袋": "ㄋㄠ3 ㄉㄞ5", "热乎": "ㄖㄜ4 ㄏㄨ5", "照得": "ㄓㄠ4 ㄉㄜ5",
+        "供出": "ㄍ中4 ㄔㄨ1", "嗑儿": "ㄎㄜ4 ㄦ5", "跟着": "ㄍㄣ1 ㄓㄜ5",
+        "昨个": "ㄗ我2 ㄍㄜ5", "摁": "ㄣ4", "背面": "ㄅㄟ4 ㄇ言4",
+        "会儿": "ㄏ为4 ㄦ5", "扭头": "ㄋ又3 ㄊㄡ2", "啥": "ㄕㄚ2",
+        "这儿": "ㄓㄜ4 ㄦ5", "响了": "ㄒ阳3 ㄌㄜ5", "了两": "ㄌㄜ5 ㄌ阳3"
+    }.items():
+        start = 0
+        while (at := line.find(word, start)) != -1:
+            arr[at:at+len(word)] = sounds.split()
+            start = at + len(word)
     for i, c in enumerate(line):
         pair = line[i : i + 2]
         if pair == "着。": arr[i] = "ㄓㄠ2"
@@ -55,6 +71,11 @@ def phones(line):
     for i in range(len(arr) - 1):
         if arr[i].endswith("3") and arr[i + 1].endswith("3"):
             arr[i] = arr[i][:-1] + "2"
+    # Fold the rhotic suffix into the preceding syllable.
+    for i,c in enumerate(line):
+        if c == '儿' and i and arr[i-1][-1].isdigit():
+            arr[i-1] = arr[i-1][:-1] + "ㄦ" + arr[i-1][-1]
+            arr[i] = ""
     return "".join(arr)
 
 
@@ -71,6 +92,8 @@ for name,(actor,line) in lines.items():
     except KeyError as e: print(name,e); raise
 for name,(actor,line) in lines.items():
     sid,speed,pitch=cast[actor]
+    speed *= {"caught":1.09,"dodge":1.07,"push":1.10,"chase":1.08,"tender":.93,
+              "truth":.94,"cold":.95,"sealed":.94,"opening":1.05}.get(name,1)
     rate=round(24000*pitch)
     wave,dur,ph=read(line,sid,speed)
     assert wave.size==dur.sum()*600 and len(ph)+2==len(dur)

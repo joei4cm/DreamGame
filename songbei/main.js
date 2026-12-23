@@ -1,3 +1,4 @@
+import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
 import { silence } from './speech.js'
@@ -141,6 +142,20 @@ function thread(evidence) {
     navigate,
     message,
     evidence,
+    exhibits: (s) => evidenceCards(dlg, s),
+    shelve: (leave) => {
+      const b = document.createElement('button')
+      b.className = 'replay shelve'
+      b.textContent = '搁置调查 · 保留进度'
+      b.onclick = () => {
+        dlg.close()
+        leave()
+        persist()
+      }
+      dlg.querySelector('#close').before(b)
+    },
+    desk: (s) => deskView(dlg, s, persist),
+    trail: (s, done) => followView(dlg, s, persist, done, !!world, g.role, g.gear?.wear?.coat),
     illustrate: (done) => caseArt(dlg, done),
     open: [nightShift, film, echo],
     interview: (id, mood, line) => {
@@ -398,10 +413,12 @@ $('#menu').onclick = () => {
   dirty = true
 }
 function popup(title, body, options) {
+  releasePlatform()
   field.reset()
   endCue()
   silence()
   dlg.className = ''
+  dlg.querySelector('div').classList.remove('exhibits')
   dlg.querySelectorAll('fieldset,canvas,.replay').forEach((el) => el.remove())
   keys.clear()
   resetStick()
@@ -426,6 +443,7 @@ function popup(title, body, options) {
 }
 dlg.addEventListener('close', () => {
   if (!dlg.open) {
+    releasePlatform()
     endCue()
     silence()
   }
@@ -965,9 +983,7 @@ $('#book').onclick = () => {
       ['松北电台 · ' + story(g).title, radio],
       ['生活簿 · 回家、工作与生意', $('#living').onclick],
       ['夜话 · 最后一盘磁带　' + done(g).length + '/5', listen],
-      ...(!g.inside && parcel()
-        ? [['送件带路 · ' + parcel().name, () => navigate(parcel().approach)]]
-        : []),
+      ...(!g.inside && parcel() ? [['送件带路 · ' + parcel().name, () => navigate(parcel().approach)]] : []),
       ...(!g.inside && g.job !== null
         ? [['委托带路 · ' + pins[target(g)].name, () => guide(target(g))]]
         : []),
@@ -1013,9 +1029,7 @@ $('#car').onclick = () => {
   delete g.boarding
   if (!changeSeat(g))
     return message(
-      g.drive
-        ? '车旁没有空位，往路边挪一点再下车。'
-        : '请靠近' + carName() + '再上车。蓝点标着停车的位置。',
+      g.drive ? '车旁没有空位，往路边挪一点再下车。' : '请靠近' + carName() + '再上车。蓝点标着停车的位置。',
     )
   path = []
   goal = null
@@ -1380,10 +1394,7 @@ function draw() {
           v = Math.cos(direction)
         const range =
           1 /
-          Math.max(
-            Math.abs(u) / (innerWidth * 0.5 - 28),
-            Math.abs(v) / Math.max(32, innerHeight * 0.5 - 136),
-          )
+          Math.max(Math.abs(u) / (innerWidth * 0.5 - 28), Math.abs(v) / Math.max(32, innerHeight * 0.5 - 136))
         ctx.save()
         ctx.translate(innerWidth * 0.5 + range * u, innerHeight * 0.5 + range * v)
         ctx.rotate(-direction)
@@ -1597,8 +1608,7 @@ function draw() {
             : gap > stopRange
               ? '靠近至 13 米'
               : '逼停 ' + Math.floor((d.lock / stopDuration) * 100) + '%'
-    $('article').textContent =
-      '追缉 ' + gap + ' 米 · ' + progress + ' · ' + Math.ceil(38 - d.elapsed) + ' 秒'
+    $('article').textContent = '追缉 ' + gap + ' 米 · ' + progress + ' · ' + Math.ceil(38 - d.elapsed) + ' 秒'
     if (g.drive) $('#act').textContent = d.signal ? '关警笛' : '鸣笛'
     talk.hidden = door.hidden = true
   } else if (active(g) && g.duty.phase === 'act') $('article').textContent = file(g).act
@@ -1627,8 +1637,7 @@ function draw() {
     $('article').textContent = '松花江 · 驾船中'
   }
   if (g.heat)
-    $('article').textContent =
-      g.patrol.reason + ' · ' + (g.patrol.arrival > g.time ? '已报警' : '巡警追捕中')
+    $('article').textContent = g.patrol.reason + ' · ' + (g.patrol.arrival > g.time ? '已报警' : '巡警追捕中')
   else if (g.circuit) {
     const { track, next, start } = g.circuit,
       [name, limit, , points] = circuits[track]
@@ -1653,8 +1662,8 @@ function draw() {
   $('article').classList.toggle('noir', !!nightTarget || !!wire)
   if (wire) {
     $('article').textContent = wire.task + ' · ' + wire.name + ' ' + Math.round(dist(g, wire)) + ' 米 ↗'
-    if (threadNear(g)) $('#act').textContent = '放映'
-    if (echoNear(g)) $('#act').textContent = '来电'
+    if (threadNear(g)) $('#act').textContent = g.thread.atStation ? '搜查' : '放映'
+    else if (echoNear(g)) $('#act').textContent = '来电'
   } else if (chapter) {
     $('article').textContent =
       seriesHint(g) + ' · ' + chapter.name + ' ' + Math.round(dist(g, chapter)) + ' 米 ↗'
@@ -1775,6 +1784,7 @@ function frame(now) {
     draw()
     dirty = false
   }
+  if (dlg.open) platformFrame(now, document.hidden)
   if (!document.hidden) testimonyFrame(dlg, now, reduce.matches)
   if (dlg.open || document.hidden) {
     last = now
@@ -1886,8 +1896,7 @@ function frame(now) {
           ])
           break
         }
-        if (d.phase === 'scene' && phase === 'act')
-          message((g.drive ? '下车后' : '') + '点「勘查」查看现场')
+        if (d.phase === 'scene' && phase === 'act') message((g.drive ? '下车后' : '') + '点「勘查」查看现场')
         persist()
       }
       if (msg) {
@@ -1998,8 +2007,7 @@ function frame(now) {
                   (goal.name === carName() ? '，按上车' : g.drive ? '，可互动或下车' : '，可以互动了'),
           )
           if (!flat && !orbit && !high && !goal.person && goal.name !== carName()) {
-            const north =
-              goal.key != null ? buildings[goal.key].face === -1 : goal.z === 9 || goal.z === -31
+            const north = goal.key != null ? buildings[goal.key].face === -1 : goal.z === 9 || goal.z === -31
             const facadeX = goal.frontX ?? goal.x
             arrivalZoom = innerWidth < innerHeight && zoom === 1
             turnTo =

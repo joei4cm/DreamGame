@@ -32,3 +32,9 @@
 - [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。只取眨眼、眉毛、视线和眯眼的相对时序。不同角色错开使用这个片段，未分发原 GLB。
 - 小乔、小孟、卢师傅、宋晓梅和小周使用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 通用合成声线，模型许可为 Apache-2.0。东北口语写在 `voices.json`，发音偏普通话。要重新生成，在工作目录解压 [sherpa-onnx 语音包](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 `kokoro-multi-lang-v1_1` 子目录。安装 Python 3、NumPy、ONNX Runtime 和 FFmpeg，运行 `python3 /仓库路径/songbei/tools/dub.py`。输出 `speech/*.mp3` 和 `speech.json`，客户端无需语音模型。
 - `speech.js` 以实际音频时间定位音素，用每 600 个采样点的响度控制下颌和重音，按声韵切换闭唇、圆唇和张口。眉眼融合通用面捕和台词情绪，点头与注视由程序补间。重听会从第一帧开始。没有为每句台词分别录制真人表演。
+
+### 松北站表演
+
+站台和问话共用人物网格，雪夜站台用手绘程序背景、三维人物和正交镜头合成。转身、停步、举相机、问话时的前倾与手部动作由关节解算和关键姿势驱动。案件里的车厢、行李房、放映厅和票据使用程序绘制的道具。双手印翻票特写、推镜和近景切换跟随 MP3 播放进度。没有为这些片段新增真人动捕。
+
+语音库现有 31 段，合计约 213 秒。`tools/dub.py` 在拼音素时处理轻声、儿化及“一宿”“寻思”等读音，逐句调整语速。声线来自同一套通用中文合成模型。文字有五种语言，配音为中文。低音弦乐脉冲、回头预警和取景提示由 `siren.js` 实时合成。

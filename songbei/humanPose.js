@@ -229,6 +229,7 @@ export function armPose(
   gait,
   box,
   ride,
+  acting,
 ) {
   const t = time
   const offset = [
@@ -300,6 +301,10 @@ export function armPose(
       case 'read':
         wrist = [s * 0.215, 1.185, 0.399]
         break
+      case 'camera':
+        wrist = [s * 0.109, 1.51, 0.296]
+        pole = [s * 0.57, -1, -0.18]
+        break
       case 'shiver':
         wrist = [-s * 0.184, 1.316 + 0.014 * sin(22 * t + s), 0.202 + 0.02 * s]
         break
@@ -318,6 +323,17 @@ export function armPose(
         pole = [s * 0.31, -1, -0.15]
         break
     }
+  if (acting?.gesture && !aim && !gesture) {
+    const beat = acting.gesture,
+      forward = s > 0
+    const hand = [
+      s * (forward ? 0.163 : 0.214) + 0.032 * sin(t * 3),
+      1.14 + (forward ? 0.19 : 0.064) * beat + 0.028 * cos(t * 2 + s),
+      0.36 + 0.053 * sin(t * 2),
+    ]
+    wrist = blend(wrist, hand, Math.min(1, beat * 2.4))
+    pole = [s * 0.58, -1, -0.41]
+  }
   const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
   // Do not let an early jump or a distant door handle stretch the upper arm.
   if (length > 0.618 && !gesture) wrist = blend(shoulder, wrist, 0.618 / length)
@@ -326,7 +342,12 @@ export function armPose(
 }
 
 export function gestureProps(p, gesture, time) {
-  if (gesture === 'read') {
+  if (gesture === 'camera') {
+    p('round', 0, 1.558, 0.315, 0.244, 0.134, 0.081, 0x272529)
+    p('box', 0, 1.613, 0.316, 0.243, 0.017, 0.084, 0xb9b3a5)
+    p('pole', 0, 1.556, 0.394, 0.095, 0.095, 0.095, 0x17171a, 0, 0, Math.PI / 2)
+    p('pole', 0, 1.556, 0.446, 0.078, 0.012, 0.078, 0x355173, 0, 0, Math.PI / 2)
+  } else if (gesture === 'read') {
     for (const s of [-1, 1]) {
       p('box', s * 0.118, 1.287, 0.411, 0.239, 0.306, 0.011, 0xe2d5b4, s * 0.204, 0, 0.257)
       for (let j = 0; j < 7; j++)

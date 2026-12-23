@@ -1,5 +1,6 @@
 // Every chapter retains its own save. Only the new projection and testimony
 // choices live here, so old games can bring their original consequences.
+import { platformCase, newRun, deposit } from './platform.js'
 import { pins } from './addresses.js'
 import { news, note } from './residents.js'
 import lines from './voices.json' with { type: 'json' }
@@ -18,8 +19,7 @@ export const solved = (g) => chapters.filter((k) => g[k]?.end != null).length
 export const canTestify = (g) => g.noir.end !== 3 && !g.series.sold && g.series.end !== 1
 export function threadTarget(g) {
   if (
-    !g.thread?.travel ||
-    g.thread.end != null ||
+    (!g.thread?.atStation && (!g.thread?.travel || g.thread.end != null)) ||
     g.heat ||
     g.inside ||
     g.block.boat ||
@@ -29,8 +29,8 @@ export function threadTarget(g) {
     ['act', 'chase'].includes(g.duty?.phase)
   )
     return null
-  const { x, z, frontX, name } = pins[0]
-  return { x, z, frontX, name, task: '放映室', story: true, thread: true }
+  const { x, z, frontX, name } = pins[g.thread.atStation ? 5 : 0]
+  return { x, z, frontX, name, task: g.thread.atStation ? '搜查' : '放映室', story: true, thread: true }
 }
 export function threadNear(g) {
   const p = threadTarget(g)
@@ -38,7 +38,20 @@ export function threadNear(g) {
 }
 export function threadBoard(
   g,
-  { stop, popup, navigate, message, interview, open, evidence, illustrate = () => {} },
+  {
+    stop,
+    popup,
+    navigate,
+    message,
+    interview,
+    open,
+    evidence,
+    desk,
+    trail,
+    exhibits,
+    shelve,
+    illustrate = () => {},
+  },
 ) {
   if (g.inside) return message('请先出门。')
   if (g.heat || g.block.boat || g.block.race || g.circuit || ['act', 'chase'].includes(g.duty?.phase))
@@ -47,6 +60,7 @@ export function threadBoard(
   stop()
   const t = (g.thread ??= { errors: 0, step: 0 })
   const count = solved(g)
+  const ended = (i) => g[chapters[i]]?.end != null
   const scene = (id, heading, body, choices = [], mood = 5) => {
     const [actor, line] = lines[id]
     popup(heading, [line, body].filter(Boolean).join('\n'), choices)
@@ -57,16 +71,52 @@ export function threadBoard(
       ['public', 'sealed', 'denied'][t.end],
       title,
       outcomes[t.end] + '\n' + t.reward,
-      [],
+      [[stationTitle(), visit]],
       t.end === 2 ? 4 : 3,
     )
+  function stationTitle() {
+    return t.station?.phase === 'done'
+      ? '回看 · 两枚手印'
+      : t.station
+        ? '继续 · 站台追踪'
+        : '查胶片的来路 · 站台追踪'
+  }
+  function leave() {
+    t.atStation = false
+    if (t.end != null) return recap()
+    ledger()
+  }
+  function visit() {
+    if (t.station?.phase === 'done') return investigate()
+    if (chapters.some((k) => g[k] && g[k].end == null && !g[k].paused)) {
+      return popup(title, '请先搁置正在调查的案件。', [['拼合案卷', leave]])
+    }
+
+    t.travel = false
+    t.opened = true
+    t.atStation = true
+    if (threadNear(g)) return investigate()
+    scene('station', '胶片的来路', '沿任务标记前往松北站。', [
+      ['去车站搜查', () => navigate(threadTarget(g))],
+      ['稍后调查', leave],
+    ])
+  }
+  function investigate() {
+    if (g.arms?.drawn) return message('有话好好说，先把家伙收起来。')
+    const station = (t.station ??= newRun())
+    platformCase(station, { popup, scene, desk, trail, exhibits, exit: leave, shelve })
+  }
+  if (t.atStation) {
+    if (threadNear(g)) return investigate()
+    return visit()
+  }
   if (t.end != null) return recap()
-  const ended = (i) => g[chapters[i]]?.end != null
   function ledger() {
     const list = chapters.map((k, i) => [
       ended(i) ? '✓ ' + cues[i] : names[i] + ' ↗',
       ended(i) ? () => clue(i) : () => open[i](),
     ])
+    if (!t.travel) list.unshift([stationTitle(), visit])
     if (count === 3) list.unshift(['去文化宫放映室', travel])
     const active = chapters.findIndex((k) => g[k] && !g[k].paused && g[k].end == null)
     if (active >= 0) list.unshift(['继续调查', () => open[active]()])
@@ -87,7 +137,7 @@ export function threadBoard(
     t.end = end
     t.travel = false
     const pay = [108, 84, 36][end],
-      rep = [9, 7, 1][end]
+      rep = [9, 7, 1][end] + (t.ticketRecorded ? 2 : 0)
     g.cash += pay
     g.rep += rep
     t.reward = '¥' + pay + ' · 人缘 +' + rep
@@ -97,10 +147,18 @@ export function threadBoard(
   }
   function project() {
     if (g.arms?.drawn) return message('有话好好说，先把家伙收起来。')
-    if (t.step === 0)
-      return scene('stage', '工人文化宫 · 末场', '胶片最后一格，窗上的反光遮住了钟面。', [
-        ['放大反光', next],
+    if (t.station?.trust && !t.ticketRecorded)
+      return scene('coda', '放映前 · 两枚手印', '卢师傅带来一张废票，和一份自愿签下的证词。', [
+        [
+          '接过证词',
+          () => {
+            deposit(g, t)
+            project()
+          },
+        ],
       ])
+    if (t.step === 0)
+      return scene('stage', '工人文化宫 · 末场', '胶片最后一格，窗上的反光遮住了钟面。', [['放大反光', next]])
     if (t.step === 1)
       return scene('clock', '两块表', '一厂 00:15　·　车站 00:17\n两声短铃响起时，车站的分针该往哪边拨？', [
         ['拨慢两分钟', next],
@@ -160,6 +218,7 @@ export function threadBoard(
   }
   if (!t.opened)
     return scene('opening', '序章 · 雪夜打车', '小乔把一卷没有声音的胶片搁在后座上。', [
+      [stationTitle(), visit],
       [
         '接过胶片',
         () => {
