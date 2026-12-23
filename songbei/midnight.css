@@ -612,3 +612,190 @@ dialog.ledger {
 .ledger button#close {
   background: #211917;
 }
+
+/* The film gate stays at 2.30:1 at all sizes. */
+dialog.wire.cinema {
+  width: min(96vw, 99dvh, 870px);
+  background: linear-gradient(155deg, #12292e, #101a23 70%);
+  padding: clamp(10px, 1.5vw, 19px);
+  border: 1px solid #a88c5a;
+  color: #f9e5ba;
+  box-shadow: 0 16px 52px #02070dba;
+}
+.cinema::backdrop {
+  background: #08111bcb;
+}
+.cinema h2 {
+  margin: 0;
+  font: 700 1.15em serif;
+  letter-spacing: 0.12em;
+}
+.cinema .shot,
+.cinema .lens {
+  border-radius: 2px;
+  isolation: isolate;
+}
+.cinema .shot::before,
+.cinema .lens:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at center, transparent 46%, #02101e72),
+    repeating-linear-gradient(0deg, transparent 0 2px, #030c1310 2px 3px);
+  box-shadow: inset 0 0 16px #070e1966;
+}
+.cinema div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38em;
+}
+.cinema div button:only-child,
+.cinema div button:nth-child(odd):last-child {
+  grid-column: 1/-1;
+}
+.cinema div button {
+  margin: 0;
+  padding: 0.65em 0.38em;
+  min-height: 42px;
+}
+.cinema #close {
+  border: 0;
+  background: none;
+  color: #a4b5b9;
+  font-size: 0.94em;
+  padding: 0.52em;
+  margin: 0;
+}
+.cinema .lens canvas:nth-child(2) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cinema .readout {
+  position: absolute;
+  right: 2%;
+  top: 4%;
+  z-index: 2;
+  padding: 0.24em 0.55em;
+  background: #001924c4;
+  color: #fff2cc;
+  font: 600 1em monospace;
+  pointer-events: none;
+}
+.cinema .alarm .readout {
+  background: #a12212;
+}
+.cinema .ready .readout {
+  background: #096753;
+}
+.cinema .track {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cinema div button.pressed,
+.cinema.search button:nth-child(2):not(:disabled):not(.hint) {
+  background: #a6662e;
+  color: white;
+}
+.cinema.search button:disabled {
+  background: #131f27;
+  border-color: #344141;
+  color: #899198;
+  cursor: default;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.wire.cinema[open] {
+    display: grid;
+    grid-template-columns: 48% 1fr;
+    gap: 5px 14px;
+    max-height: 96dvh;
+    width: min(97vw, 945px);
+    align-items: center;
+  }
+  .cinema h2 {
+    grid-column: 1/-1;
+  }
+  .cinema figure {
+    grid-column: 1;
+    grid-row: 2/5;
+    align-self: start;
+    margin: 0;
+  }
+  .cinema p,
+  .cinema div,
+  .cinema #close {
+    grid-column: 2;
+    margin: 0.2em 0;
+  }
+  .cinema div button {
+    min-height: 35px;
+  }
+}
+.cinema div.exhibits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cinema div.exhibits button {
+  background: #263640;
+  color: #fff2d9;
+  border: 1px solid #c4ad849e;
+}
+.cinema div.exhibits button:hover {
+  background: #624332;
+}
+.cinema .exhibits button:last-child {
+  grid-column: 1/-1;
+  padding: 0.32em;
+}
+.cinema .exhibits :is(img, canvas) {
+  display: block;
+  position: static;
+  margin: 0 auto 0.52em;
+  width: 90%;
+  height: clamp(39px, 9dvh, 93px);
+  object-fit: cover;
+  border: 2px solid #ebd8b1;
+  pointer-events: none;
+}
+.cinema .exhibits img {
+  animation: printIn 0.65s ease-out;
+}
+@keyframes printIn {
+  from {
+    filter: brightness(2.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema .exhibits img {
+    animation: none;
+  }
+}
+.wire .turnTicket {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  perspective: 900px;
+  background: radial-gradient(ellipse, #10191bc7, #060b11c9);
+  pointer-events: none;
+  z-index: 2;
+}
+.wire .turnTicket canvas {
+  position: absolute;
+  inset: auto;
+  width: 58%;
+  height: auto;
+  backface-visibility: hidden;
+  box-shadow: 0 8px 42px #000b;
+}
+.cinema button.shelve {
+  background: transparent;
+  color: #c3c9c5;
+  border-color: #917f5b66;
+  font-size: 0.9em;
+  padding: 0.45em;
+}
