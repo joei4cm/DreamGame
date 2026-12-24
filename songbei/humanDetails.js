@@ -88,6 +88,29 @@ export function portrait(
     f('flatCap', 0, 0, 0, 1, 1, 1, hat)
     f('ball', 0, 1.679, 0.116, 0.184, 0.016, 0.114, hat, 0, 0, 0.162)
     f('ball', 0, 1.781, -0.017, 0.025, 0.012, 0.022, hat)
+    if (v === 11) {
+      // Brass rivets, a faded cap band and the silver at Lu's temples.
+      for (const side of [-1, 1]) {
+        f('ball', 0.098 * side, 1.625, 0.034, 0.012, 0.076, 0.036, 0x473f39, 0, side * 0.055, -0.24)
+        for (let j = 0; j < 5; j++)
+          f(
+            'ball',
+            0.103 * side,
+            1.629 + j * 0.003,
+            0.024 + j * 0.004,
+            0.005,
+            0.048,
+            0.002,
+            0x827b71,
+            0,
+            side * 0.058,
+            -0.28,
+          )
+        f('ball', 0.099 * side, 1.682, 0.051, 0.012, 0.013, 0.014, 0xbd9258)
+      }
+      f('ball', 0, 1.681, 0.109, 0.18, 0.022, 0.117, 0x222933, 0, 0, 0.162)
+      f('ball', 0, 1.684, 0.113, 0.181, 0.022, 0.116, hat, 0, 0, 0.159)
+    }
     if (hero) {
       f('round', 0, 1.718, 0.148, 0.059, 0.031, 0.004, 0x49321d, 0, 0, 0.25)
       f('star', 0, 1.719, 0.152, 0.026, 0.026, 0.004, 0xb78c40, 0, 0, 0.25)
@@ -249,6 +272,16 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
         flick + i * 0.032,
         angle,
       )
+  }
+  if (v === 11) {
+    // Red enamel railway pin and two worn strap adjusters.
+    pad(0.107, 1.32, 0.168, 0.058, 0.023, 0.007, 0xb98e51, 0.29, -0.1)
+    pad(0.108, 1.32, 0.172, 0.05, 0.016, 0.005, 0xa92b20, 0.29, -0.1)
+    stud(0.098, 1.32, 0.179, 0.009, 0xf8da91)
+    for (const side of [-1, 1]) {
+      pad(0.14 * side, 1.324, 0.153, 0.049, 0.034, 0.009, 0x9f7950, 0, 0.103 * side)
+      pad(0.14 * side, 1.324, 0.159, 0.036, 0.022, 0.005, leather, 0, 0.103 * side)
+    }
   }
   if (bag || v % 5 === 1) {
     pad(0, 1.141, -0.215, 0.348, 0.399, 0.192, bag ? 0x623c28 : 0x454540)

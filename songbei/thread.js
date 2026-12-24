@@ -30,7 +30,16 @@ export function threadTarget(g) {
   )
     return null
   const { x, z, frontX, name } = pins[g.thread.atStation ? 5 : 0]
-  return { x, z, frontX, name, task: g.thread.atStation ? '搜查' : '放映室', story: true, thread: true }
+  const point = g.thread.atStation && (g.thread.retake || g.thread.station)?.resume
+  return {
+    x: point?.x ?? x,
+    z: point?.z ?? z,
+    frontX: point?.x ?? frontX,
+    name,
+    task: g.thread.atStation ? '搜查' : '放映室',
+    story: true,
+    thread: true,
+  }
 }
 export function threadNear(g) {
   const p = threadTarget(g)
@@ -48,6 +57,7 @@ export function threadBoard(
     evidence,
     desk,
     trail,
+    onStreet,
     exhibits,
     shelve,
     illustrate = () => {},
@@ -71,9 +81,15 @@ export function threadBoard(
       ['public', 'sealed', 'denied'][t.end],
       title,
       outcomes[t.end] + '\n' + t.reward,
-      [[stationTitle(), visit]],
+      visits(),
       t.end === 2 ? 4 : 3,
     )
+  function visits() {
+    const entries = [[stationTitle(), visit]]
+    if (onStreet && t.station?.phase === 'done')
+      entries.push([t.retake ? '继续重演' : '街头重演 · 保留原结局', () => visit(true)])
+    return entries
+  }
   function stationTitle() {
     return t.station?.phase === 'done'
       ? '回看 · 两枚手印'
@@ -83,15 +99,17 @@ export function threadBoard(
   }
   function leave() {
     t.atStation = false
+    if (t.retake?.phase === 'done') delete t.retake
     if (t.end != null) return recap()
     ledger()
   }
-  function visit() {
-    if (t.station?.phase === 'done') return investigate()
+  function visit(replay = false) {
+    if (!replay && t.station?.phase === 'done') return investigate()
     if (chapters.some((k) => g[k] && g[k].end == null && !g[k].paused)) {
       return popup(title, '请先搁置正在调查的案件。', [['拼合案卷', leave]])
     }
 
+    if (replay) t.retake ??= newRun()
     t.travel = false
     t.opened = true
     t.atStation = true
@@ -103,12 +121,14 @@ export function threadBoard(
   }
   function investigate() {
     if (g.arms?.drawn) return message('有话好好说，先把家伙收起来。')
-    const station = (t.station ??= newRun())
+    const station = (t.atStation && t.retake) || (t.station ??= newRun())
+    if (onStreet && (station.phase !== 'done' || station.inStreet)) return onStreet(leave, station)
     platformCase(station, { popup, scene, desk, trail, exhibits, exit: leave, shelve })
   }
   if (t.atStation) {
+    if (onStreet && (t.retake || t.station)?.inStreet && !g.drive) return investigate()
     if (threadNear(g)) return investigate()
-    return visit()
+    return visit(!!t.retake)
   }
   if (t.end != null) return recap()
   function ledger() {
@@ -116,7 +136,7 @@ export function threadBoard(
       ended(i) ? '✓ ' + cues[i] : names[i] + ' ↗',
       ended(i) ? () => clue(i) : () => open[i](),
     ])
-    if (!t.travel) list.unshift([stationTitle(), visit])
+    if (!t.travel) list.unshift(...visits())
     if (count === 3) list.unshift(['去文化宫放映室', travel])
     const active = chapters.findIndex((k) => g[k] && !g[k].paused && g[k].end == null)
     if (active >= 0) list.unshift(['继续调查', () => open[active]()])

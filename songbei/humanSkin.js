@@ -70,6 +70,13 @@ export function visage(female, age, build = 0) {
         Math.exp(-(((Math.abs(x) - cx) / w) ** 2 + ((y - cy) / h) ** 2)) * Math.min(1, Math.max(0, z + 1))
       const jaw = pad(0.45, -0.84, 0.31, 0.33),
         cheek = pad(0.47, -0.31, 0.24, 0.18)
+      // Age also changes the silhouette. Keep the canthi and lip seam registered.
+      if (age > 0.8 && !female) {
+        const temple = pad(0.646, 0.038, 0.137, 0.29)
+        positions[k] -= 0.007 * x * temple
+        positions[k + 1] -= 0.004 * pad(0.44, -0.52, 0.24, 0.16)
+        positions[k + 2] += 0.0031 * pad(0.077, -0.415, 0.082, 0.098) + 0.0019 * pad(0.58, -0.75, 0.16, 0.21)
+      }
       positions[k] += build * x * (0.021 * jaw - 0.011 * cheek)
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
@@ -92,7 +99,8 @@ export const skinMaterial = new T.MeshPhongMaterial({
 let pores
 skinMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
-  const vars = 'varying vec3 reliefUV,axisX,axisY; varying vec3 uvw,features; varying vec4 action;\n'
+  const vars =
+    'varying vec3 reliefUV,axisX,axisY; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery;\n'
   shader.vertexShader =
     vars +
     'attribute vec3 delta,rest,cells,tension,alarmed,relief,rounded;\n' +
@@ -117,6 +125,11 @@ skinMaterial.onBeforeCompile = (shader) => {
   float browPower=floor(signal.r*255.+.5);
   float shut=mod(browPower,32.)/31.;
   float browForce=floor(browPower/32.)/7.;
+  delivery=vec2(jaw,browForce);
+  // Asymmetric inner brow lift and a small contraction of the cheek on plosives.
+  float innerBrow=exp(-36.*pow(abs(abs(rest.x)-.183),2.)-66.*pow(abs(rest.y-.148),2.));
+  transformed.y+=.004*(browForce-.43)*innerBrow*(rest.x<0.?1.35:.73);
+  transformed.z+=.0017*jaw*exp(-21.*pow(abs(abs(rest.x)-.31),2.)-18.*pow(abs(rest.y+.55),2.));
   transformed+=alarmed*(browForce-.43)*.64*smoothstep(-.1,.2,rest.y);
   action=vec4(.25+.15*mod(packedFace,4.),shut,look,mood);
   if(mood==1.)transformed+=tension;
@@ -176,6 +189,12 @@ skinMaterial.onBeforeCompile = (shader) => {
   float strand=.009*(n-.5)+.004*sin(x*310.-y*70.);
   float mask=(1.-smoothstep(.68,1.23,abs(y-brow+strand)/width))*smoothstep(.097,.153,x)*(1.-smoothstep(.41,.51,x));
   tint=mix(tint,vec3(.017,.009,.008)*(.6+n),mask*.96);
+  float concern=max(0.,delivery.y-.4);
+  float crease=x-.055-.115*(y-.17);
+  tint*=1.-(.11+concern*.39)*age*gauss(vec2(crease/.013,(y-.19)/.098));
+  tint*=1.-(.1+delivery.x*.33)*age*gauss(vec2((x-.19+.45*(y+.464))/.034,(y+.58)/.18));
+  tint*=1.-.12*age*gauss(vec2((x-.33)/.146,(y+.131-.11*eye.x)/.045));
+  tint+=vec3(.063,.048,.034)*gauss(vec2((x-.118)/.037,(y+.701)/.026));
   float lip=y+.727-.126*x;
   float vermilion=gauss(vec2(pow(x/.229,3.),lip/.09));
   tint=mix(tint,vec3(.525,.099,.074),vermilion*(.65+.35*female));

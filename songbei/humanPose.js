@@ -323,6 +323,10 @@ export function armPose(
         pole = [s * 0.31, -1, -0.15]
         break
     }
+  if (acting?.exchange && !aim && s === (acting.passSide ?? 1)) {
+    wrist = blend(wrist, [0.152 * s, 1.164 + 0.016 * sin(2 * t), 0.35], acting.exchange)
+    pole = [0.45 * s, -1, -0.3]
+  }
   if (acting?.gesture && !aim && !gesture) {
     const beat = acting.gesture,
       forward = s > 0

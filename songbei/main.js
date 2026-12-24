@@ -1,3 +1,4 @@
+import { onFoot } from './stationHud.js'
 import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
@@ -135,13 +136,53 @@ const field = fieldControls(
     dirty = true
   },
 )
+let investigation
+function startInvestigation(ledger, station) {
+  if (g.drive) $('#car').click()
+  if (g.drive) return
+  field.reset()
+  high = false
+  zoom = 1
+  orbit = null
+  if (
+    station.phase === 'trail' &&
+    station.resume &&
+    Math.hypot(station.resume.x - g.x, station.resume.z - g.z) > 2
+  )
+    station.phase = 'brief'
+  delete station.resume
+  station.inStreet = true
+  investigation = onFoot(g, station, {
+    stop,
+    persist,
+    orient: (a) => {
+      yaw = a
+      turnTo = null
+    },
+    leave: (open) => {
+      stop()
+      investigation.dispose()
+      investigation = null
+      g.thread.atStation = false
+      delete station.inStreet
+      if (station.phase === 'done') delete g.thread.retake
+      else if (g.x > 45 && g.x < 86 && g.z > -12 && g.z < 0) station.resume = { x: g.x, z: g.z }
+      dirty = true
+      if (open) ledger()
+      persist()
+    },
+  })
+  dirty = true
+}
 function thread(evidence) {
+  if (investigation) return
   threadBoard(g, {
     stop,
     popup,
     navigate,
     message,
     evidence,
+    onStreet: !flat && world ? startInvestigation : null,
     exhibits: (s) => evidenceCards(dlg, s),
     shelve: (leave) => {
       const b = document.createElement('button')
@@ -266,6 +307,7 @@ canvas.oncontextmenu = (e) => {
   if (freeAim()) e.preventDefault()
 }
 canvas.onpointerdown = (e) => {
+  if (investigation?.tail || investigation?.talking) return
   if (freeAim() && !flat && hitRadar(e.clientX, e.clientY)) return
   if (freeAim() && field.pointer(e, flat, world)) {
     dirty = true
@@ -293,6 +335,10 @@ canvas.onpointermove = (e) => {
   yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
   zoom = clamp(orbit.zoom + ((e.clientY - orbit.y) * 1.6) / innerHeight, 0.63, 1.57)
   dirty = true
+}
+canvas.onpointerup = (e) => {
+  if (investigation && orbit?.id === e.pointerId && Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 8)
+    investigation.tap(world, e.clientX, e.clientY)
 }
 canvas.onlostpointercapture = () => {
   if (orbit && g.drive) released = -0.34
@@ -362,7 +408,10 @@ function choose(i, reset = false, free = false) {
   )
   persist()
 }
-$('#roam').onclick = () => choose(1, false, true)
+$('#roam').onclick = () => {
+  choose(1, false, true)
+  if (!flat && g.thread?.atStation && (g.thread.retake || g.thread.station)?.inStreet && !g.drive) thread()
+}
 for (const id of ['#roam', '#premiere', '#film', '#echo', '#thread']) {
   $(id).onfocus = $(id).onpointerenter = () => {
     preview = 3
@@ -445,7 +494,7 @@ dlg.addEventListener('close', () => {
   if (!dlg.open) {
     releasePlatform()
     endCue()
-    silence()
+    if (!investigation) silence()
   }
 })
 $('#close').onclick = () => dlg.close()
@@ -1101,6 +1150,10 @@ window.onkeydown = (e) => {
   if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(e.key)) e.preventDefault()
   const k = e.key.toLowerCase()
   keys.add(k)
+  if (investigation) {
+    if (!e.repeat) investigation.key(k)
+    return
+  }
   if (!e.repeat)
     ({
       z: () => field.operate('draw'),
@@ -1140,6 +1193,7 @@ window.onkeydown = (e) => {
 }
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase())
 window.onblur = () => {
+  investigation?.release()
   field.reset()
   keys.clear()
   resetStick()
@@ -1226,6 +1280,7 @@ bindAtlas(
   },
 )
 canvas.onclick = (e) => {
+  if (investigation) return
   if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
   if (freeAim()) return
   if (role === 0 && !flat && onSite(g) && !chasing(g)) {
@@ -1266,9 +1321,11 @@ function draw() {
       preview,
       role >= 0 && hood && !high && g.drive,
       showcase,
+      investigation?.scene(zoom),
     )
   if (role < 0) return
-  if (!g.inside && !reduce.matches) skyEffects()
+  if (!g.inside && !reduce.matches && !investigation?.talking && !investigation?.tail) skyEffects()
+  if (investigation) return investigation.draw(world)
   if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
   driverHUD()
   field.draw(ctx, g, flat, world, yaw, keys.has('shift'))
@@ -1793,7 +1850,7 @@ function frame(now) {
   if (
     !dirty &&
     ((role < 0 && (flat || reduce.matches || world.software)) ||
-      now - last < (flat ? 20 : world.software ? 240 : role < 0 ? 50 : 32))
+      now - last < (flat ? 20 : world.software && !investigation ? 240 : role < 0 ? 50 : 32))
   )
     return
   let dt = Math.min(goal ? 0.56 : 0.26, (now - last) / 1000)
@@ -1812,8 +1869,9 @@ function frame(now) {
       const diff = turnTo - yaw
       yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (reduce.matches ? 1 : 1 - Math.exp(-6 * dt))
     }
-    const c = flat ? 1 : Math.cos(yaw),
-      s = flat ? 0 : Math.sin(yaw)
+    const facing = investigation?.tail ? -Math.PI / 2 : yaw
+    const c = flat ? 1 : Math.cos(facing),
+      s = flat ? 0 : Math.sin(facing)
     const jump = field.consumeJump()
     if (g.inside) moveRoom(g, x, z, dt)
     while (!g.inside && dt > 1e-8) {
@@ -1824,6 +1882,11 @@ function frame(now) {
       }
       const gate = g.block.race?.next
       const phase = g.duty?.phase
+      const beforeX = g.x,
+        beforeZ = g.z
+      const dx = c * x + s * z,
+        dz = c * z - s * x
+      const move = investigation?.input(dx, dz, keys.has('e'))
       const msg =
         chasing(g) && g.drive && g.duty.follow
           ? tailSuspect(g, step)
@@ -1831,14 +1894,21 @@ function frame(now) {
             ? follow(g, path, goal, step)
             : update(
                 g,
-                c * x + s * z,
-                c * z - s * x,
+                move?.[0] ?? dx,
+                move?.[1] ?? dz,
                 step,
                 false,
                 g.drive
                   ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), footBrake: pedal, brake: keys.has(' ') }
-                  : { run: keys.has('shift') || field.sprinting(), jump: jump || keys.has(' ') },
+                  : {
+                      run: keys.has('shift') || field.sprinting(),
+                      jump: !investigation?.talking && (jump || keys.has(' ')),
+                    },
               )
+      if (investigation) {
+        investigation.tick(step, Math.hypot(g.x - beforeX, g.z - beforeZ) > step * 0.09)
+        if (!threadTarget(g)) investigation.key('escape')
+      }
       const wasRescuing = g.noir?.phase === 'ambulance' && noirActive(g)
       const tip = seriesTick(g, step) || noirTick(g, step) || streetTick(g, step)
       if (wasRescuing && g.noir?.end === 1) nightShift()
@@ -2061,7 +2131,7 @@ function skyEffects() {
   }
   const f = g.block.fireworks
   const launch = f && t - f.at >= 0 && t - f.at < 8
-  if (launch || (!flat && festival(g) && g.minutes % 1440 > 1080)) {
+  if (!investigation && (launch || (!flat && festival(g) && g.minutes % 1440 > 1080))) {
     const time = launch ? t - f.at : t
     for (let j = 0; j < 3; j++) {
       const p = (time + 1.3 * j) % 4

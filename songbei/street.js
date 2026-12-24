@@ -1,3 +1,4 @@
+import { stationScene } from './stationScene.js'
 import { threadTarget } from './thread.js'
 import { echoTarget } from './echo.js'
 import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
@@ -114,6 +115,7 @@ export function street(canvas) {
   const bank = riverBank(scene, art)
   const { vents, blocks } = district(scene, art)
   buildBarriers(scene, art)
+  const station = stationScene(scene)
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
     flakes = new T.BufferGeometry(),
@@ -140,7 +142,7 @@ export function street(canvas) {
     footprints = [],
     wheels = null,
     skid = []
-  function draw(g, menu, t, yaw, high, zoom, preview, hood = false, showcase = null) {
+  function draw(g, menu, t, yaw, high, zoom, preview, hood = false, showcase = null, investigation = null) {
     if (!menu && g.inside) return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
@@ -211,17 +213,19 @@ export function street(canvas) {
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
     const chase =
       !menu && !high && g.drive && !hood ? rig(g, t, yaw, moving, portrait, zoom, entrances) : null
-    const fov = stud
-      ? 38
-      : hood
-        ? portrait
-          ? 77
-          : 69
-        : chase && effects
-          ? chase.fov
-          : effects
-            ? 48 - 5 * shoulder + 3 * moving.run
-            : 48
+    const fov = investigation?.photo
+      ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
+      : stud
+        ? 38
+        : hood
+          ? portrait
+            ? 77
+            : 69
+          : chase && effects
+            ? chase.fov
+            : effects
+              ? 48 - 5 * shoulder + 3 * moving.run
+              : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -271,8 +275,7 @@ export function street(canvas) {
       }
       distance = T.MathUtils.lerp(distance, portrait ? 4.3 : 3.24, shoulder)
       height = T.MathUtils.lerp(height, 1.88, shoulder)
-      const boom =
-        !high && !g.drive && shoulder < 0.01 ? streetBoom(x, z, sx, cz, distance, entrances) : null
+      const boom = !high && !g.drive && shoulder < 0.01 ? streetBoom(x, z, sx, cz, distance, entrances) : null
       if (boom) height += boom.lift
       else {
         const limit = cameraLimit(x + offset * cz, z - offset * sx, sx, cz, distance, entrances)
@@ -319,6 +322,7 @@ export function street(canvas) {
       )
       camera.lookAt(u, 1.03, v)
     }
+    const pose = station(put, camera, g, investigation, t, yaw)
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
     for (const b of blocks) b.block.show(Math.hypot(x - b.x, z - b.z) < (software ? 71 : 93))
@@ -337,7 +341,7 @@ export function street(canvas) {
     headlight.intensity = light * 98
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
     tailLight.intensity = light * (moving.braking ? 5 : 1.15)
-    if (!menu && !g.heat) {
+    if (!menu && !g.heat && !investigation) {
       const mark = threadTarget(g) || echoTarget(g) || seriesTarget(g) || noirTarget(g)
       if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
         const beat = 0.5 + 0.5 * Math.sin(t * 3)
@@ -514,22 +518,23 @@ export function street(canvas) {
             -Math.PI / 2,
           )
         }
-      person(
-        put,
-        x,
-        z,
-        heading,
-        actor,
-        phase,
-        t,
-        true,
-        menu ? walking : moving.pace,
-        !menu && g.hp < 70,
-        0,
-        !menu && g.gear?.wear?.coat,
-        !menu && g.patrol?.loot > 0,
-        menu ? null : g,
-      )
+      if (!pose?.hide)
+        person(
+          put,
+          x,
+          z,
+          pose?.heading ?? heading,
+          actor,
+          phase,
+          t,
+          true,
+          menu ? walking : pose ? { run: moving.pace, gesture: pose.gesture } : moving.pace,
+          !menu && g.hp < 70,
+          0,
+          !menu && g.gear?.wear?.coat,
+          !menu && g.patrol?.loot > 0,
+          menu ? null : g,
+        )
       if (!month && t > 0 && !stud)
         for (let j = 0; j < 3; j++) {
           const a = (t * 0.61 - j * 0.068 + 1) % 1
@@ -662,19 +667,7 @@ export function street(canvas) {
     } else if (!menu && car.style)
       roadCar(put, art.sign, car, braking, g.condition, spin, alloy, v < 0, suspension, t)
     else if (police && !ownCar)
-      cruiser(
-        put,
-        art.sign,
-        car,
-        t,
-        flash,
-        menu ? 100 : g.condition,
-        braking,
-        spin,
-        alloy,
-        v < 0,
-        suspension,
-      )
+      cruiser(put, art.sign, car, t, flash, menu ? 100 : g.condition, braking, spin, alloy, v < 0, suspension)
     else
       sedan(
         put,
