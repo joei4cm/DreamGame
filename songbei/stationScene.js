@@ -147,11 +147,21 @@ export function stationScene(scene) {
     } else if (cue === 'photo') {
       camera.position.set(g.x, 1.59, g.z)
       camera.lookAt(lu.x, 1.17, lu.z + 0.44)
-    } else if (s.phase === 'brief' && Math.abs(yaw - PI / 2) < 0.01 && Math.abs(g.x - lookout.x) < 4) {
+    } else if (
+      s.phase === 'brief' &&
+      Math.abs(yaw - (portrait ? -0.46 : PI / 2)) < 0.01 &&
+      Math.abs(g.x - lookout.x) < 4
+    ) {
       // Keep both the tipster and the player in frame across the row of street lamps.
       const mid = (g.z + lookout.z) / 2
-      camera.position.set(g.x + (portrait ? 8.1 : 5.4), 4.32, mid)
-      camera.lookAt(g.x - 0.68, 0.83, mid)
+      if (portrait) {
+        const centre = (g.x + lookout.x + 0.8) * 0.5
+        camera.position.set(centre - 2.5, 6.38, mid + 5)
+        camera.lookAt(centre, 0.83, mid)
+      } else {
+        camera.position.set(g.x + 5.4, 4.32, mid)
+        camera.lookAt(g.x - 0.68, 0.83, mid)
+      }
     } else if (tail) {
       const d = portrait ? 4.15 : 3.3
       camera.position.set(g.x - d, 2.18, g.z + 0.92)

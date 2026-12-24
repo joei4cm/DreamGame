@@ -188,7 +188,19 @@ export function onFoot(g, s, { stop, persist, leave, orient }) {
       hold.onlostpointercapture = () => {
         holding = false
       }
-      add('拍下交接', snap)
+      // Touch browsers can retarget a release to the button replacing the hold.
+      // Only a fresh press on the shutter should spend the exposure.
+      let armed = false
+      const shutter = add('拍下交接', (event) => {
+        if (armed || event.detail === 0) snap()
+        armed = false
+      })
+      shutter.onpointerdown = () => {
+        armed = true
+      }
+      shutter.onpointercancel = () => {
+        armed = false
+      }
     } else {
       if (phase === 'desk') {
         clues.forEach((p, i) => {
@@ -250,7 +262,7 @@ export function onFoot(g, s, { stop, persist, leave, orient }) {
       inspectDesk(s, ...objects[i])
       if (s.finds === 7) s.phase = 'brief'
       updatePhase()
-      if (s.phase === 'brief') orient(Math.PI / 2)
+      if (s.phase === 'brief') orient(innerWidth / innerHeight < 0.86 ? -0.46 : Math.PI / 2)
       reading = pt
       until = g.time + 2.15
       crop(detail, i)
@@ -378,7 +390,7 @@ export function onFoot(g, s, { stop, persist, leave, orient }) {
       label(prompt, waiting ? '按住跟踪，松开停步。他回头时别动。' : cues[cue])
       label(range, s.gap.toFixed(1) + ' m')
       risk.value = s.risk
-      buttons[0].hidden = cue === 'photo' && !waiting
+      buttons[0].hidden = cue === 'photo' && !waiting && !holding
       buttons[1].hidden = !buttons[0].hidden
     } else if (talk) {
       label(
@@ -423,7 +435,10 @@ export function onFoot(g, s, { stop, persist, leave, orient }) {
     box.classList.toggle('warn', cue === 'turn' || cue === 'warn' || (s.risk > 0.58 && tail))
     for (const b of marks.children) {
       const p = b.point
-      const [x, y, depth] = world.project(p, p === end ? 2.04 : p === lookout ? 0.38 : 1.58)
+      const [x, y, depth] =
+        p === lookout
+          ? world.project({ x: p.x + 0.8, z: p.z - 0.87 }, 2.05)
+          : world.project(p, p === end ? 2.04 : 1.58)
       const off = depth > 1 || x < 24 || x > innerWidth - 24 || y < 97 || y > innerHeight - 156
       b.hidden = off && p !== pt
       b.classList.toggle('primary', p === pt)
