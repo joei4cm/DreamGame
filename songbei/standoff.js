@@ -1,6 +1,6 @@
 import { advanceBoxing, leaveBout, parrying } from './brawl.js'
 import { scare } from './curb.js'
-import { aimPath, vehicleCover } from './freeAim.js'
+import { aimPath, vehicleCover, streetShelter } from './freeAim.js'
 import { getMotion } from './motion.js'
 // Timers use the town clock. Pause, save and reload all preserve a confrontation.
 import { alarm, dismount } from './safety.js'
@@ -66,9 +66,7 @@ function candidates(g, walkable) {
   return units(g)
     .filter(
       (p) =>
-        !(p.arrival > g.time || p.restUntil > g.time) &&
-        distance(g, p) <= range &&
-        clearShot(g, p, walkable),
+        !(p.arrival > g.time || p.restUntil > g.time) && distance(g, p) <= range && clearShot(g, p, walkable),
     )
     .sort((a, b) => distance(g, a) - distance(g, b))
 }
@@ -154,6 +152,9 @@ export function advanceArms(g, dt, walkable) {
   const a = g.arms
   if (!a) return
   refresh(g, walkable)
+  if (a.sheltered && (!streetShelter(g) || getMotion(g).height || getMotion(g).vault)) a.sheltered = false
+  if (a.sheltered || a.duck)
+    a.duck = a.sheltered ? Math.min(1, (a.duck || 0) + dt * 4.6) : Math.max(0, a.duck - dt * 5.4)
   advanceBoxing(g, dt, walkable)
   a.kick = Math.max(0, a.kick - 5 * dt)
   if (!a.drawn) {
@@ -175,10 +176,7 @@ export function advanceArms(g, dt, walkable) {
     }
   }
   a.reload = a.loadUntil
-    ? Math.max(
-        0,
-        1 - (a.loadUntil - g.time) / (a.loadUntil - (a.loadStart ?? a.loadUntil - info(g).reload)),
-      )
+    ? Math.max(0, 1 - (a.loadUntil - g.time) / (a.loadUntil - (a.loadStart ?? a.loadUntil - info(g).reload)))
     : 0
   if (g.traces?.length) g.traces = g.traces.filter((r) => r.time > g.time - 0.53)
   for (const p of units(g)) {
@@ -189,7 +187,7 @@ export function advanceArms(g, dt, walkable) {
 function trace(g, actor, x, z, y, hit, kind = '') {
   const a = actor.arms
   const pitch = a.pitch || 0
-  const barrel = a.long ? 0.9 : 0.58
+  const barrel = a.long ? 0.9 : 0.485
   const length = 0.2 + Math.cos(pitch) * barrel
   const s = Math.sin(a.angle),
     c = Math.cos(a.angle)
@@ -219,6 +217,11 @@ export function fight(g, action, walkable) {
     w = info(g)
   if (!a || !w) return '请从背包装备武器'
   if (!a.drawn && g.brawl) leaveBout(g)
+  if (action === 'duck') {
+    if (!streetShelter(g)) return ''
+    a.sheltered = !a.sheltered
+    return a.sheltered ? '已蹲低 · 小心侧面' : '已探身'
+  }
   if (action === 'swap') {
     const id = armed(g) === 'coach' ? 'pistol' : 'coach'
     if (!g.gear.items[id]) return '先在背包购入双管猎枪'
@@ -247,6 +250,7 @@ export function fight(g, action, walkable) {
     sights.delete(g)
     a.target = -1
     a.drawn = !a.drawn
+    a.sheltered = false
     a.lock = null
     a.messageUntil = 0
     if (!a.drawn) {
@@ -273,6 +277,7 @@ export function fight(g, action, walkable) {
     a.loadUntil = a.reload = 0
   }
   if (action === 'reload' || !a.clips[armed(g)]) return reload(g)
+  if (a.sheltered || a.duck > 0.22) return '先探身再开火'
   if (a.next > g.time) return ''
   a.next = g.time + w.cooldown
   a.clips[armed(g)]--
@@ -369,7 +374,8 @@ export function exchangeFire(g, p, d, visible, walkable) {
   if (!clearShot(p, aim, walkable)) return hold
   const cover = vehicleCover(g, p, aim)
   if (cover) {
-    trace(g, p, cover.x, cover.z, cover.y, true, 'car')
+    trace(g, p, cover.x, cover.z, cover.y, true, cover.wall ? 'wall' : 'car')
+    if (cover.wall) return hold
     if (cover.body === g.car) g.condition = Math.max(0, g.condition - 6)
     else cover.body.condition = Math.max(0, (cover.body.condition ?? 100) - 6)
     return hold

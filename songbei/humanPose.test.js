@@ -112,8 +112,9 @@ test('近景头部保留眼球、眼睑和下颌形变，表情不影响肤色',
     talk = signal(0, 'talk')
   assert.equal((idle >> 8) & 0x1fff, 0)
   assert.ok(((blink >> 16) & 31) > 25)
-  assert.equal(blink & ~0x1f0000, idle)
-  assert.equal(talk & 0xff00ff, idle)
+  assert.equal(blink & 0xe0ffff, idle & 0xe0ffff)
+  assert.equal(talk & 0xff00ff, idle & 0xff00ff)
+  assert.notEqual(Math.floor(blink / 16777216), Math.floor(idle / 16777216))
   assert.ok((talk >> 8) & 63)
 })
 
@@ -231,4 +232,44 @@ test('不同脸型保留眼位，近景肌肉和对话表情随时间变化', ()
     )
   }
   assert.deepEqual(codes, [0, 2, 3, 4])
+})
+
+test('证人举起磁带时，卷轴间距不变，磁带跟着左手靠近镜头', () => {
+  const at = (present) => {
+    const spools = []
+    let palm
+    person(
+      (type, x, y, z, w, h, d, color) => {
+        if (type === 'wheel' && color === 0xe6d8bd) spools.push([x, y, z])
+        if (type === 'gripL') palm = [x, y, z]
+      },
+      0,
+      0,
+      0,
+      3,
+      0,
+      2,
+      true,
+      { run: 0, acting: { object: 'tape', present } },
+      false,
+      9,
+    )
+    assert.equal(spools.length, 2)
+    const [a, b] = spools
+    const distance = (v, u) => Math.hypot(...v.map((x, i) => x - u[i]))
+    return {
+      width: distance(a, b),
+      reach: distance(
+        a.map((x, i) => (x + b[i]) / 2),
+        palm,
+      ),
+      palm,
+    }
+  }
+  const down = at(0),
+    up = at(1)
+  assert.ok(up.palm[1] - down.palm[1] > 0.21)
+  assert.ok(up.palm[2] - down.palm[2] > 0.1)
+  assert.ok(Math.abs(up.width - down.width) < 1e-5)
+  assert.ok(Math.abs(up.reach - down.reach) < 0.005)
 })

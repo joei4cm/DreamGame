@@ -1,3 +1,4 @@
+import { posture } from './facePerformance.js'
 import { doorTrim } from './boardingHinge.js'
 import { auto, axle } from './carTrim.js'
 import { sampleGait, sampleRecoil } from './gait.js'
@@ -12,6 +13,8 @@ import {
   ease,
   aimWeight,
 } from './humanPose.js'
+import { holds, heldProp, presentEvidence } from './handRig.js'
+import { directedGait, shoulderKick } from './stance.js'
 import { glove, portrait, winterCoat } from './humanDetails.js'
 const women = new Set([2, 5, 6, 9, 10, 14, 17, 18, 20, 22, 26, 29, 30, 34])
 import { getMotion } from './motion.js'
@@ -74,21 +77,26 @@ export function person(
   const aiming = !!arms?.drawn && !down && !vault && !ride && !box
   const ready = aimWeight(actor, time, aiming)
   const kick = aiming && arms.kick ? sampleRecoil(1 - arms.kick) : 0
+  const recoil = aiming ? shoulderKick(arms.kick) : 0
+  const crouch = down || ride || vault ? 0 : min(1, max(0, motion?.crouch ?? arms?.duck ?? 0))
   const reloadTime = aiming ? arms.reload || 0 : 0
   const reload = sin(PI * reloadTime)
-  const gesture = motion?.gesture ?? (player && actor.z >= 128 ? 'skate' : '')
+  const gesture = aiming || box || down ? '' : (motion?.gesture ?? (player && actor.z >= 128 ? 'skate' : ''))
   const skate = gesture === 'skate'
-  const walk = min(1, max(0, down ? 0 : (motion?.run ?? motion ?? 0) * (hurt ? 0.67 + 0.28 * sin(step) : 1)))
+  const speed = typeof motion === 'number' ? motion : motion?.run || 0
+  const walk = down ? 0 : min(1, max(0, speed))
+  // Street walkers supply a gait intensity, not a stride multiplier. They
+  // travel a full step even when their arms swing just a little.
+  const legs = !actor && variant && walk && motion?.run ? 1 : walk
   const run =
     down || aiming || box || ride || vault ? 0 : (player?.run ?? (actor?.arms || role === 6 ? walk : 0))
-  const slide =
-    player && (aiming || box) && walk
-      ? Math.atan2(player.vx * cos(yaw) - player.vz * sin(yaw), player.vz * cos(yaw) + player.vx * sin(yaw))
-      : 0
+  const slide = player && (aiming || box) && walk ? player.strafe : 0
   const tuck = min(1, lift * 1.29) * (vault ? 0.65 : 1)
   // Compression peaks after contact, never in the first airborne frame.
   const land = sin(PI * (player?.landing || 0))
-  const poses = walk ? [sampleGait(step, run, -1), sampleGait(step, run, 1)] : null
+  const poses = walk
+    ? [-1, 1].map((s) => directedGait(sampleGait(step, run, s), step, run, s, slide, gesture === 'carry'))
+    : null
   const gait = poses?.[1]
   const draw = local(put, x, z, yaw)
   const p = (type, u, y, v, w, h, d, ...args) =>
@@ -121,7 +129,8 @@ export function person(
   const swing = sin(step - 0.34) * walk
   const breath = 0.005 * sin(time * 2.34 + variant)
   const idle = (1 - walk) * (aiming || down || vault || ride || box ? 0 : 1)
-  const balance = idle * (0.018 * sin(time * 0.72 + variant) + 0.015)
+  const rest = posture(time, variant)
+  const balance = idle * (rest.settle + 0.008 * sin(time * 1.75 + variant))
   const door = ride?.bend || 0
   const seat = ride?.sit || 0
   const contact = vault?.side || 0
@@ -131,27 +140,35 @@ export function person(
     0.085 * roll * contact +
     (box?.sway || 0) +
     door * (ride?.side || 0) * 0.054
-  const depth = (box?.depth || 0) - 0.029 * kick
+  // Let the planted leg straighten as the pelvis passes over the boot.
+  // Zero this arch at each heel strike and leave sprint flight to the clip.
+  const rise = 0.052 * legs * (1 - run) * cos(step + 0.22) ** 2 * (1 - crouch)
+  const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
   const bob = down
     ? -0.657
     : ride
       ? (ride.height - 0.878) * seat - door * 0.097
       : breath +
-        walk * ((gait?.bob || 0) - 0.039) -
+        rise +
+        legs * ((gait?.bob || 0) - 0.039) -
         0.138 * land -
         0.072 * tuck -
         0.133 * roll +
         (box?.drop || 0) -
-        0.052 * ready
+        0.052 * ready -
+        0.438 * crouch -
+        (hurt ? 0.041 * walk * max(0, sin(step)) : 0)
   const lean =
     (motion?.acting?.lean || 0) +
     (down
       ? 0.28
       : 0.023 +
         0.193 * run * walk +
+        (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +
-        ready * (0.149 - 0.122 * kick + 0.073 * reload) +
+        ready * (0.149 - 0.115 * recoil + 0.073 * reload) +
+        0.343 * crouch +
         roll * 0.486 +
         (box?.lean || 0) +
         0.54 * door -
@@ -161,13 +178,14 @@ export function person(
   const twist = box
     ? box.twist
     : aiming
-      ? -0.146 * ready + 0.082 * kick - 0.109 * reload
+      ? -0.146 * ready + 0.082 * recoil - 0.109 * reload + 0.06 * walk * sin(step)
       : (motion?.acting?.turn || 0) * 0.31 -
         0.084 * idle +
         (gait?.twist || 0) * walk -
         0.157 * door * (ride?.side || 0)
   const tilt =
-    -sway * 0.54 +
+    -sway * 0.54 -
+    (player?.sideLean || 0) +
     0.022 * idle -
     contact * roll * 0.929 -
     (box?.hit || 0) * (box?.side || 0) * 0.182 +
@@ -193,36 +211,62 @@ export function person(
       ? box.hit * 0.452 * box.side
       : ride
         ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
-        : (motion?.acting?.speaking ? 0.04 : 0.128) * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
+        : (motion?.acting?.speaking ? 0.28 : 1) * rest.glance * idle +
+          twist * 0.28 +
+          0.038 * walk * sin(step - 0.78)
   const acting = motion?.acting
   const face = frame(
     p,
     [0, 1.485, 0.016],
     pivot,
     glance + (acting?.turn || 0),
-    tilt * 0.61 + (acting?.bank || 0),
-    lean * 0.24 + nod + (acting?.nod || 0),
+    tilt * 0.61 + (acting?.bank || 0) + rest.shrug * idle,
+    lean * 0.24 + nod + (acting?.nod || 0) + idle * rest.drop,
   )
-  const low = 1 - ready
-  const weaponZ = 0.507 - 0.077 * kick - 0.181 * reload - 0.151 * low
-  const weaponY = 1.38 - 0.204 * reload + 0.041 * kick - 0.394 * low
-  const gunPivot = [0, 1.38, 0.2]
-  const weapon = aiming ? frame(p, gunPivot, gunPivot, 0, 0, -(arms.pitch || 0) * ready) : null
-  const slope = (arms?.long ? 0.157 : 0.214) * kick - reload * 0.585 - low * 0.77
-  const aim = aiming
-    ? { at: weapon.at, y: weaponY, z: weaponZ, long: arms.long, slope, reload: reloadTime }
-    : null
+  const prop = gesture && detail ? heldProp(p, gesture, gait, step, walk, time) : null
+  const aim = aiming ? holds(p, arms, ready, kick, crouch, bob, step, walk) : null
   p('shade', 0, 0.025, 0, 1.24 - 0.33 * tuck, 1.04 - 0.27 * tuck, 1, 0x0a101a, 0, 0, -PI / 2)
   for (const s of [-1, 1]) {
     const pose = poses?.[s > 0 ? 1 : 0]
-    const foot = footPose(s, step, walk, run, tuck, down, vault, roll, skate, slide, pose, box, ride, ready)
+    const foot = footPose(
+      s,
+      step,
+      legs,
+      run,
+      tuck,
+      down,
+      vault,
+      roll,
+      skate,
+      0,
+      pose,
+      box,
+      ride,
+      ready,
+      crouch,
+    )
+    // World scale must not alter the distance covered while the boot is flat.
+    if (legs && !skate && !vault && !ride) {
+      foot.heel[2] /= girth
+      foot.ankle[2] = foot.heel[2] + 0.102 * sin(foot.toe)
+      foot.ankle[1] = foot.heel[1] + 0.102 * cos(foot.toe)
+      foot.ankle[0] = foot.heel[0] /= girth
+      foot.yaw += 0.32 * sin(slide)
+    }
     const [fx, fy, fz] = foot.heel
     // The hip socket is under the coat, not at its hem. At rest the ankle
     // is 10.2 cm above the floor. Blend back into the authored crouches.
-    const plant = box || down || skate ? 0 : 1 - Math.min(1, walk + tuck + land + ready + door + seat)
+    const plant =
+      box || down || skate ? 0 : 1 - Math.min(1, legs + tuck + land + ready + door + seat + crouch)
     const hip = [s * 0.082 + 0.67 * sway, 0.878 + 0.041 * plant + bob, 0.018 * s * swing + depth]
-    const knee = joint(hip, foot.ankle, [0.12 * s - 0.69 * roll * (vault?.side || 0), 0, 1], 0.409)
-    link(p, detail ? 'trouser' : 'limb', knee, foot.ankle, 0.147, 0.155, pants, 0.128)
+    const knee = joint(
+      hip,
+      foot.ankle,
+      [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
+      0.409,
+    )
+    const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
+    link(p, detail ? 'trouser' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
     link(p, detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
     const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
     shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
@@ -267,32 +311,49 @@ export function person(
       box,
       ride,
       acting,
+      prop,
     )
     const thickness = wind || female ? 0.124 : 0.135
     const type = detail ? 'sleeve' : 'limb'
     link(p, type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
-    link(p, type, elbow, wrist, thickness, 0.157, coat, 0.123)
-    const cuff = wrist.map((v, i) => v + 0.049 * (elbow[i] - v))
-    const end = wrist.map((v, i) => v + 0.232 * (elbow[i] - v))
+    const cuff = wrist.map((v, i) => v + 0.02 * (elbow[i] - v))
+    const end = wrist.map((v, i) => v + 0.09 * (elbow[i] - v))
+    link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
     if (detail) {
-      link(p, 'pole', end, cuff, 0.117, 0.127, wind ? 0xefe2c8 : pants, 0.006)
+      link(p, 'pole', end, cuff, 0.109, 0.119, wind ? 0xefe2c8 : pants, 0.009)
       if (!role || wind) {
         const badge = shoulder.map((v, i) => v + 0.33 * (elbow[i] - v))
-        p('ball', badge[0] + s * 0.078, badge[1], badge[2], 0.036, 0.101, 0.087, wind ? 0xe4feb7 : 0x28334b)
-        if (!role) p('ball', badge[0] + s * 0.093, badge[1], badge[2], 0.016, 0.042, 0.046, gold)
+        // Align the sewn badge to the upper sleeve, even with the arm raised.
+        const side = (shoulder[0] - elbow[0]) / 0.311
+        const patch = frame(
+          p,
+          [0, 0, 0],
+          badge,
+          0,
+          -Math.asin(min(1, max(-1, side))),
+          Math.atan2(shoulder[2] - elbow[2], shoulder[1] - elbow[1]),
+        )
+        const inset = thickness * 0.5 + 0.001
+        patch('ball', s * inset, 0, 0, 0.027, 0.096, 0.079, wind ? 0xe4feb7 : 0x28334b)
+        if (!role) patch('ball', s * (inset + 0.014), 0, 0, 0.012, 0.039, 0.043, gold)
       }
     }
-    glove(
-      p,
-      s,
-      wrist,
-      elbow,
-      gesture === 'wave' || gesture === 'fear',
-      aiming,
-      detail,
-      variant ? skin : leather,
-      { vault, ride, brawl },
-    )
+    if (s === 1 && detail && acting?.object && !gesture && !aim) presentEvidence(p, wrist, acting, time, skin)
+    else if (aim && detail) {
+      const palm = s > 0 ? aim.grip : aim.support
+      palm.emit(s > 0 ? 'gripL' : 'fistR', 0, 0, 0, 1, 1, 1, variant ? skin : leather, 0, s * 0.09, -1.56)
+    } else
+      glove(
+        p,
+        s,
+        wrist,
+        elbow,
+        gesture === 'wave' || gesture === 'fear',
+        aiming,
+        detail,
+        variant ? skin : leather,
+        { vault, ride, brawl },
+      )
   }
   winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant)
   portrait(
@@ -310,54 +371,17 @@ export function person(
     aiming || !!brawl,
     acting,
   )
-  if (gesture) gestureProps(p, gesture, time)
+  if (gesture) gestureProps(prop || p, gesture, time)
   if (aiming) {
     const long = arms.long
     const metal = 0x292d31,
       walnut = 0x6e3820
-    const gun = (type, x, y, z, w, h, d, c, a = 0) => {
-      const cs = Math.cos(slope),
-        sn = Math.sin(slope)
-      weapon(
-        type,
-        0.08 + x,
-        weaponY + y * cs + z * sn,
-        weaponZ + z * cs - y * sn,
-        w,
-        h,
-        d,
-        c,
-        0,
-        0,
-        a - slope,
-      )
-    }
+    const { gun, tube } = aim
+    aim.renderFeed()
     if (long) {
       gun('round', 0, -0.055, -0.234, 0.08, 0.113, 0.389, walnut, -0.12)
       gun('box', 0, -0.078, -0.423, 0.087, 0.134, 0.022, rubber)
       gun('round', 0, -0.024, 0.03, 0.079, 0.089, 0.208, metal)
-      // Break action around the breech, keeping the fore-end on the same axis.
-      const hinge = 0.45 * reload
-      const tube = (type, x, y, z, w, h, d, c, a = 0) => {
-        const u = z - 0.08
-        gun(
-          type,
-          x,
-          y * Math.cos(hinge) - u * Math.sin(hinge),
-          0.08 + u * Math.cos(hinge) + y * Math.sin(hinge),
-          w,
-          h,
-          d,
-          c,
-          a + hinge,
-        )
-      }
-      if (reload > 0.05) {
-        for (const x of [-0.018, 0.018]) {
-          tube('pole', x, 0, 0.065, 0.03, 0.055, 0.03, 0xb36f32, Math.PI / 2)
-          tube('pole', x, 0, 0.034, 0.031, 0.009, 0.031, gold, Math.PI / 2)
-        }
-      }
       tube('round', 0, -0.039, 0.224, 0.082, 0.072, 0.244, walnut)
       for (let j = 0; j < 7; j++) tube('box', 0, -0.058, 0.149 + 0.024 * j, 0.08, 0.026, 0.006, leather)
       for (const x of [-0.018, 0.018]) {
@@ -366,14 +390,18 @@ export function person(
       }
       tube('box', 0, 0.021, 0.572, 0.014, 0.016, 0.009, chrome)
     } else {
-      gun('round', 0, -0.097, -0.006, 0.052, 0.174, 0.068, black, -0.18)
-      const slideBack = 0.047 * kick
-      gun('round', 0, -0.18 - 0.13 * reload, 0.012 + 0.025 * reload, 0.042, 0.115, 0.058, metal, -0.18)
-      gun('round', 0, 0, 0.103 - slideBack, 0.058, 0.068, 0.314, metal)
-      gun('pole', 0, -0.002, 0.261, 0.035, 0.028, 0.035, black, Math.PI / 2)
-      gun('box', 0, 0.042, 0.224 - slideBack, 0.012, 0.017, 0.009, chrome)
+      gun('round', 0, -0.097, -0.006, 0.041, 0.153, 0.057, black, -0.18)
+      const slideBack = 0.031 * kick
+      gun('round', 0, -0.033, 0.055, 0.037, 0.03, 0.144, metal)
+      gun('round', 0, -0.065, 0.089, 0.021, 0.06, 0.015, metal)
+      gun('round', 0, -0.089, 0.051, 0.021, 0.013, 0.084, metal)
+      gun('round', 0, -0.055, 0.044, 0.013, 0.032, 0.014, chrome, -0.26)
+      gun('box', 0, 0.027, -0.038 - slideBack, 0.036, 0.014, 0.016, metal)
+      gun('round', 0, 0, 0.061 - slideBack, 0.042, 0.046, 0.214, metal)
+      gun('pole', 0, -0.002, 0.17, 0.024, 0.02, 0.024, black, Math.PI / 2)
+      gun('box', 0, 0.027, 0.142 - slideBack, 0.012, 0.017, 0.009, chrome)
       for (let j = 0; j < 5; j++)
-        gun('box', 0, 0.008, -0.03 - slideBack + 0.009 * j, 0.06, 0.036, 0.003, black)
+        gun('box', 0, 0.008, -0.03 - slideBack + 0.009 * j, 0.043, 0.026, 0.003, black)
     }
   }
 }

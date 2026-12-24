@@ -272,9 +272,20 @@ export function streetFile(g, key, loc, { stop, leave, persist, orient, notify }
     const glance = Math.exp(-(((elapsed - 0.28) / 0.2) ** 2))
     const exhale = 0.5 + 0.5 * Math.sin(t * 2.12 + (speaker || 0))
     const aside = anxious ? 1 : -1
+    // A witness follows the prop with their eyes before facing the player.
+    // Space the hand beats farther apart than the voice energy peaks.
+    const point = Math.exp(-(((elapsed - 0.88) / 0.38) ** 2))
+    const reply = Math.max(0, Math.sin(elapsed * 2.71 + (speaker || 0))) ** 4
+    const settle = Math.exp(-(((elapsed - 1.43) / 0.34) ** 2))
+    const object = { shift: 'tape', video: 'tape', film: 'film', slip: 'ticket', clock: 'ticket' }[line]
+    const present = Math.min(1, Math.max(0, (elapsed - 0.18) / 0.61))
     const pose = {
+      object,
+      present:
+        present * present * (3 - 2 * present) * (0.86 + 0.105 * Math.sin(elapsed * 1.88) + 0.035 * beat),
       ...sample,
       speaking: !!sample,
+      look: sample?.look ?? Math.round(aside * (lookAway * 1.8 - glance * 2.9)),
       mood: anxious ? 4 : speaker === 0 ? 5 : 0,
       turn: aside * (0.206 * lookAway - 0.18 * glance) + 0.047 * Math.sin(t * 0.83),
       lean: 0.026 * exhale + 0.035 * beat - 0.02 * lookAway,
@@ -282,8 +293,14 @@ export function streetFile(g, key, loc, { stop, leave, persist, orient, notify }
       bank: aside * (0.066 * lookAway + 0.042 * glance),
       gestureSide: aside,
       brow: sample?.brow ?? 0.37 + 0.28 * glance + 0.085 * exhale,
-      gesture: 0.064 + 0.42 * beat + 0.26 * glance + 0.115 * exhale,
-      nod: 0.05 * lookAway + 0.064 * beat + 0.019 * Math.cos(t * 2.5),
+      gesture: 0.04 + reply * (0.07 + 0.34 * beat) + 0.42 * point + 0.045 * exhale,
+      nod:
+        (object ? 0.19 * glance : 0) +
+        0.062 * lookAway +
+        0.092 * point -
+        0.054 * settle +
+        0.035 * beat +
+        0.014 * Math.cos(t * 2.5),
     }
     return Object.assign(view, { pose, reading: !!page })
   }

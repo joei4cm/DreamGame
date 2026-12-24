@@ -149,6 +149,7 @@ export function footPose(
   box,
   ride,
   ready = 0,
+  crouch = 0,
 ) {
   let dx = mix(s * (0.105 + 0.053 * ready), gait?.x ?? s * 0.09, motion)
   let dz = mix(s * (0.058 - 0.22 * ready), gait?.z ?? 0, motion)
@@ -203,6 +204,10 @@ export function footPose(
     yaw += s * 0.289 * push
     toe += 0.21 * push
   }
+  if (crouch) {
+    dx += s * 0.049 * crouch
+    yaw += s * 0.18 * crouch
+  }
   if (down) {
     y = 0
     dx = s * 0.18
@@ -230,6 +235,7 @@ export function armPose(
   box,
   ride,
   acting,
+  prop,
 ) {
   const t = time
   const offset = [
@@ -243,20 +249,7 @@ export function armPose(
   let wrist = arm.map((v, i) => shoulder[i] + v)
   let pole = [s * 0.33, -0.25, -1]
   if (aim) {
-    const support = s < 0
-    const fwd = support ? (aim.long ? 0.202 : 0.049) : 0
-    const drop = support ? 0.103 : 0.086
-    // Rotate both grip contacts with the barrel. The support hand goes
-    // to the hip for a spare round and returns via the magazine well.
-    const hold = aim.at(
-      support ? 0.033 : 0.102,
-      aim.y - drop * cos(aim.slope) + fwd * sin(aim.slope),
-      aim.z + fwd * cos(aim.slope) + drop * sin(aim.slope),
-    )
-    if (support) {
-      const reach = ease(0.086, 0.346, aim.reload) * (1 - ease(0.394, 0.675, aim.reload))
-      wrist = blend(hold, [-0.259, 0.901, 0.148], reach)
-    } else wrist = hold
+    wrist = (s > 0 ? aim.grip : aim.support).wrist
     pole = [s * 0.53, -1, -0.24]
   } else if (down) {
     wrist = [s * 0.264, 0.169, 0.13]
@@ -311,7 +304,7 @@ export function armPose(
         wrist = [s * 0.238, 1.013, 0.376]
         break
       case 'read':
-        wrist = [s * 0.215, 1.185 + 0.009 * sin(2 * t + s * 0.62), 0.399 + 0.008 * cos(t + s)]
+        wrist = [s * 0.215, 1.185, 0.38]
         break
       case 'camera':
         wrist = [s * 0.109, 1.51, 0.296]
@@ -321,7 +314,7 @@ export function armPose(
         wrist = [-s * 0.184, 1.316 + 0.014 * sin(22 * t + s), 0.202 + 0.02 * s]
         break
       case 'work':
-        wrist = [s * 0.122, 1.117 + 0.235 * sin(4 * t), 0.451 + 0.055 * cos(4 * t)]
+        wrist = [s * 0.099, s > 0 ? 1.112 : 1.055, 0.334]
         break
       case 'skate':
         wrist = [s * (0.669 - 0.13 * sin(step)), 1.12 + s * 0.134 * sin(step), s * 0.358 * cos(step)]
@@ -335,6 +328,7 @@ export function armPose(
         pole = [s * 0.31, -1, -0.15]
         break
     }
+  if (prop) wrist = prop.at(...wrist)
   if (acting?.exchange && !aim && s === (acting.passSide ?? 1)) {
     wrist = blend(wrist, [0.152 * s, 1.164 + 0.016 * sin(2 * t), 0.35], acting.exchange)
     pole = [0.45 * s, -1, -0.3]
@@ -350,9 +344,18 @@ export function armPose(
     wrist = blend(wrist, hand, Math.min(1, beat * (forward ? 2.35 : 0.93)))
     pole = [s * 0.58, -1, -0.41]
   }
+  if (acting?.object && !gesture && !aim && s === 1) {
+    const a = acting.present
+    wrist = [
+      0.18 - 0.077 * a + 0.013 * sin(t * 2.13),
+      1.008 + 0.289 * a + 0.013 * cos(2.43 * t),
+      0.242 + 0.157 * a,
+    ]
+    pole = [0.73, -1, -0.43]
+  }
   const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
   // Do not let an early jump or a distant door handle stretch the upper arm.
-  if (length > 0.618 && !gesture) wrist = blend(shoulder, wrist, 0.618 / length)
+  if (length > 0.618 && !gesture && !aim) wrist = blend(shoulder, wrist, 0.618 / length)
   const elbow = joint(shoulder, wrist, pole, 0.311)
   return { wrist, elbow }
 }
@@ -404,6 +407,11 @@ export function gestureProps(p, gesture, time) {
     p('round', 0, 1.105, 0.376, 0.452, 0.294, 0.31, 0xa6703b)
     for (const x of [-0.097, 0.097]) p('box', x, 1.105, 0.377, 0.038, 0.301, 0.316, 0xeadab7)
     p('box', 0.023, 1.147, 0.535, 0.082, 0.071, 0.013, 0xfff0cc)
+  } else if (gesture === 'work') {
+    p('round', 0, 1.111, 0.37, 0.288, 0.031, 0.026, 0x839090, 0, 0.18)
+    p('round', 0.083, 1.126, 0.37, 0.098, 0.039, 0.031, 0x9e3824, 0, 0.18)
+    for (const s of [-1, 1])
+      p('round', -0.143, 1.085 + s * 0.029, 0.37, 0.066, 0.019, 0.031, 0x99a6a1, 0, 0.18 - 0.31 * s)
   } else if (gesture === 'eat') {
     p('pole', -0.088, 1.244, 0.315, 0.151, 0.117, 0.151, 0xe4e0c9)
     p('pole', -0.088, 1.303, 0.315, 0.157, 0.016, 0.157, 0x245888)

@@ -2,7 +2,7 @@
 
 近景头部与眼球取自 [MakeHuman 社区 MPFB2 的模型数据](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data)，由 Data Collection AB、Joel Palmius 和 Jonas Hauquier 发布，采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 授权。这里只使用模型与形态数据，未引入 Blender 插件代码。
 
-`tools/humanMesh.py` 截取头颈及眼球，统一瞳距与坐标，将四组脸型和眼睑、下颌的形变压缩到 `humanMesh.js`。运行时无外部下载。眼眉、唇色、胡茬和眼神光由 `humanSkin.js` 绘制，眨眼和开口由角色状态驱动，不含语音口型识别。冬装、帽子、发型与肢体仍使用项目内的程序建模及骨点动作。
+`tools/humanMesh.py` 截取头颈及眼球，统一瞳距与坐标，将四组脸型和眼睑、下颌的形变压缩到 `humanMesh.js`。运行时无外部下载。眼眉、唇色、胡茬和眼神光由 `humanSkin.js` 绘制，在四组基础网格上生成八种角色脸型，眨眼和开口结合面捕时序、角色状态与预先标注的对白驱动。冬装、帽子、发型与肢体仍使用项目内的程序建模及骨点动作。
 
 ## 可选的离线重建
 
@@ -28,8 +28,8 @@
 
 ## 三案访谈的头部扫描与表演
 
-- 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。不同角色共用一份皮肤细节。
-- [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。只取眨眼、眉毛、视线和眯眼的相对时序。不同角色错开使用这个片段，未分发原 GLB。
+- 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。同一来源的 `Map-COL.jpg` 原样保存为 `complexion.jpg`，许可随附在 [LeePerrySmith_License.txt](LeePerrySmith_License.txt)。投影时避开独立的眼球和口腔 UV，运行时与程序肤色及法线混合。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。不同角色共用一份皮肤细节。
+- [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。从同一段表演提取十个通道，包含眨眼、眉毛、水平与垂直视线、眯眼、脸颊、微笑与皱眉的差值、嘴角侧移、左右眉差和抿唇。不同角色错开使用这个片段，未分发原 GLB。
 - 小乔、小孟、卢师傅、宋晓梅和小周使用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 通用合成声线，模型许可为 Apache-2.0。东北口语写在 `voices.json`，发音偏普通话。要重新生成，在工作目录解压 [sherpa-onnx 语音包](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 `kokoro-multi-lang-v1_1` 子目录。安装 Python 3、NumPy、ONNX Runtime 和 FFmpeg，运行 `python3 /仓库路径/songbei/tools/dub.py`。输出 `speech/*.mp3` 和 `speech.json`，客户端无需语音模型。
 - `speech.js` 以实际音频时间定位音素，用每 600 个采样点的响度控制下颌和重音，按声韵切换闭唇、圆唇和张口。眉眼融合通用面捕和台词情绪，点头与注视由程序补间。重听会从第一帧开始。没有为每句台词分别录制真人表演。
 
@@ -38,3 +38,17 @@
 站台和问话共用人物网格，雪夜站台用手绘程序背景、三维人物和正交镜头合成。转身、停步、举相机、问话时的前倾与手部动作由关节解算和关键姿势驱动。案件里的车厢、行李房、放映厅和票据使用程序绘制的道具。双手印翻票特写、推镜和近景切换跟随 MP3 播放进度。没有为这些片段新增真人动捕。
 
 语音库现有 31 段，合计约 213 秒。`tools/dub.py` 在拼音素时处理轻声、儿化及“一宿”“寻思”等读音，逐句调整语速。声线来自同一套通用中文合成模型。文字有五种语言，配音为中文。低音弦乐脉冲、回头预警和取景提示由 `siren.js` 实时合成。
+
+## 八种近景轮廓和说话形变
+
+在上面准备好的 `base.obj` 和 `asian-male-young` 所在目录加上同一 MPFB2 版本的 33 个形变文件，解压并去掉 `.target.gz`。运行 `python3 /仓库路径/songbei/tools/portraits.py` 生成 `sculptData.js`。眉眼与嘴唇的形变复用现有顶点属性的第四个分量，以适应移动设备的 WebGL 属性数量限制。
+
+| targets 下的目录 | 文件名 |
+| --- | --- |
+| head | head-square、head-oval、head-invertedtriangular |
+| chin | chin-width-incr、chin-height-decr、chin-prominent-incr |
+| nose | nose-point-up、nose-hump-incr、nose-width2-incr、nose-scale-depth-incr |
+| mouth | mouth-upperlip-volume-incr、mouth-lowerlip-volume-incr、mouth-angles-up、mouth-scale-horiz-incr、mouth-cupidsbow-incr |
+| eyes | eye-eyefold-up、eye-height2-incr、eye-bag-incr、eye-corner2-up，各取 l- 和 r- 前缀的两个文件 |
+| cheek | cheek-bones-incr，取 l- 和 r- 前缀的两个文件 |
+| expression/units/asian | mouth-parling、mouth-elevation、mouth-depression-retraction、mouth-eversion、nose-left-elevation、nose-right-elevation、eyebrows-left-extern-up、eyebrows-right-extern-up |

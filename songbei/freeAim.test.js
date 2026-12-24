@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { aimPath } from './freeAim.js'
-import { exchangeFire, initArms, setSight, fight, statusArms } from './standoff.js'
+import { advanceArms, exchangeFire, initArms, setSight, fight, statusArms } from './standoff.js'
 import { begin } from './town.js'
 import { alarm, pursue, dismount } from './safety.js'
 import { overlap, taxi, walker } from './life.js'
@@ -147,4 +147,38 @@ test('无安全位置时留在警车，下车时避开单侧墙体', () => {
   )
   assert.ok(p.x >= 0)
   assert.ok(!overlap(walker(p), taxi(p.parked)))
+})
+
+test('街头矮墙挡住正面来弹，侧面仍会受伤。蹲下不能隔着墙还击，离开时恢复站姿', () => {
+  const g = play(),
+    p = g.patrol
+  Object.assign(g, { x: 8.66, z: -20 })
+  Object.assign(p, { hostile: true, x: 17, z: -20 })
+  fight(g, 'duck', open)
+  for (let i = 0; i < 10; i++) advanceArms(g, 0.025, open)
+  assert.equal(g.arms.duck, 1)
+  assert.equal(fight(g, 'fire', open), '先探身再开火')
+  assert.equal(g.arms.clips.pistol, 8)
+  p.aim = { x: g.x, z: g.z, fire: g.time }
+  exchangeFire(g, p, 9, true, open)
+  assert.equal(g.traces.at(-1).kind, 'wall')
+  assert.equal(g.hp, 100)
+  Object.assign(p, { x: 8.7, z: -13, aim: { x: g.x, z: g.z, fire: g.time } })
+  exchangeFire(g, p, 7, true, open)
+  assert.ok(g.hp < 100)
+  g.z = -15
+  for (let i = 0; i < 9; i++) advanceArms(g, 0.025, open)
+  assert.equal(g.arms.duck, 0)
+  assert.equal(g.arms.sheltered, false)
+})
+test('斜停车辆的侧面可蹲下，探身后可以射击', () => {
+  const g = play()
+  g.parked = [{ x: 1.2, z: -1.2, angle: Math.PI / 4 }]
+  fight(g, 'duck', open)
+  assert.ok(g.arms.sheltered)
+  advanceArms(g, 0.3, open)
+  fight(g, 'duck', open)
+  advanceArms(g, 0.3, open)
+  fight(g, 'fire', open)
+  assert.equal(g.arms.clips.pistol, 7)
 })

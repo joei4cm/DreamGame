@@ -1,3 +1,4 @@
+import { sculpts, speechShape } from './sculptData.js'
 import { expression, worry, smile, purse } from './actingMesh.js'
 import * as T from 'three'
 import scanData from './skinScan.js'
@@ -41,7 +42,33 @@ const muscles = {
   relief: unpack(smile),
   rounded: unpack(purse),
 }
+// Mobile WebGL 2 guarantees 16 attributes. Store the three components
+// of articulation in spare W lanes, including on instanced skinned heads.
+const speech = unpack(speechShape)
+for (const [axis, key] of ['tension', 'alarmed', 'relief'].entries()) {
+  const v = muscles[key]
+  const packed = new T.BufferAttribute(new Float32Array(count * 4), 4)
+  for (let i = 0; i < count; i++)
+    packed.setXYZW(i, v.getX(i), v.getY(i), v.getZ(i), speech.array[3 * i + axis])
+  muscles[key] = packed
+}
 export function visage(female, age, build = 0) {
+  const id = female
+    ? age > 0.6
+      ? 7
+      : age > 0
+        ? 6
+        : 1
+    : age > 0.9
+      ? 5
+      : age > 0.5
+        ? 2
+        : build > 0
+          ? 4
+          : build < 0
+            ? 3
+            : 0
+  const sculpt = unpack(sculpts[id]).array
   const g = new T.BufferGeometry(),
     positions = [],
     colors = [],
@@ -54,7 +81,7 @@ export function visage(female, age, build = 0) {
       const male = view.getInt16(4 + 2 * j, true) / 2000
       const youth = female ? read(j, 1) : 0
       const shape = male + youth + (read(j, female ? 2 : 0) - youth) * age
-      positions.push(pivot[axis] + unit[axis] * shape)
+      positions.push(pivot[axis] + unit[axis] * shape + sculpt[j])
       rest.push(male)
       delta.push(unit[axis] * (read(j, 3) + read(j, 4)))
       colors.push(surface.array[4 * i + axis])
@@ -89,23 +116,23 @@ export function visage(female, age, build = 0) {
       positions[k] +=
         side *
         ((female ? 0.0024 : 0.0033) * cheek +
-          (0.0051 + age * 0.001) * angle -
+          (female ? -0.0019 : -0.002 + build * 0.003) * angle -
           (0.002 + age * 0.001) * pad(0.54, 0.162, 0.177, 0.24) -
           (female ? 0.0032 : 0.001) * chin)
       positions[k + 1] +=
         (0.0026 - 0.0018 * age) * cheek + 0.0023 * chin + x * 0.002 * ridge - age * 0.0028 * mid
       positions[k + 2] +=
         (0.0034 - age * 0.0009) * ridge +
-        0.0038 * chin +
+        0.0022 * chin +
         (0.003 - build * 0.002) * mid -
         (0.0022 + 0.002 * age) * socket -
         (female ? 0.0042 : 0.0026) * bridge -
         0.0018 * pad(0, -0.562, 0.042, 0.094) +
         0.0012 * side * pad(0.14, -0.462, 0.192, 0.19)
-      positions[k] += build * x * (0.014 * jaw - 0.006 * cheek)
+      positions[k] += build * x * (0.0112 * jaw + 0.0032 * cheek)
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
-        build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.008 * pad(0, -1, 0.39, 0.24)) + 0.006 * cheek
+        build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.004 * pad(0, -1, 0.39, 0.24)) + 0.0016 * cheek
     }
     cells.push(i >= eyeStart ? 1 : 0, female ? 1 : 0, age)
   }
@@ -113,22 +140,43 @@ export function visage(female, age, build = 0) {
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
   for (const [key, attr] of Object.entries(muscles)) g.setAttribute(key, attr)
   g.setIndex(indices)
+  // Smooth only jaw and cheek facets. Preserve lip contours, nostrils and eyelids.
+  const sums = new Float32Array(count * 3),
+    degree = new Uint16Array(count)
+  const pos = g.attributes.position.array
+  for (let pass = 0; pass < 3; pass++) {
+    sums.fill(0)
+    degree.fill(0)
+    for (let i = 0; i < indices.length; i++) {
+      const v = indices[i],
+        n = indices[i % 3 === 2 ? i - 2 : i + 1]
+      degree[v]++
+      for (let j = 0; j < 3; j++) sums[3 * v + j] += pos[3 * n + j]
+    }
+    for (let i = 0; i < eyeStart; i++) {
+      const [x, y, z] = [Math.abs(rest[3 * i]), rest[3 * i + 1], rest[3 * i + 2]]
+      if (!degree[i] || z < -0.54 || y > -0.09) continue
+      const amount = Math.min(1, Math.max(0, (x - 0.18) * 7, (-y - 0.825) * 10)) * 0.5
+      for (let j = 0; j < 3; j++) pos[3 * i + j] += amount * (sums[3 * i + j] / degree[i] - pos[3 * i + j])
+    }
+  }
   g.computeVertexNormals()
   return g
 }
 export const skinMaterial = new T.MeshPhongMaterial({
   vertexColors: true,
-  specular: 0x15110e,
-  shininess: 15,
+  specular: 0x1d1613,
+  shininess: 21,
 })
-let pores
+let pores, complexion
 skinMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
+  shader.uniforms.complexion = { value: (complexion ??= new T.TextureLoader().load('./complexion.jpg')) }
   const vars =
     'varying vec3 reliefUV,axisX,axisY; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery;\n'
   shader.vertexShader =
     vars +
-    'attribute vec3 delta,rest,cells,tension,alarmed,relief,rounded;\n' +
+    'attribute vec3 delta,rest,cells,rounded; attribute vec4 tension,alarmed,relief;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
@@ -138,15 +186,19 @@ skinMaterial.onBeforeCompile = (shader) => {
   axisY=(modelViewMatrix*instanceMatrix)[1].xyz;
   uvw=rest;
   features=cells;
-  vec3 signal=vec3(0.,0.,.48);
+  vec3 signal=vec3(0.);
   #ifdef USE_INSTANCING_COLOR
    signal=instanceColor;
   #endif
+  vec3 raw=mod(signal,256.);
+  vec3 high=(floor(raw/16.)-8.)/7.;
+  vec3 low=(mod(raw,16.)-8.)/7.;
+  signal=floor(signal/256.)/255.;
   float packedFace=floor(signal.b*255.+.5);
   float mood=floor(packedFace/32.);
   float look=mod(floor(packedFace/4.),8.)-3.;
   float jaw=mod(floor(signal.g*255.+.5),64.)/100.;
-  float pucker=floor(signal.g*255.+.5)/64.;
+  float pucker=floor(floor(signal.g*255.+.5)/64.);
   float browPower=floor(signal.r*255.+.5);
   float shut=mod(browPower,32.)/31.;
   float browForce=floor(browPower/32.)/7.;
@@ -155,27 +207,38 @@ skinMaterial.onBeforeCompile = (shader) => {
   float innerBrow=exp(-36.*pow(abs(abs(rest.x)-.183),2.)-66.*pow(abs(rest.y-.148),2.));
   transformed.y+=.004*(browForce-.43)*innerBrow*(rest.x<0.?1.35:.73);
   transformed.z+=.0017*jaw*exp(-21.*pow(abs(abs(rest.x)-.31),2.)-18.*pow(abs(rest.y+.55),2.));
-  transformed+=alarmed*(browForce-.43)*.64*smoothstep(-.1,.2,rest.y);
-  action=vec4(.25+.15*mod(packedFace,4.),shut,look,mood);
-  if(mood==1.)transformed+=tension;
-  if(mood==2.)transformed+=alarmed;
-  if(mood==3.)transformed+=relief;
-  if(mood==4.)transformed+=.56*tension;
-  if(mood==5.)transformed+=.52*alarmed;
-  if(mood==6.)transformed+=.58*relief;
+  transformed+=alarmed.xyz*(browForce-.43)*.64*smoothstep(-.1,.2,rest.y);
+  action=vec4(.25+.15*mod(packedFace,4.),shut,look*.57+low.x*1.55,high.x);
+  transformed+=relief.xyz*(high.y*.49);
+  transformed.y+=innerBrow*low.z*sign(rest.x)*.0038;
+  float aroundMouth=exp(-23.*rest.x*rest.x-32.*pow(abs(rest.y+.721),2.));
+  transformed.x+=aroundMouth*high.z*.005;
+  transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
+  transformed+=delta*(.124+.087*low.y)*(1.-shut)*step(-.27,rest.y);
+  if(mood==1.)transformed+=tension.xyz;
+  if(mood==2.)transformed+=alarmed.xyz;
+  if(mood==3.)transformed+=relief.xyz;
+  if(mood==4.)transformed+=.56*tension.xyz;
+  if(mood==5.)transformed+=.52*alarmed.xyz;
+  if(mood==6.)transformed+=.58*relief.xyz;
   vColor.rgb=vec3(1.);
   transformed+=delta*(rest.y>-.27?shut:jaw);
-  transformed+=rounded*floor(pucker)*.22;
+  // Keep speech and eye closures independent. Add upper lip and nostril
+  // movement, light asymmetry under stress and a little lid movement with gaze.
+  transformed+=rounded*pucker*.29+vec3(tension.w,alarmed.w,relief.w)*min(1.,1.7*jaw);
+  float lid=exp(-58.*pow(abs(abs(rest.x)-.295),2.)-160.*rest.y*rest.y);
+  if(cells.x<.5) transformed.y+=lid*(1.-shut)*(.00035*look*sign(rest.x)+.0014*(browForce-.43));
+  transformed.z+=.0018*innerBrow*(mood==1.?1.:0.);
   float cheekRise=exp(-47.*pow(abs(abs(rest.x)-.398),2.)-57.*pow(abs(rest.y+.244),2.));
   float corners=exp(-91.*pow(abs(abs(rest.x)-.204),2.)-124.*pow(abs(rest.y+.707),2.));
-  transformed.y+=cheekRise*(.0025*shut+.003*jaw)+corners*(.003*jaw+.002*rest.x);
+  transformed.y+=cheekRise*(.0034*shut+.002*jaw+.0041*low.y)+corners*(.003*jaw+.002*rest.x);
   transformed.x+=sign(rest.x)*corners*(.0048*jaw-.0016*floor(pucker));
  `,
     )
   shader.fragmentShader =
     vars +
     `
- uniform sampler2D pores;
+ uniform sampler2D pores,complexion;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  vec3 skin(){
@@ -183,16 +246,24 @@ skinMaterial.onBeforeCompile = (shader) => {
   float female=features.y,age=features.z;
   vec2 eye=vec2(x-.294,y);
   if(features.x>.5){
-    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.008*action.z,.003-(action.w==2.?.009:0.));
+    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.008*action.z,.001+.017*action.w);
     float d=length(a);
-    vec3 eyeball=mix(vec3(.57,.51,.45),vec3(.026,.012,.009),1.-smoothstep(.058,.066,d));
+    vec3 eyeball=mix(vec3(.344,.304,.277),vec3(.038,.017,.009),1.-smoothstep(.058,.066,d));
     eyeball+=vec3(.09,.042,.015)*gauss(vec2((d-.041)/.009,0.))*smoothstep(.0,.04,-y);
     eyeball*=.25+.75*smoothstep(.023,.029,d);
     eyeball*=1.+.12*cos(atan(a.y,a.x)*34.)*(1.-smoothstep(.045,.055,d));
-    return eyeball*(.92-.56*smoothstep(.0,.05,y))+vec3(2.1)*gauss((a-vec2(.017,.015))/.010)+vec3(.35)*gauss((a+vec2(.021,.011))/.005);
+    return eyeball*(.9-.64*smoothstep(-.012,.051,y))+vec3(1.35)*gauss((a-vec2(.017,.015))/.008)+vec3(.35)*gauss((a+vec2(.021,.011))/.005);
   }
   float n=grain(floor(uvw.xy*355.));
-  vec3 tint=mix(vec3(.56,.25,.146),vec3(.87,.493,.307),action.x);
+  vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
+  // The original scan uses a single male albedo. Restrict its influence
+  // to skin, preserving dynamic eyelids, eyebrows, lip edges and stubble.
+  vec3 sampleColor=texture2D(complexion,reliefUV.xy).rgb;
+  vec3 detail=clamp(sampleColor/vec3(.78,.606,.535),.51,1.35);
+  float clean=1.-.89*gauss(eye/vec2(.29,.275));
+  clean*=1.-.94*gauss(vec2(x/.288,(y+.713)/.154));
+  float beard=smoothstep(.38,.69,-y)*(.62+.33*female);
+  tint*=mix(vec3(1.),detail*detail,reliefUV.z*clean*(1.-beard));
   tint*=.967+n*.066;
   // Colder temples and blood flow in the ears, nose and upper cheeks.
   float blush=gauss((vec2(x,y)-vec2(.48,-.24))/vec2(.24,.21));
@@ -211,14 +282,14 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=1.-vec3(.23,.29,.27)*gauss(eye/vec2(.21,.124));
   tint*=1.-vec3(.15,.21,.175)*gauss(vec2(eye.x/.15,(y+.074-.15*eye.x)/.032));
   tint*=1.-.85*gauss((vec2(x,y)-vec2(.085,-.472))/vec2(.043,.024));
-  float lid=.018+.019*(1.-pow(abs(eye.x)/.126,2.))+.115*eye.x;
+  float lid=.012+.015*(1.-pow(abs(eye.x)/.126,2.))+.115*eye.x;
   tint*=1.-(.68+.18*female)*gauss(vec2(pow(abs(eye.x)/.149,4.),(y-lid+.06*action.y)/.011));
-  float brow=.151+.12*eye.x+.018*(x-.3)+.009*(female-.5)-2.25*pow(max(0.,eye.x-.026),2.)+female*.024;
-  float width=(.034-.009*female)*clamp(1.-eye.x*2.3,.4,1.23);
+  float brow=.13+.185*eye.x+.018*(x-.3)+.009*(female-.5)-2.86*pow(max(0.,eye.x-.004),2.)+female*.024;
+  float width=(.038-.012*female)*clamp(1.-eye.x*2.3,.4,1.23);
   float strand=.009*(n-.5)+.004*sin(x*310.-y*70.);
-  float mask=(1.-smoothstep(.68,1.23,abs(y-brow+strand)/width))*smoothstep(.097,.153,x)*(1.-smoothstep(.41,.51,x));
+  float mask=(1.-smoothstep(.21,1.24,abs(y-brow+strand)/width))*smoothstep(.081,.209,x)*(1.-smoothstep(.385,.538,x));
   float hairs=.5+.5*cos(370.*x-165.*y*sin(7.*x)+n);
-  tint=mix(tint,vec3(.025,.016,.014)*(.55+hairs),mask*(.84+.134*hairs));
+  tint=mix(tint,vec3(.025,.016,.014)*(.55+hairs),mask*(.78+.188*hairs));
   tint*=1.-.17*gauss(vec2(eye.x/.209,(y-brow)/.047));
   tint*=1.-.16*smoothstep(.96,.998,grain(floor(uvw.xy*102.)))*blush;
   tint+=vec3(.046,.035,.023)*gauss(vec2((x-.385)/.13,(y+.18)/.033));
@@ -229,9 +300,14 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=1.-.12*age*gauss(vec2((x-.33)/.146,(y+.131-.11*eye.x)/.045));
   tint+=vec3(.063,.048,.034)*gauss(vec2((x-.118)/.037,(y+.701)/.026));
   float lip=y+.727-.126*x;
+  float edge=.068+.014*female-.024*gauss(vec2(x/.046,0.));
+  float arch=lip-edge+.016*pow(x/.147,2.);
+  float damp=gauss(vec2(x/.109,(lip+.038)/.019));
+  tint*=1.-vec3(.22,.37,.31)*gauss(vec2(x/.201,arch/.036));
+  tint+=damp*vec3(.074,.036,.034);
   float vermilion=gauss(vec2(pow(x/.229,3.),lip/.09));
-  tint=mix(tint,vec3(.484,.154,.13),vermilion*(.65+.35*female));
-  tint*=1.-.73*gauss(vec2(x/.213,lip/.013));
+  tint=mix(tint,vec3(.425,.135,.136),vermilion*(.54+.33*female));
+  tint*=1.-.41*gauss(vec2(x/.211,lip/.01));
   tint*=1.-vermilion*.91*(1.-smoothstep(.185,.245,z+x*x));
   float stubble=gauss(vec2(x/.55,(y+.954)/.222))+.7*gauss(vec2(x/.24,(y+.588)/.059));
   tint*=1.-stubble*(.132+.23*age)*(.33+n)*(1.-female);

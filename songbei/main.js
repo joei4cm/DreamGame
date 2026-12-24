@@ -1282,6 +1282,7 @@ window.onkeydown = (e) => {
   }
   if (!e.repeat)
     ({
+      shift: () => g.arms?.drawn && field.operate('duck'),
       z: () => field.operate('draw'),
       k: () => field.operate(g.arms?.drawn ? 'fire' : 'punch'),
       u: () => field.operate(g.arms?.drawn ? 'reload' : 'block'),
@@ -2014,7 +2015,7 @@ function frame(now) {
         dz = c * z - s * x
       const move = investigation?.input(dx, dz, keys.has('e'))
       const msg = investigation?.simulate
-        ? investigation.simulate(step)
+        ? investigation.simulate(step, keys)
         : chasing(g) && g.drive && g.duty.follow
           ? tailSuspect(g, step)
           : goal

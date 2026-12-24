@@ -408,7 +408,7 @@ export function district(scene, { materials, sign }) {
       }
       if (Math.abs(x) === 60 && z === -60) chimney(put, x, z, 24)
       if (x === -60 && z === -20) bus(put, sign, busStop.x, busStop.z, busStop.angle)
-      furnishings(put, x, z, rand)
+      furnishings(block.streetProp, x, z, rand)
       block.flush()
     }
   for (const b of buildings.filter((b) => b.id >= 14)) {

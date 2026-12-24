@@ -8,7 +8,7 @@ await build({
   outfile: 'dist/game.js',
   banner: {
     js: `/* ${readFileSync('node_modules/three/LICENSE', 'utf8')}
-Adapted head scan and normal map by Lee Perry-Smith / Infinite-Realities (CC BY 3.0).
+Adapted head scan, diffuse and normal maps by Lee Perry-Smith / Infinite-Realities (CC BY 3.0).
 https://www.ir-ltd.net/infinite-3d-head-scan-released/
 https://creativecommons.org/licenses/by/3.0/
 Blink, gaze and brow timing derived from the Face Cap sample via three.js.
@@ -16,8 +16,10 @@ https://github.com/mrdoob/three.js/pull/22514
 */`,
   },
 })
-for (const f of ['index.html', 'style.css', 'midnight.css', 'kit.css']) copyFileSync(f, 'dist/' + f)
+for (const f of ['index.html', 'style.css', 'midnight.css', 'crossfire.css', 'kit.css'])
+  copyFileSync(f, 'dist/' + f)
 
 cpSync('speech', 'dist/speech', { recursive: true })
 copyFileSync('skin.jpg', 'dist/skin.jpg')
+for (const f of ['complexion.jpg', 'LeePerrySmith_License.txt']) copyFileSync(f, 'dist/' + f)
 localize()

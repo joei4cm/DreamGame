@@ -1,3 +1,4 @@
+import { haircut } from './humanHair.js'
 import { handShapes } from './hands.js'
 import { tailor } from './humanFabric.js'
 import { visage } from './humanSkin.js'
@@ -37,12 +38,12 @@ function rings(count, n, point) {
   mesh.computeVertexNormals()
   return mesh
 }
-function section(rows, power = 1, n = 20, wrinkle = 0) {
+function section(rows, power = 1, n = 20, wrinkle = 0, quilted = false) {
   const curve = (t) => Math.sign(t) * Math.pow(Math.abs(t), power)
 
   const cloth = rows.length >= 16
   const count = cloth ? rows.length * 2 - 1 : rows.length
-  return rings(count, cloth ? Math.max(22, n) : n, (index, a) => {
+  return rings(count, cloth ? Math.max(16, n) : n, (index, a) => {
     const j = cloth ? index * 0.5 : index
     const left = rows[Math.floor(j)],
       right = rows[Math.ceil(j)]
@@ -63,74 +64,42 @@ function section(rows, power = 1, n = 20, wrinkle = 0) {
         (sin(y * 105 + sin(a * 3) * 2.9 + cos(a * 4 + 27 * y)) +
           sin(y * 84 + 3.6 * sin(a * 2) + cos(y * 11)) * 0.76)
       : 0
-    const fold = wrinkle * (0.72 * sin(6 * a + 0.4 * j) + 0.55 * roll + bunch * (sleeves ? 1.2 : 0.88))
+    const channel = quilted
+      ? Math.pow(0.5 + 0.5 * cos((y - 1.19) * 72 + 0.77 * cos(2 * a) + 0.43 * sin(a * 3)), 5)
+      : 0
+    const fold =
+      0.024 * Number(quilted) -
+      0.071 * channel +
+      wrinkle * (0.72 * sin(6 * a + 0.4 * j) + 0.55 * roll + bunch * (sleeves ? 1.2 : 0.88))
     const seam = sleeves ? 0.23 * Math.pow(Math.abs(sin(a)), 115) : 0
-    const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 2.03 + 0.14 * bunch - seam)
+    const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 2.03 + 0.14 * bunch - seam - 0.12 * channel)
     return [
-      0.5 * w * curve(sin(a)) * (1 + fold),
-      y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.011 * sin(3 * a + j * 0.3) : 0),
+      0.5 * w * curve(sin(a)) * (1 + fold) * (cloth && !sleeves ? 0.943 : 1),
+      y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.006 * sin(3 * a + j * 0.3) : 0),
       z + 0.5 * d * curve(cos(a)) * (1 + fold),
       shade,
     ]
   })
 }
-// A part runs from the forehead to the crown. The locks spread away
-// from it and taper to sideburns in front of the ear and a curved nape.
-function hair(long, part = -0.42) {
-  return rings(28, 80, (j, a) => {
-    const v = j / 27,
-      h = sin(a),
-      f = cos(a),
-      front = Math.max(0, f),
-      back = Math.max(0, -f)
-    const top = sin(v * Math.PI * 0.5)
-    const ridge = Math.exp(-((h - part) ** 2) / 0.005) * front
-    const wave = cos(36 * a + sin(7 * a) + v * 9 * (h - part))
-    const tufts = sin(9 * a + v * 3) * 0.003 + wave * 0.0011
-    const temple = Math.exp(-((f - 0.315) ** 2) / 0.012)
-    const line =
-      1.659 +
-      0.047 * front -
-      0.093 * back -
-      0.044 * temple +
-      tufts +
-      0.007 * ridge +
-      0.007 * h -
-      (long ? 0.149 * back + 0.026 * (1 - front) : 0)
-    const y = line + (1.783 - line) * top
-    const radius = Math.sqrt(Math.max(0, 1 - (Math.max(0, y - 1.665) / 0.118) ** 2))
-    const curl = sin(4 * a + v * 2.1)
-    const volume = (1 + 0.012 * wave + 0.026 * curl + 0.055 * sin(v * Math.PI) - 0.062 * ridge) * radius
-    const width = long ? 0.095 : 0.088
-    const fall = long ? 0.05 * back * (1 - v) : 0
-    return [
-      width * h * volume - 0.012 * v,
-      y + 0.011 * (curl * 0.49 - ridge) * sin(v * Math.PI),
-      -0.016 + f * (f > 0 ? 0.119 : 0.117) * volume - fall,
-      (0.85 + 0.14 * wave + 0.11 * curl - 0.38 * ridge) * (0.57 + 0.43 * Math.min(1, v * 9)),
-    ]
-  })
-}
-
 // Raised folded lapels, tied edges and an irregular knit tail. Each collar
 // has mirrored topology rather than a negative scale so back faces stay hidden.
 function lapel(side) {
   const rows = [
-    [1.19, 0.013, 0.003, 0.173],
-    [1.217, 0.027, 0.014, 0.177],
-    [1.282, 0.063, 0.036, 0.17],
-    [1.345, 0.09, 0.042, 0.156],
-    [1.354, 0.097, 0.042, 0.159],
-    [1.362, 0.082, 0.032, 0.161],
-    [1.362, 0.098, 0.057, 0.166],
-    [1.389, 0.094, 0.048, 0.148],
-    [1.422, 0.095, 0.063, 0.104],
-    [1.451, 0.096, 0.048, 0.057],
-    [1.472, 0.097, 0.034, 0.004],
-    [1.485, 0.094, 0.023, -0.056],
-    [1.477, 0.073, 0.019, -0.092],
+    [1.175, 0.014, 0.006, 0.178],
+    [1.217, 0.024, 0.024, 0.178],
+    [1.282, 0.052, 0.033, 0.177],
+    [1.343, 0.081, 0.048, 0.155],
+    [1.354, 0.09, 0.054, 0.159],
+    [1.368, 0.073, 0.031, 0.162],
+    [1.367, 0.096, 0.048, 0.166],
+    [1.389, 0.094, 0.048, 0.143],
+    [1.422, 0.096, 0.056, 0.109],
+    [1.451, 0.096, 0.041, 0.061],
+    [1.465, 0.097, 0.028, 0.004],
+    [1.468, 0.087, 0.024, -0.057],
+    [1.441, 0.073, 0.018, -0.095],
   ]
-  return rings(rows.length, 24, (i, a) => {
+  return rings(rows.length, 18, (i, a) => {
     const [y, x, width, z] = rows[i],
       dx = sin(a) * width
     const ridge = cos(a)
@@ -139,12 +108,12 @@ function lapel(side) {
       side * x + dx,
       y - 0.25 * side * dx,
       z + 0.009 * ridge - dx * side * 0.57 + 0.004 * ridge * ridge,
-      ao,
+      ao * (1 - 0.22 * Math.pow(Math.abs(sin(a)), 8)),
     ]
   })
 }
 function knit() {
-  return rings(24, 32, (j, a) => {
+  return rings(24, 16, (j, a) => {
     const y = (j / 23 - 1) * 0.39
     const x = 0.052 * sin(a) + 0.014 * sin(y * 19)
     const z =
@@ -153,50 +122,168 @@ function knit() {
     return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
   })
 }
-// A swept part and tapered locks follow the temples down to the scarf.
-// Strands use the same view-filtered fibre shader as the main hair mass.
-function sweep(side) {
-  return rings(30, 20, (j, a) => {
-    const t = j / 29
-    const tip = 0.07 + 0.93 * Math.pow(sin(t * Math.PI), 0.72)
-    const flow = 1 + 0.053 * cos(a * 8 + t * 4)
-    const x = side * (0.082 - 0.023 * (1 - t) ** 3 + 0.009 * sin(4 * t))
-    const z = 0.065 - 0.034 * t - 0.062 * t * t
-    const light = 0.93 + 0.26 * sin(8 * a + t * 3) + 0.16 * cos(3 * a - t * 7)
-    return [x + 0.012 * tip * flow * sin(a), 1.732 - 0.174 * t, z + 0.026 * tip * flow * cos(a), light]
-  })
-}
-function fringe() {
-  return rings(34, 22, (j, a) => {
-    const t = j / 33
-    const thick = Math.pow(Math.sin(Math.PI * t) + 0.001, 0.6)
-    const x = 0.081 - 0.123 * t
-    const wave = 0.86 + 0.26 * sin(a * 6 - t * 2)
+// A tucked-in rib knit, storm flap and turned up collar. The placket follows
+// the chest/waist profile so that the zipper and studs stay on the cloth.
+function shirt() {
+  return rings(13, 22, (j, a) => {
+    const t = j / 12,
+      x = 0.077 * sin(a) * (0.086 + 0.914 * sin(t * 1.65))
+    const y = 1.183 + 0.238 * t
     return [
       x,
-      1.673 + 0.067 * t + 0.012 * thick * sin(a),
-      0.112 - 0.064 * (x / 0.083) ** 2 + 0.014 * thick * cos(a),
-      wave,
+      y,
+      0.154 - 0.019 * t - 0.037 * t ** 3 + 0.026 * cos(a) + 0.002 * sin(11 * a + t * 4),
+      0.56 + 0.38 * cos(a) + 0.11 * sin(t * 31 + a),
     ]
   })
 }
-// Broad combed waves, a few loose strands breaking the hairline.
-function forelock(k) {
-  return rings(30, 12, (j, a) => {
-    const v = j / 29
-    const x = 0.085 - 0.139 * v + 0.005 * k
-    const r = Math.pow(Math.max(0.0001, sin(v * Math.PI)), 0.72)
-    const ridge = 0.003 + 0.00044 * k
-    const y = 1.668 + 0.056 * v + 0.018 * sin(v * Math.PI) + 0.0042 * k + 0.004 * sin(5 * v + k * 0.67)
-    const z = 0.105 - 0.06 * (x / 0.083) ** 2 - 0.0027 * k
-    return [x, y + 0.006 * r * sin(a), z + ridge * r * cos(a), 0.84 + 0.23 * cos(4 * a - 5 * v)]
+function placket(zipped) {
+  const profile = [
+    [0.852, 0.158],
+    [0.871, 0.171],
+    [0.892, 0.162],
+    [0.934, 0.152],
+    [0.98, 0.15],
+    [1.04, 0.158],
+    [1.07, 0.157],
+    [1.179, 0.163],
+    [1.25, 0.16],
+    [1.29, 0.152],
+    [1.337, 0.144],
+    [1.38, 0.116],
+  ]
+  return rings(zipped ? profile.length : 8, 16, (j, a) => {
+    const [y, z] = profile[j]
+    const b = sin(a)
+    const seam = Math.abs(b) > 0.85 ? 0.66 : 1
+    const shade = zipped ? (Math.abs(b) < 0.22 ? 3.2 : 0.62) : seam
+    return [b * (zipped ? 0.011 : 0.024), y, z + 0.014 * cos(a), shade]
   })
 }
+function collar() {
+  return rings(12, 32, (j, a) => {
+    const t = j / 11,
+      k = sin(Math.PI * t)
+    const r = 0.102 + 0.015 * (1 - t) + 0.01 * k
+    const front = Math.max(0, cos(a))
+    return [
+      sin(a) * r,
+      1.371 + 0.111 * t - 0.037 * front ** 4 + 0.003 * sin(a * 3),
+      -0.005 + cos(a) * (r + 0.014) + 0.007 * front ** 4,
+      0.71 + 0.29 * k - 0.08 * sin(4 * a),
+    ]
+  })
+}
+// Knitted yarn follows the diagonal overlap of each wrap.
+function wrap() {
+  return rings(22, 32, (j, a) => {
+    const t = j / 21,
+      fold = cos(13 * t + 0.9 * sin(a * 2) + 0.46 * cos(a))
+    const w = 0.132 - 0.035 * t + 0.017 * sin(Math.PI * t) + 0.006 * fold
+    const front = Math.max(0, cos(a))
+    return [
+      sin(a) * w,
+      1.394 +
+        0.095 * t -
+        0.058 * front ** 3 * (1 - 0.71 * t) +
+        0.017 * sin(a * 2 + t) +
+        0.009 * cos(a * 3 - t),
+      -0.012 + cos(a) * (w + 0.004) + front ** 4 * (0.094 - 0.091 * t),
+      0.8 + 0.2 * fold + 0.26 * t,
+      1,
+      t,
+    ]
+  })
+}
+// The cross-belt follows the back and rolls over the shoulder. The width
+// runs along the fitted back curve instead of a straight box across the coat.
+function sling() {
+  const stops = [
+    [0.161, 0.964, -0.085, 0.91],
+    [0.131, 0.992, -0.129, 0.65],
+    [0.09, 1.052, -0.153, 0.35],
+    [0.019, 1.142, -0.171, 0.06],
+    [-0.046, 1.23, -0.176, -0.12],
+    [-0.094, 1.294, -0.16, -0.23],
+    [-0.132, 1.348, -0.13, -0.47],
+    [-0.151, 1.391, -0.108, -0.55],
+    [-0.156, 1.407, -0.08, -0.52],
+    [-0.156, 1.417, -0.038, -0.29],
+    [-0.154, 1.415, 0.01, 0],
+  ]
+  return rings(stops.length, 14, (i, a) => {
+    const [x, y, z, bend] = stops[i]
+    const dx = 0.026 * sin(a),
+      dy = 0.018 * sin(a) * Math.min(1, (stops.length - i - 1) * 0.34)
+    const rim = Math.abs(sin(a)) > 0.85
+    return [x + dx, y + dy, z + 0.009 * cos(a) + dx * bend, rim ? 0.66 : 1.1]
+  })
+}
+
+// Shoulder straps travel up the chest, roll across the shoulder and seat
+// into the top edge of the bag. The same pattern is mirrored on both sides.
+function webbing(side) {
+  const rows = [
+    [0.155, 1.095, 0.103, 0.62],
+    [0.146, 1.14, 0.135, 0.55],
+    [0.14, 1.202, 0.147, 0.48],
+    [0.135, 1.255, 0.15, 0.47],
+    [0.13, 1.302, 0.143, 0.46],
+    [0.129, 1.337, 0.137, 0.47],
+    [0.127, 1.37, 0.126, 0.44],
+    [0.126, 1.404, 0.108, 0.34],
+    [0.125, 1.432, 0.065, 0.28],
+    [0.124, 1.447, 0.015, 0.19],
+    [0.123, 1.449, -0.035, 0.1],
+    [0.122, 1.436, -0.088, 0.08],
+    [0.121, 1.389, -0.137, 0.16],
+    [0.12, 1.345, -0.173, 0.31],
+    [0.12, 1.301, -0.2, 0.35],
+  ]
+  return rings(rows.length, 14, (i, a) => {
+    const [x, y, z, bend] = rows[i],
+      dx = 0.022 * sin(a)
+    const lo = rows[Math.max(0, i - 1)],
+      hi = rows[Math.min(rows.length - 1, i + 1)]
+    const dy = hi[1] - lo[1],
+      dz = hi[2] - lo[2],
+      r = (0.009 * cos(a) - side * bend * dx) / Math.hypot(dy, dz)
+    return [side * x + dx, y - r * dz, z + r * dy, Math.abs(sin(a)) > 0.93 ? 0.62 : 1]
+  })
+}
+const tailoring = [
+  [0.831, 0.37, 0.264, 0, 0.52],
+  [0.842, 0.442, 0.334, 0, 0.82],
+  [0.869, 0.449, 0.339, 0.002, 0.97],
+  [0.892, 0.439, 0.326, 0, 1],
+  [0.922, 0.427, 0.316, -0.002, 0.86],
+  [0.949, 0.397, 0.303, -0.003, 0.72],
+  [0.967, 0.386, 0.287, -0.003, 0.46],
+  [0.985, 0.389, 0.298, -0.002, 0.8],
+  [1.021, 0.414, 0.313, 0, 1],
+  [1.044, 0.422, 0.323, 0, 0.9],
+  [1.063, 0.405, 0.311, 0.001, 0.66],
+  [1.09, 0.416, 0.322, 0.002, 0.93],
+  [1.132, 0.429, 0.327, 0, 0.95],
+  [1.18, 0.451, 0.332, 0, 1],
+  [1.256, 0.475, 0.333, -0.003, 1],
+  [1.295, 0.483, 0.32, -0.007, 0.92],
+  [1.33, 0.479, 0.31, -0.009, 0.8],
+  [1.374, 0.471, 0.282, -0.01, 0.94],
+  [1.405, 0.397, 0.264, -0.011, 1],
+  [1.429, 0.338, 0.236, -0.016, 0.94],
+  [1.456, 0.232, 0.22, -0.023, 0.65],
+  [1.48, 0.16, 0.17, -0.022, 0.42],
+]
 export const humanShapes = {
-  ...Object.fromEntries(Array.from({ length: 6 }, (_, k) => ['comb' + k + 'Hair', forelock(k)])),
-  leftHair: sweep(-1),
-  rightHair: sweep(1),
-  fringeHair: fringe(),
+  sling: sling(),
+  webbingL: webbing(-1),
+  webbingR: webbing(1),
+  croppedHair: haircut('short'),
+  partedHair: haircut('part'),
+  longHair: haircut('bob'),
+  tiedHair: haircut('bun'),
+  underHair: haircut('cap'),
   ...handShapes,
   visageM: visage(false, 0),
   visageF: visage(true, 0),
@@ -209,44 +296,19 @@ export const humanShapes = {
   lapelL: lapel(-1),
   lapelR: lapel(1),
   scarfTail: knit(),
-  croppedHair: hair(false),
-  longHair: hair(true),
-  partedHair: hair(false, 0.51),
-  overcoat: section(
-    [
-      [0.831, 0.37, 0.264, 0, 0.52],
-      [0.842, 0.442, 0.334, 0, 0.82],
-      [0.869, 0.449, 0.339, 0.002, 0.97],
-      [0.892, 0.439, 0.326, 0, 1],
-      [0.922, 0.427, 0.316, -0.002, 0.86],
-      [0.949, 0.397, 0.303, -0.003, 0.72],
-      [0.967, 0.386, 0.287, -0.003, 0.46],
-      [0.985, 0.389, 0.298, -0.002, 0.8],
-      [1.021, 0.414, 0.313, 0, 1],
-      [1.044, 0.422, 0.323, 0, 0.9],
-      [1.063, 0.405, 0.311, 0.001, 0.66],
-      [1.09, 0.416, 0.322, 0.002, 0.93],
-      [1.132, 0.429, 0.327, 0, 0.95],
-      [1.18, 0.451, 0.332, 0, 1],
-      [1.256, 0.475, 0.333, -0.003, 1],
-      [1.295, 0.483, 0.32, -0.007, 0.92],
-      [1.33, 0.479, 0.31, -0.009, 0.8],
-      [1.374, 0.471, 0.282, -0.01, 0.94],
-      [1.405, 0.431, 0.264, -0.011, 1],
-      [1.429, 0.338, 0.236, -0.016, 0.94],
-      [1.456, 0.232, 0.22, -0.023, 0.65],
-      [1.48, 0.16, 0.17, -0.022, 0.42],
-    ],
-    0.88,
-    32,
-    0.043,
-  ),
+  collar: collar(),
+  innerShirt: shirt(),
+  placket: placket(false),
+  zipper: placket(true),
+  shawl: wrap(),
+  overcoat: section(tailoring, 0.88, 32, 0.026),
+  parka: section(tailoring, 0.93, 28, 0.018, true),
   sleeve: section(
     [
-      [-0.5, 0.51, 0.54, 0, 0.39],
-      [-0.45, 0.77, 0.76, 0, 0.68],
-      [-0.39, 0.8, 0.8],
-      [-0.361, 0.77, 0.8, 0.019, 0.73],
+      [-0.473, 0.48, 0.49, 0, 0.39],
+      [-0.439, 0.657, 0.67, 0, 0.68],
+      [-0.384, 0.705, 0.697],
+      [-0.366, 0.872, 0.882, 0, 0.81],
       [-0.31, 0.95, 0.96, 0.019],
       [-0.26, 0.92, 0.95, 0.012, 0.9],
       [-0.19, 0.86, 0.9, 0, 0.66],
@@ -255,14 +317,14 @@ export const humanShapes = {
       [0.013, 0.917, 0.92, 0, 0.82],
       [0.12, 0.981, 0.96],
       [0.2, 1, 1],
-      [0.32, 0.952, 0.956],
-      [0.39, 0.84, 0.83],
-      [0.459, 0.6, 0.59],
+      [0.32, 1.01, 1.04],
+      [0.39, 0.92, 0.89],
+      [0.459, 0.662, 0.62],
       [0.496, 0.16, 0.17],
     ],
     0.98,
     16,
-    0.037,
+    0.028,
   ),
   trouser: section(
     [
@@ -315,15 +377,15 @@ export const humanShapes = {
     0.86,
     28,
   ),
-  muffler: rings(20, 44, (i, a) => {
+  muffler: rings(20, 30, (i, a) => {
     const v = i / 19,
       twist = a + v * 0.24
     const fold = cos(v * 15 + 0.8 * sin(2 * a) + 0.5 * cos(a))
     const w = 0.113 + 0.025 * sin(Math.PI * v) + 0.007 * fold - 0.022 * v
     return [
       sin(twist) * w,
-      1.382 + v * 0.12 + 0.014 * sin(a * 2 + v) + 0.008 * sin(a),
-      0.005 + cos(twist) * (w + 0.004),
+      1.378 + v * 0.118 + 0.006 * sin(a * 2 + v) + 0.007 * sin(a),
+      -0.001 + cos(twist) * (w + 0.011),
       0.86 + 0.13 * fold - 0.22 * (1 - v),
     ]
   }),

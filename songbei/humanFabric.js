@@ -4,17 +4,19 @@ export function tailor(material, shapes) {
   for (const [key, g] of Object.entries(shapes)) {
     if (key.startsWith('visage')) continue
     const kind =
-      key === 'muffler' || key === 'scarfTail'
+      key === 'muffler' || key === 'scarfTail' || key === 'innerShirt'
         ? 1
-        : key === 'furTrim' || key === 'furCap'
-          ? 2
-          : key.endsWith('Hair')
-            ? 3
-            : key === 'overcoat'
-              ? 4
-              : key === 'sleeve' || key === 'trouser'
-                ? 5
-                : 0
+        : key === 'shawl'
+          ? 6
+          : key === 'furTrim' || key === 'furCap'
+            ? 2
+            : key.endsWith('Hair')
+              ? 3
+              : key === 'overcoat' || key === 'parka'
+                ? 4
+                : key === 'sleeve' || key === 'trouser'
+                  ? 5
+                  : 0
     const pos = g.attributes.position,
       stitch = g.attributes.color
     for (let i = 0; i < pos.count; i++) {
@@ -23,14 +25,14 @@ export function tailor(material, shapes) {
     }
   }
   material.onBeforeCompile = (s) => {
-    const vars = 'varying vec3 garment; varying float fabric;\n'
+    const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
     s.vertexShader =
       vars +
       s.vertexShader.replace(
         '#include <color_vertex>',
         `
    #include <color_vertex>
-   fabric=color.g;
+   fabric=color.g;flow=color.b;
    vColor.rgb=vec3(color.r);
    #ifdef USE_INSTANCING_COLOR
    vColor.rgb*=instanceColor;
@@ -54,21 +56,21 @@ export function tailor(material, shapes) {
    bool fur=abs(fabric-2.)<.4;
    bool hair=abs(fabric-3.)<.4;
    bool coat=abs(fabric-4.)<.4;
-   if(fabric>4.5)v*=vec3(.17,.45,.17);
+   if(abs(fabric-5.)<.4)v*=vec3(.17,.45,.17);
    if(fur)v*=vec3(.175,.10,.18);
    vec2 uv=vec2(v.x+.57*v.z,v.y+.18*v.z);
    float grain=(spun(floor(uv*650.))-.5)*clamp(1.27-length(fwidth(uv))*80.,0.,1.);
    float wash=thread(v.x*72.+v.y*113.)*thread(v.y*43.-v.z*65.);
    float tone=.98+.065*wash+.23*grain;
    tone+=.044*thread((uv.x+uv.y)*1850.)+.042*thread((uv.x-uv.y)*1850.);
-   if(wool){
+   if(wool || fabric>5.5){
     float rib=uv.x*830.+2.*sin(uv.y*67.)+.7*sin(uv.x*46.);
     tone+=.14*thread(rib)+.09*thread(uv.y*1330.+sin(rib))+.16*grain;
    }
    if(fur)tone+=.74*grain+.23*thread(uv.x*2050.+sin(uv.y*135.)*2.)+.17*wash;
    if(hair){
-    float flow=atan(v.x,v.z+.014)+v.y*2.6;
-    tone+=.56*thread(280.*flow+4.*sin(11.*flow))+.41*grain+.27*thread(107.*flow);
+    // flow is painted across the mesh, not projected from the camera.
+    tone+=.39*thread(2.75*flow+sin(flow*1.3))+.27*thread(flow*1.18)+.25*grain;
    }
    if(coat){
     float yoke=v.y-1.318+.18*abs(v.x);
@@ -90,6 +92,19 @@ export function tailor(material, shapes) {
         `
   #include <color_fragment>
   diffuseColor.rgb*=twill();
+  if(abs(fabric-3.)<.4) {
+    float glint=.5+.5*thread(flow*2.+sin(flow*.12));
+    diffuseColor.rgb+=glint*glint*vec3(.009,.008,.007);
+  }
+  if(fabric>5.5){
+    float line = flow * 18.;
+    float warp = garment.x*121. + flow*2.;
+    float crossing = .5+.5*cos(warp);
+    float weft = pow(.5+.5*cos(line),4.);
+    float trim = 1. - smoothstep(.0,.22,abs(cos(line+2.2)));
+    diffuseColor.rgb*=1.-.33*crossing-.46*weft;
+    diffuseColor.rgb+=vec3(.13,.103,.077)*trim*(.58+.42*crossing);
+  }
   `,
       )
   }

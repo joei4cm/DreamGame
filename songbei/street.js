@@ -1,3 +1,4 @@
+import { streetBudget } from './renderBudget.js'
 import { chaseStage } from './crossfireStage.js'
 import { fileStage } from './fieldStage.js'
 import { stationScene } from './stationScene.js'
@@ -31,11 +32,24 @@ import { interior } from './interior.js'
 export function street(canvas) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.065, 145)
-  const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  const compact =
+    Math.min(innerWidth, innerHeight) < 620 ||
+    (matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) <= 1024)
+  const r = new T.WebGLRenderer({ canvas, antialias: !compact, preserveDrawingBuffer: !compact })
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
 
+  const budget = streetBudget(compact, software)
+  const lightMode = compact || software
+  const clip = new T.Frustum(),
+    clipMatrix = new T.Matrix4(),
+    bounds = new T.Sphere()
+  function visible(x, y, z, radius) {
+    bounds.center.set(x, y, z)
+    bounds.radius = radius
+    return clip.intersectsSphere(bounds)
+  }
   const sky = new T.Mesh(
     new T.SphereGeometry(119, 32, 16),
     new T.ShaderMaterial({
@@ -72,7 +86,7 @@ export function street(canvas) {
   const beacon = new T.PointLight(0xff5732, 0, 13, 1.6)
   const shopLamp = new T.PointLight(0xff9f55, 0, 11, 1.65)
   scene.add(beacon, shopLamp, sun.target)
-  if (!software) {
+  if (!lightMode) {
     r.shadowMap.enabled = true
     r.shadowMap.type = T.PCFShadowMap
     sun.castShadow = true
@@ -108,7 +122,7 @@ export function street(canvas) {
   })
   const drawRoom = interior(art)
   const road = pavement(scene)
-  const showIndustrial = industrial(scene, art, road, software || innerWidth < 760)
+  const showIndustrial = industrial(scene, art, road, lightMode || innerWidth < 760)
   const nightFog = new T.Color('#375465'),
     dayFog = new T.Color('#c3cbd2'),
     orange = new T.Color('#eda07f')
@@ -122,7 +136,7 @@ export function street(canvas) {
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
     flakes = new T.BufferGeometry(),
-    coords = new Float32Array(4200)
+    coords = new Float32Array(lightMode ? 2280 : 4200)
   const seeds = coords.map(() => rand())
   flakes.setAttribute('position', new T.BufferAttribute(coords, 3))
   const snow = new T.Points(
@@ -138,7 +152,8 @@ export function street(canvas) {
   )
   snow.frustumCulled = false
   scene.add(snow)
-  let previous = 0,
+  let lastStep = 0,
+    previous = 0,
     walking = 0,
     shoulder = 0,
     lastDraw = -1,
@@ -339,20 +354,32 @@ export function street(canvas) {
         t,
         art.sign,
       ) || stationPose
+    if (investigation?.raid) chaseStage(put, camera, g, investigation.raid, t, effects, art.sign)
+    camera.updateMatrixWorld()
+    clip.setFromProjectionMatrix(
+      clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const closeup = investigation?.reading && !investigation.raid
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
-    for (const b of blocks)
-      b.block.show(
-        Math.hypot(x - b.x, z - b.z) <
-          (software ? (investigation?.reading && !investigation.raid ? 31 : 56) : 93),
+    const resetSight = menu || high || closeup || investigation?.raid
+    for (const b of blocks) {
+      b.block.clearSight(
+        camera.position,
+        resetSight ? camera.position.x : x,
+        resetSight ? camera.position.z : z,
       )
+      b.block.show(
+        Math.hypot(x - b.x, z - b.z) < (lightMode ? (closeup ? 37 : software ? 56 : 72) : 93) &&
+          (!lightMode || visible(b.x, 7, b.z, 33)),
+      )
+    }
     for (const v of vents)
       for (let i = 0; i < 9; i++) {
         const a = (t * 0.991 + i) % 9,
           size = 3 + a * 0.722
         put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
-    if (investigation?.raid) chaseStage(put, camera, g, investigation.raid, t, effects, art.sign)
     const subject = investigation?.raid?.car || (!menu && noirCar(g))
     const light = menu ? 0.8 : (1 - day) * (g.drive ? 1 : 0)
     const fwdX = Math.sin(car.angle || 0),
@@ -403,7 +430,7 @@ export function street(canvas) {
       }
     }
     for (const n of g.people) {
-      if (investigation?.raid && Math.abs(n.z + 40) < 4 && n.x > 18 && n.x < 34) continue
+      if (investigation?.raid && Math.abs(n.z + 40) < 7 && n.x > 17 && n.x < 41) continue
       if (
         n.hidden ||
         (investigation?.reading && Math.hypot(n.x - camera.position.x, n.z - camera.position.z) < 3.4)
@@ -420,19 +447,38 @@ export function street(canvas) {
         if (t >= 0 && t < 1 && Math.hypot(bx - t * ax, bz - t * az) < 0.54 + 0.33 * t) continue
       }
       const d = Math.hypot(n.x - x, n.z - z)
-      if (d > 33 || (menu && d < 6)) continue
+      if (d > 33 || (menu && d < 6) || (lightMode && !visible(n.x, 1, n.z, 1.64))) continue
       // Pedestrians close to the player should never obscure the portrait or the car in the showroom.
       if (stud && Math.hypot(camera.position.x - n.x, camera.position.z - n.z) < 6) continue
+      let pose = n.pose || (n.moving ? 1 : 0)
+      if (
+        !menu &&
+        !g.drive &&
+        d < 5 &&
+        !n.running &&
+        n.pose &&
+        !['fear', 'read', 'call'].includes(n.pose.gesture)
+      ) {
+        const delta = Math.atan2(g.x - n.x, g.z - n.z) - n.angle
+        const gap = Math.atan2(Math.sin(delta), Math.cos(delta))
+        // Fade near the edge of peripheral vision. Feet keep their own heading.
+        const weight = Math.min(1, (5 - d) * 0.5) * Math.min(1, Math.max(0, (2.12 - Math.abs(gap)) * 1.73))
+        const turn = Math.max(-0.53, Math.min(0.53, gap * 0.6)) * weight
+        pose = {
+          ...n.pose,
+          acting: { turn, look: Math.round(turn * 5), mood: n.pose.gesture === 'wave' ? 6 : 0 },
+        }
+      }
       person(
         put,
         n.x,
         n.z,
         n.angle,
         3 + (n.id % 3),
-        n.step * 2.69,
+        n.step * (Math.PI / 0.94),
         t,
-        d < 15,
-        n.pose || (n.moving ? 1 : 0),
+        d < (lightMode ? 9.5 : 15),
+        pose,
         n.hurtUntil > g.minutes,
         n.id + 1,
       )
@@ -456,9 +502,9 @@ export function street(canvas) {
       }
     }
     for (const b of [...g.traffic, ...(g.parked || []), ...(subject ? [subject] : [])]) {
-      if (investigation?.raid && b !== subject && Math.abs(b.z + 40) < 4.8 && b.x > 17 && b.x < 35) continue
+      if (investigation?.raid && b !== subject && Math.abs(b.z + 40) < 7 && b.x > 17 && b.x < 41) continue
       const d = Math.hypot(b.x - x, b.z - z)
-      if (d > 43 || (menu && d < 10)) continue
+      if (d > 43 || (menu && d < 10) || (lightMode && !visible(b.x, 1, b.z, 3.6))) continue
       const spin = (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332
       roadCar(
         put,
@@ -471,7 +517,7 @@ export function street(canvas) {
         false,
         null,
         t,
-        d,
+        lightMode && d > 11 ? Math.max(17, d) : d,
       )
     }
     if (!menu && g.patrol)
@@ -513,8 +559,8 @@ export function street(canvas) {
       walking = 0
     } else if (previous !== g.walk) {
       walking = 1
-      if (!moving.height && Math.floor(g.walk / 1.2) !== Math.floor(previous / 1.2)) {
-        const side = Math.floor(g.walk / 1.2) % 2 ? 0.131 : -0.131
+      if (!moving.height && moving.footsteps !== lastStep) {
+        const side = moving.footsteps % 2 ? 0.131 : -0.131
         footprints.push({
           x: x + side * Math.cos(heading),
           z: z - side * Math.sin(heading),
@@ -580,6 +626,7 @@ export function street(canvas) {
           )
         }
     }
+    lastStep = moving.footsteps
     previous = g.walk
 
     const police = (menu ? preview : g.role) === 0
@@ -795,6 +842,8 @@ export function street(canvas) {
     }
     flakes.attributes.position.needsUpdate = true
     sky.position.copy(camera.position)
+    if (!menu && budget.frame(performance.now()))
+      r.setPixelRatio(budget.ratio(innerWidth, innerHeight, devicePixelRatio))
     r.render(scene, camera)
   }
   function project(p, h = 1.7) {
@@ -816,9 +865,7 @@ export function street(canvas) {
       camera.aspect = innerWidth / innerHeight
       camera.updateProjectionMatrix()
       // Bound software raster work independently of CSS-sized HUD and hit targets.
-      const ratio = software
-        ? Math.min(1, Math.sqrt(345600 / (innerWidth * innerHeight)))
-        : Math.min(devicePixelRatio, 1.65)
+      const ratio = budget.ratio(innerWidth, innerHeight, devicePixelRatio)
       if (r.getPixelRatio() !== ratio) r.setPixelRatio(ratio)
       r.setSize(innerWidth, innerHeight)
     },

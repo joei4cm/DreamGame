@@ -1,18 +1,22 @@
+import { facePerformance } from './facePerformance.js'
 const black = 0x1c1c20,
   leather = 0x412e28,
   gold = 0xd8ae5c
 const { sin, cos, abs, min, max } = Math
 // R is eyelid closure, G is articulation, B packs affect, eye direction and skin tone.
 export function expressionCode(time, v, role, blink, talk, tense, acting) {
+  const muscle = facePerformance(time, v, acting, tense)
   const t = time + v * 0.29
   const speech = talk ? Math.max(0, 0.7 + 0.7 * sin(t * 3.9) + 0.45 * sin(t * 7.7)) : 0
   const jaw = acting?.jaw ?? Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
   const mood = tense ? 1 : (acting?.mood ?? 0)
   const gaze = tense ? 0 : (acting?.look ?? Math.round(1.6 * sin(t * 1.9) + 0.38 * sin(t * 2.68)))
   const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
-  const lids = Math.round(31 * (acting?.blink ?? blink)) + 32 * Math.round(7 * (acting?.brow ?? 0.43))
+  const lids =
+    Math.round(31 * max(acting?.blink ?? 0, blink, muscle.blink)) +
+    32 * Math.round(7 * (acting?.brow ?? 0.43))
   const lips = Math.round(jaw * 100) + 64 * Math.round(3 * (acting?.round ?? 0))
-  return (lids << 16) | (lips << 8) | flags
+  return muscle.extra * 16777216 + ((lids << 16) | (lips << 8) | flags)
 }
 export function portrait(
   f,
@@ -35,7 +39,8 @@ export function portrait(
     f('ball', 0, 1.709, -0.019, 0.197, 0.154, 0.249, hair)
     return
   }
-  const blink = 1 - 0.95 * max(0, 1 - abs(((time + 0.2 * v) % 3.87) - 1.57) * 11.1)
+  const since = ((time + 0.24 * v) % (4.78 + 0.38 * (v % 6))) - 1.57
+  const blink = 1 - 0.96 * Math.exp(-((since / (since < 0 ? 0.061 : 0.097)) ** 2))
   const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
   const width = (female ? 1.055 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1.023) + (v % 4) * 0.008
   const face = female
@@ -55,22 +60,20 @@ export function portrait(
             : 'visageM'
   const signal = expressionCode(time, v, role, 1 - blink, talk, focus || hurt, acting)
   f(face, 0, 0, 0, width, 1, 1, signal)
-  f(
-    female ? 'longHair' : v % 2 ? 'partedHair' : 'croppedHair',
-    0,
-    0,
-    -0.001,
-    width,
-    role === 2 || !role ? 0.992 : 1,
-    1,
-    hair,
-  )
-  if ((hero && role === 1) || v === 8) {
-    for (let k = 0; k < 6; k++) f('comb' + k + 'Hair', 0, 0, 0, width, 1, 1, hair)
-  }
-  if (female && v % 2 && v % 3 !== 2) {
-    for (const shape of ['leftHair', 'rightHair', 'fringeHair']) f(shape, 0, 0, 0, width, 1, 1, hair)
-  }
+  const furHat = (role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)
+  const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
+  const bobble = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2
+  const underHat = !role || furHat || driverHat || bobble
+  const style = underHat
+    ? 'underHair'
+    : female
+      ? v % 2
+        ? 'tiedHair'
+        : 'longHair'
+      : (hero && role === 1) || v % 2 === 0
+        ? 'partedHair'
+        : 'croppedHair'
+  f(style, 0, 0, 0, width, 1, 1, hair)
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
     if (v === 8 || (v > 9 && v % 6 === 2)) {
@@ -87,7 +90,7 @@ export function portrait(
     f('ball', 0, 1.73, 0.125, 0.036, 0.037, 0.01, gold)
     f('star', 0, 1.731, 0.132, 0.025, 0.025, 0.003, 0xc01b18)
     for (const s of [-1, 1]) f('ball', s * 0.08, 1.692, 0.076, 0.013, 0.013, 0.013, gold)
-  } else if ((role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)) {
+  } else if (furHat) {
     const fur = role === 1 ? 0x825e42 : 0x6d6357
     f('furCap', 0, 0, 0, 1, 1, 1, hat)
     f('furTrim', 0, 1.734, 0.108, 0.206, 0.075, 0.056, fur, 0, 0, -0.12)
@@ -96,7 +99,7 @@ export function portrait(
       f('furTrim', s * 0.105, 1.613, 0.057, 0.036, 0.107, 0.029, fur, 0, 0.051 * s, 0.134)
       f('pole', s * 0.102, 1.528, -0.048, 0.012, 0.045, 0.011, hat, 0, 0.123 * s, 0.176)
     }
-  } else if (role === 2 || v === 11 || (!female && v % 4 === 1)) {
+  } else if (driverHat) {
     f('flatCap', 0, -0.007, 0, 0.942, 1, 0.974, hat)
     f('ball', 0, 1.679, 0.116, 0.184, 0.016, 0.114, hat, 0, 0, 0.162)
     f('ball', 0, 1.774, -0.017, 0.019, 0.01, 0.019, hat)
@@ -129,13 +132,12 @@ export function portrait(
     }
   } else if (role === 6) {
     f('furTrim', 0, 1.557, 0.043, 0.184, 0.122, 0.185, 0x25272c)
-  } else if (v % 3 === 2 && v !== 8 && v !== 2) {
-    f('furCap', 0, 0, 0, 0.99, 1, 1, hat)
-    f('furTrim', 0, 1.69, 0, 0.237, 0.074, 0.278, hat)
-    f('ball', 0, 1.81, -0.024, 0.094, 0.091, 0.09, hat)
+  } else if (bobble) {
+    f('furCap', 0, -0.011, 0, 0.94, 1, 1, hat)
+    f('furTrim', 0, 1.69, 0, 0.227, 0.064, 0.267, hat)
+    f('ball', 0, 1.799, -0.024, 0.094, 0.091, 0.09, hat)
   } else if (female && v % 2) {
-    f('ball', 0, 1.701, -0.131, 0.123, 0.121, 0.125, hair)
-    f('ball', 0, 1.706, -0.14, 0.13, 0.031, 0.118, hat)
+    f('pole', 0, 1.695, -0.116, 0.114, 0.021, 0.113, hat, 0, 0, 1.57)
   }
 }
 
@@ -189,35 +191,48 @@ export function glove(p, s, wrist, elbow, open, aiming, detail, color, { vault, 
 }
 
 export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v) {
-  torso(detail ? 'overcoat' : 'coat', 0, 0, 0, 1, 1, 1, coat)
-  if (!detail) torso('pole', 0, 1.475, -0.01, 0.114, 0.081, 0.124, 0xc78162)
+  const padded = !wind && role > 2 && (v % 4 === 3 || v % 5 === 1)
+  torso(detail ? (padded ? 'parka' : 'overcoat') : 'coat', 0, 0, 0, 1, 1, 1, coat)
   if (!detail) {
+    torso('pole', 0, 1.475, -0.01, 0.114, 0.081, 0.124, 0xc78162)
     torso('ball', 0, 1.457, 0.017, 0.311, 0.143, 0.29, scarf)
     return
   }
   const police = role === 0
   const taxi = role === 1
   const repair = role === 2
-  const formal = police || (!repair && !taxi && v % 4 === 0)
+  const fieldJacket = !police && (repair || wind || padded)
+  const wrap = !fieldJacket && !police && (v % 4 !== 0 || taxi)
+
   const collar = police ? 0x2e4038 : taxi ? 0x916a4e : repair ? 0x293c58 : coat
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
-  if (formal) {
-    torso('muffler', 0, -0.021, 0, 0.68, 1, 0.97, 0x202a2a)
+  if (fieldJacket) {
+    torso('collar', 0, 0, 0, 1, 1, 1, collar)
+    torso('muffler', 0, 0.002, 0, 0.878, 1, 0.959, scarf)
   } else {
-    torso('muffler', 0, -0.003, 0, 0.94, 1, 1.048, scarf)
+    const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
+    torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
+    if (wrap) torso('shawl', 0, 0, 0, 1.035, 1, 1.019, v === 2 ? 0x9e3930 : scarf)
+    else torso('muffler', 0, -0.002, 0, 0.788, 1, 0.971, knit)
   }
-
   const pad = (...args) => torso('round', ...args)
-
-  const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.006, c)
-  pad(0, 1.128, 0.167, 0.026, 0.341, 0.018, formal ? coat : leather)
-  if (!formal) {
-    pad(0.003, 1.149, 0.18, 0.006, 0.39, 0.008, brass)
-    pad(0.003, 1.296, 0.185, 0.012, 0.033, 0.007, brass, 0, 0.21)
-    for (let i = 0; i < 14; i++) pad(0.003, 1.04 + 0.016 * i, 0.185, 0.009, 0.002, 0.002, 0x49372b)
+  const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
+  if (fieldJacket) {
+    torso('zipper', 0, 0, 0, 1, 1, padded ? 1.036 : 1, leather)
+    pad(0, 1.311, 0.17, 0.012, 0.036, 0.006, brass, 0, 0.18, 0.27)
+  } else {
+    torso('placket', 0.003, 0, 0, 1, 1, 1.02, coat)
+    for (const [y, z] of [
+      [1.0, 0.174],
+      [1.083, 0.176],
+      [1.165, 0.18],
+    ]) {
+      stud(0, y, z, 0.023, leather)
+      stud(0, y, z + 0.003, 0.016, police ? gold : wrap ? 0x2c2322 : brass)
+    }
   }
   for (const s of [-1, 1]) {
-    torso(s === 1 ? 'lapelR' : 'lapelL', 0, 0, 0, 1, 1, 1, collar)
+    if (!fieldJacket) torso(s === 1 ? 'lapelR' : 'lapelL', 0, 0, -0.002, 1, 1, 1, collar)
     if (police || repair || wind) {
       const flap = wind ? 0xebe5d2 : police ? 0x3b4d43 : 0x354968
       pad(s * 0.111, 1.181, 0.143, 0.099, 0.101, 0.019, coat, s * 0.41)
@@ -226,10 +241,10 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
       stud(s * 0.111, 1.212, 0.169, 0.013, brass)
       if (repair && s < 0) pad(s * 0.113, 1.255, 0.158, 0.019, 0.051, 0.015, 0xc5582f)
     } else {
-      pad(s * 0.131, 1.1, 0.133, 0.138, 0.019, 0.015, leather, 0.443 * s, 0.889 * s)
+      pad(s * 0.131, 1.1, 0.134, 0.138, 0.019, 0.015, leather, 0.443 * s, 0.889 * s)
       pad(s * 0.13, 1.088, 0.137, 0.14, 0.008, 0.017, coat, 0.443 * s, 0.889 * s)
       stud(s * 0.174, 1.15, 0.111, 0.013, brass)
-      if (!taxi && s < 0) {
+      if (fieldJacket && s < 0) {
         pad(s * 0.112, 1.265, 0.149, 0.093, 0.021, 0.011, leather, -0.385, 0.123)
         stud(s * 0.142, 1.262, 0.145, 0.011, brass)
       }
@@ -244,7 +259,6 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
       }
     }
   }
-  if (formal) for (let i = 0; i < 4; i++) stud(0, 1.029 + i * 0.087, 0.178, 0.02, brass)
   if (police || repair) {
     torso('beltBand', 0, 0, 0, 1, 1, 1, police ? leather : 0x2e2724)
     pad(0, 0.965, 0.166, 0.078, 0.048, 0.016, brass)
@@ -252,7 +266,7 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     if (police) torso('star', 0, 0.965, 0.183, 0.029, 0.029, 0.003, 0xe9c46c)
     for (const s of [-1, 1]) pad(s * 0.125, 0.969, 0.134, 0.032, 0.079, 0.025, leather, s * 0.53)
   } else {
-    torso('beltBand', 0, -0.1, 0, 1.06, 1, 1.085, coat)
+    torso('beltBand', 0, -0.09, 0, 1.004, 1, 1.049, coat)
   }
   if (!role) {
     pad(0.179, 0.948, -0.111, 0.117, 0.189, 0.103, black)
@@ -260,17 +274,18 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     pad(0.124, 1.26, 0.163, 0.065, 0.023, 0.006, 0x152027, 0.451)
     for (let i = 0; i < 6; i++)
       pad(0.106 + 0.007 * i, 1.26, 0.177 - 0.0034 * i, 0.0037, i % 2 ? 0.01 : 0.013, 0.004, 0xa9aeab, 0.451)
-    pad(-0.041, 1.196, -0.166, 0.052, 0.566, 0.021, leather, 0, 0.652)
+    torso('sling', 0, 0, 0, 1, 1, 1, leather)
     pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
-  } else if (!bag && !vest) {
+  } else if (wrap && !bag && !vest && v % 5 !== 1) {
     const breeze = run + 0.33 * tuck
-    const angle = 0.151 + breeze * (0.72 + 0.21 * sin(step * 1.67)) + 0.038 * sin(time * 2.8)
+    const angle = 0.065 + breeze * (0.72 + 0.21 * sin(step * 1.67)) + 0.038 * sin(time * 2.8)
     const flick = 0.108 + 0.115 * sin(step - 0.5) * breeze
     const x = -0.034,
       y = 1.478,
       z = -0.154
-    torso('ball', x, y - 0.027, z + 0.047, 0.111, 0.069, 0.092, scarf)
-    torso('scarfTail', x, y, z, 1, 1, 1, scarf, 0, flick, angle)
+    const tailColor = v === 2 ? 0x9e3930 : scarf
+    torso('ball', x, y - 0.027, z + 0.047, 0.111, 0.069, 0.092, tailColor)
+    torso('scarfTail', x, y, z, 1, 1, 1, tailColor, 0, flick, angle)
     for (let i = -4; i <= 4; i++)
       pad(
         x + 0.011 * i + 0.39 * sin(flick) * cos(angle) - 0.011,
@@ -279,7 +294,7 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
         0.005,
         0.048,
         0.007,
-        scarf,
+        tailColor,
         0,
         flick + i * 0.032,
         angle,
@@ -291,8 +306,8 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     pad(0.108, 1.32, 0.172, 0.05, 0.016, 0.005, 0xa92b20, 0.29, -0.1)
     stud(0.098, 1.32, 0.179, 0.009, 0xf8da91)
     for (const side of [-1, 1]) {
-      pad(0.14 * side, 1.324, 0.153, 0.049, 0.034, 0.009, 0x9f7950, 0, 0.103 * side)
-      pad(0.14 * side, 1.324, 0.159, 0.036, 0.022, 0.005, leather, 0, 0.103 * side)
+      pad(0.131 * side, 1.321, 0.154, 0.049, 0.034, 0.009, 0x9f7950, 0, 0.103 * side)
+      pad(0.131 * side, 1.321, 0.16, 0.036, 0.022, 0.005, leather, 0, 0.103 * side)
     }
   }
   if (bag || v % 5 === 1) {
@@ -301,7 +316,7 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     for (const s of [-1, 1]) {
       pad(s * 0.096, 1.148, -0.326, 0.037, 0.205, 0.023, 0x362619)
       pad(s * 0.096, 1.112, -0.338, 0.045, 0.036, 0.018, gold)
-      pad(s * 0.142, 1.291, 0.129, 0.046, 0.325, 0.038, leather, 0, s * 0.104)
+      torso(s === 1 ? 'webbingR' : 'webbingL', 0, 0, 0, 1, 1, 1, leather)
     }
   }
   if (vest)

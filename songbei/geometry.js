@@ -62,6 +62,7 @@ const light = new T.MeshBasicMaterial()
 // Allocate exact static instance counts for each block so out-of-view blocks can be culled.
 // The smaller moving layer reuses its buffers across frames.
 export function batch(scene, materials, dynamic = false) {
+  const roadside = []
   const groups = new Map(),
     matrix = new T.Matrix4(),
     quat = new T.Quaternion(),
@@ -78,8 +79,14 @@ export function batch(scene, materials, dynamic = false) {
     matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
     matrix.toArray(group.matrices, group.count * 16)
     // Portrait instances store linear control channels rather than sRGB pigment.
-    if (type.startsWith('visage')) color.setRGB((c>>>16)/255, ((c>>8)&255)/255, (c&255)/255)
-    else color.set(c)
+    if (type.startsWith('visage')) {
+      const extra = Math.floor(c / 16777216)
+      color.setRGB(
+        ((c >>> 16) & 255) * 256 + (extra >>> 16),
+        ((c >> 8) & 255) * 256 + ((extra >> 8) & 255),
+        (c & 255) * 256 + (extra & 255),
+      )
+    } else color.set(c)
     color.toArray(group.colors, group.count * 3)
     group.count++
   }
@@ -92,7 +99,7 @@ export function batch(scene, materials, dynamic = false) {
           mesh.dispose()
         }
         const [shape, material] = materials[type] ||
-          (humanShapes[type] && [type, type.startsWith('visage')? skinMaterial : humanCloth]) || [
+          (humanShapes[type] && [type, type.startsWith('visage') ? skinMaterial : humanCloth]) || [
             type,
             type === 'glow' || type === 'star' ? light : matte,
           ]
@@ -121,6 +128,33 @@ export function batch(scene, materials, dynamic = false) {
   return {
     put,
     flush,
+    // Track only trunks, poles and their attached notices. Occlusion never
+    // changes the collision or ballistic geometry of the street.
+    streetProp(type, x, y, z, w, h, d, ...rest) {
+      put(type, x, y, z, w, h, d, ...rest)
+      if ((type === 'pole' && h > 1 && y < 4.3) || (type === 'box' && y > 1 && y < 2.4 && w < 0.3)) {
+        const g = groups.get(type)
+        roadside.push({ x, y, z, g, index: 16 * (g.count - 1) + 13, hidden: false })
+      }
+    },
+    clearSight(camera, x, z) {
+      const dx = camera.x - x,
+        dz = camera.z - z
+      const len2 = dx * dx + dz * dz
+      for (const piece of roadside) {
+        const u = piece.x - x,
+          v = piece.z - z
+        const along = u * dx + v * dz
+        const margin = piece.hidden ? 0.64 : 0.5
+        const hide = len2 > 0 && along > 0 && along < len2 && (u * dz - v * dx) ** 2 < margin * margin * len2
+        if (hide === piece.hidden) continue
+        piece.hidden = hide
+        const a = piece.g.mesh.instanceMatrix
+        a.array[piece.index] = hide ? -30 : piece.y
+        a.addUpdateRange(piece.index, 1)
+        a.needsUpdate = true
+      }
+    },
     show(visible) {
       for (const { mesh } of groups.values()) mesh.visible = visible
     },

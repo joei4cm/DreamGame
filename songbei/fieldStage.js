@@ -233,10 +233,10 @@ export function fileStage(scene) {
     const narrow = camera.aspect < 0.87
     const look = (a, b, c) => camera.lookAt(x + a * sign, b, z + c * sign)
     if (face) {
-      const d = narrow ? 1.24 : 1.05
+      const d = narrow ? 1.24 : 1.09
       const eyes = statureOf(id) * 1.624
       camera.position.set(npcX - sign * (0.38 + 0.038 * sin(t * 0.73)), eyes + 0.056, npcZ + sign * d)
-      look(narrow ? 0.88 : 0.68, eyes - (narrow ? 0.18 : 0.13), -0.07)
+      look(narrow ? 0.88 : 0.68, eyes - (narrow ? 0.105 : 0.13), -0.07)
     } else {
       const overhead = kind === 'film' || kind === 'register'
       camera.position.set(x - sign * 0.093, overhead ? 2.48 : 1.73, z + sign * (narrow ? 2.62 : 1.57))

@@ -7,7 +7,7 @@ const clip = await new GLTFLoader()
   .setKTX2Loader({ load: (u, f) => f(new Texture()) })
   .setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(fs.readFileSync(process.argv[2]).buffer, '')
-// Face Cap sample via three.js. Retain only blink, brow, gaze and squint timing.
+// Face Cap sample via three.js. Retain both eye axes, lip, cheek and brow timing.
 const track = clip.animations[0].tracks[0]
 let channels
 clip.scene.traverse((m) => {
@@ -21,6 +21,12 @@ const frames = Array.from(track.times, (_, i) => {
     read('browInnerUp') - pair('browDown'),
     read('eyeLookIn_L') - read('eyeLookOut_L'),
     pair('eyeSquint'),
+    pair('eyeLookUp') - pair('eyeLookDown'),
+    pair('cheekSquint'),
+    pair('mouthSmile') - pair('mouthFrown'),
+    read('mouthLeft') - read('mouthRight'),
+    read('browOuterUp_L') - read('browOuterUp_R'),
+    pair('mouthPress'),
   ].map((v) => Math.round(v * 100))
 })
 fs.writeFileSync(new URL('../capture.json', import.meta.url), JSON.stringify(frames) + '\n')

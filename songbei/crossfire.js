@@ -1,6 +1,5 @@
-// The real car follows the same polyline as the original stakeout. The
-// player controls the lane and speed. World collision tests still apply.
 import { van, length } from './noir.js'
+import { controls, dash, intercept, moveRunner, shelter, startRoad, steer } from './raidStreet.js'
 import { update } from './town.js'
 import { note, news } from './residents.js'
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -26,7 +25,7 @@ export function setup(g) {
     reload: 0,
     lock: 0,
     cover: false,
-    actors: [-1, 1].map((i) => ({ x: 22, z: -40 + i * 1.81, hp: 2, kick: 0 })),
+    actors: [-1, 1].map((i) => ({ x: 23.37, z: -40 + i * 1.72, hp: 2, kick: 0 })),
     proof: clues(g),
     car: van(0),
   }
@@ -45,63 +44,90 @@ export function routePoint(s, n, offset = 0) {
 function trace(g, a, b, enemy) {
   ;(g.traces ??= []).push({ src: a, ...b, enemy, kind: 'metal', time: g.time, hit: true })
 }
-export function driveScene(g, s, dt) {
+export function driveScene(g, s, dt, input = {}) {
+  if (s.manual && !s.started) {
+    if (!input.gas) return update(g, 0, 0, dt, true)
+    s.started = true
+  }
   const behind = dist(g, s.car)
   const fast = s.boost && s.boost > g.time
   const speed = s.car.speed * 1.41 * (s.progress >= length ? 0 : 1)
   s.progress = Math.min(length, s.progress + speed * dt)
   s.car = van(s.progress)
-  s.offset += (s.lane * 1.55 - s.offset) * (1 - Math.exp(-4.3 * dt))
-  const next = Math.min(length - 9, s.us + dt * (fast ? 15.4 : 9.9), s.progress - 6.7)
-  const p = routePoint(s, next, s.offset)
-  const dx = p.x - g.x,
-    dz = p.z - g.z
-  const msg = update(g, dx, dz, dt, true)
-  if (dist(p, g) < 0.84) {
-    s.us = next
-    s.stuck = 0
+  let msg
+  if (s.manual) {
+    msg = steer(g, s, dt, input)
   } else {
-    s.stuck = (s.stuck || 0) + dt
-    // A stalled target cannot leave the player in an endless chase.
-    if (s.stuck > 3) s.phase = 'lost'
+    s.offset += (s.lane * 1.55 - s.offset) * (1 - Math.exp(-4.3 * dt))
+    const next = Math.min(length - 9, s.us + dt * (fast ? 15.4 : 9.9), s.progress - 6.7)
+    const p = routePoint(s, next, s.offset)
+    const dx = p.x - g.x,
+      dz = p.z - g.z
+    msg = update(g, dx, dz, dt, true)
+    if (dist(p, g) < 0.84) {
+      s.us = next
+      s.stuck = 0
+    } else {
+      s.stuck = (s.stuck || 0) + dt
+      // A stalled target cannot leave the player in an endless chase.
+      if (s.stuck > 3) s.phase = 'lost'
+    }
   }
-  if (behind > 35 || !g.drive || g.heat || g.condition <= 0) {
+  if (behind > (s.manual ? 50 : 35) || s.clock > 62 || !g.drive || g.heat || g.condition <= 0) {
     s.phase = 'lost'
     return msg
   }
-  if (s.progress >= length && s.us >= length - 9.1) {
+  if (s.progress >= length && (s.manual ? behind < 13.6 : s.us >= length - 9.1)) {
+    // The stop shot ends the chase. Stage the parked car clear of the
+    // actors so both flanks remain accessible regardless of approach.
+    if (s.manual) {
+      Object.assign(g.car, { x: 30, z: -40, angle: -Math.PI / 2 })
+      Object.assign(g, { x: 30, z: -40, angle: -Math.PI / 2, speed: 0 })
+    }
     s.phase = 'stand'
     s.clock = 0
     s.car.braking = true
+    shelter(g, s)
     return msg
   }
   // Warnings start before a volley, leaving time for a deliberate lane change.
   const at = [33, 79, 116][s.volley]
   s.alert = s.progress >= at - 15
+  if (s.alert && s.manual && !s.locked) {
+    s.locked = true
+    s.aim = s.offset >= 0 ? 1 : -1
+  }
   if (s.progress >= at) {
-    const hit = s.offset * s.aim > 0
+    const hit = s.offset * s.aim > 0 && (!s.manual || behind < 32)
     const miss = hit ? g : routePoint(s, s.us, s.aim * 1.55)
     trace(g, { ...s.car, y: 1.32 }, { x: miss.x, z: miss.z, y: hit ? 1.07 : 0.12 }, true)
     s.shot = g.time
     if (hit) s.damage++
     s.volley++
     s.aim *= -1
-    s.alert = false
+    s.alert = s.locked = false
     if (s.damage >= 2) s.phase = 'lost'
   }
   return msg
 }
 export function fire(g, s, i) {
   const a = s.actors[i]
-  if (s.phase !== 'fight' || s.lock > 0 || s.reload > 0 || s.cover || !a?.hp || !s.rounds) return
-  trace(g, { x: g.x - 0.61, y: 1.44, z: g.z + 0.94 }, { x: a.x + 0.44, y: 1.31, z: a.z }, false)
+  if (s.phase !== 'fight' || s.lock > 0 || s.reload > 0 || s.cover || s.dash || !a?.hp || !s.rounds) return
+  const r = s.runner
+  const src = { x: r.x - 0.46, y: 1.47, z: r.z }
+  const end = { x: a.x + 0.24, y: 1.31, z: a.z }
+  const obstacle = intercept(s.walls, src, end)
+  trace(g, src, obstacle || end, false)
+  r.aim = i
   s.rounds--
   s.lock = 0.29
+  if (obstacle) return
   a.hp--
   a.kick = 0.35
   if (!s.actors.some((p) => p.hp)) s.phase = 'box'
 }
 export function fight(g, s, dt) {
+  moveRunner(s, dt)
   s.lock = Math.max(0, s.lock - dt)
   if (s.reload > 0) {
     s.reload = Math.max(0, s.reload - dt)
@@ -115,12 +141,15 @@ export function fight(g, s, dt) {
   const a = s.actors[s.turn].hp ? s.actors[s.turn] : s.actors[1 - s.turn]
   s.target = a
   if (s.clock < 3.25) return
-  trace(g, { x: a.x + 0.63, y: 1.37, z: a.z }, { x: g.x - 1.37, y: 1.21, z: g.z + 0.49 }, true)
+  const src = { x: a.x + 0.63, y: 1.37, z: a.z }
+  const end = { x: s.runner.x, y: 1.35 - s.runner.duck * 0.55, z: s.runner.z }
+  const coverHit = intercept(s.walls, src, end)
+  trace(g, src, coverHit || end, true)
   s.clock = 0
   s.turn = 1 - s.turn
   s.shot = g.time
   a.kick = 0.18
-  if (!s.cover) {
+  if (!coverHit) {
     s.health--
     if (s.health === 0) s.phase = 'hurt'
   }
@@ -147,6 +176,15 @@ export function pursuit(g, leave) {
   document.body.append(root)
   document.body.classList.add('onFootCase', 'askingCase')
   const s = setup(g)
+  const touches = new Map()
+  const map = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  map.setAttribute('viewBox', '0 0 96 62')
+  map.classList.add('chaseMap')
+  map.innerHTML =
+    '<path d="M10 50 H70 Q78 50 78 42 V18 Q78 10 70 10 H21" stroke="#748798" stroke-width="10" fill="none"/><path d="M10 50 H70 Q78 50 78 42 V18 Q78 10 70 10 H21" stroke="#fff" stroke-dasharray="3 3" fill="none"/><circle r="3.8" fill="#ffab19" stroke="#ffc"/><path d="M0 -6L4 4L0 2L-4 4Z" fill="#5cfff8" stroke="#073d45"/>'
+  root.append(map)
+  const dot = map.querySelector('circle'),
+    arrow = map.lastElementChild
   const title = root.querySelector('h2'),
     body = root.querySelector('p'),
     list = root.querySelector('.reelActions'),
@@ -171,8 +209,8 @@ export function pursuit(g, leave) {
   root.querySelector('.reelExit').onclick = () => close()
   let shown
   function show(heading, copy, options) {
-    title.textContent = heading
-    body.textContent = copy
+    label(title, heading)
+    label(body, copy)
     list.replaceChildren()
     for (const [label, fn] of options) {
       const b = document.createElement('button')
@@ -185,6 +223,7 @@ export function pursuit(g, leave) {
     }
   }
   function fightStart() {
+    shelter(g, s)
     Object.assign(s, {
       phase: 'fight',
       turn: 0,
@@ -197,6 +236,16 @@ export function pursuit(g, leave) {
     })
     for (const a of s.actors) a.hp = 2
   }
+  function photo() {
+    if (dist(g, s.car) <= 15) {
+      s.film = true
+      s.flash = g.time
+      label(body, '拍到了！留神后车窗。')
+    } else {
+      s.tooFar = g.time
+      label(body, '离得太远，先加速。')
+    }
+  }
   function finish(protect) {
     s.saved = outcome(g, s, protect)
     s.phase = 'done'
@@ -204,32 +253,57 @@ export function pursuit(g, leave) {
   function refresh() {
     if (shown === s.phase || !root.isConnected) return
     shown = s.phase
-    meter.textContent = ''
+    touches.clear()
+    root.dataset.phase = s.phase
+    root.classList.toggle('driver', s.manual === true && s.phase === 'road')
+    label(meter, '')
     meter.classList.remove('danger')
     for (const b of targets) b.hidden = true
     const [paper, stamp, phone] = s.proof
     switch (s.phase) {
       case 'brief':
         show(caseTitle, '松 A·1806 又打这儿过了。后窗里的人正拿手指头写字。跟上，换道躲枪，靠近拍窗。', [
-          ['追上去', () => (s.phase = 'road')],
+          ['追上去', () => startRoad(g, s, true)],
+          ['辅助追车', () => startRoad(g, s, false)],
           ['查旧案', () => close(true)],
         ])
         break
       case 'road':
+        if (s.manual) {
+          show('自由驾驶 · 两个左弯', '按住油门起步，转向躲开红色预警。靠近到 15 米内拍照。', [
+            ['◀', () => {}],
+            ['▶', () => {}],
+            ['拍后窗', photo],
+            ['倒车', () => {}],
+            ['刹车', () => {}],
+            ['油门', () => {}],
+          ])
+          for (const [idx, k] of ['a', 'd', null, 's', ' ', 'w'].entries()) {
+            if (!k) continue
+            const b = list.children[idx]
+            b.onpointerdown = (e) => {
+              e.preventDefault()
+              b.setPointerCapture(e.pointerId)
+              touches.set(k, e.pointerId)
+              b.classList.add('held')
+            }
+            b.onlostpointercapture =
+              b.onpointerup =
+              b.onpointercancel =
+                (e) => {
+                  if (touches.get(k) === e.pointerId) {
+                    touches.delete(k)
+                    b.classList.remove('held')
+                  }
+                }
+          }
+          break
+        }
         show('沿站前街向东', '红灯亮起就换道。靠近到 15 米内拍照。', [
           ['← 左道', () => (s.lane = -1)],
           ['右道 →', () => (s.lane = 1)],
           ['加速', () => (s.boost = g.time + 1.76)],
-          [
-            '拍后窗',
-            () => {
-              if (dist(g, s.car) <= 15) {
-                s.film = true
-                s.flash = g.time
-                body.textContent = '拍到了！留神后车窗。'
-              } else body.textContent = '离得太远，先加速。'
-            },
-          ],
+          ['拍后窗', photo],
         ])
         break
       case 'lost':
@@ -259,22 +333,24 @@ export function pursuit(g, leave) {
         break
       }
       case 'fight':
-        show('车门掩护', '点准星还击。红圈倒数时躲好，枪响再探身。', [
+        show('车尾掩护', '点准星还击，红圈倒数时躲好。左右冲刺换掩体，途中会暴露。', [
           [
             '躲避 / 探身',
             () => {
-              if (!s.reload) s.cover = !s.cover
+              if (!s.dash && !s.reload) s.cover = !s.cover
             },
           ],
           [
             '换弹',
             () => {
-              if (!s.reload) {
+              if (!s.dash && !s.reload) {
                 s.reload = 1.1
                 s.cover = true
               }
             },
           ],
+          ['◀ 水泥墩', () => dash(s, 1)],
+          ['油桶 ▶', () => dash(s, -1)],
         ])
         break
       case 'hurt':
@@ -306,40 +382,99 @@ export function pursuit(g, leave) {
         break
     }
   }
+  // Leave unchanged labels alone. Replacing their text every frame
+  // otherwise wakes up the language observer on low-powered phones.
+  const labels = new WeakMap()
+  function label(button, text) {
+    if (labels.get(button) === text) return
+    labels.set(button, text)
+    button.textContent = text
+  }
   function draw(world) {
     root.classList.toggle('raidFlash', g.time - s.flash < 0.15)
     root.classList.toggle('raidHit', g.time - s.shot < 0.23)
     if (s.phase === 'road') {
+      if (s.manual) {
+        dot.setAttribute('cx', s.car.x)
+        dot.setAttribute('cy', s.car.z + 50)
+        arrow.setAttribute(
+          'transform',
+          'translate(' +
+            Math.max(4, Math.min(92, g.x)) +
+            ' ' +
+            Math.max(5, Math.min(57, g.z + 50)) +
+            ') rotate(' +
+            (180 - (g.angle * 180) / Math.PI) +
+            ')',
+        )
+        if (s.started) {
+          const turn = s.us < 47 ? 47 - s.us : s.us < 83 ? 83 - s.us : 0
+          label(
+            title,
+            Math.abs(Math.round(g.speed * 3.6)) +
+              ' km/h　' +
+              (turn ? '← ' + Math.ceil(turn) + ' m' : '⚑ ' + Math.round(dist(g, s.car)) + ' m'),
+          )
+          label(
+            body,
+            g.time - s.tooFar < 0.9 && !s.film
+              ? '离得太远，先加速。'
+              : g.time - s.flash < 1.5
+                ? '拍到了！留神后车窗。'
+                : g.time - s.bump < 1
+                  ? '别撞车！'
+                  : s.progress >= length
+                    ? '靠近黄车，准备停车。'
+                    : dist(g, s.car) > 36
+                      ? '要跟丢了！'
+                      : turn < 17 && turn
+                        ? '减速左转'
+                        : '',
+          )
+        }
+      }
       const warning = s.alert ? (s.aim > 0 ? '⚠  右道 →' : '⚠  ← 左道') : ''
-      meter.textContent =
-        (s.lane > 0 ? '→ ' : '← ') +
-        Math.round(dist(g, s.car)) +
-        ' m　' +
-        '◆'.repeat(2 - s.damage) +
-        '◇'.repeat(s.damage) +
-        (s.film ? '　▣ ✓' : '') +
-        '　' +
-        warning
+      label(
+        meter,
+        (s.manual ? '' : s.lane > 0 ? '→ ' : '← ') +
+          Math.round(dist(g, s.car)) +
+          ' m　' +
+          '◆'.repeat(2 - s.damage) +
+          '◇'.repeat(s.damage) +
+          (s.film ? '　▣ ✓' : '') +
+          '　' +
+          warning,
+      )
       meter.classList.toggle('danger', s.alert)
     }
     if (s.phase !== 'fight') return
+    label(title, s.dash ? '冲刺中' : ['油桶掩护', '车尾掩护', '水泥墩掩护'][s.slot])
+    label(list.children[2], s.slot === 0 ? '◀ 车尾' : '◀ 水泥墩')
+    label(list.children[3], s.slot === 2 ? '车尾 ▶' : '油桶 ▶')
+    for (let i = 0; i < 4; i++) {
+      const disabled = !!(s.reload || s.dash || (i === 2 && s.slot === 2) || (i === 3 && s.slot === 0))
+      if (list.children[i].disabled !== disabled) list.children[i].disabled = disabled
+    }
     meter.classList.toggle('danger', !s.cover && s.clock > 1.91)
-    meter.textContent =
+    label(
+      meter,
       '♥'.repeat(s.health) +
-      '　' +
-      (s.reload ? '…' : s.cover ? '▰' : '◎') +
-      '　' +
-      s.rounds +
-      '/4　' +
-      (3.25 - s.clock).toFixed(1)
+        '　' +
+        (s.reload ? '…' : s.cover ? '▰' : '◎') +
+        '　' +
+        s.rounds +
+        '/4　' +
+        (3.25 - s.clock).toFixed(1),
+    )
     for (const [i, b] of targets.entries()) {
       const a = s.actors[i],
         [x, y] = world.project(a, 1.26)
       b.hidden = !a.hp
       b.style.left = x + 'px'
       b.style.top = y + 'px'
-      b.disabled = !!s.cover || s.rounds === 0
-      b.textContent = (s.cover ? '▰' : '⊕') + '·'.repeat(a.hp)
+      const disabled = !!s.dash || !!s.cover || !s.rounds
+      if (b.disabled !== disabled) b.disabled = disabled
+      label(b, (s.cover ? '▰' : '⊕') + '·'.repeat(a.hp))
       b.classList.toggle('danger', s.clock > 1.91 && s.target === a)
     }
   }
@@ -348,13 +483,17 @@ export function pursuit(g, leave) {
     if (s.phase === 'fight' && ['1', '2'].includes(k)) return targets[+k - 1].click()
     const idx =
       s.phase === 'road'
-        ? ['a', 'd', 'w', 'e'].indexOf(k)
+        ? s.manual
+          ? k === 'e'
+            ? 2
+            : -1
+          : ['a', 'd', 'w', 'e'].indexOf(k)
         : s.phase === 'fight'
-          ? [' ', 'r'].indexOf(k)
+          ? [' ', 'r', 'a', 'd'].indexOf(k)
           : k === 'e'
             ? 0
             : +k - 1
-    list.children[idx]?.click()
+    if (idx >= 0) list.children[idx]?.click()
   }
   refresh()
   return {
@@ -362,12 +501,15 @@ export function pursuit(g, leave) {
     talking: true,
     scene: () => ({ file: true, reading: true, raid: s }),
     input: () => [0, 0],
-    release() {},
+    release() {
+      touches.clear()
+      list.querySelectorAll('.held').forEach((b) => b.classList.remove('held'))
+    },
     tap() {},
     key,
     draw,
-    simulate(dt) {
-      return s.phase === 'road' ? driveScene(g, s, dt) : update(g, 0, 0, dt, true)
+    simulate(dt, keys) {
+      return s.phase === 'road' ? driveScene(g, s, dt, controls(keys, touches)) : update(g, 0, 0, dt, true)
     },
     tick(dt) {
       if (s.phase === 'fight') fight(g, s, dt)

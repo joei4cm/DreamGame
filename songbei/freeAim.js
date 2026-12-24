@@ -126,17 +126,57 @@ export function aimPath(g, ray, walkable, range, height = 0) {
 // circle is behind this car, so the round stops before it reaches the player.
 export function vehicleCover(g, p, aim) {
   const origin = { x: p.x, y: 1.38, z: p.z }
-  const end = { x: aim.x, y: g.drive ? 1.21 : 1.09, z: aim.z }
+  const low = p !== g && !g.drive ? g.arms?.duck || 0 : 0
+  const end = { x: aim.x, y: g.drive ? 1.21 : 1.09 - 0.47 * low, z: aim.z }
   const d = unit(delta(origin, end))
   let t = distance(origin, end),
     body = null
-  for (const car of [g.drive ? null : g.car, ...(g.traffic || []), ...(g.parked || [])]) {
+  for (const car of [
+    g.drive ? null : g.car,
+    ...(g.traffic || []),
+    ...(g.parked || []),
+    g.patrol?.parked,
+    ...(g.patrol?.backup || []).map((q) => q.parked),
+  ]) {
     if (!car) continue
-    const r = vehicleCabin(origin, d, car)
+    const r = Math.min(vehicleCabin(origin, d, car), box(origin, d, car, 0.96, 2.22, 0.1, 0.91, car.angle))
     if (r > 0.01 && r < t) {
       t = r
       body = car
     }
   }
-  return body ? { ...at(origin, d, t), body } : null
+  if (low)
+    for (const b of barriers) {
+      if (b.kind === 'rail') continue
+      const r = box(origin, d, b, b.halfX, b.halfZ, 0, b.height)
+      if (r > 0.01 && r < t) {
+        t = r
+        body = b
+      }
+    }
+  return body ? { ...at(origin, d, t), body, wall: barriers.includes(body) } : null
+}
+
+// Measure in the parked car's local frame so an angled bonnet can be used
+// as cover without granting protection on the wrong side of the car.
+export function streetShelter(g) {
+  if (g.drive || g.inside || !g.arms?.drawn) return false
+  for (const b of barriers)
+    if (b.kind !== 'rail' && Math.abs(g.x - b.x) < b.halfX + 1.24 && Math.abs(g.z - b.z) < b.halfZ + 1.24)
+      return true
+  for (const b of [
+    g.car,
+    ...(g.parked || []),
+    g.patrol?.parked,
+    ...(g.patrol?.backup || []).map((p) => p.parked),
+  ]) {
+    if (!b) continue
+    const x = g.x - b.x,
+      z = g.z - b.z
+    if (x * x + z * z > 17) continue
+    const c = Math.cos(b.angle || 0),
+      s = Math.sin(b.angle || 0)
+    if (Math.abs(c * x - s * z) < 2.16 && Math.abs(s * x + c * z) < 3.42) return true
+  }
+  return false
 }

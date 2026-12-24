@@ -1,3 +1,4 @@
+import { stepDistance } from './stance.js'
 import { spec } from './vehicles.js'
 import { roadDistance } from './outskirts.js'
 // Transient pose, wheel slip and suspension. Loading a save restores the vehicle's
@@ -13,6 +14,11 @@ export function getMotion(actor) {
       vz: 0,
       run: 0,
       pace: 0,
+      advance: 0,
+      lateral: 0,
+      driveLean: 0,
+      sideLean: 0,
+      strafe: 0,
       phase: 0,
       height: 0,
       vertical: 0,
@@ -60,7 +66,9 @@ export function stride(g, x, z, h, input, ice) {
         : ice
           ? 11.6
           : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1)
-  const target = (speed * (ice || sprint ? 1 : g.arms?.drawn ? 0.36 : 0.41)) / Math.max(1, Math.hypot(x, z))
+  const target =
+    (speed * (ice || sprint ? 1 : g.arms?.sheltered ? 0.16 : g.arms?.drawn ? 0.36 : 0.41)) /
+    Math.max(1, Math.hypot(x, z))
   const accel = m.height ? 6 : ice ? 14 : active ? 35 : 47
   const ax = x * target - m.vx,
     az = z * target - m.vz
@@ -94,9 +102,30 @@ export function stepPose(g, travel, h, manual) {
     m.run = follow(m.run, travel / h > 5 ? 1 : 0, 13, h)
   }
   m.pace = follow(m.pace, Math.min(1, (travel / h) * 0.5), 17, h)
+  if (m.pace < 0.0001) m.pace = 0
+  const aiming = g.arms?.drawn || g.brawl
+  if (!aiming || !manual) m.strafe = 0
+  else if (travel) {
+    const facing = g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
+    const angle = Math.atan2(m.vx, m.vz) - (facing ?? 0)
+    m.strafe = Math.atan2(Math.sin(angle), Math.cos(angle))
+  }
+  // Wind up over the supporting leg on push-off, then absorb braking.
+  // Use the measured travel so leaning into an obstacle always settles.
+  const speed = manual && h ? travel / h : 0
+  const advance = speed * Math.cos(m.strafe),
+    lateral = speed * Math.sin(m.strafe)
+  const impulse = m.height || !manual ? 0 : 0.003 / Math.max(0.001, h)
+  m.driveLean = follow(m.driveLean, clamp((advance - m.advance) * impulse, 0.122), 11, h)
+  m.sideLean = follow(m.sideLean, clamp((lateral - m.lateral) * impulse, 0.095), 12, h)
+  m.advance = advance
+  m.lateral = lateral
   if (m.height) return
   const old = m.phase
-  m.phase += (travel * Math.PI) / (g.z >= 128 ? 2.35 : 0.94 + 0.85 * m.run)
+  const step = stepDistance(aiming ? 0 : m.run, m.strafe)
+  // A partly tilted stick shortens both stride and distance between contacts.
+  // Keep the first fraction of a step long enough to settle into a slow walk.
+  m.phase += (travel * Math.PI) / (g.z >= 128 ? 2.35 : step * Math.max(0.45, m.pace))
   if (Math.floor((m.phase + 1.57) / Math.PI) !== Math.floor((old + 1.57) / Math.PI)) m.footsteps++
 }
 export function bump(g) {
@@ -158,8 +187,7 @@ function longitudinal(g, m, input, turn, h, max, traction, car) {
     return approach(speed, target, (drag + scrub) * h)
   }
   const motor = car.thrust * (g.gear?.wear.motor === 'race' ? 1.15 : 1)
-  const thrust =
-    motor * m.throttle * (1 - (0.25 * amount) / max) * (gas < 0 ? 0.67 : m.shift > 0 ? 0.78 : 1)
+  const thrust = motor * m.throttle * (1 - (0.25 * amount) / max) * (gas < 0 ? 0.67 : m.shift > 0 ? 0.78 : 1)
   return approach(speed, target, thrust * h)
 }
 

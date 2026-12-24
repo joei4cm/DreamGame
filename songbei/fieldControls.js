@@ -1,3 +1,4 @@
+import { streetShelter } from './freeAim.js'
 import { box, boxingHUD, leaveBout } from './brawl.js'
 import { fight, statusArms, setSight } from './standoff.js'
 import { getMotion } from './motion.js'
@@ -22,6 +23,7 @@ const moves = [
     'M5 10V6a2 2 0 014 0V5a2 2 0 014 0v1a2 2 0 014 0v2a2 2 0 014 0v6l-4 6H9l-6-6v-3zM5 10h7v3H9m0-7v4m4-5v5m4-4v5',
   ],
   ['draw', '拔枪', 'Z', 'M3 6h18v5h-8l-2 3H9l-1 6H3l2-9H3zM5 11h8m3-5v5'],
+  ['duck', '蹲下', '⇧', 'M3 13h18v8H3zM10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M5 12q5-5 10 0'],
   ['aim', '自由瞄准', 'L', 'M4 12h4m8 0h4M12 4v4m0 8v4M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M11 12h2'],
   [
     'cycle',
@@ -64,8 +66,7 @@ export function fieldControls(player, message, persist, manual) {
   }
   function pointer(e, flat, world) {
     const g = player()
-    if (!g?.arms?.free || !g.arms.drawn || tray.hidden || document.querySelector('dialog').open)
-      return false
+    if (!g?.arms?.free || !g.arms.drawn || tray.hidden || document.querySelector('dialog').open) return false
     const mouse = e.pointerType === 'mouse'
     const down = e.type === 'pointerdown'
     if (mouse && (e.buttons & 2 || (down && e.button !== 0))) return false
@@ -226,7 +227,17 @@ export function fieldControls(player, message, persist, manual) {
     el('block').classList.toggle('warn', !!round.telegraph)
     el('block').setAttribute('aria-pressed', String(g.brawl?.move === 'block'))
     el('run').hidden = armed || !!g.spar
-    el('jump').hidden = !!g.spar || (!armed && battle && innerWidth <= 378)
+    const duck = el('duck')
+    duck.hidden = !armed || !streetShelter(g)
+    const lower = g.arms?.sheltered ? 'true' : 'false'
+    if (!duck.hidden && duck.getAttribute('aria-pressed') !== lower) {
+      const label = g.arms?.sheltered ? '探身' : '蹲下'
+      duck.setAttribute('aria-pressed', lower)
+      duck.setAttribute('aria-label', label)
+      duck.title = label + ' · Shift'
+      duck.querySelector('span').textContent = label
+    }
+    el('jump').hidden = !duck.hidden || !!g.spar || (!armed && battle && innerWidth <= 378)
     el('run').setAttribute('aria-pressed', String(sprint || shift))
     el('jump').classList.toggle('held', m.height > 0)
     el('draw').hidden = chasing(g) && !g.heat
@@ -280,9 +291,7 @@ export function fieldControls(player, message, persist, manual) {
     if (path) return crosshair(ctx, g, cursor, path)
     if (!a.target) return
     const q = a.target
-    const [x, y, d] = flat
-      ? [atlas().X(q.x), atlas().Y(q.z), 0.5]
-      : world.project(q, q.cruiser ? 1.05 : 1.42)
+    const [x, y, d] = flat ? [atlas().X(q.x), atlas().Y(q.z), 0.5] : world.project(q, q.cruiser ? 1.05 : 1.42)
     const range = Math.hypot(q.x - g.x, q.z - g.z)
     const hit = g.time - flash < 0.15
     ctx.save()

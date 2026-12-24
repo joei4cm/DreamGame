@@ -1,3 +1,4 @@
+import { controls, dash, intercept, shelter, startRoad } from './raidStreet.js'
 import { desk } from './desk.js'
 import { files } from './cases.js'
 import { openCase, points } from './police.js'
@@ -60,6 +61,8 @@ test('套牌车沿街穿过两个弯。换道躲过三次齐射，停在枪手�
 test('掩体阻挡射击，换弹耗时，连点不能跳过后坐力，两个目标都要解除威胁', () => {
   const g = open(),
     s = { ...setup(g), phase: 'fight', turn: 0 }
+  Object.assign(g, { x: 30, z: -40 })
+  shelter(g, s)
   s.cover = true
   fire(g, s, 1)
   assert.equal(s.rounds, 4)
@@ -146,4 +149,96 @@ test('各值班案件的检验和追问都留在当前街景，镜头指向对�
       assert.ok((i < 3 ? g.duty.seen : g.duty.asked).includes(i))
     }
   }
+})
+
+test('主驾驶同时按方向和油门，松手或刹车减速，等待油门期间不会丢目标', () => {
+  const g = open(),
+    s = setup(g)
+  startRoad(g, s, true)
+  const start = { x: g.x, z: g.z, angle: g.angle }
+  const touches = new Map([
+    ['w', 2],
+    ['a', 4],
+  ])
+  const keys = new Set()
+  for (let i = 0; i < 50; i++) driveScene(g, s, 0.025, {})
+  assert.equal(s.progress, 0)
+  assert.equal(g.x, start.x)
+  for (let i = 0; i < 28; i++) driveScene(g, s, 0.025, controls(keys, touches))
+  assert.ok(g.x > start.x + 1)
+  assert.ok(g.angle > start.angle + 0.2)
+  assert.ok(g.speed > 3)
+  touches.clear()
+  keys.add(' ')
+  for (let i = 0; i < 25; i++) driveScene(g, s, 0.025, controls(keys, touches))
+  assert.equal(g.speed, 0)
+  assert.equal(controls(new Set(['arrowdown']), touches).gas, -1)
+})
+
+test('手动跟车在城市路网上转过两个左弯，经物理油门、转向和刹车完成追捕', () => {
+  const g = open(),
+    s = setup(g)
+  startRoad(g, s, true)
+  let north = false
+  // A test driver only sees the suspect, road coordinates and danger lamps.
+  for (let k = 0; k < 1200 && s.phase === 'road'; k++) {
+    let heading =
+      g.x < 70 && g.z > -8
+        ? Math.atan2(13, -g.z)
+        : g.z > -31
+          ? Math.atan2(78 - g.x, -12)
+          : Math.atan2(-13, -40 - g.z)
+    if (s.alert && g.x < 66)
+      heading = Math.atan2(
+        Math.sign(Math.sin(heading)) * 9,
+        -g.z + (g.z > -15 ? 0 : -40) + (g.z > -15 ? -1 : 1) * s.aim * 3,
+      )
+    const turn = Math.max(
+      -1,
+      Math.min(1, -Math.atan2(Math.sin(heading - g.angle), Math.cos(heading - g.angle)) * 2.5),
+    )
+    const gap = Math.hypot(g.x - s.car.x, g.z - s.car.z)
+    driveScene(g, s, 0.025, { gas: gap > 9 ? 1 : 0.47, turn, brake: gap < 7.5 })
+    if (g.x > 70 && g.z < -24) north = true
+  }
+  assert.ok(north)
+  assert.equal(s.phase, 'stand')
+  assert.equal(s.volley, 3)
+  assert.equal(s.damage, 0)
+})
+
+test('左右冲刺会暴露，命中点由油桶、车身、水泥墩实际几何决定，探身后可以还击', () => {
+  for (const side of [-1, 0, 1]) {
+    const g = open(),
+      s = setup(g)
+    Object.assign(g, { x: 30, z: -40 })
+    Object.assign(s, { turn: 0, phase: 'fight' })
+    shelter(g, s)
+    if (side) {
+      s.clock = 3.1
+      dash(s, side)
+      fire(g, s, 0)
+      assert.equal(s.rounds, 4)
+      fight(g, s, 0.25)
+      assert.equal(s.health, 2)
+      fight(g, s, 1.65)
+      assert.ok(s.cover)
+    } else s.cover = true
+    assert.equal(s.slot, 1 + side)
+    assert.ok(!s.dash)
+    const hp = s.health
+    const wall = s.walls[s.slot]
+    for (let i = 0; i < 2; i++) {
+      fight(g, s, 3.4)
+      assert.equal(s.health, hp)
+      const p = g.traces.at(-1)
+      assert.ok(Math.abs(p.z - wall.z) <= wall.d + 0.001)
+      assert.ok(p.y <= wall.h)
+    }
+    s.cover = false
+    fight(g, s, 0.3)
+    fire(g, s, 1)
+    assert.equal(s.actors[1].hp, 1)
+  }
+  assert.equal(intercept([], { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0 }), undefined)
 })

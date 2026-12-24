@@ -15,6 +15,10 @@ export function performanceAt(id, time) {
   const jaw = (v) => [0, 0.24, 0.51, 0.32][v & 3] * Math.sqrt((v >> 2) / 63)
   const round = (v) => ((v & 3) === 1 ? (v >> 2) / 63 : 0)
   const strength = ratio(at(i) >> 2, at(i + 1) >> 2) / 63
+  // Smooth the energy envelope on the scale of a syllable. The jaw still
+  // reaches a full stop for bilabials and silence at either side of a line.
+  const voiced = (k) => jaw(at(k)) * 0.69 + 0.155 * (jaw(at(k - 1)) + jaw(at(k + 1)))
+  const mouth = (k) => ((at(k) & 3) === 0 ? 0 : voiced(k))
   const frame = lines[id][0] * 41 + time * 30
   const sample = (index) => samples[index % samples.length]
   const [blink, brow, look, squint] = sample(Math.floor(frame)).map(
@@ -22,12 +26,12 @@ export function performanceAt(id, time) {
   )
   const anticipation = (at(i + 2) >> 2) / 63
   return {
-    jaw: ratio(jaw(at(i)), jaw(at(i + 1))),
+    jaw: ratio(mouth(i), mouth(i + 1)),
     round: ratio(round(at(i)), round(at(i + 1))),
     emphasis: strength,
     blink: clamp((blink - 6) * 0.026 + squint * 0.003),
-    brow: clamp(0.32 + brow * 0.008 + strength * 0.16 + anticipation * 0.13),
-    look: Math.round(look * 0.08),
+    brow: clamp(0.31 + brow * 0.005 + strength * 0.16 + anticipation * 0.13),
+    look: Math.round((look + 8) * 0.064),
   }
 }
 export function silence() {
