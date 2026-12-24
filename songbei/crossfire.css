@@ -1,0 +1,112 @@
+.chaseMap {
+  display: none;
+  position: absolute;
+  right: 3vw;
+  top: calc(3vh + 61px);
+  width: clamp(96px, 18vw, 165px);
+  background: #0b1726e0;
+  border-radius: 0.5em;
+  border: 1px solid #d6ac6f80;
+}
+.driver .chaseMap {
+  display: block;
+}
+.pursuit.driver .reelActions {
+  left: max(2vw, env(safe-area-inset-left));
+  right: max(2vw, env(safe-area-inset-right));
+  width: auto;
+  display: grid;
+  grid-template-columns: repeat(2, clamp(54px, 14vw, 82px)) 1fr repeat(3, clamp(54px, 14vw, 82px));
+  gap: 6px;
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  overflow: visible;
+  pointer-events: none;
+}
+.pursuit.driver .reelActions button {
+  min-width: 0;
+  padding: 0.1em;
+  min-height: clamp(54px, 10vh, 80px);
+  background: #101e30d9;
+  color: #ffedcd;
+  border: 1px solid #dfaf75;
+  border-radius: 14px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-size: clamp(12px, 1.2vw, 16px);
+}
+.pursuit.driver .reelActions button:is(:nth-child(1), :nth-child(2)) {
+  font-size: 22px;
+}
+.pursuit.driver .reelActions button:nth-child(3) {
+  justify-self: center;
+  width: min(19vw, 116px);
+  background: #785228e0;
+}
+.pursuit.driver .reelActions button:nth-child(6) {
+  background: #175345ef;
+}
+.pursuit.driver .reelActions button.held {
+  background: #f6d794;
+  color: #3b2716;
+  transform: scale(0.96);
+}
+.pursuit[data-phase='fight'] .reelActions button:disabled {
+  opacity: 0.57;
+}
+.pursuit[data-phase='fight'] .reelActions button {
+  min-height: 48px;
+}
+.pursuit .raidMeter {
+  bottom: calc(6vh + 76px);
+}
+.pursuit.driver .reelCaption p:empty {
+  display: none;
+}
+@media (max-width: 620px) {
+  .pursuit.driver .reelActions {
+    grid-template-columns: repeat(2, minmax(44px, 16vw)) 1fr repeat(3, minmax(44px, 16vw));
+    gap: 4px;
+  }
+  .pursuit.driver .reelActions button:nth-child(3) {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    min-width: 75px;
+    min-height: 48px;
+  }
+  .pursuit.driver .reelActions button:nth-child(4) {
+    grid-column: 4;
+  }
+  .pursuit.driver .reelCaption {
+    max-width: 57vw;
+  }
+  .pursuit.driver .raidMeter {
+    left: 3vw;
+    transform: none;
+    font-size: 13px;
+    padding: 0.5em;
+  }
+  .pursuit[data-phase='fight'] .reelActions {
+    max-width: 95vw;
+  }
+  .pursuit[data-phase='fight'] .raidMeter {
+    bottom: calc(3vh + 108px);
+  }
+}
+@media (max-height: 490px) {
+  .pursuit.driver .reelActions {
+    grid-template-columns: repeat(2, 11vw) 1fr repeat(3, 11vw);
+  }
+  .pursuit .raidMeter {
+    bottom: calc(3vh + 62px);
+    font-size: 13px;
+  }
+  .pursuit[data-phase='fight'] .reelCaption p {
+    display: none;
+  }
+  .pursuit.driver .reelCaption {
+    max-width: 38vw;
+  }
+}
