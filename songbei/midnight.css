@@ -799,3 +799,257 @@ dialog.wire.cinema {
   font-size: 0.9em;
   padding: 0.45em;
 }
+
+/* On-street investigation. Leave the viewport and movement pad interactive. */
+.onFootCase header,
+.onFootCase main > :not(#pad),
+.onFootCase output,
+.askingCase #pad {
+  display: none !important;
+}
+.stationHUD {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  --gold: #f7d9a0;
+  background: linear-gradient(#0e182a80, transparent 23%, transparent 70%, #08132073);
+  color: #fff6e1;
+  text-shadow: 0 1px 3px #141727;
+  font-size: clamp(14px, 1.24vw, 18px);
+}
+.stationHUD button {
+  pointer-events: auto;
+  touch-action: none;
+  background: #122539eb;
+  border: 1px solid #e4c79984;
+  border-radius: 5px;
+  line-height: 1.25;
+  min-height: 43px;
+  padding: 0.6em 0.91em;
+  box-shadow: 0 5px 16px #09122035;
+}
+.stationHUD button:hover,
+.stationHUD button:active,
+.stationHUD .primary,
+.stationHUD:not(.asking) .choice {
+  background: #f4d598;
+  color: #352115;
+  border-color: #fff4c7;
+}
+.stationStatus {
+  position: absolute;
+  left: 3vw;
+  top: 4vh;
+  border-left: 3px solid var(--gold);
+  padding: 0.62em 1em;
+  background: linear-gradient(90deg, #0a182be8, #0c192f91);
+  max-width: 64vw;
+}
+.stationStatus strong,
+.stationStatus span:not([hidden]) {
+  display: block;
+}
+.stationStatus strong {
+  font-size: 1.14em;
+  color: var(--gold);
+}
+.stationStatus .metres {
+  font: 600 0.94em/1.5 monospace;
+  letter-spacing: 0.09em;
+}
+.stationStatus meter {
+  width: 100%;
+  height: 12px;
+}
+.stationHUD.warn .stationStatus {
+  background: #641b18ee;
+  --gold: #ffda78;
+}
+.shelveCase {
+  position: absolute;
+  right: 3vw;
+  top: 4vh;
+  max-width: 28vw;
+  font-size: 0.83em;
+}
+.stationHUD .ribbon {
+  position: absolute;
+  bottom: 4vh;
+  right: 3vw;
+  max-width: min(720px, 100vw - 175px);
+  text-align: right;
+}
+.stationHUD .choice {
+  font-weight: 600;
+}
+.stationHUD .pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 26px;
+  min-width: 43px;
+  font-weight: bold;
+  border: 2px solid #fff2b5;
+  box-shadow: 0 0 0 5px #fff3a251;
+}
+.pin:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top: 10px solid #fff2b5;
+}
+.stationHUD.asking {
+  background: linear-gradient(#06111a 0 2%, transparent 16%, transparent 56%, #081320ba 90%, #07101a 98%);
+}
+.asking .ribbon {
+  right: 50%;
+  transform: translateX(50%);
+  width: min(900px, 96vw);
+  max-width: none;
+  text-align: center;
+}
+.stationHUD .subtitles {
+  margin: 0 auto 0.77em;
+  width: fit-content;
+  padding: 0.4em 1.1em 0.72em;
+  background: #0d192ac9;
+  border-radius: 5px;
+  text-align: left;
+}
+.stationHUD h2 {
+  margin: 0 0 0.25em;
+  font-size: 0.92em;
+  color: var(--gold);
+}
+.stationHUD h2 button {
+  padding: 0 0.45em;
+  margin-left: 0.6em;
+  min-height: 29px;
+}
+.stationHUD .decisions {
+  display: flex;
+  gap: 0.5em;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+.asking .decisions {
+  justify-content: center;
+}
+.asking .choice {
+  max-width: 23%;
+  font-size: 0.9em;
+  padding: 0.4em 0.64em;
+}
+.stationHUD canvas,
+.stationHUD img {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+.stationHUD .choice :is(img, canvas) {
+  width: 96px;
+  height: 50px;
+  margin: 0 auto 0.35em;
+}
+.stationHUD .insert {
+  position: absolute;
+  right: 4vw;
+  top: 24vh;
+  width: min(22vw, 290px);
+  perspective: 800px;
+  transform: rotate(4deg);
+}
+.stationHUD .insert :is(canvas, img) {
+  border: 5px solid #fff0d0;
+  box-shadow: 0 10px 30px #0006;
+  backface-visibility: hidden;
+}
+.stationHUD .turnTicket canvas {
+  position: absolute;
+}
+.stationHUD.finder:after {
+  content: '';
+  position: absolute;
+  inset: 16% 12%;
+  border: 1px solid #ffffff70;
+  box-shadow: 0 0 0 30vmax #08112142;
+  z-index: -1;
+}
+@media (max-width: 640px) {
+  .stationHUD .ribbon {
+    bottom: 3vh;
+    max-width: calc(100vw - 136px);
+  }
+  .stationHUD.asking .ribbon {
+    max-width: none;
+  }
+  .stationHUD .subtitles {
+    font-size: 13px;
+    padding: 0.35em 0.63em 0.53em;
+  }
+  .stationHUD .decisions {
+    gap: 4px;
+  }
+  .asking .choice {
+    padding: 0.36em 0.22em;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .stationHUD .choice :is(img, canvas) {
+    width: min(16vw, 80px);
+    height: 36px;
+  }
+  .stationHUD .insert {
+    width: 34vw;
+    top: 25vh;
+  }
+  .stationHUD .stationStatus {
+    padding: 0.4em 0.66em;
+  }
+  .stationHUD .shelveCase {
+    padding: 0.35em;
+  }
+}
+@media (max-height: 505px) {
+  .stationHUD .choice :is(img, canvas) {
+    display: none;
+  }
+  .stationHUD .subtitles {
+    font-size: 12px;
+    margin-bottom: 3px;
+    padding: 0.3em 0.76em;
+  }
+  .stationHUD h2 {
+    display: inline;
+    margin-right: 0.7em;
+  }
+  .stationHUD .stationStatus {
+    font-size: 12px;
+    top: 5px;
+    padding: 0.32em 0.61em;
+  }
+  .stationHUD .ribbon {
+    bottom: 1vh;
+  }
+}
+.stationHUD:not(.asking) .insert {
+  left: 3vw;
+  right: auto;
+  top: 28vh;
+  transform: rotate(-4deg);
+}
+.stationHUD .choice[data-key]:before {
+  content: attr(data-key);
+  display: inline-block;
+  padding: 0.06em 0.3em;
+  border: 1px solid #66452383;
+  border-radius: 0.28em;
+  margin-right: 0.5em;
+}
+.stationHUD .choice img {
+  object-position: 50% 31%;
+}
