@@ -15,13 +15,18 @@ export function performanceAt(id, time) {
   const jaw = (v) => [0, 0.24, 0.51, 0.32][v & 3] * Math.sqrt((v >> 2) / 63)
   const round = (v) => ((v & 3) === 1 ? (v >> 2) / 63 : 0)
   const strength = ratio(at(i) >> 2, at(i + 1) >> 2) / 63
-  const [blink, brow, look, squint] = samples[(lines[id][0] * 41 + Math.floor(time * 30)) % samples.length]
+  const frame = lines[id][0] * 41 + time * 30
+  const sample = (index) => samples[index % samples.length]
+  const [blink, brow, look, squint] = sample(Math.floor(frame)).map(
+    (v, j) => v + (sample(Math.floor(frame) + 1)[j] - v) * (frame % 1),
+  )
+  const anticipation = (at(i + 2) >> 2) / 63
   return {
     jaw: ratio(jaw(at(i)), jaw(at(i + 1))),
     round: ratio(round(at(i)), round(at(i + 1))),
     emphasis: strength,
     blink: clamp((blink - 6) * 0.026 + squint * 0.003),
-    brow: clamp(0.32 + brow * 0.008 + strength * 0.21),
+    brow: clamp(0.32 + brow * 0.008 + strength * 0.16 + anticipation * 0.13),
     look: Math.round(look * 0.08),
   }
 }
@@ -83,6 +88,118 @@ export function speak(dlg, id) {
 // Direction for the existing takes. Seconds are in the original recording, so
 // replay, variable tempo, lips and the ticket insert all use the same clock.
 const phrasing = {
+  call: [
+    [0, 1.06],
+    [2.12, 0.95],
+    [3.06, 1.07],
+    [3.84, 0.94],
+  ],
+  booth: [
+    [0, 0.95],
+    [1.44, 1.04],
+    [2.53, 0.95],
+    [3.76, 1.08],
+    [5.05, 0.96],
+  ],
+  video: [
+    [0, 1.09],
+    [1.95, 1.04],
+    [3.85, 1.12],
+    [4.98, 0.97],
+  ],
+  porter: [
+    [0, 0.96],
+    [2.2, 1.05],
+    [3.7, 1.1],
+    [5.96, 0.95],
+  ],
+  slip: [
+    [0, 0.94],
+    [1.72, 1.07],
+    [2.9, 0.98],
+    [4.19, 1.08],
+    [6.08, 0.95],
+  ],
+  box: [
+    [0, 1.02],
+    [2.09, 0.96],
+    [3.18, 1.07],
+    [4.77, 0.94],
+  ],
+  shift: [
+    [0, 0.96],
+    [1.23, 1.07],
+    [2.65, 1.02],
+    [4.1, 0.94],
+  ],
+  film: [
+    [0, 1.05],
+    [2.96, 1.1],
+    [4.41, 0.94],
+  ],
+  wire: [
+    [0, 1.06],
+    [2.54, 1.1],
+    [4.9, 0.97],
+  ],
+  stage: [
+    [0, 1.09],
+    [2.5, 0.95],
+    [3.17, 1.04],
+    [4.29, 0.96],
+  ],
+  clock: [
+    [0, 1.04],
+    [2.5, 1.09],
+    [3.82, 0.94],
+  ],
+  reveal: [
+    [0, 0.95],
+    [2.83, 1.04],
+    [5.5, 1.08],
+    [7.78, 0.95],
+  ],
+  truth: [
+    [0, 0.98],
+    [2.61, 1.09],
+    [4.4, 1.03],
+    [6, 0.94],
+  ],
+  cold: [
+    [0, 0.95],
+    [1.76, 1.05],
+    [3.21, 1.02],
+    [5.1, 0.95],
+  ],
+  trust: [
+    [0, 1.05],
+    [2.89, 0.96],
+    [3.65, 1.05],
+    [4.53, 0.95],
+  ],
+  public: [
+    [0, 1.01],
+    [1.42, 0.96],
+    [2.39, 1.07],
+    [3.68, 0.96],
+  ],
+  sealed: [
+    [0, 0.94],
+    [2.1, 1.08],
+    [3.36, 1.02],
+    [4.1, 0.97],
+  ],
+  denied: [
+    [0, 0.96],
+    [2.69, 1.06],
+    [4.39, 0.95],
+  ],
+  prologue: [
+    [0, 1.05],
+    [1.47, 0.96],
+    [3.28, 1.07],
+    [4.8, 0.95],
+  ],
   station: [
     [0, 1.04],
     [1.5, 1.1],

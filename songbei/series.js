@@ -115,7 +115,7 @@ function trail(s) {
     .filter(Boolean)
     .join('  /  ')
 }
-export function seriesBoard(g, { popup, stop, navigate, message, dlg, loaded }) {
+export function seriesBoard(g, { onArrival, popup, stop, navigate, message, dlg, loaded }) {
   if (!available(g)) return message('先结束竞速或警情再接活。')
   let s = g.series
   if (s?.end == null && (g.streetJobs?.active || (g.noir && !g.noir.paused && g.noir.end == null)))
@@ -137,7 +137,7 @@ export function seriesBoard(g, { popup, stop, navigate, message, dlg, loaded }) 
   const recap = () => show(outcomes[s.end] + '\n' + s.reward + '\n' + trail(s), [], seriesTitle)
   function travel(phase) {
     s.phase = phase
-    if (seriesNearby(g)) return visit()
+    if (seriesNearby(g)) return onArrival ? onArrival() : visit()
     navigate(seriesTarget(g))
   }
   if (s?.end != null) return recap()
@@ -270,9 +270,7 @@ export function seriesBoard(g, { popup, stop, navigate, message, dlg, loaded }) 
   }
   function witness() {
     if (s.stub)
-      return show('九张饭票、九个手印。还有一行小字，临时工不计夜班。', [
-        ['去文化宫', () => travel('house')],
-      ])
+      return show('九张饭票、九个手印。还有一行小字，临时工不计夜班。', [['去文化宫', () => travel('house')]])
     // Torn strip pairs must meet the current right edge. One false edge sends you back to the first.
     const pieces = [
       [7, 2],

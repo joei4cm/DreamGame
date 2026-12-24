@@ -1,3 +1,5 @@
+import { chaseStage } from './crossfireStage.js'
+import { fileStage } from './fieldStage.js'
 import { stationScene } from './stationScene.js'
 import { threadTarget } from './thread.js'
 import { echoTarget } from './echo.js'
@@ -33,7 +35,7 @@ export function street(canvas) {
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  r.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, 1.65))
+
   const sky = new T.Mesh(
     new T.SphereGeometry(119, 32, 16),
     new T.ShaderMaterial({
@@ -115,6 +117,7 @@ export function street(canvas) {
   const bank = riverBank(scene, art)
   const { vents, blocks } = district(scene, art)
   buildBarriers(scene, art)
+  const visit = fileStage(scene)
   const station = stationScene(scene)
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
@@ -213,19 +216,23 @@ export function street(canvas) {
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
     const chase =
       !menu && !high && g.drive && !hood ? rig(g, t, yaw, moving, portrait, zoom, entrances) : null
-    const fov = investigation?.photo
-      ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
-      : stud
-        ? 38
-        : hood
-          ? portrait
-            ? 77
-            : 69
-          : chase && effects
-            ? chase.fov
-            : effects
-              ? 48 - 5 * shoulder + 3 * moving.run
-              : 48
+    const fov = investigation?.raid
+      ? portrait
+        ? 60
+        : 48
+      : investigation?.photo
+        ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
+        : stud
+          ? 38
+          : hood
+            ? portrait
+              ? 77
+              : 69
+            : chase && effects
+              ? chase.fov
+              : effects
+                ? 48 - 5 * shoulder + 3 * moving.run
+                : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -322,17 +329,31 @@ export function street(canvas) {
       )
       camera.lookAt(u, 1.03, v)
     }
-    const pose = station(put, camera, g, investigation, t, yaw)
+    const stationPose = station(put, camera, g, investigation?.file ? null : investigation, t, yaw)
+    const pose =
+      visit(
+        put,
+        camera,
+        g,
+        investigation?.file ? investigation : stud === 1 ? { portrait: true } : null,
+        t,
+        art.sign,
+      ) || stationPose
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
-    for (const b of blocks) b.block.show(Math.hypot(x - b.x, z - b.z) < (software ? 71 : 93))
+    for (const b of blocks)
+      b.block.show(
+        Math.hypot(x - b.x, z - b.z) <
+          (software ? (investigation?.reading && !investigation.raid ? 31 : 56) : 93),
+      )
     for (const v of vents)
       for (let i = 0; i < 9; i++) {
         const a = (t * 0.991 + i) % 9,
           size = 3 + a * 0.722
         put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
-    const subject = !menu && noirCar(g)
+    if (investigation?.raid) chaseStage(put, camera, g, investigation.raid, t, effects, art.sign)
+    const subject = investigation?.raid?.car || (!menu && noirCar(g))
     const light = menu ? 0.8 : (1 - day) * (g.drive ? 1 : 0)
     const fwdX = Math.sin(car.angle || 0),
       fwdZ = Math.cos(car.angle || 0)
@@ -382,7 +403,12 @@ export function street(canvas) {
       }
     }
     for (const n of g.people) {
-      if (n.hidden) continue
+      if (investigation?.raid && Math.abs(n.z + 40) < 4 && n.x > 18 && n.x < 34) continue
+      if (
+        n.hidden ||
+        (investigation?.reading && Math.hypot(n.x - camera.position.x, n.z - camera.position.z) < 3.4)
+      )
+        continue
       // Hide a bystander only if their body occludes the cinematic action.
       if (entry || (!menu && g.spar)) {
         const target = entry || g
@@ -430,6 +456,7 @@ export function street(canvas) {
       }
     }
     for (const b of [...g.traffic, ...(g.parked || []), ...(subject ? [subject] : [])]) {
+      if (investigation?.raid && b !== subject && Math.abs(b.z + 40) < 4.8 && b.x > 17 && b.x < 35) continue
       const d = Math.hypot(b.x - x, b.z - z)
       if (d > 43 || (menu && d < 10)) continue
       const spin = (b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle)) / 0.332
@@ -574,7 +601,7 @@ export function street(canvas) {
     if (!menu && z > 48) onRiver(g, put, art.sign, t)
     lanterns(g, put, art.sign, t, menu, day)
     if (!menu) {
-      crimeScene(g, put, art.sign, t)
+      crimeScene(g, put, art.sign, t, investigation)
       drawFire(g, put, art.sign, t)
     }
     const lamp = flash ? car : !menu && g.patrol?.cruiser ? g.patrol : null
@@ -788,6 +815,11 @@ export function street(canvas) {
     resize() {
       camera.aspect = innerWidth / innerHeight
       camera.updateProjectionMatrix()
+      // Bound software raster work independently of CSS-sized HUD and hit targets.
+      const ratio = software
+        ? Math.min(1, Math.sqrt(345600 / (innerWidth * innerHeight)))
+        : Math.min(devicePixelRatio, 1.65)
+      if (r.getPixelRatio() !== ratio) r.setPixelRatio(ratio)
       r.setSize(innerWidth, innerHeight)
     },
   }

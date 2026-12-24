@@ -58,6 +58,7 @@ export function threadBoard(
     desk,
     trail,
     onStreet,
+    raid,
     exhibits,
     shelve,
     illustrate = () => {},
@@ -86,6 +87,7 @@ export function threadBoard(
     )
   function visits() {
     const entries = [[stationTitle(), visit]]
+    if (raid) entries.push([t.second ? '重演 · 第二辆车' : '套牌疑云 · 第二辆车', raid])
     if (onStreet && t.station?.phase === 'done')
       entries.push([t.retake ? '继续重演' : '街头重演 · 保留原结局', () => visit(true)])
     return entries
@@ -140,7 +142,12 @@ export function threadBoard(
     if (count === 3) list.unshift(['去文化宫放映室', travel])
     const active = chapters.findIndex((k) => g[k] && !g[k].paused && g[k].end == null)
     if (active >= 0) list.unshift(['继续调查', () => open[active]()])
-    popup(title + '　' + count + ' / 3', '三份案卷，一段无声的胶片。查完三案，带它去工人文化宫。', list)
+    popup(
+      title + '　' + count + ' / 3',
+      '三份案卷，一段无声的胶片。查完三案，带它去工人文化宫。' +
+        (t.second?.proven && t.second.protect ? '\n司机辨认出了账本。放映会人缘 +3。' : ''),
+      list,
+    )
     illustrate(chapters.map((_, i) => ended(i)))
   }
   function clue(i) {
@@ -157,7 +164,7 @@ export function threadBoard(
     t.end = end
     t.travel = false
     const pay = [108, 84, 36][end],
-      rep = [9, 7, 1][end] + (t.ticketRecorded ? 2 : 0)
+      rep = [9, 7, 1][end] + (t.ticketRecorded ? 2 : 0) + (t.second?.proven && t.second.protect ? 3 : 0)
     g.cash += pay
     g.rep += rep
     t.reward = '¥' + pay + ' · 人缘 +' + rep
@@ -239,6 +246,7 @@ export function threadBoard(
   if (!t.opened)
     return scene('opening', '序章 · 雪夜打车', '小乔把一卷没有声音的胶片搁在后座上。', [
       [stationTitle(), visit],
+      ...(raid ? [['套牌疑云 · 第二辆车', raid]] : []),
       [
         '接过胶片',
         () => {

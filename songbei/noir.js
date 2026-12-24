@@ -62,8 +62,8 @@ const path = turns.slice(1).map(([x, z], i) => {
     angle: Math.atan2(x - x0, z - z0),
   }
 })
-const length = path.reduce((s, p) => s + p.len, 0)
-function van(progress) {
+export const length = path.reduce((s, p) => s + p.len, 0)
+export function van(progress) {
   for (const part of path) {
     const { x0, z0, dx, dz, len, angle } = part
     if (progress <= len || part === path.at(-1)) {
@@ -179,7 +179,7 @@ function evidence(s) {
     .filter(Boolean)
     .join('\n')
 }
-export function noirBoard(g, { popup, message, navigate, stop, dlg }) {
+export function noirBoard(g, { onArrival, popup, message, navigate, stop, dlg }) {
   if (!available(g)) return message('先结束竞速或警情再接活。')
   stop()
   let s = g.noir
@@ -203,7 +203,7 @@ export function noirBoard(g, { popup, message, navigate, stop, dlg }) {
   if (s?.end != null) return recap()
   function travel(phase) {
     s.phase = phase
-    if (noirNearby(g)) return visit()
+    if (noirNearby(g)) return onArrival ? onArrival() : visit()
     navigate(noirTarget(g))
   }
   const papers = ['改查公交存根', () => travel('archive')]
@@ -275,7 +275,7 @@ export function noirBoard(g, { popup, message, navigate, stop, dlg }) {
       [...[1, 2, 3].map((i) => ['◉  ' + i, () => pick(i)]), ['▶ 重听', study], pause],
       'pulse',
     )
-    if (dlg) chime(s.signal)
+    if (dlg || onArrival) chime(s.signal)
   }
   function close(end) {
     if (s.end == null) finish(g, end)

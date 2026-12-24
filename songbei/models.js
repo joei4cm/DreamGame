@@ -56,7 +56,7 @@ export function person(
   const hero = variant === 0 && role < 3
   const stature = statureOf(variant)
   const girth = variant
-    ? (female ? 0.855 : 0.943) + (variant % 5) * 0.033
+    ? (female ? 0.82 : 0.924) + (variant % 5) * 0.023
     : role === 1
       ? 1.036
       : role === 2
@@ -162,7 +162,10 @@ export function person(
     ? box.twist
     : aiming
       ? -0.146 * ready + 0.082 * kick - 0.109 * reload
-      : -0.084 * idle + (gait?.twist || 0) * walk - 0.157 * door * (ride?.side || 0)
+      : (motion?.acting?.turn || 0) * 0.31 -
+        0.084 * idle +
+        (gait?.twist || 0) * walk -
+        0.157 * door * (ride?.side || 0)
   const tilt =
     -sway * 0.54 +
     0.022 * idle -
@@ -190,14 +193,14 @@ export function person(
       ? box.hit * 0.452 * box.side
       : ride
         ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
-        : 0.16 * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
+        : (motion?.acting?.speaking ? 0.04 : 0.128) * sin(time * 1.19 + variant) * (1 - walk) + twist * 0.28
   const acting = motion?.acting
   const face = frame(
     p,
     [0, 1.485, 0.016],
     pivot,
     glance + (acting?.turn || 0),
-    tilt * 0.61,
+    tilt * 0.61 + (acting?.bank || 0),
     lean * 0.24 + nod + (acting?.nod || 0),
   )
   const low = 1 - ready
@@ -243,7 +246,11 @@ export function person(
         shoe('round', 0, 0.043, -0.078, 0.086, 0.025, 0.013, 0x453831)
       }
     }
-    const shoulder = torso.at(s * 0.2, 1.339, -0.006)
+    const shoulder = torso.at(
+      s * 0.2,
+      1.339 + (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
+      -0.006,
+    )
     const { wrist, elbow } = armPose(
       s,
       gesture,
@@ -261,9 +268,9 @@ export function person(
       ride,
       acting,
     )
-    const thickness = wind ? 0.129 : 0.145
+    const thickness = wind || female ? 0.124 : 0.135
     const type = detail ? 'sleeve' : 'limb'
-    link(p, type, shoulder, elbow, thickness + 0.026, 0.181, coat, 0.164)
+    link(p, type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
     link(p, type, elbow, wrist, thickness, 0.157, coat, 0.123)
     const cuff = wrist.map((v, i) => v + 0.049 * (elbow[i] - v))
     const end = wrist.map((v, i) => v + 0.232 * (elbow[i] - v))

@@ -282,6 +282,12 @@ export function armPose(
     pole = [s * (box.hook ? 0.47 + 0.37 * box.extension : 0.24), -1, -0.17]
   } else
     switch (gesture) {
+      case 'call':
+        if (s === 1) {
+          wrist = [0.126, 1.559 + 0.009 * sin(2 * t), 0.067]
+          pole = [0.31, -1, 0.26]
+        }
+        break
       case 'wave':
         if (s === 1) {
           wrist = [0.442 + 0.12 * sin(7 * t), 1.716 + 0.023 * cos(14 * t), 0.188]
@@ -295,11 +301,17 @@ export function armPose(
           0.346 + 0.062 * sin(t * 3 + s),
         ]
         break
+      case 'evidence': {
+        const reach = 0.5 + 0.5 * sin(t * 1.65)
+        wrist = [s * 0.204, 1.131 + reach * 0.049, 0.315 + reach * 0.085]
+        pole = [s * 0.44, -0.86, -0.24]
+        break
+      }
       case 'carry':
         wrist = [s * 0.238, 1.013, 0.376]
         break
       case 'read':
-        wrist = [s * 0.215, 1.185, 0.399]
+        wrist = [s * 0.215, 1.185 + 0.009 * sin(2 * t + s * 0.62), 0.399 + 0.008 * cos(t + s)]
         break
       case 'camera':
         wrist = [s * 0.109, 1.51, 0.296]
@@ -329,13 +341,13 @@ export function armPose(
   }
   if (acting?.gesture && !aim && !gesture) {
     const beat = acting.gesture,
-      forward = s > 0
+      forward = s === (acting.gestureSide ?? 1)
     const hand = [
       s * (forward ? 0.163 : 0.214) + 0.032 * sin(t * 3),
       1.14 + (forward ? 0.19 : 0.064) * beat + 0.028 * cos(t * 2 + s),
       0.36 + 0.053 * sin(t * 2),
     ]
-    wrist = blend(wrist, hand, Math.min(1, beat * 2.4))
+    wrist = blend(wrist, hand, Math.min(1, beat * (forward ? 2.35 : 0.93)))
     pole = [s * 0.58, -1, -0.41]
   }
   const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
@@ -346,7 +358,12 @@ export function armPose(
 }
 
 export function gestureProps(p, gesture, time) {
-  if (gesture === 'camera') {
+  if (gesture === 'call') {
+    const y = 1.573 + 0.009 * sin(2 * time)
+    p('round', 0.125, y, 0.07, 0.035, 0.194, 0.036, 0x252827, 0, 0, -0.28)
+    for (const side of [-1, 1])
+      p('ball', 0.109, y + side * 0.086, 0.071 - side * 0.026, 0.053, 0.047, 0.059, 0x141a1c)
+  } else if (gesture === 'camera') {
     p('round', 0, 1.558, 0.315, 0.244, 0.134, 0.081, 0x272529)
     p('box', 0, 1.613, 0.316, 0.243, 0.017, 0.084, 0xb9b3a5)
     p('pole', 0, 1.556, 0.394, 0.095, 0.095, 0.095, 0x17171a, 0, 0, Math.PI / 2)
@@ -369,6 +386,20 @@ export function gestureProps(p, gesture, time) {
           0.257,
         )
     }
+  } else if (gesture === 'evidence') {
+    const reach = 0.5 + 0.5 * sin(time * 1.65)
+    const y = 1.194 + reach * 0.049,
+      z = 0.315 + reach * 0.085
+    p('round', 0, y, z, 0.398, 0.139, 0.259, 0x822924)
+    for (const side of [-1, 1]) {
+      p('box', 0, y + 0.06 * side, z, 0.401, 0.009, 0.265, 0xa07846)
+      p('round', side * 0.142, y + 0.011, z + 0.13, 0.04, 0.052, 0.012, 0xd5a956)
+      p('box', side * 0.102, y + 0.086, z, 0.02, 0.048, 0.025, 0x6d5841)
+    }
+    p('round', 0, y + 0.11, z, 0.22, 0.024, 0.027, 0x49352b)
+    p('round', 0, y, z + 0.133, 0.174, 0.083, 0.004, 0xe1c591)
+    for (let i = 0; i < 5; i++)
+      p('box', -0.05 + 0.029 * i, y - 0.016, z + 0.137, 0.004, 0.038, 0.002, 0x622d20)
   } else if (gesture === 'carry') {
     p('round', 0, 1.105, 0.376, 0.452, 0.294, 0.31, 0xa6703b)
     for (const x of [-0.097, 0.097]) p('box', x, 1.105, 0.377, 0.038, 0.301, 0.316, 0xeadab7)

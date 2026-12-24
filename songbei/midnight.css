@@ -1053,3 +1053,232 @@ dialog.wire.cinema {
 .stationHUD .choice img {
   object-position: 50% 31%;
 }
+.reelUI {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  color: #fff7e3;
+  background: linear-gradient(#07131f80, transparent 28%, transparent 60%, #06101bb8);
+  font-size: clamp(14px, 1.23vw, 19px);
+}
+.reelUI button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-height: 42px;
+  background: #122337ed;
+  border-color: #d6ac6f8f;
+  line-height: 1.3;
+  padding: 0.6em 0.96em;
+}
+.reelUI button:hover,
+.reelUI button:active,
+.reelUI .reelActions button:first-child {
+  color: #231912;
+  background: #ffd998;
+  border-color: #fbe7ba;
+}
+.reelExit {
+  position: absolute;
+  right: 3vw;
+  top: 3vh;
+  font-size: 0.86em;
+  max-width: 26vw;
+}
+.reelCaption {
+  position: absolute;
+  top: 4vh;
+  left: 3vw;
+  max-width: min(43vw, 505px);
+  background: linear-gradient(90deg, #0b1726f2, #0e182ace);
+  box-shadow: 0 7px 30px #0002;
+  border-left: 3px solid #d49b51;
+  padding: 0.67em 1.1em;
+  pointer-events: auto;
+  max-height: 36vh;
+  overflow: auto;
+}
+.reelCaption h2 {
+  font-size: 1.08em;
+  color: #ffd58a;
+  line-height: 1.5;
+  margin: 0;
+}
+.reelCaption p {
+  margin: 0.33em 0 0;
+  white-space: pre-line;
+  line-height: 1.65;
+}
+.reelCaption h2 button {
+  min-height: 30px;
+  margin-left: 0.7em;
+  padding: 0.13em 0.54em;
+}
+.reelMarker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 4px #edb55863;
+}
+.reelActions {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  bottom: 4.8vh;
+  left: 5%;
+  width: 90%;
+  max-height: 30vh;
+  overflow: auto;
+  pointer-events: auto;
+}
+.reelActions .postpone {
+  color: #d1d9df;
+  background: #142432cf;
+}
+.reelTools {
+  position: absolute;
+  width: min(54vw, 380px);
+  bottom: 20vh;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.exposure,
+.fieldWave {
+  background: #101a22dc;
+  padding: 0.42em 0.8em;
+  border: 1px solid #a57854;
+}
+.exposure,
+.fieldWave > div {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.exposure i {
+  flex: 1;
+  text-align: center;
+}
+.exposure .lit {
+  color: #1a2130;
+  background: #fff;
+}
+.exposure .goal {
+  outline: 2px solid #ff6846;
+}
+.fieldWave > div {
+  height: 35px;
+  margin: 2px;
+}
+.fieldWave i {
+  background: #66eedc;
+  flex: 1;
+}
+.fieldWave > div + div i {
+  background: #fdac57;
+}
+.onFootCase:not(.askingCase) .reelActions {
+  left: auto;
+  right: 3%;
+  width: auto;
+}
+@media (max-width: 750px) {
+  .reelCaption {
+    max-width: 65vw;
+    padding: 0.55em 0.7em;
+    font-size: 13px;
+    top: 2vh;
+    max-height: 26vh;
+  }
+  .reelActions {
+    bottom: 2vh;
+    width: 97%;
+    left: 1.5%;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .reelActions button {
+    padding: 0.45em 0.63em;
+  }
+  .reelTools {
+    width: min(84vw, 380px);
+    bottom: 27vh;
+  }
+}
+@media (max-height: 490px) {
+  .reelCaption {
+    max-height: 47vh;
+    max-width: 37vw;
+    font-size: 12px;
+  }
+  .reelTools {
+    left: 74%;
+    bottom: 30vh;
+    width: 40vw;
+  }
+  .reelActions {
+    max-height: 29vh;
+    bottom: 2vh;
+    font-size: 12px;
+  }
+}
+.reelUI .raidAim {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #430b093c;
+  color: #ffdfb4;
+  border: 2px solid #ffbb71;
+  border-radius: 50%;
+  min-width: 54px;
+  height: 54px;
+  font-size: 21px;
+  padding: 0;
+  text-shadow: 1px 1px 3px #000;
+}
+.raidMeter {
+  position: absolute;
+  bottom: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #091424da;
+  padding: 0.48em 1.15em;
+  white-space: pre;
+  color: #fff0cf;
+  font-size: 1.04rem;
+  border-radius: 4px;
+}
+.raidMeter:empty {
+  display: none;
+}
+.reelUI .danger {
+  background: #b12f1ad9;
+  color: white;
+  border-color: #ff7555;
+}
+.raidFlash {
+  box-shadow: inset 0 0 140px 82px #fff;
+}
+.raidHit {
+  box-shadow: inset 0 0 67px 16px #bd0b036b;
+}
+@media (max-height: 520px) {
+  .raidMeter {
+    bottom: 22vh;
+  }
+}
+.reelUI .raidAim:hover,
+.reelUI .raidAim:active {
+  background: #85361755;
+  color: white;
+}
+.reelUI .raidAim:disabled {
+  background: #10294140;
+  border-color: #b5cad8;
+  color: #bbcddb;
+}
+@media (prefers-reduced-motion: reduce) {
+  .raidFlash,
+  .raidHit {
+    box-shadow: inset 0 0 0 3px #f3c262;
+  }
+}

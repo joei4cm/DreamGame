@@ -29,7 +29,7 @@ export function portrait(
   focus = false,
   acting,
 ) {
-  const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x392424 : 0x29232a
+  const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x382628 : 0x302a29
   if (!detail) {
     f('head', 0, 0, 0, 1, 1, 1, skin)
     f('ball', 0, 1.709, -0.019, 0.197, 0.154, 0.249, hair)
@@ -37,7 +37,7 @@ export function portrait(
   }
   const blink = 1 - 0.95 * max(0, 1 - abs(((time + 0.2 * v) % 3.87) - 1.57) * 11.1)
   const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
-  const width = (female ? 0.972 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1) + (v % 4) * 0.008
+  const width = (female ? 1.055 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1.023) + (v % 4) * 0.008
   const face = female
     ? mature
       ? 'visageElder'
@@ -55,39 +55,51 @@ export function portrait(
             : 'visageM'
   const signal = expressionCode(time, v, role, 1 - blink, talk, focus || hurt, acting)
   f(face, 0, 0, 0, width, 1, 1, signal)
-  f(female ? 'longHair' : 'croppedHair', 0, 0, -0.001, width, role === 2 || !role ? 0.992 : 1, 1, hair)
+  f(
+    female ? 'longHair' : v % 2 ? 'partedHair' : 'croppedHair',
+    0,
+    0,
+    -0.001,
+    width,
+    role === 2 || !role ? 0.992 : 1,
+    1,
+    hair,
+  )
+  if ((hero && role === 1) || v === 8) {
+    for (let k = 0; k < 6; k++) f('comb' + k + 'Hair', 0, 0, 0, width, 1, 1, hair)
+  }
   if (female && v % 2 && v % 3 !== 2) {
     for (const shape of ['leftHair', 'rightHair', 'fringeHair']) f(shape, 0, 0, 0, width, 1, 1, hair)
   }
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
-    if (v > 0 && v % 6 === 2) {
-      f('wheel', s * 0.035, 1.624, 0.108, 0.062, 0.045, 0.016, 0x443328, s * 0.122)
+    if (v === 8 || (v > 9 && v % 6 === 2)) {
+      f('wheel', s * 0.035, 1.624, 0.108, 0.062, 0.045, 0.009, 0x59483d, s * 0.122)
       f('box', s * 0.076, 1.628, 0.049, 0.003, 0.003, 0.113, black, -s * 0.177)
       f('box', 0, 1.632, 0.112, 0.017, 0.003, 0.003, black)
     }
   }
   if (hurt) f('round', -0.031, 1.669, 0.093, 0.058, 0.015, 0.007, 0xf5dfbf, -0.292, 0.128)
   if (!role) {
-    f('crown', 0, 1.682, -0.009, 0.92, 0.91, 0.94, hat)
-    f('pole', 0, 1.699, -0.004, 0.216, 0.039, 0.24, black)
-    f('ball', 0, 1.679, 0.111, 0.191, 0.017, 0.139, black, 0, 0, 0.125)
-    f('ball', 0, 1.73, 0.125, 0.047, 0.044, 0.01, gold)
-    f('star', 0, 1.731, 0.132, 0.035, 0.035, 0.003, 0xc01b18)
+    f('crown', 0, 1.682, -0.009, 0.879, 0.81, 0.947, hat)
+    f('pole', 0, 1.699, -0.004, 0.207, 0.033, 0.24, black)
+    f('ball', 0, 1.679, 0.111, 0.187, 0.012, 0.139, black, 0, 0, 0.125)
+    f('ball', 0, 1.73, 0.125, 0.036, 0.037, 0.01, gold)
+    f('star', 0, 1.731, 0.132, 0.025, 0.025, 0.003, 0xc01b18)
     for (const s of [-1, 1]) f('ball', s * 0.08, 1.692, 0.076, 0.013, 0.013, 0.013, gold)
-  } else if (role === 1 || (!female && v > 0 && v % 3 === 0)) {
+  } else if ((role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)) {
     const fur = role === 1 ? 0x825e42 : 0x6d6357
     f('furCap', 0, 0, 0, 1, 1, 1, hat)
-    f('furTrim', 0, 1.734, 0.108, 0.214, 0.095, 0.073, fur, 0, 0, -0.12)
+    f('furTrim', 0, 1.734, 0.108, 0.206, 0.075, 0.056, fur, 0, 0, -0.12)
     for (const s of [-1, 1]) {
-      f('furTrim', s * 0.103, 1.645, -0.018, 0.048, 0.196, 0.177, hat, 0, 0.095 * s, 0.134)
-      f('furTrim', s * 0.105, 1.613, 0.057, 0.042, 0.139, 0.032, fur, 0, 0.051 * s, 0.134)
+      f('furTrim', s * 0.103, 1.645, -0.018, 0.037, 0.159, 0.151, hat, 0, 0.095 * s, 0.134)
+      f('furTrim', s * 0.105, 1.613, 0.057, 0.036, 0.107, 0.029, fur, 0, 0.051 * s, 0.134)
       f('pole', s * 0.102, 1.528, -0.048, 0.012, 0.045, 0.011, hat, 0, 0.123 * s, 0.176)
     }
   } else if (role === 2 || v === 11 || (!female && v % 4 === 1)) {
-    f('flatCap', 0, 0, 0, 1, 1, 1, hat)
+    f('flatCap', 0, -0.007, 0, 0.942, 1, 0.974, hat)
     f('ball', 0, 1.679, 0.116, 0.184, 0.016, 0.114, hat, 0, 0, 0.162)
-    f('ball', 0, 1.781, -0.017, 0.025, 0.012, 0.022, hat)
+    f('ball', 0, 1.774, -0.017, 0.019, 0.01, 0.019, hat)
     if (v === 11) {
       // Brass rivets, a faded cap band and the silver at Lu's temples.
       for (const side of [-1, 1]) {
@@ -112,12 +124,12 @@ export function portrait(
       f('ball', 0, 1.684, 0.113, 0.181, 0.022, 0.116, hat, 0, 0, 0.159)
     }
     if (hero) {
-      f('round', 0, 1.718, 0.148, 0.059, 0.031, 0.004, 0x49321d, 0, 0, 0.25)
-      f('star', 0, 1.719, 0.152, 0.026, 0.026, 0.004, 0xb78c40, 0, 0, 0.25)
+      f('round', 0, 1.718, 0.148, 0.043, 0.025, 0.004, 0x49321d, 0, 0, 0.25)
+      f('star', 0, 1.719, 0.152, 0.021, 0.021, 0.004, 0xb78c40, 0, 0, 0.25)
     }
   } else if (role === 6) {
     f('furTrim', 0, 1.557, 0.043, 0.184, 0.122, 0.185, 0x25272c)
-  } else if (v % 3 === 2 && v !== 8) {
+  } else if (v % 3 === 2 && v !== 8 && v !== 2) {
     f('furCap', 0, 0, 0, 0.99, 1, 1, hat)
     f('furTrim', 0, 1.69, 0, 0.237, 0.074, 0.278, hat)
     f('ball', 0, 1.81, -0.024, 0.094, 0.091, 0.09, hat)
@@ -187,12 +199,12 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
   const taxi = role === 1
   const repair = role === 2
   const formal = police || (!repair && !taxi && v % 4 === 0)
-  const collar = police ? 0x2e4038 : taxi ? 0xb59976 : repair ? 0x293c58 : coat
+  const collar = police ? 0x2e4038 : taxi ? 0x916a4e : repair ? 0x293c58 : coat
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
   if (formal) {
     torso('muffler', 0, -0.021, 0, 0.68, 1, 0.97, 0x202a2a)
   } else {
-    torso('muffler', 0, taxi ? -0.007 : 0, 0, taxi ? 0.737 : 0.76, 1, taxi ? 0.93 : 0.96, scarf)
+    torso('muffler', 0, -0.003, 0, 0.94, 1, 1.048, scarf)
   }
 
   const pad = (...args) => torso('round', ...args)

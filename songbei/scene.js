@@ -46,7 +46,7 @@ function exhibit(put, kind, elevation = 0) {
   }
 }
 
-export function crimeScene(g, put, sign, t) {
+export function crimeScene(g, put, sign, t, view) {
   streetSet(g, put, sign, t)
   if (!active(g)) return
   const d = g.duty,
@@ -110,17 +110,19 @@ export function crimeScene(g, put, sign, t) {
   const field = points(g)
   for (const point of field) {
     const i = point.slot
+    if (view?.exhibit && view.exhibit.slot !== i) continue
     if (i > 2) {
+      const inFrame = view?.exhibit?.slot === i
       person(
         put,
         point.x,
         point.z,
-        Math.atan2(g.x - point.x, g.z - point.z),
+        inFrame ? (side === 1 ? Math.PI : 0) - 0.162 : Math.atan2(g.x - point.x, g.z - point.z),
         i === 3 ? 4 : 5,
         0,
         t,
         true,
-        0,
+        inFrame ? { run: 0, acting: { ...view.pose, mood: d.revised ? 6 : d.asked.includes(i) ? 4 : 0 } } : 0,
         false,
         i + d.id * 3,
       )

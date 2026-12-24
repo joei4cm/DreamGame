@@ -1,3 +1,5 @@
+import { pursuit, caseTitle } from './crossfire.js'
+import { streetFile } from './fieldCases.js'
 import { onFoot } from './stationHud.js'
 import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
@@ -174,6 +176,44 @@ function startInvestigation(ledger, station) {
   })
   dirty = true
 }
+function intercept() {
+  if (
+    investigation ||
+    g.heat ||
+    flat ||
+    !world ||
+    g.inside ||
+    g.arms?.drawn ||
+    g.circuit ||
+    g.block.race ||
+    g.block.boat ||
+    g.streetJobs?.active ||
+    ['act', 'chase'].includes(g.duty?.phase)
+  )
+    return message('先结束竞速或警情再接活。')
+  if (noirActive(g) || seriesActive(g) || echoActive(g)) return message('请先搁置正在调查的案件。')
+  if (!g.drive && (dist(g, g.car) > 2.86 || !changeSeat(g))) {
+    navigate({ ...g.car, name: carName(), frontX: g.car.x, raid: 'car' })
+    return
+  }
+  if (g.condition <= 0) return message('先修好车，再去饺子馆。')
+  if (dist(g, pins[8]) > 6.2) return navigate({ ...pins[8], raid: 'diner' })
+  stop()
+  high = hood = false
+  orbit = null
+  zoom = 1
+  field.reset()
+  investigation = pursuit(g, (action) => {
+    investigation = null
+    stop()
+    dirty = true
+    yaw = g.angle + Math.PI
+    persist()
+    if (action === 'again') intercept()
+    if (action === true) thread()
+  })
+  dirty = true
+}
 function thread(evidence) {
   if (investigation) return
   threadBoard(g, {
@@ -182,6 +222,7 @@ function thread(evidence) {
     navigate,
     message,
     evidence,
+    raid: !flat && world ? intercept : null,
     onStreet: !flat && world ? startInvestigation : null,
     exhibits: (s) => evidenceCards(dlg, s),
     shelve: (leave) => {
@@ -205,20 +246,71 @@ function thread(evidence) {
     },
   })
 }
-function casePopup(key) {
-  return (title, body, options) => {
-    if (g[key]?.end != null) options.push(['拼合案卷', () => thread(key)])
-    popup(title, body, options)
+function runFile(key, near, loc, board, extra = {}) {
+  if (investigation) return
+  const active =
+    !!world && !flat && !g.inside && !g.heat && !g.circuit && !g.block.boat && !g.block.race && !g.arms?.drawn
+  let file
+  const show = (title, body, options) => {
+    if (g[key]?.end != null)
+      options.push([
+        '拼合案卷',
+        () => {
+          file?.close()
+          thread(key)
+        },
+      ])
+    if (file && !g.heat && g[key]?.end != null)
+      options.push([
+        caseTitle,
+        () => {
+          file.close()
+          intercept()
+        },
+      ])
+    if (file) file.show(title, body, options)
+    else popup(title, body, options)
   }
+  const run = () =>
+    board(g, {
+      stop,
+      message,
+      popup: show,
+      dlg: file ? null : dlg,
+      onArrival: file
+        ? () => {
+            file.close()
+            ;({ echo, series: film, noir: nightShift })[key]()
+          }
+        : null,
+      navigate: (p) => (file ? file.travel(() => navigate(p)) : navigate(p)),
+      stage: (scene, s) => (file ? file.stage(scene, s) : echoStage(dlg, scene, s, !!world)),
+      ...extra,
+    })
+  if (!active) return run()
+  stop()
+  high = hood = false
+  field.reset()
+  orbit = null
+  zoom = 1
+  investigation = file = streetFile(g, key, near ? loc : null, {
+    stop,
+    persist,
+    notify: message,
+    orient: (a) => {
+      yaw = a
+      turnTo = null
+    },
+    leave: () => {
+      investigation = null
+      dirty = true
+    },
+  })
+  file.begin(run)
+  dirty = true
 }
 function echo() {
-  echoBoard(g, {
-    popup: casePopup('echo'),
-    stop,
-    message,
-    navigate,
-    stage: (scene, s) => echoStage(dlg, scene, s, !!world),
-  })
+  runFile('echo', echoNear(g), echoTarget(g), echoBoard)
 }
 function film() {
   if (echoActive(g)) return message('请先搁置来电调查。')
@@ -229,13 +321,13 @@ function film() {
     released = 1
     dirty = true
   }
-  seriesBoard(g, { popup: casePopup('series'), message, navigate, stop, dlg, loaded })
+  runFile('series', seriesNearby(g), seriesTarget(g), seriesBoard, { loaded })
 }
 function nightShift() {
   if (echoActive(g)) return message('请先搁置来电调查。')
   if (seriesActive(g) && g.noir?.end == null) return message('先搁置底片调查。')
   if (g.inside) return message('请先出门。')
-  noirBoard(g, { popup: casePopup('noir'), message, navigate, stop, dlg })
+  runFile('noir', noirNearby(g), noirTarget(g), noirBoard)
 }
 function streetJobs() {
   if (threadTarget(g)) return thread()
@@ -307,7 +399,7 @@ canvas.oncontextmenu = (e) => {
   if (freeAim()) e.preventDefault()
 }
 canvas.onpointerdown = (e) => {
-  if (investigation?.tail || investigation?.talking) return
+  if (investigation?.tail || (investigation?.talking && !investigation.file)) return
   if (freeAim() && !flat && hitRadar(e.clientX, e.clientY)) return
   if (freeAim() && field.pointer(e, flat, world)) {
     dirty = true
@@ -324,7 +416,7 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (!orbit && freeAim() && field.pointer(e, flat, world)) return
-  if (orbit?.id !== e.pointerId || flat) return
+  if (orbit?.id !== e.pointerId || flat || investigation?.talking) return
   if (showcase.mode) {
     showcase.yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
     showcase.zoom = clamp(orbit.zoom + ((e.clientY - orbit.y) * 1.6) / innerHeight, 0.65, 1.7)
@@ -930,10 +1022,41 @@ $('#enter').onclick = () => (g.inside ? useItem() : enterDoor())
 
 const carName = () => (g.car.style ? rideName(g) : vehicle(g))
 function caseUI() {
+  let file
   return desk(g, {
-    popup,
+    popup: (...args) => {
+      file?.close()
+      popup(...args)
+    },
+    inspect:
+      world && !flat && !g.arms?.drawn
+        ? (heading, body, options, slot) => {
+            if (!file) {
+              stop()
+              field.reset()
+              high = hood = false
+              orbit = null
+              zoom = 1
+              investigation = file = streetFile(g, 'duty', null, {
+                stop,
+                persist,
+                notify: message,
+                leave: () => {
+                  investigation = null
+                  dirty = true
+                },
+              })
+            }
+            const point = points(g)[slot]
+            file.focus(point && { ...point, side: -Math.sign(scene(g).z - Math.round(scene(g).z / 40) * 40) })
+            file.show(heading, body, options)
+            persist()
+            dirty = true
+          }
+        : null,
     stop,
     navigate: (pin) => {
+      file?.close()
       if (pin.dispatch && g.drive && g.block.car) switchCar(g, 0)
       navigate(pin)
     },
@@ -942,7 +1065,10 @@ function caseUI() {
       if (!ok) message(g.drive ? '车门被挡住了，请挪车。' : '靠近警车后再次出警。')
       return ok
     },
-    go: openDesk,
+    go: () => {
+      file?.close()
+      openDesk()
+    },
     dialog: dlg,
   })
 }
@@ -1850,7 +1976,7 @@ function frame(now) {
   if (
     !dirty &&
     ((role < 0 && (flat || reduce.matches || world.software)) ||
-      now - last < (flat ? 20 : world.software && !investigation ? 240 : role < 0 ? 50 : 32))
+      now - last < (flat ? 20 : world.software ? (investigation ? 100 : 240) : role < 0 ? 50 : 32))
   )
     return
   let dt = Math.min(goal ? 0.56 : 0.26, (now - last) / 1000)
@@ -1887,8 +2013,9 @@ function frame(now) {
       const dx = c * x + s * z,
         dz = c * z - s * x
       const move = investigation?.input(dx, dz, keys.has('e'))
-      const msg =
-        chasing(g) && g.drive && g.duty.follow
+      const msg = investigation?.simulate
+        ? investigation.simulate(step)
+        : chasing(g) && g.drive && g.duty.follow
           ? tailSuspect(g, step)
           : goal
             ? follow(g, path, goal, step)
@@ -1899,15 +2026,25 @@ function frame(now) {
                 step,
                 false,
                 g.drive
-                  ? { turn: clamp(x, -1, 1), gas: clamp(-z, -1, 1), footBrake: pedal, brake: keys.has(' ') }
+                  ? {
+                      turn: investigation ? 0 : clamp(x, -1, 1),
+                      gas: investigation ? 0 : clamp(-z, -1, 1),
+                      footBrake: pedal,
+                      brake: !!investigation || keys.has(' '),
+                    }
                   : {
                       run: keys.has('shift') || field.sprinting(),
                       jump: !investigation?.talking && (jump || keys.has(' ')),
                     },
               )
+      if (investigation?.file && g.heat) {
+        investigation.key('escape')
+        persist()
+        break
+      }
       if (investigation) {
         investigation.tick(step, Math.hypot(g.x - beforeX, g.z - beforeZ) > step * 0.09)
-        if (!threadTarget(g)) investigation.key('escape')
+        if (investigation && !investigation.file && !threadTarget(g)) investigation.key('escape')
       }
       const wasRescuing = g.noir?.phase === 'ambulance' && noirActive(g)
       const tip = seriesTick(g, step) || noirTick(g, step) || streetTick(g, step)
@@ -2054,6 +2191,12 @@ function frame(now) {
         message('街坊已经离开了。')
       }
       if (goal?.person && dist(goal, g) < (g.drive ? 4.5 : 2.95)) path = []
+      if (goal?.raid && dist(g, goal) < (g.drive ? 6.2 : 2.8)) {
+        stop()
+        if (!g.drive && !changeSeat(g)) message('走近车辆后上车。')
+        else intercept()
+        break
+      }
       if (goal?.field && dist(g, goal) < (g.drive ? 6.45 : 3.25)) {
         if (!flat && !orbit) turnTo = Math.atan2(g.x - goal.x, g.z - goal.z)
         path = []

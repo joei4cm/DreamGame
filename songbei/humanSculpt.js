@@ -74,33 +74,40 @@ function section(rows, power = 1, n = 20, wrinkle = 0) {
     ]
   })
 }
-function hair(long) {
-  return rings(21, 64, (j, a) => {
-    const v = j / 20,
+// A part runs from the forehead to the crown. The locks spread away
+// from it and taper to sideburns in front of the ear and a curved nape.
+function hair(long, part = -0.42) {
+  return rings(28, 80, (j, a) => {
+    const v = j / 27,
+      h = sin(a),
       f = cos(a),
-      h = sin(a)
-    const fringe = 0.006 * sin(7 * a) + 0.004 * sin(17 * a) + 0.011 * h
-    const y0 =
-      1.632 +
-      0.055 * f +
-      0.021 * Math.max(f, 0) +
-      fringe +
-      (long ? 0 : 0.014) -
-      (long ? 0.165 : 0.005) * Math.max(0, -f)
-    const y = y0 + (1.79 - y0) * sin(v * 1.56)
-    const wave = cos(a * 24 - v * 4 + sin(a * 6))
-    const radius = Math.sqrt(Math.max(0.002, 1 - (Math.max(0, y - 1.671) / 0.119) ** 2))
-    const strand = radius * (1 + 0.034 * wave + 0.018 * cos(a * 9 + v * 4) + 0.09 * sin(v * Math.PI))
-    const back = Math.max(0, -f)
-    const nape = 0.78 + 0.25 * Math.min(1, v * 4)
-    const brim = Math.max(0, Math.min(1, (y - 1.655) * 22))
-    const bend = long ? 1 : f < 0 ? nape - 0.22 * brim : 0.68 + 0.32 * v
-    const tint = 0.82 + 0.25 * wave + 0.12 * sin(a * 7 + v * 3)
+      front = Math.max(0, f),
+      back = Math.max(0, -f)
+    const top = sin(v * Math.PI * 0.5)
+    const ridge = Math.exp(-((h - part) ** 2) / 0.005) * front
+    const wave = cos(36 * a + sin(7 * a) + v * 9 * (h - part))
+    const tufts = sin(9 * a + v * 3) * 0.003 + wave * 0.0011
+    const temple = Math.exp(-((f - 0.315) ** 2) / 0.012)
+    const line =
+      1.659 +
+      0.047 * front -
+      0.093 * back -
+      0.044 * temple +
+      tufts +
+      0.007 * ridge +
+      0.007 * h -
+      (long ? 0.149 * back + 0.026 * (1 - front) : 0)
+    const y = line + (1.783 - line) * top
+    const radius = Math.sqrt(Math.max(0, 1 - (Math.max(0, y - 1.665) / 0.118) ** 2))
+    const curl = sin(4 * a + v * 2.1)
+    const volume = (1 + 0.012 * wave + 0.026 * curl + 0.055 * sin(v * Math.PI) - 0.062 * ridge) * radius
+    const width = long ? 0.095 : 0.088
+    const fall = long ? 0.05 * back * (1 - v) : 0
     return [
-      h * (long ? 0.097 : 0.089) * strand * (long ? 1 : 0.8 + 0.2 * Math.min(1, v * 4)) - v * 0.019,
-      y,
-      -0.014 + f * 0.115 * strand * bend - 0.049 * (long ? 1 : 0) * back * (1 - v),
-      tint,
+      width * h * volume - 0.012 * v,
+      y + 0.011 * (curl * 0.49 - ridge) * sin(v * Math.PI),
+      -0.016 + f * (f > 0 ? 0.119 : 0.117) * volume - fall,
+      (0.85 + 0.14 * wave + 0.11 * curl - 0.38 * ridge) * (0.57 + 0.43 * Math.min(1, v * 9)),
     ]
   })
 }
@@ -112,11 +119,11 @@ function lapel(side) {
     [1.19, 0.013, 0.003, 0.173],
     [1.217, 0.027, 0.014, 0.177],
     [1.282, 0.063, 0.036, 0.17],
-    [1.345, 0.108, 0.058, 0.156],
+    [1.345, 0.09, 0.042, 0.156],
     [1.354, 0.097, 0.042, 0.159],
     [1.362, 0.082, 0.032, 0.161],
     [1.362, 0.098, 0.057, 0.166],
-    [1.389, 0.102, 0.072, 0.148],
+    [1.389, 0.094, 0.048, 0.148],
     [1.422, 0.095, 0.063, 0.104],
     [1.451, 0.096, 0.048, 0.057],
     [1.472, 0.097, 0.034, 0.004],
@@ -131,7 +138,7 @@ function lapel(side) {
     return [
       side * x + dx,
       y - 0.25 * side * dx,
-      z + 0.018 * ridge - dx * side * 0.46 + 0.011 * ridge * ridge,
+      z + 0.009 * ridge - dx * side * 0.57 + 0.004 * ridge * ridge,
       ao,
     ]
   })
@@ -141,10 +148,7 @@ function knit() {
     const y = (j / 23 - 1) * 0.39
     const x = 0.052 * sin(a) + 0.014 * sin(y * 19)
     const z =
-      0.073 * Math.max(0, 1 + y * 9) ** 2 +
-      0.015 * cos(a) +
-      0.004 * sin(4 * a + y * 9) +
-      0.018 * sin(y * 16)
+      0.073 * Math.max(0, 1 + y * 9) ** 2 + 0.015 * cos(a) + 0.004 * sin(4 * a + y * 9) + 0.018 * sin(y * 16)
     const tint = j === 2 || j === 4 || j === 5 ? 1.91 : 0.97 + 0.17 * sin(4 * a + y * 9)
     return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
   })
@@ -176,16 +180,29 @@ function fringe() {
     ]
   })
 }
+// Broad combed waves, a few loose strands breaking the hairline.
+function forelock(k) {
+  return rings(30, 12, (j, a) => {
+    const v = j / 29
+    const x = 0.085 - 0.139 * v + 0.005 * k
+    const r = Math.pow(Math.max(0.0001, sin(v * Math.PI)), 0.72)
+    const ridge = 0.003 + 0.00044 * k
+    const y = 1.668 + 0.056 * v + 0.018 * sin(v * Math.PI) + 0.0042 * k + 0.004 * sin(5 * v + k * 0.67)
+    const z = 0.105 - 0.06 * (x / 0.083) ** 2 - 0.0027 * k
+    return [x, y + 0.006 * r * sin(a), z + ridge * r * cos(a), 0.84 + 0.23 * cos(4 * a - 5 * v)]
+  })
+}
 export const humanShapes = {
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, k) => ['comb' + k + 'Hair', forelock(k)])),
   leftHair: sweep(-1),
   rightHair: sweep(1),
   fringeHair: fringe(),
   ...handShapes,
   visageM: visage(false, 0),
   visageF: visage(true, 0),
-  visageMature: visage(false, 0.61, 0.82),
-  visageLean: visage(false, 0.23, -1),
-  visageRound: visage(false, 0.16, 1),
+  visageMature: visage(false, 0.61, 0.33),
+  visageLean: visage(false, 0.23, -0.64),
+  visageRound: visage(false, 0.16, 0.8),
   visageSilver: visage(false, 0.98, -0.78),
   visageBelle: visage(true, 0.17, -0.82),
   visageElder: visage(true, 0.78, 0.65),
@@ -194,6 +211,7 @@ export const humanShapes = {
   scarfTail: knit(),
   croppedHair: hair(false),
   longHair: hair(true),
+  partedHair: hair(false, 0.51),
   overcoat: section(
     [
       [0.831, 0.37, 0.264, 0, 0.52],
@@ -297,22 +315,18 @@ export const humanShapes = {
     0.86,
     28,
   ),
-  muffler: section(
-    [
-      [1.359, 0.241, 0.228, -0.003, 0.47],
-      [1.388, 0.319, 0.284, 0.004, 0.95],
-      [1.416, 0.345, 0.304, 0.012],
-      [1.432, 0.326, 0.295, 0.014, 0.69],
-      [1.45, 0.321, 0.289, 0.018, 0.87],
-      [1.466, 0.293, 0.269, 0.014, 0.64],
-      [1.482, 0.296, 0.267, 0.011, 0.91],
-      [1.505, 0.259, 0.225, -0.002],
-      [1.515, 0.196, 0.18, -0.008, 0.87],
-    ],
-    0.93,
-    28,
-    0.053,
-  ),
+  muffler: rings(20, 44, (i, a) => {
+    const v = i / 19,
+      twist = a + v * 0.24
+    const fold = cos(v * 15 + 0.8 * sin(2 * a) + 0.5 * cos(a))
+    const w = 0.113 + 0.025 * sin(Math.PI * v) + 0.007 * fold - 0.022 * v
+    return [
+      sin(twist) * w,
+      1.382 + v * 0.12 + 0.014 * sin(a * 2 + v) + 0.008 * sin(a),
+      0.005 + cos(twist) * (w + 0.004),
+      0.86 + 0.13 * fold - 0.22 * (1 - v),
+    ]
+  }),
   furCap: section(
     [
       [1.657, 0.203, 0.235, -0.012, 0.62],

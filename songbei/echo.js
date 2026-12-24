@@ -42,7 +42,7 @@ const facts = [
   '母带　两段咳嗽连杂音都重合。原话是“小乔，一个人来，爸在站台等你”。',
   '值班簿　00:17 转接源是 317。317 归行李房，只有卢师傅领了钥匙。录像厅是 371。',
 ]
-export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} }) {
+export function echoBoard(g, { onArrival, popup, stop, message, navigate, stage = () => {} }) {
   let s = g.echo
   if (g.heat || g.circuit || g.block.boat || g.block.race || ['act', 'chase'].includes(g.duty?.phase))
     return message('先结束竞速或警情再接活。')
@@ -81,7 +81,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
   }
   function go(site) {
     s.site = site
-    if (echoNear(g)) visit()
+    if (echoNear(g)) onArrival ? onArrival() : visit()
     else navigate(echoTarget(g))
   }
   function book() {
@@ -126,12 +126,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
       ],
     ])
   if (!echoNear(g))
-    return show(
-      echoTitle,
-      notes() || '来电显示是 17 号公用电话。',
-      [['继续带路', () => go(s.site)]],
-      'file',
-    )
+    return show(echoTitle, notes() || '来电显示是 17 号公用电话。', [['继续带路', () => go(s.site)]], 'file')
   function tape() {
     const [a, b] = strips(s)
     const match = a.every((v, i) => v === b[i])
@@ -167,8 +162,7 @@ export function echoBoard(g, { popup, stop, message, navigate, stage = () => {} 
               [
                 [
                   '追问 317',
-                  () =>
-                    show('火车站 · 卢师傅', lines.slip[1], [['记下证词', () => file(2)]], [2, 2, 'slip']),
+                  () => show('火车站 · 卢师傅', lines.slip[1], [['记下证词', () => file(2)]], [2, 2, 'slip']),
                 ],
                 ['追问 371', () => mistake('再看时间。第二通电话晚了二十四分钟。', station)],
               ],

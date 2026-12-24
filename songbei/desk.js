@@ -29,10 +29,11 @@ const drawings = {
   person:
     '<circle cx="55" cy="30" r="17"/><path d="M36 22q2-23 19-20q18-1 20 20zM21 66q4-20 24-20l10 11 10-11q19 0 24 20M48 29v2M62 29v2M50 38h10"/>',
 }
-export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
+export function desk(g, { popup, stop, navigate, seat, go, dialog, inspect }) {
   const d = g.duty,
     f = file(g)
-  const show = (title, body, options, graphic) => {
+  const show = (title, body, options, graphic, slot) => {
+    if (inspect && onSite(g)) return inspect(title, body, options, slot)
     popup(title, body, options)
     dialog.classList.add('dossier')
     if (graphic)
@@ -91,8 +92,7 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
           f.car && !g.drive ? '驾驶警车出警' : '前往现场 · ' + scene(g).name,
           () => {
             d.pinned = true
-            if (f.car && !g.drive && !seat())
-              return navigate({ ...g.car, name: '警车', frontX: g.car.x })
+            if (f.car && !g.drive && !seat()) return navigate({ ...g.car, name: '警车', frontX: g.car.x })
             navigate({ ...scene(g), dispatch: true })
           },
         ])
@@ -101,21 +101,15 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
           hint = '车辆跟丢了。追问一位现场证人后，可根据车牌重新布控。'
           if (d.asked.length)
             options.push([
-              g.drive
-                ? '按车牌重新布控'
-                : range(g, g.car) <= 4
-                  ? '上警车重新布控'
-                  : '找到警车再布控',
+              g.drive ? '按车牌重新布控' : range(g, g.car) <= 4 ? '上警车重新布控' : '找到警车再布控',
               () => {
-                if (!g.drive && !seat())
-                  return navigate({ ...g.car, name: '警车', frontX: g.car.x })
+                if (!g.drive && !seat()) return navigate({ ...g.car, name: '警车', frontX: g.car.x })
                 if (retry(g)) navigate({ ...scene(g), dispatch: true })
               },
             ])
         }
         if (chasing(g))
-          hint =
-            '驾驶警车靠近目标。点「鸣笛」并保持在 13 米内 1.8 秒。可手动驾驶或点「跟车」辅助追踪。'
+          hint = '驾驶警车靠近目标。点「鸣笛」并保持在 13 米内 1.8 秒。可手动驾驶或点「跟车」辅助追踪。'
         if (chasing(g))
           options.push([
             '中止追车，回现场查线索',
@@ -132,10 +126,7 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
             },
           ])
         if (!urgent && !onSite(g))
-          options.push([
-            '返回案发地 · ' + scene(g).name,
-            () => navigate({ ...scene(g), field: true }),
-          ])
+          options.push(['返回案发地 · ' + scene(g).name, () => navigate({ ...scene(g), field: true })])
         if (!urgent && onSite(g)) options.push(['勘查与问询', survey])
         if (!urgent && d.phase !== 'lost' && !missing(g)) options.push(['提交推断', () => deduce()])
       }
@@ -185,6 +176,7 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
         note(g, i) || '现场提取 · ' + name + '\n尚未检验。',
         [...options, ['继续勘查', survey], back],
         art,
+        i,
       )
     }
     const witness = f.people[i - 3]
@@ -212,6 +204,7 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
                   examine(g, i, 'show', k),
                   [['继续问询', () => visit(i)], ['继续勘查', survey], back],
                   'person',
+                  i,
                 ),
             ]),
             ['继续勘查', survey],
@@ -219,7 +212,7 @@ export function desk(g, { popup, stop, navigate, seat, go, dialog }) {
           ])
         },
       ])
-    show(numbered(i), note(g, i), [...opts, ['继续勘查', survey], back], 'person')
+    show(numbered(i), note(g, i), [...opts, ['继续勘查', survey], back], 'person', i)
   }
   function records() {
     show(
