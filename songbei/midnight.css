@@ -1282,3 +1282,20 @@ dialog.wire.cinema {
     box-shadow: inset 0 0 0 3px #f3c262;
   }
 }
+body.exhibit #showcase {
+  max-width: calc(100vw - 16px);
+  transform: translateX(50%);
+}
+body.exhibit #showname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.2;
+}
+body.exhibit #showcase button { flex-shrink: 0 }
+@media (max-width: 430px) {
+  body.exhibit #showcase {gap: 4px; width: max-content}
+  body.exhibit #showcase :is(button, #showname) {padding: 10px 7px}
+  body.exhibit #showcase :is(#previous,#next){width:37px;padding:6px}
+  body.exhibit #framing {max-width: 75px;white-space:normal}
+}
