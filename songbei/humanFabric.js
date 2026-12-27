@@ -18,7 +18,7 @@ export function tailor(material, shapes) {
                 ? 3
                 : key === 'overcoat' || key === 'parka'
                   ? 4
-                  : key === 'sleeve' || key === 'trouser'
+                  : key === 'sleeve' || key === 'trouser' || key.startsWith('denim')
                     ? 5
                     : 0
     const pos = g.attributes.position,

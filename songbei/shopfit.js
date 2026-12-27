@@ -1,5 +1,14 @@
 // Shop joinery is placed outside the centre aisle. Stock and patrons live
 // inside the same furniture footprints as the collision and plan view.
+import { drink } from './shopTake.js'
+export function furniture(put, o) {
+  const k = o.kind === '餐桌' ? 0.76 : o.kind === '柜台' ? 0.91 : 1
+  return local(
+    k === 1 ? put : (type, x, y, z, w, h, d, ...args) => put(type, x, y * k, z, w, h * k, d, ...args),
+    o.x,
+    o.z,
+  )
+}
 import { local } from './geometry.js'
 import { person } from './models.js'
 const dark = 0x432824,
@@ -10,13 +19,13 @@ const dark = 0x432824,
   red = 0xbb3120,
   blue = 0x315f66
 const goods = [red, 0x364d66, 0x628452, cream, 0xd57423, 0x633a2c]
-export function finishShop(put, art, b, objects, t, active) {
+export function finishShop(put, art, b, objects, t, active, guest) {
   const food = b.kind === '饭馆',
     retail = ['商店', '书店', '诊室', '电话局', '阅览室', '邮电所', '卫生所'].includes(b.kind)
   const works = ['车间', '钟表修理', '供热站'].includes(b.kind)
   const publicHall = ['剧场', '影厅', '学校', '候车室', '值班室'].includes(b.kind)
   if (!(food || retail || works || publicHall)) return
-  const box = (...v) => put('box', ...v)
+  const box = (...v) => put(v[6] === wood ? 'ashwood' : 'box', ...v)
   const theme = food ? 0x913328 : works ? 0x3d5451 : retail ? 0x215356 : 0x5a3131
   // Stained wainscot, recessed glazing with individual lights beyond.
   for (const s of [-1, 1]) {
@@ -49,10 +58,9 @@ export function finishShop(put, art, b, objects, t, active) {
   if (food || retail) {
     for (let i = 0; i < 12; i++)
       for (let k = 0; k < 10; k++) {
-        if (i >= 5 && i <= 6) continue
         const x = (i - 5.5) * 0.8,
           z = (k - 4.5) * 0.795
-        box(x, 0.004, z, 0.787, 0.009, 0.78, (i + k) % 2 ? 0xb68459 : 0xcba77a)
+        put('terrazzo', x, 0.004, z, 0.787, 0.009, 0.78, (i + k) % 2 ? 0xb68459 : 0xcba77a)
         if ((i + k) % 2) box(x, 0.011, z, 0.235, 0.004, 0.235, theme, Math.PI / 4)
       }
   }
@@ -70,7 +78,7 @@ export function finishShop(put, art, b, objects, t, active) {
     put('pool', x, 0.033, z, 4.01, 4.01, 1, 0xf9bb73, 0, 0, -Math.PI / 2)
   }
   for (const o of objects) {
-    const p = local(put, o.x, o.z),
+    const p = furniture(put, o),
       block = (...a) => p('box', ...a),
       disk = (...a) => p('pole', ...a)
     if (o.kind === '餐桌') {
@@ -82,7 +90,7 @@ export function finishShop(put, art, b, objects, t, active) {
           p(
             'ball',
             s * 0.61 + 0.12 * Math.sin(i * 1.25),
-            1.223,
+            1.107,
             0.12 * Math.cos(i * 1.25),
             0.14,
             0.076,
@@ -96,8 +104,15 @@ export function finishShop(put, art, b, objects, t, active) {
         block(k * 0.027, 1.379, -0.4 + 0.017 * (k % 2), 0.015, 0.427, 0.015, wood, 0, -k * 0.047)
       disk(0.22, 1.128, -0.387, 0.119, 0.25, 0.119, dark)
       disk(0.22, 1.297, -0.387, 0.066, 0.115, 0.066, gold)
+      if (o.x > 0) {
+        disk(-0.44, 1.14, 0.37, 0.087, 0.28, 0.087, 0xb84515)
+        disk(-0.44, 1.315, 0.37, 0.047, 0.123, 0.047, 0xa6371b)
+        disk(-0.44, 1.16, 0.37, 0.09, 0.09, 0.09, cream)
+        disk(-0.44, 1.382, 0.37, 0.051, 0.018, 0.051, gold)
+      }
       const side = Math.sign(o.x)
-      const sip = (0.5 + 0.5 * Math.sin(t * 1.4 + side)) ** 5
+      const talking = guest && (guest.id === 'shared') === side < 0 ? guest : null
+      const sip = talking ? 0 : drink[Math.floor(t * 20 + (side > 0 ? 0 : 93)) % drink.length] * 0.001
       person(
         put,
         o.x + side * 0.737,
@@ -110,7 +125,7 @@ export function finishShop(put, art, b, objects, t, active) {
         {
           run: 0,
           gesture: 'dine',
-          acting: { sip, nod: 0.16 - sip * 0.27, turn: 0.09 * Math.sin(t * 1.11 + side) },
+          acting: { sip, nod: 0.16 - sip * 0.27, turn: 0.09 * Math.sin(t * 1.11 + side), ...talking },
         },
         false,
         side > 0 ? 14 : 13,
@@ -119,18 +134,57 @@ export function finishShop(put, art, b, objects, t, active) {
         { dining: sip },
       )
     }
-    if (o.kind === '柜台' || o.kind === '课桌') {
+    if (o.kind === '柜台') {
       block(0.51, 1.16, 0.187, 0.71, 0.323, 0.438, 0x333936)
       block(0.51, 1.342, 0.111, 0.63, 0.164, 0.24, 0x585e50)
       block(0.51, 1.364, 0.254, 0.47, 0.095, 0.025, 0x161517)
       for (let j = 0; j < 6; j++)
         block(0.289 + j * 0.09, 1.348, 0.333, 0.06, 0.044, 0.06, j === 5 ? red : cream)
       for (let j = 0; j < 3; j++) block(0.51, 1.334, 0.27, 0.021, 0.046, 0.013, gold, 0, j)
+      for (let k = 0; k < 3; k++) {
+        const x = -0.235 + k * 0.098
+        if (b.kind === '书店') {
+          disk(x, 1.135, 0.28, 0.081, 0.268, 0.081, 0xb44b11)
+          disk(x, 1.311, 0.28, 0.041, 0.104, 0.041, 0xb44b11)
+          disk(x, 1.135, 0.28, 0.083, 0.109, 0.083, cream)
+        } else {
+          disk(x, 1.083, 0.28, 0.066, 0.161, 0.066, dark)
+          disk(x, 1.136, 0.28, 0.068, 0.052, 0.068, gold)
+          disk(x, 1.174, 0.28, 0.041, 0.023, 0.041, cream)
+        }
+      }
       block(-0.72, 1.04, 0.191, 0.65, 0.067, 0.397, cream, -0.073)
       for (let k = -2; k <= 2; k++) block(-0.72, 1.078, 0.19 + k * 0.055, 0.49, 0.01, 0.008, blue, -0.073)
       block(-0.63, 1.102, 0.179, 0.025, 0.026, 0.38, red, 0.51)
     }
     if (o.kind === '灶台') {
+      block(0, 0.49, 0, 2.15, 0.93, 1.05, 0x496258)
+      for (const s of [-1, 1]) {
+        block(s * 0.525, 0.487, 0.54, 1.013, 0.78, 0.054, 0x58756a)
+        block(s * 0.145, 0.67, 0.573, 0.165, 0.04, 0.052, gold)
+        block(s * 0.468, 1.322, 0, 0.164, 0.065, 0.127, dark)
+      }
+      disk(0, 1.471, 0, 0.109, 0.063, 0.109, dark)
+      disk(0, 1.505, 0, 0.163, 0.026, 0.163, dark)
+      // Seasoning shelf, tins and a row of blue-rimmed rice bowls.
+      for (const y of [1.73, 2.23]) {
+        block(0, y, -0.64, 1.84, 0.047, 0.29, wood)
+        for (const s of [-1, 1]) block(0.759 * s, y - 0.151, -0.7, 0.046, 0.281, 0.063, dark)
+        for (let k = 0; k < 6; k++) {
+          const x = (k - 2.5) * 0.271
+          if (k < 3) {
+            disk(x, y + 0.161, -0.62, 0.173, 0.28, 0.173, goods[(k + (y > 2 ? 3 : 0)) % 6])
+            disk(x, y + 0.31, -0.62, 0.18, 0.031, 0.18, dark)
+            disk(x, y + 0.141, -0.62, 0.179, 0.113, 0.179, cream)
+          } else
+            for (let j = 0; j < k - 1; j++) {
+              disk(x, y + 0.062 + j * 0.063, -0.599, 0.224, 0.082, 0.224, cream)
+              disk(x, y + 0.099 + j * 0.063, -0.599, 0.226, 0.013, 0.226, blue)
+            }
+        }
+      }
+      for (const s of [-1, 1]) block(0.895 * s, 1.632, -0.667, 0.061, 1.311, 0.072, dark)
+
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++)
           disk(0.729 * s, 1.052 + i * 0.082, 0.085, 0.432, 0.114, 0.432, i % 2 ? cream : 0xf2d5a1)
@@ -148,16 +202,8 @@ export function finishShop(put, art, b, objects, t, active) {
         const x = ((i - 2.5) * w) / 6
         block(x, 0.231, 0.426, 0.246, 0.122, 0.024, cream)
         block(x, 0.237, 0.443, 0.153, 0.027, 0.016, red)
-        if (i < 3)
-          for (let j = 0; j <= i; j++)
-            block(x, 0.21 + 0.26 * j, 0.631, 0.379, 0.258, 0.369, goods[(i + b.key) % 6])
-      }
-    }
-    if (works && (o.kind === '轮胎' || o.kind === '油桶')) {
-      for (let i = 0; i < 3; i++) {
-        block(0.042, 1.426 + i * 0.098, 0.31, 1.778, 0.09, 0.29, i % 2 ? steelGrey : 0x8a5340, 0, 0, 0.04)
+        if (i % 2) block(x, 0.11, 0, w / 6, 0.22, 0.692, wood)
       }
     }
   }
 }
-const steelGrey = 0x788792

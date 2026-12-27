@@ -1,5 +1,6 @@
 // Joint positions in metres, +Z is forward. Solve an elbow or knee along the
 // plane specified by its bend direction, including when limbs cross the body.
+import { explain } from './shopTake.js'
 import * as T from 'three'
 import { samplePunch, sampleGait, sampleDraw, sampleLeap } from './gait.js'
 const { sin, cos, hypot, max, min, abs, PI } = Math
@@ -289,17 +290,24 @@ export function armPose(
         break
       case 'dine': {
         const sip = s > 0 ? acting.sip : 0
-        wrist = [s * (0.168 - 0.072 * sip), 1.089 + 0.274 * sip, 0.439 - 0.213 * sip]
+        wrist = [s * (0.168 - 0.072 * sip), 0.919 + 0.338 * sip, 0.415 - 0.212 * sip]
         pole = [s * 0.57, -1, -0.1]
         break
       }
-      case 'talk':
+      case 'talk': {
+        const cursor = (t * 24) % explain.length,
+          i = Math.floor(cursor),
+          k = s > 0 ? 0 : 3
+        const channel = (j) =>
+          mix(explain[i][k + j], explain[(i + 1) % explain.length][k + j], cursor - i) * 0.001
+        const beat = acting?.emphasis ?? 0.28
         wrist = [
-          s * (0.189 + 0.071 * sin(t * 3 + s)),
-          1.162 + 0.105 * cos(3 * t + s),
-          0.346 + 0.062 * sin(t * 3 + s),
+          s * (0.205 + 0.5 * Math.abs(channel(0))),
+          1.21 + 0.69 * channel(1) + beat * 0.052,
+          0.212 + 0.6 * Math.abs(channel(2)) + 0.047 * beat,
         ]
         break
+      }
       case 'evidence': {
         const reach = 0.5 + 0.5 * sin(t * 1.65)
         wrist = [s * 0.204, 1.131 + reach * 0.049, 0.315 + reach * 0.085]

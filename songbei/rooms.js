@@ -1,3 +1,4 @@
+import { fixtures } from './premises.js'
 import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { business } from './clock.js'
@@ -42,9 +43,11 @@ export const roomOf = buildings.map((b) => {
     }
   } else if (b.kind === '商店' || b.kind === '书店' || b.kind === '诊室') {
     objects[1].x = -3.08
-    objects[1].z = 1.53
+    objects[1].z = 1.32
+    objects[1].l = 0.62
     objects[2].x = 2.56
-    objects[2].z = 0.47
+    objects[2].z = 0.19
+    objects[2].l = 0.79
   } else if (b.kind === '车间' || b.kind === '电话局') {
     objects[1].z = 1.44
     objects[2].z = 0.22
@@ -131,6 +134,9 @@ export function inspect(g) {
 // interaction to a different host. The grid is rebuilt only on a tap.
 function floorSpace(g, room) {
   const obstacles = [...room.objects, ...occupants(g)]
+  const { driver, patron, diner } = fixtures(buildings[g.inside.key], room)
+  if (driver) obstacles.push(driver, patron)
+  if (diner) obstacles.push(diner)
   if (!homeRoom(g) || g.inside.guest != null) obstacles.push(room.host)
   return (p) => Math.abs(p.x) <= 4.54 && Math.abs(p.z) <= 3.54 && !obstacles.some((o) => overlap(p, o))
 }
@@ -139,13 +145,14 @@ export function walkToCounter(g, choice) {
   const p = g.inside
   trips.delete(p)
   const room = layout(g, roomOf[p.key])
-  const target = room[choice]
+  const target = fixtures(buildings[p.key], room)[choice]
+  if (!target) return false
   const open = floorSpace(g, room)
   const queue = [{ x: p.x, z: p.z, i: 0, j: 0 }]
   const seen = new Set([0])
   for (let k = 0; k < queue.length; k++) {
     const node = queue[k]
-    if (within(node, target, choice === 'host' ? 1.32 : 1.83)) {
+    if (within(node, target, choice === 'host' ? 1.48 : choice === 'focus' ? 1.83 : 1.64)) {
       const route = []
       for (let u = node; u.parent; u = u.parent) route.push(u)
       trips.set(p, { route, target, choice })

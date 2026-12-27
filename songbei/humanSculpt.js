@@ -1,3 +1,4 @@
+import { calf, thigh } from './denim.js'
 import { haircut } from './humanHair.js'
 import { handShapes } from './hands.js'
 import { tailor } from './humanFabric.js'
@@ -319,7 +320,18 @@ function watchCap() {
     ]
   })
 }
+function denim(profile) {
+  return rings(profile.length, 20, (i, a) => {
+    const end = Math.min(i, profile.length - 1 - i)
+    const k = Math.round((a * 10) / Math.PI) % 20
+    const radius = profile[i][k] * 0.00483 * (end === 0 ? 0.62 : end === 1 ? 0.91 : 1)
+    const shade = 0.91 + 0.008 * (profile[i][k] - 100) - 0.09 * (k === 5 || k === 15) - 0.11 * (end === 0)
+    return [radius * Math.sin(a), i / (profile.length - 1) - 0.5, radius * Math.cos(a), shade]
+  })
+}
 export const humanShapes = {
+  denimThigh: denim(thigh),
+  denimCalf: denim(calf),
   spectacles: frames(),
   knitCap: watchCap(),
   sling: sling(),

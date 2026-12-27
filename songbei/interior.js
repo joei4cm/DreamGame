@@ -1,4 +1,8 @@
-import { finishShop } from './shopfit.js'
+import { roomFinishes } from './surfaces.js'
+import { fixtures } from './premises.js'
+import { visitor } from './visitor.js'
+import { followRoom, pickMark, roomLabels, paintMarks } from './shopLens.js'
+import { finishShop, furniture } from './shopfit.js'
 import { daylight } from './clock.js'
 import { roomPerformance } from './speech.js'
 import { machine, instrumentWall } from './machinery.js'
@@ -6,7 +10,7 @@ import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { identity } from './life.js'
 import * as T from 'three'
-import { batch, local } from './geometry.js'
+import { batch } from './geometry.js'
 import { buildings } from './addresses.js'
 import { roomOf } from './rooms.js'
 import { person, proprietor } from './models.js'
@@ -22,8 +26,9 @@ const ink = 0x25212b,
 const inventory = [red, brass, steel, paper, jade, 0xdb5626]
 const pi = Math.PI
 function furnish(put, sign, obj, b, t, on) {
-  const p = local(put, obj.x, obj.z)
-  const block = (...args) => p('box', ...args)
+  const p = furniture(put, obj)
+  const block = (...args) =>
+    p(args[6] === oak || args[6] === 0xb16b39 || args[6] === 0xb47642 ? 'ashwood' : 'box', ...args)
   const round = (...args) => p('round', ...args)
   const pipe = (...args) => p('pole', ...args)
   const label = (s, x, y, z, w, h, bg = '#88301c') => sign(p, s, x, y, z, w, h, bg, '#fff4bc')
@@ -206,10 +211,39 @@ function furnish(put, sign, obj, b, t, on) {
           if (type === '药柜' || type === '档案柜') {
             block(x, y + 0.349, 0, 0.31, 0.579, 0.547, type === '药柜' ? 0x996340 : jade)
             block(x, y + 0.361, 0.299, 0.176, 0.085, 0.06, paper)
-          } else if (type === '货架') bottle(x, y + 0.043, 0.173, c)
-          else if (type === '工具墙') {
-            block(x, y + 0.371, 0.133, 0.085, 0.519, 0.114, steel)
-            block(x, y + 0.556, 0.133, 0.25, 0.091, 0.142, ink)
+          } else if (type === '货架') {
+            if ((i >> 2) % 3 === j % 3 || (obj.w < 2 && j === 0)) bottle(x, y + 0.043, 0.173, c)
+            else if (((i >> 2) + j) % 2) {
+              for (let a = 0; a < 2; a++) {
+                const cy = y + 0.166 + a * 0.241
+                pipe(x, cy, 0.168, 0.244, 0.237, 0.244, i % 2 ? red : jade)
+                pipe(x, cy + 0.112, 0.168, 0.248, 0.019, 0.248, brass)
+                pipe(x, cy, 0.168, 0.247, 0.077, 0.247, paper)
+              }
+            } else {
+              const tall = 0.31 + (i % 3) * 0.067
+              block(x, y + 0.043 + tall / 2, 0.128, 0.276, tall, 0.401, c)
+              block(x, y + 0.15, 0.331, 0.249, 0.065, 0.012, cream)
+              block(x, y + 0.23, 0.337, 0.068, 0.068, 0.012, brass, 0, pi / 4)
+            }
+          } else if (type === '工具墙') {
+            const size = (i % 4) * 0.046
+            if (j === 0 || i > 11) {
+              const h = 0.39 + size
+              block(x, y + 0.044 + h / 2, 0.092, 0.292, h, 0.416, i % 2 ? 0x405653 : 0x57473a)
+              block(x, y + 0.242, 0.304, 0.105, 0.043, 0.046, brass)
+              block(x, y + 0.323, 0.302, 0.174, 0.081, 0.026, cream)
+            } else if (j === 1) {
+              p('wheel', x, y + 0.538, 0.067, 0.116 + size, 0.116 + size, 0.092, steel)
+              block(x, y + 0.313, 0.067, 0.049, 0.392, 0.043, steel)
+              block(x, y + 0.162, 0.067, 0.078, 0.184, 0.078, red)
+            } else if (j === 2) {
+              block(x, y + 0.371, 0.123, 0.061, 0.343 + size, 0.046, oak)
+              block(x, y + 0.533 + size * 0.5, 0.121, 0.219, 0.091, 0.097, steel)
+            } else if (i % 2 === 0) {
+              p('wheel', x + 0.139, y + 0.365, 0.112, 0.514, 0.514, 0.32, ink)
+              p('wheel', x + 0.139, y + 0.365, 0.172, 0.422, 0.421, 0.283, oak)
+            }
           } else {
             block(x, y + 0.295, 0.097, 0.296, 0.48 + (i % 3) * 0.081, 0.519, c)
             block(x, y + 0.184, 0.362, 0.209, 0.055, 0.026, cream)
@@ -230,13 +264,23 @@ function furnish(put, sign, obj, b, t, on) {
         }
       } else if (type === '柜台') {
         block(0, 0.476, 0, 2.26, 0.846, 1.266, jade)
-        for (let j = 0; j < 6; j++) bottle(-0.879 + 0.304 * j, 1, 0, inventory[j])
       } else {
         for (const s of [-1, 1]) {
-          pipe(0.607 * s, 1.095, 0, 0.527, 0.197, 0.527, paper)
-          pipe(0.607 * s, 1.185, 0, 0.462, 0.041, 0.462, 0x964326)
-          for (let i = 0; i < 2; i++) block(0.607 * s + 0.083 * i, 1.23, 0, 0.034, 0.034, 0.697, oak, 0.491)
-          for (const v of [-1, 1]) pipe(s * 0.737, 0.312, v * 0.872, 0.507, 0.623, 0.507, red)
+          pipe(0.607 * s, 1.035, 0, 0.45, 0.069, 0.527, paper)
+          pipe(0.607 * s, 1.069, 0, 0.413, 0.009, 0.413, 0x964326)
+          for (let i = 0; i < 2; i++) block(0.321 * s + 0.029 * i, 1.013, 0, 0.015, 0.025, 0.43, oak)
+          for (const v of [-1, 1]) {
+            const x = s * 0.737,
+              z = v * 0.919
+            pipe(x, 0.579, z, 0.443, 0.111, 0.443, 0x812921)
+            pipe(x, 0.635, z, 0.408, 0.02, 0.408, 0xbf5032)
+            for (const u of [-1, 1]) {
+              for (const a of [-1, 1]) block(x + u * 0.133, 0.261, z + a * 0.133, 0.055, 0.518, 0.055, oak)
+              block(x + u * 0.133, 0.211, z, 0.032, 0.055, 0.29, oak)
+              block(x, 0.173, z + u * 0.133, 0.29, 0.055, 0.032, oak)
+            }
+            p('shade', x, 0.034, z, 0.82, 0.89, 1, 0x301f1f, 0, 0, -pi / 2)
+          }
         }
         steam(0.57, 1.194, 0)
       }
@@ -257,9 +301,35 @@ function furnish(put, sign, obj, b, t, on) {
       break
     case '轮胎':
     case '油桶':
-      for (const x of [-0.65, 0.51])
-        for (let i = 0; i < 4; i++)
-          pipe(x, 0.172 + i * 0.341, 0, 1.067, 0.31, 1.067, type === '轮胎' ? ink : jade)
+      for (const s of [-1, 1]) {
+        const x = 0.673 * s
+        if (type === '轮胎') {
+          for (let j = 0; j < (s === 1 ? 4 : 2); j++)
+            p('rubberRing', x, 0.156 + 0.278 * j, -0.182, 0.443, 0.443, 0.443, 0xffffff, 0, pi / 2)
+          if (s === 1) p('rubberRing', x, 0.415, 0.413, 0.396, 0.396, 0.396, 0xffffff, -pi / 2, 0.18)
+          else {
+            for (let j = 0; j < 2; j++) {
+              block(x, 0.654 + j * 0.16, -0.152, 0.594, 0.158, 0.492, j === 0 ? oak : brass)
+              block(x, 0.657 + j * 0.16, 0.101, 0.327, 0.078, 0.016, cream)
+            }
+            p('wheel', x, 0.952, -0.077, 0.19, 0.19, 0.19, steel)
+            p('wheel', x + 0.162, 0.96, -0.115, 0.112, 0.112, 0.112, steel)
+          }
+        } else {
+          const color = s === 1 ? 0x296761 : 0x95352a
+          p('tyre', x, 0.484, 0, 0.638, 0.941, 0.638, color)
+          for (const y of [0.038, 0.274, 0.727, 0.946]) p('tyre', x, y, 0, 0.668, 0.031, 0.668, 0x454440)
+          pipe(x + 0.181, 0.977, 0.026, 0.103, 0.038, 0.103, steel)
+          block(x, 0.512, 0.316, 0.244, 0.213, 0.014, cream)
+          for (let i = -1; i <= 1; i++) block(x, 0.515 + i * 0.041, 0.33, 0.17, 0.019, 0.012, red)
+          if (s === 1) {
+            round(x, 1.083, 0.037, 0.532, 0.218, 0.327, red)
+            block(x, 1.108, 0.057, 0.539, 0.038, 0.348, ink)
+            for (const a of [-1, 1]) block(x + a * 0.16, 1.116, 0.237, 0.062, 0.083, 0.023, brass)
+            block(x, 1.212, 0.037, 0.211, 0.054, 0.045, ink)
+          }
+        }
+      }
       break
     default:
       desk()
@@ -313,45 +383,56 @@ function furnish(put, sign, obj, b, t, on) {
           p('glow', 0.313, 1.441, 0.334, 0.314, 0.172, 0.087, on ? 0xffd347 : 0x574334)
         }
       }
-      p(
-        'glow',
-        0,
-        2.558 + Math.sin(t * 2) * 0.094,
-        0,
-        0.224,
-        0.224,
-        0.224,
-        on ? 0x6dfacc : 0xffd361,
-        0,
-        pi / 4,
-      )
+      if (b.outer)
+        p(
+          'glow',
+          0,
+          2.558 + Math.sin(t * 2) * 0.094,
+          0,
+          0.224,
+          0.224,
+          0.224,
+          on ? 0x6dfacc : 0xffd361,
+          0,
+          pi / 4,
+        )
   }
 }
 
 export function interior(art) {
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(),
+    top = new T.OrthographicCamera(),
+    follow = new T.PerspectiveCamera(56, 1, 0.05, 38),
+    visit = visitor(scene),
     { put, flush } = batch(scene, art.materials, true)
   scene.background = new T.Color('#152433')
   const lamp = new T.DirectionalLight('#ffe3b3', 2.37)
   lamp.position.set(-3, 8, 5)
   const fire = new T.PointLight(0xffac45, 11, 7)
   scene.add(lamp, new T.HemisphereLight(0xffe4c9, 0xb78a9d, 1.683), fire)
-  camera.position.set(0, 12, 14)
-  camera.lookAt(0, 1.392, 0)
+  let pins = []
   function render(renderer, g, t) {
+    roomFinishes(art.materials)
     const a = innerWidth / innerHeight
     const h = Math.max(innerHeight < 490 ? 13.1 : 11.95, 11.84 / a)
     const sun = daylight(g)
     scene.background.setHex(0x121823)
     lamp.intensity = 1.83 + 0.81 * sun
-    camera.position.set(2.49, 11.6, 17)
-    camera.lookAt(0, 1.24, 0)
-    Object.assign(camera, { left: (-h * a) / 2, right: (h * a) / 2, top: h / 2, bottom: -h / 2 })
-    camera.updateProjectionMatrix()
+    const camera = g.inside.overhead ? top : follow
+    let rear = true,
+      hide = false
+    if (camera === top) {
+      camera.position.set(2.49, 11.6, 17)
+      camera.lookAt(0, 1.24, 0)
+      Object.assign(camera, { left: (-h * a) / 2, right: (h * a) / 2, top: h / 2, bottom: -h / 2 })
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+    } else ({ rear, hide } = followRoom(camera, g.inside, roomOf[g.inside.key], a))
     const room = g.inside,
       b = buildings[room.key],
       { host, objects } = layout(g, roomOf[b.key])
+    const targets = fixtures(b, roomOf[b.key])
+    const shop = !!targets.driver
     const home = homeRoom(g),
       style = home ? g.block.decor[b.id] || 0 : 0
     const wall = b.gate
@@ -359,7 +440,7 @@ export function interior(art) {
       : home
         ? [0xe1b17a, 0x809e8c, 0x98abcc][style]
         : [0xc9995e, 0xb1b594, 0xdea779, 0xd6ba83][b.key % 4]
-    const box = (...args) => put('box', ...args)
+    const box = (...args) => put(args[6] === wall ? 'plaster' : args[6] === oak ? 'ashwood' : 'box', ...args)
     const sign = (s, x, y, z, w, h) => art.sign(put, s, x, y, z, w, h)
     box(0, -0.264, 0, 10.4, 0.483, 8.371, 0x3f2525)
     for (let i = 0; i < 24; i++)
@@ -389,12 +470,58 @@ export function interior(art) {
         : b.key % 2
           ? 0x8a251b
           : 0x20524e
-    box(0, 0.012, 0.24, 2.413, 0.021, 6.74, carpet)
+    if (shop) {
+      const side = Math.sign(host.x)
+      // A low service hatch behind the proprietor keeps the centre aisle open.
+      if (b.kind === '饭馆') {
+        const x = 2.43 * side
+        box(x, 0.481, -3.45, 2.46, 0.94, 0.793, 0x76412e)
+        box(x, 0.982, -3.45, 2.53, 0.095, 0.824, oak)
+        for (let j = -1; j <= 1; j++) {
+          const u = x + j * 0.781
+          box(u, 0.47, -3.041, 0.74, 0.812, 0.054, oak)
+          box(u, 0.47, -3.013, 0.628, 0.68, 0.023, 0x9b5732)
+          box(u, 0.724, -2.979, 0.178, 0.054, 0.068, brass)
+          for (let k = 0; k < 4 + j; k++) {
+            put('pole', u, 1.064 + 0.057 * k, -3.397, 0.339, 0.065, 0.339, cream)
+            put('pole', u, 1.095 + 0.057 * k, -3.397, 0.344, 0.014, 0.344, j > 0 ? jade : red)
+          }
+        }
+      }
+    }
+    if (camera === follow) {
+      const depth = rear ? 12 : 8.3,
+        mid = rear ? 1.96 : 0
+      box(0, 4.119, mid, 10.3, 0.24, depth, 0xe4ce9f)
+      for (const s of [-1, 1]) {
+        box(s * 5.013, 3.13, mid, 0.18, 1.812, depth, wall)
+        if (rear) box(s * 5.013, 1.117, 6, 0.18, 2.235, 4, wall)
+        box(0, 3.883, s * 2, 10.12, 0.231, 0.192, oak)
+        box(s * 2, 3.948, 0, 0.175, 0.153, 8, oak)
+      }
+      if (rear) box(0, -0.065, 6, 10, 0.112, 4, 0x725237)
+      else {
+        box(0, 2, 4.106, 10, 4, 0.18, wall)
+        box(0, 1.39, 3.989, 2.59, 2.78, 0.094, oak)
+        for (const s of [-1, 1]) {
+          box(s * 0.609, 1.42, 3.919, 1.14, 2.53, 0.063, 0xa76b43)
+          box(s * 0.609, 1.83, 3.878, 0.98, 1.34, 0.04, 0x739fa8)
+          box(s * 0.609, 1.88, 3.841, 1.012, 0.05, 0.054, oak)
+          box(s * 0.098, 1.06, 3.747, 0.052, 0.383, 0.073, brass)
+          box(s * 0.609, 0.56, 3.873, 0.959, 0.85, 0.059, oak)
+          box(s * 3.1, 0.58, 3.956, 3.56, 1.16, 0.103, 0x714734)
+        }
+      }
+    }
+    if (shop) {
+      box(0, 0.024, 3.46, 2.29, 0.027, 0.97, 0x58332d)
+      for (let k = -8; k <= 8; k++) box(k * 0.124, 0.04, 3.46, 0.066, 0.012, 0.791, 0x996c42)
+    } else box(0, 0.012, 0.24, 2.413, 0.021, 6.74, carpet)
     for (const s of [-1, 1]) {
       box(s * 5.013, 1.117, 0, 0.18, 2.235, 8.15, wall)
       box(s * 5.013, 2.273, 0, 0.241, 0.132, 8.22, oak)
-      box(s * 5.013, 3, -3.025, 0.18, 1.899, 2.018, wall)
-      box(s * 1.096, 0.027, 0.24, 0.038, 0.013, 6.65, brass)
+      if (camera === top) box(s * 5.013, 3, -3.025, 0.18, 1.899, 2.018, wall)
+      if (!shop) box(s * 1.096, 0.027, 0.24, 0.038, 0.013, 6.65, brass)
       put(
         s === 1 ? 'movie' : 'poster',
         (s === Math.sign(host.x) ? 3.58 : 4.015) * s,
@@ -413,7 +540,8 @@ export function interior(art) {
     if (b.gate) {
       for (let k = -4; k <= 4; k++)
         for (const dir of [-1, 1]) box(dir * 1.365, 0.027, k * 0.692, 0.399, 0.019, 0.121, brass, -dir * 0.63)
-    } else for (let i = 0; i < 9; i++) box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
+    } else if (!shop)
+      for (let i = 0; i < 9; i++) box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
     if (home) {
       const newlywed = g.block.family?.married != null
       sign(newlywed ? '囍' : g.block.owned.includes(b.id) ? '福' : '春', 0, 2.15, -3.29, 1.04, 1.04)
@@ -426,27 +554,25 @@ export function interior(art) {
       if (room.guest != null) sign(identity({ id: room.guest }) + ' 来串门', host.x, 2.34, host.z, 1.9, 0.418)
     }
     sign(home ? '我的家 · ' + b.name : b.name, 0, 3.652, -3.459, 4.463, 0.746)
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 4; j++) {
-        const x = side * (1.44 + j * 0.921)
-        box(x, 0.033, 3.55, 0.735, 0.04, 0.683, oak)
-        box(x, 0.067, 3.55, 0.533, 0.032, 0.485, brass)
-        box(x, 0.089, 3.55, 0.461, 0.022, 0.41, oak)
+    if (!shop)
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 4; j++) {
+          const x = side * (1.44 + j * 0.921)
+          box(x, 0.033, 3.55, 0.735, 0.04, 0.683, oak)
+          box(x, 0.067, 3.55, 0.533, 0.032, 0.485, brass)
+          box(x, 0.089, 3.55, 0.461, 0.022, 0.41, oak)
+        }
       }
-    }
-    if (!home) finishShop(put, art, b, objects, t, room.active)
+    const voice = roomPerformance()
+    const driverVoice = voice?.id.startsWith('driver') ? voice : null
+    const guestVoice =
+      targets.patron &&
+      (voice?.id.startsWith(targets.patron.request) || voice?.id === 'still' || voice?.id === 'shared')
+        ? voice
+        : null
+    if (!home) finishShop(put, art, b, objects, t, room.active, guestVoice)
     for (const obj of objects)
       furnish(put, art.sign, obj, b, b.gate && t ? Math.max(0, t - (room.started ?? 0)) : t, room.active)
-    if (!home && !b.outer) {
-      // Wayfinding tokens float over the 3D targets, not the camera.
-      sign('…', host.x, 2.07 + Math.sin(t * 2) * 0.038, host.z, 0.53, 0.335)
-      const focus = roomOf[b.key].focus
-      if (!g.memories.includes(b.key)) {
-        const y = 1.87 + 0.08 * Math.sin(t * 2)
-        put('box', focus.x, y, focus.z + 0.23, 0.24, 0.24, 0.065, 0xffd169, 0, 0, 0.785)
-        put('box', focus.x, y, focus.z + 0.29, 0.103, 0.103, 0.068, 0xb15124, 0, 0, 0.785)
-      }
-    }
     if (b.outer) {
       sign(b.host, host.x, 2.38, host.z, 2.15, 0.431)
       const focus = roomOf[b.key].focus
@@ -459,7 +585,35 @@ export function interior(art) {
       fire.position.set(host.x > 0 ? 3.624 : -3.624, 1.35, -2.24)
     }
     const [localFace, coat] = proprietor(b)
-    const speaking = roomPerformance()
+    const speaking = driverVoice || guestVoice ? null : voice
+    const scanned = visit(targets.driver, t, room, driverVoice)
+    if (shop) {
+      const { driver, patron } = targets
+      const guest = (o, face, id) =>
+        person(
+          put,
+          o.x,
+          o.z,
+          Math.atan2(room.x - o.x, room.z - o.z),
+          3,
+          0,
+          t,
+          true,
+          {
+            run: 0,
+            gesture: face ? 'talk' : '',
+            acting: face ?? { turn: 0.09 * Math.sin(t * 0.741), look: 0.5 },
+          },
+          false,
+          id,
+        )
+      if (!scanned) guest(driver, driverVoice, 7)
+      else put('shade', driver.x, 0.036, driver.z, 1.07, 0.76, 1, 0x21151c, 0, 0, -pi / 2)
+      if (b.kind !== '饭馆') guest(patron, guestVoice, patron.request === 'fitter' ? 11 : 14)
+    }
+    if (!home || room.guest != null)
+      put('shade', host.x, 0.035, host.z, 1.3, 0.83, 1, 0x301c1f, 0, 0, -pi / 2)
+    if (!hide) put('shade', room.x, 0.046, room.z, 1.32, 0.87, 1, 0x301c1f, 0, 0, -pi / 2)
     if (!home || room.guest != null)
       person(
         put,
@@ -499,36 +653,27 @@ export function interior(art) {
       )
       sign(k.name, k.x, 2.38 * size, k.z, 1.48 * size, 0.44 * size)
     }
-    person(
-      put,
-      room.x,
-      room.z,
-      room.angle,
-      g.role,
-      (room.walk * Math.PI) / 0.94,
-      t,
-      true,
-      room.pace ?? (room.moving ? 1 : 0),
-      g.hp < 70,
-      0,
-      g.gear?.wear?.coat,
-      g.patrol?.loot > 0,
-    )
+    if (!hide)
+      person(
+        put,
+        room.x,
+        room.z,
+        room.angle,
+        g.role,
+        (room.walk * Math.PI) / 0.94,
+        t,
+        true,
+        room.pace ?? (room.moving ? 1 : 0),
+        g.hp < 70,
+        0,
+        g.gear?.wear?.coat,
+        g.patrol?.loot > 0,
+      )
+    pins = home ? [] : roomLabels(camera, b, roomOf[b.key], room)
     flush()
     renderer.render(scene, camera)
   }
-  render.pick = (g, x, y) => {
-    const room = roomOf[g.inside.key]
-    for (const key of ['host', 'focus']) {
-      const pos = room[key]
-      const v = new T.Vector3(pos.x, 1.01, pos.z).project(camera)
-      const pixels = innerHeight / (camera.top - camera.bottom)
-      if (
-        Math.abs(x - (innerWidth * (1 + v.x)) / 2) < Math.max(25, pixels * (key === 'host' ? 0.61 : 1.18)) &&
-        Math.abs(y - (innerHeight * (1 - v.y)) / 2) < Math.max(28, pixels * 1.19)
-      )
-        return key
-    }
-  }
+  render.pick = (g, x, y) => pickMark(pins, x, y)
+  render.marks = (ctx) => paintMarks(ctx, pins)
   return render
 }

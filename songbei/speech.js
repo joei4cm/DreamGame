@@ -1,3 +1,5 @@
+import shop from './shopLines.json' with { type: 'json' }
+import shopCues from './shopCues.json' with { type: 'json' }
 import calls from './calls.json' with { type: 'json' }
 import callCues from './callCues.json' with { type: 'json' }
 import daily from './daily.json' with { type: 'json' }
@@ -6,8 +8,8 @@ import story from './voices.json' with { type: 'json' }
 import mainCues from './speech.json' with { type: 'json' }
 import samples from './capture.json' with { type: 'json' }
 
-const cues = { ...mainCues, ...extra, ...callCues },
-  lines = { ...story, ...daily, ...calls }
+const cues = { ...mainCues, ...extra, ...callCues, ...shopCues },
+  lines = { ...story, ...daily, ...calls, ...shop }
 let player,
   gain = 1
 const key = 'songbei.voice'
@@ -97,6 +99,10 @@ export function speak(dlg, id) {
   heading.querySelectorAll('.listen,.voiceLevel').forEach((b) => b.remove())
   const clip = new Audio('./speech/' + id + '.mp3')
   clip.dataset.line = id
+  if (shop[id]) {
+    clip.preservesPitch = true
+    clip.playbackRate = 1.1
+  }
   player = clip
   if (phrasing[id]) {
     clip.preservesPitch = true
@@ -343,9 +349,9 @@ export function direction(id, time) {
 
 export function roomPerformance() {
   const id = player?.dataset.line
-  if (!id || !daily[id] || player.paused || player.ended) return
+  if (!id || (!daily[id] && !shop[id]) || player.paused || player.ended) return
   const face = performanceAt(id, player.currentTime)
-  return { ...face, speaking: true, nod: face.emphasis * 0.085, mood: 3 }
+  return { id, ...face, speaking: true, nod: face.emphasis * 0.085, mood: 3 }
 }
 
 // Street barks never compete with an interview. An emote is a one-shot

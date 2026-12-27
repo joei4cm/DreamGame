@@ -2090,3 +2090,38 @@ dialog.directory:has(.districtTabs) #close {
     max-width: calc(100vw - 144px);
   }
 }
+
+/* Indoor shoulder camera and in-scene speech. */
+body.indoors:not(.flat) #camera {display:block;top:82px;right:94px}
+body.indoors:not(.flat) #almanac {display:none}
+body.indoors:not(.flat) output {top:116px;bottom:auto;height:fit-content;pointer-events:none}
+#stall {
+  position:fixed;
+  z-index:5;
+  left:50%;
+  bottom:82px;
+  transform:translateX(-50%);
+  box-sizing:border-box;width:min(420px,calc(100% - 28px));
+  background:linear-gradient(105deg,#142529f7,#15202aee);
+  box-shadow:0 5px 22px #180a0677;
+  border:1px solid #bb8c50;
+  border-radius:10px;
+  padding:12px 16px;
+  color:#fff1d1
+}
+#stall h2{display:flex;align-items:center;gap:8px;margin:0;color:#ffd793;font-size:17px}
+#stall p{margin:7px 0 1px;padding-right:20px;font-size:15px;line-height:1.5}
+#stall #stepAway{position:absolute;right:8px;top:6px;font-size:19px;min-width:36px;width:36px;height:36px;min-height:36px;padding:0}
+#stall .replay{padding:2px 9px;font-size:14px}
+#stall #accept{margin-top:8px;background:#ffda97;color:#402715;font-weight:bold}
+#stall[hidden],#accept[hidden]{display:none}
+@media(max-width:650px){
+ body.indoors:not(.flat) #camera{top:109px;right:12px}
+ body.indoors:not(.flat) output{top:159px;left:12px;right:auto;transform:none;font-size:11px;max-width:94vw}
+ body.indoors #stall p{padding-right:28px}
+ #stall{bottom:185px;padding:10px 12px}
+}
+@media(max-height:520px){
+ #stall{width: min(340px,55%);bottom:47px;padding:7px 12px}
+ #stall p{font-size:13px}
+}

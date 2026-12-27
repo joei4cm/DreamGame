@@ -5,7 +5,9 @@ import { onFoot } from './stationHud.js'
 import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
-import { roomVoice, dailyVoice } from './everyday.js'
+import { roomAxes } from './shopLens.js'
+import { lineText, shopOffer, fixtures, nearestFixture, shopAt } from './premises.js'
+import { shopGreeting, roomVoice, dailyVoice } from './everyday.js'
 import { roomSound } from './motor.js'
 import { hearStreet, speak, silence, initSpeech } from './speech.js'
 import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
@@ -349,6 +351,8 @@ function streetJobs() {
     stop,
   })
 }
+const stall = $('#stall')
+let inspecting, turnRoom
 function switchMap() {
   flat = !flat || !world
   document.body.classList.toggle('flat', flat)
@@ -368,6 +372,13 @@ let preview = 3,
   turnTo = null,
   arrivalZoom = false
 function toggleCamera() {
+  if (g.inside && world && !flat) {
+    g.inside.overhead = !g.inside.overhead
+    if (!g.inside.overhead && inspecting)
+      turnRoom = Math.atan2(g.inside.x - inspecting.x, g.inside.z - inspecting.z)
+    dirty = true
+    return
+  }
   if (flat || !world || g.inside) return
   if (g.drive && !high && !hood) {
     hood = true
@@ -438,7 +449,22 @@ function secondary(e) {
   if (freeAim()) field.pointAt(e.clientX, e.clientY, world)
   dirty = true
 }
+let draggedRoom = false
 canvas.onpointerdown = (e) => {
+  draggedRoom = false
+  if (g.inside && !flat && role >= 0) {
+    if (g.inside.overhead || orbit) return
+    canvas.setPointerCapture(e.pointerId)
+    orbit = {
+      room: g.inside,
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      yaw: g.inside.orbit || 0,
+      pitch: g.inside.pitch || 0,
+    }
+    return
+  }
   if (e.button === 2 && e.pointerType === 'mouse' && role >= 0) {
     e.preventDefault()
     if (orbit || g.inside || flat || investigation?.talking || investigation?.tail || (g.drive && hood))
@@ -463,6 +489,15 @@ canvas.onpointerdown = (e) => {
   orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw, zoom }
 }
 canvas.onpointermove = (e) => {
+  if (orbit?.room && orbit.id === e.pointerId) {
+    if (Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 6 && !draggedRoom) return
+    draggedRoom = true
+    turnRoom = null
+    orbit.room.orbit = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
+    orbit.room.pitch = clamp(orbit.pitch + ((e.clientY - orbit.y) * 1.9) / innerHeight, -0.48, 1.24)
+    dirty = true
+    return
+  }
   if (!orbit && freeAim() && field.pointer(e, flat, world)) return
   if (orbit?.id !== e.pointerId || flat || investigation?.talking) return
   if (orbit.right && !orbit.dragged) {
@@ -496,6 +531,11 @@ canvas.onlostpointercapture = () => {
 canvas.onwheel = (e) => {
   if (showcase.mode) {
     showcase.zoom = clamp(showcase.zoom + e.deltaY * 0.001, 0.65, 1.7)
+    dirty = true
+    return
+  }
+  if (g.inside && !flat && role >= 0) {
+    g.inside.range = clamp((g.inside.range || 1) + e.deltaY * 0.001, 0.66, 1.25)
     dirty = true
     return
   }
@@ -611,6 +651,7 @@ $('#menu').onclick = () => {
   dirty = true
 }
 function popup(title, body, options, autoVoice = true) {
+  dismissOffer()
   releasePlatform()
   field.reset()
   endCue()
@@ -667,6 +708,7 @@ function stop() {
   resetStick()
 }
 function refreshRoom() {
+  dismissOffer()
   document.body.classList.toggle('indoors', role >= 0 && !!g.inside)
   $('#view').textContent = !world
     ? '2D'
@@ -892,10 +934,15 @@ function enterDoor() {
   message(
     homeRoom(g)
       ? '到家了 · 点「生活」休息、布置或请客'
-      : '走近屋主交谈 · 靠近' + roomOf[g.inside.key].focus.kind + '收集印记',
+      : flat
+        ? '靠近交谈 · E 互动'
+        : touch.matches
+          ? '拖动看四周 · 点人或商品走近'
+          : '拖动环视 · 点击走近 · C 换视角',
   )
 }
 function leaveDoor() {
+  dismissOffer()
   roomSound(g.inside, null, 'exit')
   leave(g)
   stop()
@@ -974,6 +1021,59 @@ function chat() {
     options,
   )
 }
+function dismissOffer() {
+  if (!stall.hidden) {
+    silence()
+    dirty = true
+  }
+  inspecting = null
+  turnRoom = null
+  stall.hidden = true
+  $('#accept').onclick = null
+}
+$('#stepAway').onclick = dismissOffer
+function showOffer(target, result) {
+  dismissOffer()
+  dirty = true
+  inspecting = target
+  if (!g.inside.overhead) {
+    turnRoom = Math.atan2(g.inside.x - target.x, g.inside.z - target.z)
+    g.inside.angle = turnRoom + Math.PI
+  }
+  stall.hidden = false
+  stall.querySelector('h2').textContent = target.label
+  stall.querySelector('p').textContent = [lineText(result.line), result.text].filter(Boolean).join('　')
+  if (result.line) speak(stall, result.line)
+  const accept = $('#accept')
+  accept.hidden = !result.button
+  if (result.button) {
+    accept.textContent = result.button
+    accept.onclick = () => {
+      if (!g.inside || !within(g.inside, target)) return dismissOffer()
+      const outcome = result.run()
+      if (outcome) {
+        roomSound(g.inside, shopAt(g).kind, 'item')
+        showOffer(target, outcome)
+        persist()
+      }
+    }
+  }
+}
+function roomTargets() {
+  return fixtures(shopAt(g), roomOf[g.inside.key])
+}
+function directAction(key) {
+  const target = roomTargets()[key]
+  if (!target || !within(g.inside, target)) return message('再走近点儿')
+  dismissOffer()
+  if (key === 'focus') return useItem()
+  if (key === 'host') {
+    const b = shopAt(g)
+    if (!roomTargets().driver || parcel() === b || flat) return roomAction()
+    return showOffer(target, { line: shopGreeting(b), button: '聊聊这家店', run: () => roomAction() })
+  }
+  showOffer(target, shopOffer(g, shopAt(g), target))
+}
 function roomAction() {
   const p = g.inside,
     b = buildings[p.key],
@@ -1002,7 +1102,7 @@ function roomAction() {
       ? caption(b.id)
       : parcel() === b
         ? '有捎给我的东西？辛苦你跑一趟！'
-        : (b.hint ?? '外边冷，进来暖和暖和。'),
+        : (b.hint ?? lineText(shopGreeting(b))),
     options,
   )
 }
@@ -1159,6 +1259,8 @@ $('#tail').onclick = () => {
   message(g.duty.follow ? '正在跟车 · 请按鸣笛示意停车' : '手动驾驶')
 }
 function interact() {
+  if (inspecting) return dismissOffer()
+  if (g.inside && !homeRoom(g) && !flat) return directAction(nearestFixture(g.inside, roomTargets()))
   if (threadNear(g)) return thread()
   if (echoNear(g)) return echo()
   if (seriesNearby(g)) return film()
@@ -1385,7 +1487,7 @@ window.onkeydown = (e) => {
       l: g.arms?.drawn ? () => field.operate('aim') : $('#tail').onclick,
       t: radio,
       r: $('#enter').onclick,
-      q: g.inside ? roomAction : chat,
+      q: g.inside ? interact : chat,
       c: toggleCamera,
       e: interact,
       m: switchMap,
@@ -1483,9 +1585,18 @@ bindAtlas(
 )
 canvas.onclick = (e) => {
   if (investigation) return
+  if (inspecting) {
+    dismissOffer()
+    return
+  }
   if (!flat && role >= 0 && g.inside && !homeRoom(g)) {
+    if (draggedRoom) {
+      draggedRoom = false
+      return
+    }
+    dismissOffer()
     const key = world.roomPick(g, e.clientX, e.clientY)
-    if (key) walkToCounter(g, key)
+    if (key && !walkToCounter(g, key)) message('往旁边挪一步，再试试')
     return
   }
   if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
@@ -1531,6 +1642,7 @@ function draw() {
       investigation?.scene(zoom),
     )
   if (role < 0) return
+  if (!flat && g.inside && !inspecting) world.roomMarks(ctx)
   if (!g.inside && !reduce.matches && !investigation?.talking && !investigation?.tail) skyEffects()
   if (investigation) return investigation.draw(world)
   if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
@@ -1813,6 +1925,14 @@ function draw() {
           : item
             ? '查看'
             : '互动'
+    if (!flat && !homeRoom(g)) {
+      const targets = roomTargets(),
+        key = nearestFixture(inside, targets)
+      const action = key === 'focus' ? '查看' : targets[key]?.item ? '选购' : key ? '交谈' : '互动'
+      $('#act').textContent = inspecting ? '返回' : action
+      $('article').textContent =
+        place.name + '　' + (key ? action + ' · ' + targets[key].label : '点击人物或商品走近')
+    }
     $('#car').textContent = '出门'
     return
   }
@@ -2002,7 +2122,15 @@ function driverHUD() {
   else if (!goal) navSpeed = 0
   dashClock = time
   dashWalk = g.walk
-  $('#camera').textContent = high ? '街景' : g.drive && !hood ? '车头' : '俯视'
+  $('#camera').textContent = g.inside
+    ? g.inside.overhead
+      ? '跟随'
+      : '俯视'
+    : high
+      ? '街景'
+      : g.drive && !hood
+        ? '车头'
+        : '俯视'
   if (!g.drive) hood = false
   $('#gear').textContent = goal ? '导航' : g.speed < -0.1 ? 'R' : g.speed > 0.1 ? 'D' + motion.gear : 'N'
   $('#dash').style.setProperty('--rpm', clamp(motion.rpm / 65, 0, 100) + '%')
@@ -2075,7 +2203,8 @@ function frame(now) {
   if (
     !dirty &&
     ((role < 0 && (flat || reduce.matches || world.software)) ||
-      now - last < (flat ? 20 : world.software ? (investigation ? 100 : 240) : role < 0 ? 50 : 32))
+      now - last <
+        (flat ? 20 : world.software ? (g.inside ? 60 : investigation ? 100 : 240) : role < 0 ? 50 : 32))
   )
     return
   let dt = Math.min(goal ? 0.56 : 0.26, (now - last) / 1000)
@@ -2099,9 +2228,19 @@ function frame(now) {
       s = flat ? 0 : Math.sin(facing)
     const jump = field.consumeJump()
     if (g.inside) {
-      const action = approachCounter(g, x, z, dt)
-      if (action === 'host') roomAction()
-      if (action === 'focus') useItem()
+      const action = approachCounter(g, ...roomAxes(g.inside, x, z, flat), dt)
+      if (inspecting && !within(g.inside, inspecting)) dismissOffer()
+      if (action) directAction(action)
+      if (x || z || orbit || g.inside.overhead) turnRoom = null
+      const framing = inspecting && !inspecting.item && turnRoom != null ? 1 : 0
+      const k = reduce.matches ? 1 : 1 - Math.exp(-7 * dt)
+      const old = g.inside.framing || 0
+      g.inside.framing = old + k * (framing - old)
+      if (turnRoom != null) {
+        const yaw = g.inside.orbit || 0,
+          d = turnRoom - yaw
+        g.inside.orbit = yaw + Math.atan2(Math.sin(d), Math.cos(d)) * k
+      }
     }
     while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)

@@ -84,7 +84,8 @@ test('站立时双膝近直，步行动捕仍屈膝', () => {
   function pose(run, t) {
     person(
       (type, ...args) => {
-        if (type === 'trouser') pitches.push(Math.abs(args[9]))
+        if (type === 'trouser' || type === 'denimCalf' || type === 'denimThigh')
+          pitches.push(Math.abs(args[9]))
       },
       0,
       0,

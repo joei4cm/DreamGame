@@ -1,3 +1,7 @@
+import { lineText, shopIntro } from './premises.js'
+export function shopGreeting(b) {
+  return shopIntro(b) ?? 'welcome' + (bank[shared.get(b.line)]?.[0] ?? 1)
+}
 import bank from './daily.json' with { type: 'json' }
 
 // Residents with the same job can have different voices. Resolve their
@@ -7,6 +11,8 @@ for (const [key, [, line]] of Object.entries(bank)) {
   if (!key.startsWith('street') && !/^(warm|parcel|wait|help)/.test(key)) shared.set(line, key)
 }
 export function roomVoice(b, text) {
+  const take = shopGreeting(b)
+  if (text.includes(lineText(take))) return take
   const id = shared.get(b.line)
   const voice = bank[id]?.[0] ?? 1
   if (text.includes(b.line)) return id

@@ -40,6 +40,15 @@ def phones(line):
     # Colloquial readings in these particular Songbei lines. Keep the
     # written subtitles intact, including suffixes pronounced as a light r.
     arr = [lex[c] for c in line]
+    if shop:
+        readings={"搁":"ㄍㄜ1","咱":"ㄗㄢ2","咋":"ㄗㄚ3","呗":"ㄅㄟ5","哎":"ㄞ1","这":"ㄓㄟ4","啥":"ㄕㄚ2","瞅":"ㄔ又3","啦":"ㄌㄚ5"}
+        for i,c in enumerate(line):
+            if c in readings: arr[i]=readings[c]
+            if line[i:i+2]=="落车": arr[i]="ㄌㄚ4"
+            if line[i:i+2]=="得嘞": arr[i]="ㄉㄜ2"
+            if line[i:i+2]=="暖和": arr[i+1]="ㄏ我5"
+            if line[i:i+2]=="里走": arr[i]="ㄌㄧ3"
+            if line[i:i+2]=="冻够": arr[i]="ㄉ中4"
     for word, sounds in {
         "这": "ㄓㄟ4", "那": "ㄋㄟ4", "寻思": "ㄒ阴2 ㄙㄭ5", "一宿": "ㄧ1 ㄒ又3",
         "歇": "ㄒㄝ1", "旮旯": "ㄍㄚ1 ㄌㄚ2", "奔站": "ㄅㄣ4 ㄓㄢ4",
@@ -88,9 +97,10 @@ clips.mkdir(exist_ok=True)
 cast=[(9,1.10,1.0),(86,1.14,1.04),(74,1.02,.91),(6,1.14,.92),(90,1.08,1.03)]
 tracks={}
 import sys
+shop='--shop' in sys.argv
 daily='--daily' in sys.argv
 calls='--calls' in sys.argv
-lines=json.loads((out/('calls.json' if calls else 'daily.json' if daily else 'voices.json')).read_text())
+lines=json.loads((out/('shopLines.json' if shop else 'calls.json' if calls else 'daily.json' if daily else 'voices.json')).read_text())
 for name,(actor,line) in lines.items():
     try: [tokens[k] for k in phones(line)]
     except KeyError as e: print(name,e); raise
@@ -99,7 +109,16 @@ for name,(actor,line) in lines.items():
     speed *= {"caught":1.09,"dodge":1.07,"push":1.10,"chase":1.08,"tender":.93,
               "truth":.94,"cold":.95,"sealed":.94,"opening":1.05}.get(name,1)
     rate=round(24000*pitch)
-    wave,dur,ph=read(line,sid,speed)
+    # Keep cues sample-accurate through changes of pace between phrases.
+    if shop:
+        import re
+        takes=[read(chunk,sid,speed * (1.055 if i == 0 and len(chunk)<9 else .97 if chunk.endswith('。') else 1.018))
+               for i,chunk in enumerate(re.findall(r'[^。！？]+[。！？]?',line))]
+        wave=np.concatenate([w for w,_,_ in takes])
+        dur=np.concatenate([d for _,d,_ in takes])
+        ph="  ".join(t for _,_,t in takes)
+    else:
+        wave,dur,ph=read(line,sid,speed)
     assert wave.size==dur.sum()*600 and len(ph)+2==len(dur)
     rms=np.sqrt(np.mean(wave.reshape(-1,600)**2,axis=1))
     energy=np.clip(rms/np.percentile(rms,94),0,1)
@@ -113,5 +132,5 @@ for name,(actor,line) in lines.items():
     tracks[name]=[rate,frames]
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(rate),'-ac','1','-i','-','-af','highpass=f=78,equalizer=f=2400:t=q:w=1:g=2,loudnorm=I=-18:TP=-2:LRA=8','-ar','24000','-b:a','64k',str(clips/(name+'.mp3'))],input=wave.tobytes(),check=True)
     print(name,len(wave)/rate,flush=True)
-result = out/('callCues.json' if calls else 'dailyCues.json' if daily else 'speech.json')
+result = out/('shopCues.json' if shop else 'callCues.json' if calls else 'dailyCues.json' if daily else 'speech.json')
 result.write_text(json.dumps(tracks,separators=(',',':'))+'\n')

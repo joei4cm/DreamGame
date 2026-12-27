@@ -160,7 +160,7 @@ export function person(
   const bob = down
     ? -0.657
     : dining
-      ? -0.209
+      ? -0.336
       : ride
         ? (ride.height - 0.878) * seat - door * 0.097
         : breath +
@@ -286,7 +286,7 @@ export function person(
       0.018 * s * swing + depth - 0.067 * s * transfer * (gait?.pelvis || 0),
     ]
     const knee = dining
-      ? [s * 0.142, 0.682, 0.395]
+      ? [s * 0.142, 0.537, 0.395]
       : joint(
           hip,
           foot.ankle,
@@ -294,8 +294,9 @@ export function person(
           0.409,
         )
     const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
-    link(p, detail ? 'trouser' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
-    link(p, detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
+    const jeans = detail && (hero || (variant && variant % 3 !== 1))
+    link(p, jeans ? 'denimCalf' : detail ? 'trouser' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
+    link(p, jeans ? 'denimThigh' : detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
     const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
     shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
     if (detail) {
@@ -365,6 +366,23 @@ export function person(
         patch('ball', s * inset, 0, 0, 0.027, 0.096, 0.079, wind ? 0xe4feb7 : 0x28334b)
         if (!role) patch('ball', s * (inset + 0.014), 0, 0, 0.012, 0.039, 0.043, gold)
       }
+    }
+    if (s === 1 && dining) {
+      const tilt = -0.52 * actor.dining
+      p('pole', wrist[0] - 0.037, wrist[1] + 0.035, wrist[2], 0.098, 0.133, 0.098, 0xffe3bc, 0, 0, tilt)
+      p(
+        'pole',
+        wrist[0] - 0.037,
+        wrist[1] + 0.098,
+        wrist[2] + 0.068 * sin(tilt),
+        0.092,
+        0.009,
+        0.092,
+        0x6c3122,
+        0,
+        0,
+        tilt,
+      )
     }
     if (s === 1 && detail && acting?.object && !gesture && !aim) presentEvidence(p, wrist, acting, time, skin)
     else if (aim && detail) {

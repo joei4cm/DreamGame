@@ -50,14 +50,7 @@ export function pavement(scene) {
       for (const x of [2.55, 4.04, 5.46, 6.98]) {
         rect(c, '#0d18323b', x, 0, 0.34, 20)
         for (let i = 0; i < 1800; i++)
-          rect(
-            c,
-            rand() < 0.7 ? '#20264126' : '#c6edf224',
-            x + rand() * 0.61 - 0.14,
-            rand() * 20,
-            0.04,
-            0.22,
-          )
+          rect(c, rand() < 0.7 ? '#20264126' : '#c6edf224', x + rand() * 0.61 - 0.14, rand() * 20, 0.04, 0.22)
       }
       for (let i = 0; i < 6000; i++)
         rect(c, '#bfdbed28', 7.6 - Math.pow(rand(), 3) * 1.42, 7.4 + rand() * 13, rand() * 0.28, 0.07)
@@ -78,14 +71,7 @@ export function pavement(scene) {
       rect(c, gradient(c, 19, '#778792', '#c6d2d7'), 7.48, 7.48, 13, 13)
       for (let k = 0; k < 15; k++)
         for (let l = 0; l < 7; l++) {
-          rect(
-            c,
-            rand() > 0.49 ? '#50473436' : '#73777852',
-            7.48 + k * 0.846,
-            7.48 + l * 0.621,
-            0.825,
-            0.608,
-          )
+          rect(c, rand() > 0.49 ? '#50473436' : '#73777852', 7.48 + k * 0.846, 7.48 + l * 0.621, 0.825, 0.608)
         }
       for (let k = 0; k < 9; k++) {
         rect(c, '#121924', 6.64 + 0.007 * k, 12 + 0.085 * k, 0.44, 0.051)
@@ -136,6 +122,45 @@ export function pavement(scene) {
   return street.material
 }
 
+// Build only on first entry. Pigment is multiplied by each piece's tint.
+export function roomFinishes(materials) {
+  if (materials.ashwood) return
+  const rnd = randomSequence(817)
+  for (const name of ['ashwood', 'terrazzo', 'plaster']) {
+    const wood = name === 'ashwood'
+    const map = paint(384, 256, (ctx, w, h) => {
+      rect(ctx, '#eceae6', 0, 0, w, h)
+      if (wood)
+        for (let i = 0; i < 390; i++) {
+          const y = rnd() * h,
+            x = rnd() * w,
+            k = rnd() * 2
+          ctx.beginPath()
+          ctx.moveTo(-1, y)
+          ctx.bezierCurveTo(x, y + 14 * k, x + 36, y - 18 * k, w + 1, y + 3)
+          ctx.lineWidth = 0.3 + rnd() * 1.85
+          ctx.strokeStyle = i % 3 ? '#603b241e' : '#fffffc66'
+          ctx.stroke()
+        }
+      for (let i = 0; i < 6300; i++) {
+        const r = wood ? 0.73 : rnd() * 2
+        rect(ctx, i % 3 ? '#49363023' : '#ffffffe0', rnd() * w, rnd() * h, wood ? 1 + rnd() * 14 : r, r)
+      }
+      const vignette = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.22, w * 0.5, h * 0.5, w * 0.62)
+      vignette.addColorStop(0, '#40201400')
+      vignette.addColorStop(1, name === 'terrazzo' ? '#4524153f' : '#45241556')
+      rect(ctx, vignette, 0, 0, w, h)
+    })
+    materials[name] = [
+      'box',
+      new T.MeshPhongMaterial({
+        map,
+        shininess: wood ? 27 : 11,
+        specular: name === 'plaster' ? 0x030303 : 0x292521,
+      }),
+    ]
+  }
+}
 export function surfaces() {
   const materials = {},
     rand = randomSequence(121)

@@ -891,6 +891,7 @@ export function street(canvas) {
     draw,
     project,
     roomPick: drawRoom.pick,
+    roomMarks: drawRoom.marks,
     ray(x, y) {
       const direction = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0.5)
         .unproject(camera)
