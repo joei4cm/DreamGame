@@ -5,7 +5,9 @@ import { onFoot } from './stationHud.js'
 import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
-import { silence } from './speech.js'
+import { roomVoice, dailyVoice } from './everyday.js'
+import { roomSound } from './motor.js'
+import { hearStreet, speak, silence, initSpeech } from './speech.js'
 import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
 import { testimonyFrame, witness as closeUp } from './testimony.js'
 import { echoStage } from './echoStage.js'
@@ -55,7 +57,7 @@ import { fine, aid, searchTime } from './safety.js'
 import { buildings, doorway } from './addresses.js'
 import { nearby, converse, deliver, identity, trade, parcelFor } from './life.js'
 import { occupants } from './decor.js'
-import { roomOf, enter, leave, inspect, moveRoom, within } from './rooms.js'
+import { roomOf, enter, leave, inspect, walkToCounter, approachCounter, within } from './rooms.js'
 import { floor } from './floor.js'
 import { street } from './street.js'
 import {
@@ -128,6 +130,7 @@ const message = (s) => {
   $('output').textContent = s
   notice = setTimeout(() => ($('output').textContent = ''), 3600)
 }
+initSpeech()
 const field = fieldControls(
   () => g,
   message,
@@ -404,10 +407,46 @@ $('#previous').onclick = () => exhibit(showcase.mode, showcase.index - 1)
 $('#next').onclick = () => exhibit(showcase.mode, showcase.index + 1)
 $('#backstage').onclick = () => exhibit(0)
 const freeAim = () => role >= 0 && !g.inside && !g.drive && g.arms?.drawn && g.arms.free
-canvas.oncontextmenu = (e) => {
-  if (freeAim()) e.preventDefault()
+// A right drag always orbits. A click is committed only on release, so
+// inspecting a suspect cannot accidentally draw a weapon or fire at them.
+let quickDraw = null,
+  restoreLock = false
+document.addEventListener('contextmenu', (e) => {
+  if (
+    (role >= 0 || showcase.mode) &&
+    !dlg.open &&
+    (e.target === canvas || e.target === $('#street') || e.target.closest('main, #showcase'))
+  )
+    e.preventDefault()
+})
+function secondary(e) {
+  if (g.drive || g.inside || flat || role < 0 || investigation || dlg.open || g.spar || g.block.boat) return
+  if (!g.arms?.drawn) {
+    field.operate('draw')
+    if (!g.arms?.drawn) return
+    quickDraw = g.arms
+    restoreLock = !g.arms.free
+    if (restoreLock) field.operate('aim', true)
+  } else if (g.arms === quickDraw && g.arms.free) {
+    if (restoreLock) field.operate('aim', true)
+    field.operate('draw')
+    quickDraw = null
+  } else {
+    quickDraw = null
+    field.operate('aim', true)
+  }
+  if (freeAim()) field.pointAt(e.clientX, e.clientY, world)
+  dirty = true
 }
 canvas.onpointerdown = (e) => {
+  if (e.button === 2 && e.pointerType === 'mouse' && role >= 0) {
+    e.preventDefault()
+    if (orbit || g.inside || flat || investigation?.talking || investigation?.tail || (g.drive && hood))
+      return
+    canvas.setPointerCapture(e.pointerId)
+    orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw, zoom, right: true, dragged: false }
+    return
+  }
   if (investigation?.tail || (investigation?.talking && !investigation.file)) return
   if (freeAim() && !flat && hitRadar(e.clientX, e.clientY)) return
   if (freeAim() && field.pointer(e, flat, world)) {
@@ -426,6 +465,10 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   if (!orbit && freeAim() && field.pointer(e, flat, world)) return
   if (orbit?.id !== e.pointerId || flat || investigation?.talking) return
+  if (orbit.right && !orbit.dragged) {
+    if (Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 6) return
+    orbit.dragged = true
+  }
   if (showcase.mode) {
     showcase.yaw = orbit.yaw + ((orbit.x - e.clientX) * 5) / innerWidth
     showcase.zoom = clamp(orbit.zoom + ((e.clientY - orbit.y) * 1.6) / innerHeight, 0.65, 1.7)
@@ -438,6 +481,11 @@ canvas.onpointermove = (e) => {
   dirty = true
 }
 canvas.onpointerup = (e) => {
+  if (orbit?.right && orbit.id === e.pointerId) {
+    if (!orbit.dragged && e.button === 2 && Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 6)
+      secondary(e)
+    return
+  }
   if (investigation && orbit?.id === e.pointerId && Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 8)
     investigation.tap(world, e.clientX, e.clientY)
 }
@@ -562,7 +610,7 @@ $('#menu').onclick = () => {
   $('b').textContent = ''
   dirty = true
 }
-function popup(title, body, options) {
+function popup(title, body, options, autoVoice = true) {
   releasePlatform()
   field.reset()
   endCue()
@@ -589,6 +637,18 @@ function popup(title, body, options) {
     list.appendChild(b)
   }
   dlg.showModal()
+  const host = g.inside && buildings[g.inside.key]
+  const voice =
+    host && (title === host.host || title === host.name + ' · ' + host.host || title.startsWith('松北印记'))
+      ? roomVoice(host, body)
+      : title.endsWith('的心事') || residents.some((r) => title.includes(r.name))
+        ? dailyVoice(body)
+        : null
+  if (autoVoice && voice && !voice.startsWith('chance')) {
+    if (host && (title === host.host || title === host.name + ' · ' + host.host))
+      closeUp(dlg, 5 + host.key, 3, voice, !!world && !flat, host)
+    else speak(dlg, voice)
+  }
   dlg.scrollTop = 0
 }
 dlg.addEventListener('close', () => {
@@ -825,6 +885,7 @@ function enterDoor() {
   const b = doorway(g)
   if (b && !business(g, b).open) return waitFor(b)
   if (!enter(g)) return message('走近门口再进屋。')
+  roomSound(g.inside, b.kind, 'enter')
   stop()
   refreshRoom()
   persist()
@@ -835,6 +896,7 @@ function enterDoor() {
   )
 }
 function leaveDoor() {
+  roomSound(g.inside, null, 'exit')
   leave(g)
   stop()
   refreshRoom()
@@ -857,11 +919,10 @@ function chat() {
     [job, line, item] = trade(n),
     options = []
   function showPortrait(...args) {
-    popup(...args)
-    if (world && !flat) {
-      const affect = n.hurtUntil > g.minutes ? 2 : history(g, n.id).upset ? 4 : g.met.includes(n.id) ? 3 : 0
-      closeUp(dlg, n.id + 5, affect)
-    }
+    popup(...args, false)
+    const take = dailyVoice(args[1], n.id)
+    const affect = n.hurtUntil > g.minutes ? 2 : history(g, n.id).upset ? 4 : g.met.includes(n.id) ? 3 : 0
+    closeUp(dlg, n.id + 5, affect, take, !!world && !flat)
   }
   if (n.hurtUntil > g.minutes)
     return showPortrait(identity(n) + ' · 扭伤', '他扶着膝盖，正在等人帮忙。', [
@@ -903,7 +964,7 @@ function chat() {
     residents[n.id].name + ' · ' + job,
     residents[n.id].trait +
       '。' +
-      (history(g, n.id).upset || history(g, n.id).log[0]?.text || line) +
+      [line, history(g, n.id).upset || history(g, n.id).log[0]?.text].filter(Boolean).join('\n') +
       '\n' +
       plan.verb +
       ' · ' +
@@ -950,6 +1011,7 @@ function useItem() {
     b = buildings[p.key],
     first = !g.memories.includes(p.key)
   const line = inspect(g)
+  if (line) roomSound(g.inside, b.kind, 'item')
   if (!line) return message('走近金色菱形标出的物件。')
   if (first)
     popup(
@@ -1292,7 +1354,10 @@ window.onkeydown = (e) => {
   if (!e.repeat)
     ({
       shift: () => g.arms?.drawn && field.operate('duck'),
-      z: () => field.operate('draw'),
+      z: () => {
+        quickDraw = null
+        field.operate('draw')
+      },
       k: () => field.operate(g.arms?.drawn ? 'fire' : 'punch'),
       u: () => field.operate(g.arms?.drawn ? 'reload' : 'block'),
       n: () => field.operate('cycle'),
@@ -1329,6 +1394,7 @@ window.onkeydown = (e) => {
 }
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase())
 window.onblur = () => {
+  orbit = null
   investigation?.release()
   field.reset()
   keys.clear()
@@ -1417,6 +1483,11 @@ bindAtlas(
 )
 canvas.onclick = (e) => {
   if (investigation) return
+  if (!flat && role >= 0 && g.inside && !homeRoom(g)) {
+    const key = world.roomPick(g, e.clientX, e.clientY)
+    if (key) walkToCounter(g, key)
+    return
+  }
   if (!flat && role >= 0 && !g.inside && hitRadar(e.clientX, e.clientY)) return switchMap()
   if (freeAim()) return
   if (role === 0 && !flat && onSite(g) && !chasing(g)) {
@@ -1729,7 +1800,9 @@ function draw() {
           ? place.task
           : homeRoom(g)
             ? '我的家 · G 生活簿'
-            : '沿地毯走近' + host
+            : flat
+              ? '沿地毯走近' + host
+              : '点' + host + '交谈 · 点' + room.focus.kind + '查看'
     $('article').textContent = place.name + '　' + hint
     $('#act').textContent = kin
       ? '说话'
@@ -1966,13 +2039,29 @@ function driverHUD() {
       (p.loot ? '　赃款 ¥' + p.loot : '')
   }
 }
+let lastSpeechFrame = 0
 let lastImpact = -10
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
   const sound = role >= 0 && !document.hidden && !dlg.open
+  hearStreet(g, sound && !investigation && !g.arms?.drawn)
+  if (sound && g.inside) roomSound(g.inside, buildings[g.inside.key].kind)
   setAudible(sound && (!!g.patrol || !!g.duty?.signal))
   motor(sound && g.drive, g.speed, keys.has('w') || stick[1] < 0, sound ? g : null, flat ? 0 : yaw)
+  if (
+    dlg.open &&
+    role >= 0 &&
+    g.inside &&
+    !flat &&
+    !document.hidden &&
+    !reduce.matches &&
+    now - lastSpeechFrame > 100 &&
+    !dlg.classList.contains('streetChat')
+  ) {
+    dirty = true
+    lastSpeechFrame = now
+  }
   if (dlg.open && dirty && !document.hidden) {
     draw()
     dirty = false
@@ -2009,7 +2098,11 @@ function frame(now) {
     const c = flat ? 1 : Math.cos(facing),
       s = flat ? 0 : Math.sin(facing)
     const jump = field.consumeJump()
-    if (g.inside) moveRoom(g, x, z, dt)
+    if (g.inside) {
+      const action = approachCounter(g, x, z, dt)
+      if (action === 'host') roomAction()
+      if (action === 'focus') useItem()
+    }
     while (!g.inside && dt > 1e-8) {
       const step = Math.min(0.025, dt)
       if (x || z || pedal || keys.has(' ') || jump) {

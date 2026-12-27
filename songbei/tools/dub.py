@@ -36,6 +36,7 @@ def read(line, voice, speed):
 
 # Correct polyphones and tone sandhi before synthesis.
 def phones(line):
+    line = line.replace("《", "").replace("》", "")
     # Colloquial readings in these particular Songbei lines. Keep the
     # written subtitles intact, including suffixes pronounced as a light r.
     arr = [lex[c] for c in line]
@@ -86,7 +87,10 @@ clips=out/'speech'
 clips.mkdir(exist_ok=True)
 cast=[(9,1.10,1.0),(86,1.14,1.04),(74,1.02,.91),(6,1.14,.92),(90,1.08,1.03)]
 tracks={}
-lines=json.loads((out/'voices.json').read_text())
+import sys
+daily='--daily' in sys.argv
+calls='--calls' in sys.argv
+lines=json.loads((out/('calls.json' if calls else 'daily.json' if daily else 'voices.json')).read_text())
 for name,(actor,line) in lines.items():
     try: [tokens[k] for k in phones(line)]
     except KeyError as e: print(name,e); raise
@@ -109,4 +113,5 @@ for name,(actor,line) in lines.items():
     tracks[name]=[rate,frames]
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(rate),'-ac','1','-i','-','-af','highpass=f=78,equalizer=f=2400:t=q:w=1:g=2,loudnorm=I=-18:TP=-2:LRA=8','-ar','24000','-b:a','64k',str(clips/(name+'.mp3'))],input=wave.tobytes(),check=True)
     print(name,len(wave)/rate,flush=True)
-(out/'speech.json').write_text(json.dumps(tracks,separators=(',',':'))+'\n')
+result = out/('callCues.json' if calls else 'dailyCues.json' if daily else 'speech.json')
+result.write_text(json.dumps(tracks,separators=(',',':'))+'\n')

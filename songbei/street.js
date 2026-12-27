@@ -1,3 +1,4 @@
+import { streetPerformance } from './speech.js'
 import { portraitLens } from './portraitLens.js'
 import { portraits } from './cast.js'
 import { streetBudget } from './renderBudget.js'
@@ -297,7 +298,7 @@ export function street(canvas) {
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
-      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 8.23 : 5.97) * zoom
+      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 6.98 : 5.27) * zoom
       let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.38) * zoom
       const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
       if (panorama) {
@@ -326,7 +327,7 @@ export function street(canvas) {
           ? 0.3
           : T.MathUtils.lerp(
               T.MathUtils.lerp(
-                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.637)) * (portrait ? 0.937 : 1),
+                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.42)) * (portrait ? 0.937 : 1),
                 1.6,
                 shoulder,
               ),
@@ -478,6 +479,9 @@ export function street(canvas) {
           acting: { turn, look: Math.round(turn * 5), mood: n.pose.gesture === 'wave' ? 6 : 0 },
         }
       }
+      const voice = streetPerformance(n)
+      if (voice)
+        pose = { ...(typeof pose === 'number' ? { run: pose } : pose), acting: { ...pose.acting, ...voice } }
       person(
         put,
         n.x,
@@ -562,7 +566,7 @@ export function street(canvas) {
       person(put, n.x, n.z, n.angle, 3, n.step || 0, t, true, n.pace || 0, false, 7, null, false, n)
     }
     const actor = menu ? (costume ?? (preview === 3 ? 1 : preview)) : g.role,
-      heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
+      heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : (moving.heading ?? g.angle)
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
       footprints = []
       walking = 0
@@ -886,6 +890,7 @@ export function street(canvas) {
   return {
     draw,
     project,
+    roomPick: drawRoom.pick,
     ray(x, y) {
       const direction = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0.5)
         .unproject(camera)

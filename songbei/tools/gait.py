@@ -113,7 +113,21 @@ def stride(name, start, stop, run):
         dy = .878 - .039 + bob - .102 - np.maximum.reduce([y, .222*np.sin(toe), -.093*np.sin(toe)])
         dx = x - (.082 * s + .67 * sway)
         reach = np.sqrt(.813**2 - dx**2 - dy**2) + .018 * s * np.sin(step - .34)
-        z[:] = np.minimum(z, reach)
+        # A straight blend back to the source stride used to pull the boot
+        # forwards and back again just after the planted interval. Use the
+        # captured rear extremum as the endpoint of a monotone release.
+        path = np.roll(z, 0 if s==1 else -24)
+        a, b = (8, 23) if run else (18, 30)
+        u = np.linspace(0.,1.,b-a+1)
+        drop = path[b] - path[a]
+        slope = max(3*drop, (path[a]-path[a-1])*(b-a))
+        path[a:b+1] = path[a] + drop*u*u*(3-2*u) + slope*u*(1-u)**2
+        z[:] = np.minimum(np.roll(path,0 if s==1 else 24),reach)
+        # Winter boots roll at the toe. Keep exaggerated mocap toe angles
+        # from levering the ankle up into a high marching step.
+        if not run:
+            toe[:] *= np.where(toe > 0, .76, 1.)
+            y[:] *= .81
     return baked
 
 

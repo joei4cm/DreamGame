@@ -263,6 +263,31 @@ export function haircut(style) {
         )
       }
   }
+  // Taper locks behind the crown into the nape. These remain attached to
+  // the scalp on head turns, with an uneven, side-swept lower edge.
+  if (!cap && !bun) {
+    for (let i = -14; i <= 14; i++) {
+      const a = i * 0.074,
+        r = sin(a),
+        d = cos(a),
+        jitter = sin(i * 21.71)
+      const h = (bob ? -139 : -50) + 37 * r * r + 5 * jitter
+      const rear = bob ? -150 : -121
+      lock(
+        [
+          [r * 42, 149, -52 * d - 10],
+          [r * 74 + 5, 118, -94 * d - 17],
+          [r * 86 + 3, 58, -113 * d - 15],
+          [r * (bob ? 88 : 80), 11, rear * d - 11 * r * r],
+          [r * (bob ? 90 : 63) + jitter * 2, h, (bob ? -151 : -94) * d - 13 * r * r],
+        ],
+        3.8 + 1.6 * jitter,
+        2.1,
+        1.05 + 0.22 * cos(i * 10),
+        9,
+      )
+    }
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(c, 3))

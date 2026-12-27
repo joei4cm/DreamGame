@@ -183,7 +183,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
   shader.uniforms.complexion = { value: (complexion ??= new T.TextureLoader().load('./complexion.jpg')) }
   const vars =
-    'varying vec3 reliefUV,axisX,axisY; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery;\n'
+    'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery;\n'
   shader.vertexShader =
     vars +
     'attribute vec3 delta,rest,cells,rounded; attribute vec4 tension,alarmed,relief;\n' +
@@ -192,8 +192,7 @@ skinMaterial.onBeforeCompile = (shader) => {
       `
   #include <begin_vertex>
   reliefUV=color.rgb;
-  axisX=(modelViewMatrix*instanceMatrix)[0].xyz;
-  axisY=(modelViewMatrix*instanceMatrix)[1].xyz;
+
   uvw=rest;
   features=cells;
   vec3 signal=vec3(0.);
@@ -210,7 +209,8 @@ skinMaterial.onBeforeCompile = (shader) => {
   float jaw=mod(floor(signal.g*255.+.5),64.)/100.;
   float pucker=floor(floor(signal.g*255.+.5)/64.);
   float browPower=floor(signal.r*255.+.5);
-  float shut=mod(browPower,32.)/31.;
+  float closure=mod(browPower,32.)/31.;
+  float shut=clamp(closure + .7*low.z*sign(rest.x)*closure*(1.-closure),0.,1.);
   float browForce=floor(browPower/32.)/7.;
   delivery=vec2(jaw,browForce);
   // Asymmetric inner brow lift and a small contraction of the cheek on plosives.
@@ -221,6 +221,9 @@ skinMaterial.onBeforeCompile = (shader) => {
   action=vec4(.25+.15*mod(packedFace,4.),shut,look*.57+low.x*1.55,high.x);
   transformed+=relief.xyz*(high.y*.49);
   transformed.y+=innerBrow*low.z*sign(rest.x)*.0038;
+  float ala=exp(-86.*pow(abs(abs(rest.x)-.133),2.)-71.*pow(abs(rest.y+.46),2.));
+  transformed.y+=.0022*ala*low.y;
+  transformed.x+=.00093*ala*sign(rest.x)*max(0.,low.y);
   float aroundMouth=exp(-23.*rest.x*rest.x-32.*pow(abs(rest.y+.721),2.));
   transformed.x+=aroundMouth*high.z*.005;
   transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
@@ -288,6 +291,9 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=mix(vec3(1.),clamp(scan/vec3(.78,.606,.535),.60,1.26),reliefUV.z*.56);
   tint*=.77+.23*front;
   paint*=vec3(.94,.903,.865)+.18*action.x;
+  // Carry scan contrast across the transition at the temples.
+  vec3 localContrast=clamp(scan/vec3(.78,.606,.535),.76,1.20);
+  paint*=mix(vec3(1.),localContrast,reliefUV.z*.23);
   tint=mix(tint,paint,coverage);
   tint *= 1. - .29*smoothstep(.14,.58,y);
   tint *= 1. - .18*smoothstep(.41,.69,x)*smoothstep(-.72,.23,y);
@@ -312,9 +318,14 @@ skinMaterial.onBeforeCompile = (shader) => {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
     vec2 bump=texture2D(pores,reliefUV.xy).rg*2.-1.;
-    vec3 sx=normalize(axisX),sy=normalize(axisY);
-    vec3 raised=bump.x*sx+bump.y*sy;
-    normal=normalize(normal+reliefUV.z*.73*(raised-normal*dot(normal,raised)));`,
+    // Derive the scan tangent frame on the *deformed* cheek and forehead.
+    // Camera axes alone make pores slide at oblique and profile angles.
+    vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+    vec2 ux=dFdx(reliefUV.xy),uy=dFdy(reliefUV.xy);
+    vec3 sx=cross(dy,normal)*ux.x+cross(normal,dx)*uy.x;
+    vec3 sy=cross(dy,normal)*ux.y+cross(normal,dx)*uy.y;
+    float inv=inversesqrt(max(1.e-14,max(dot(sx,sx),dot(sy,sy))));
+    normal=normalize(normal+reliefUV.z*.91*inv*(bump.x*sx+bump.y*sy));`,
       )
       .replace(
         '#include <color_fragment>',

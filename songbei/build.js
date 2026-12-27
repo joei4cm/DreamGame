@@ -21,5 +21,6 @@ for (const f of ['index.html', 'style.css', 'midnight.css', 'crossfire.css', 'ki
 
 cpSync('speech', 'dist/speech', { recursive: true })
 copyFileSync('skin.jpg', 'dist/skin.jpg')
-for (const f of ['cast.webp', 'complexion.jpg', 'LeePerrySmith_License.txt']) copyFileSync(f, 'dist/' + f)
+for (const f of ['twill.png', 'cast.webp', 'complexion.jpg', 'LeePerrySmith_License.txt'])
+  copyFileSync(f, 'dist/' + f)
 localize()

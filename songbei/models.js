@@ -26,6 +26,17 @@ const black = 0x18191d,
   chrome = 0xb1b6b7
 // Variant and coat used by both the room host and the interview camera.
 export const operators = { 9: [9, 5], 1: [8, 4] }
+export function proprietor(b) {
+  if (!b.outer && operators[b.id]) return operators[b.id]
+  const variant = /姐|姨|婶|奶奶|护士|大娘|小乔|顾老师/.test(b.host)
+    ? /奶奶|婶|大娘|姨/.test(b.host)
+      ? 18
+      : [6, 9, 14, 17][b.key % 4]
+    : /老|叔|爷/.test(b.host)
+      ? 11
+      : [3, 7, 8, 12][b.key % 4]
+  return [variant, b.id === 4 ? 0 : 3 + (b.key % 3)]
+}
 const uniforms = [
   [0x455a4a, 0x303f43, 0x2e3935, 0x6e2c29],
   [0x78492e, 0x334554, 0x463529, 0x87312e],
@@ -71,6 +82,7 @@ export function person(
   const lift = player?.height || 0
   const vault = player?.vault ? { ...player.vault, lift } : null
   const roll = vault ? Math.max(0, sin(PI * vault.phase)) : 0
+  const dining = actor?.dining != null
   const ride = actor?.ride
   const brawl = !down && !vault && !ride && actor?.brawl
   const box = boxingPose(brawl)
@@ -142,28 +154,32 @@ export function person(
     door * (ride?.side || 0) * 0.054
   // Let the planted leg straighten as the pelvis passes over the boot.
   // Zero this arch at each heel strike and leave sprint flight to the clip.
-  const rise = 0.052 * legs * (1 - run) * cos(step + 0.22) ** 2 * (1 - crouch)
+  const rise = 0.022 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
+  const transfer = legs * (1 - tuck) * (1 - crouch) * (1 - ready) * (ride || down || box || skate ? 0 : 1)
   const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
   const bob = down
     ? -0.657
-    : ride
-      ? (ride.height - 0.878) * seat - door * 0.097
-      : breath +
-        rise +
-        legs * ((gait?.bob || 0) - 0.039) -
-        0.138 * land -
-        0.072 * tuck -
-        0.133 * roll +
-        (box?.drop || 0) -
-        0.052 * ready -
-        0.438 * crouch -
-        (hurt ? 0.041 * walk * max(0, sin(step)) : 0)
+    : dining
+      ? -0.209
+      : ride
+        ? (ride.height - 0.878) * seat - door * 0.097
+        : breath +
+          rise +
+          legs * ((gait?.bob || 0) - 0.039) +
+          transfer * (0.03 - 0.035 * run) -
+          0.138 * land -
+          0.072 * tuck -
+          0.133 * roll +
+          (box?.drop || 0) -
+          0.052 * ready -
+          0.438 * crouch -
+          (hurt ? 0.041 * walk * max(0, sin(step)) : 0)
   const lean =
     (motion?.acting?.lean || 0) +
     (down
       ? 0.28
       : 0.023 +
-        0.193 * run * walk +
+        0.144 * run * walk +
         (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +
@@ -184,7 +200,9 @@ export function person(
         (gait?.twist || 0) * walk -
         0.157 * door * (ride?.side || 0)
   const tilt =
-    -sway * 0.54 -
+    -sway * 0.68 +
+    0.68 * (gait?.bank || 0) * transfer -
+    (player?.bank || 0) -
     (player?.sideLean || 0) +
     0.022 * idle -
     contact * roll * 0.929 -
@@ -253,18 +271,28 @@ export function person(
       foot.ankle[0] = foot.heel[0] /= girth
       foot.yaw += 0.32 * sin(slide)
     }
+    if (dining) {
+      foot.heel = [s * 0.145, 0, 0.378 + s * 0.039]
+      foot.ankle = [foot.heel[0], 0.102, foot.heel[2]]
+    }
     const [fx, fy, fz] = foot.heel
     // The hip socket is under the coat, not at its hem. At rest the ankle
     // is 10.2 cm above the floor. Blend back into the authored crouches.
     const plant =
       box || down || skate ? 0 : 1 - Math.min(1, legs + tuck + land + ready + door + seat + crouch)
-    const hip = [s * 0.082 + 0.67 * sway, 0.878 + 0.041 * plant + bob, 0.018 * s * swing + depth]
-    const knee = joint(
-      hip,
-      foot.ankle,
-      [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
-      0.409,
-    )
+    const hip = [
+      s * 0.082 + 0.67 * sway,
+      0.878 + 0.041 * plant + bob,
+      0.018 * s * swing + depth - 0.067 * s * transfer * (gait?.pelvis || 0),
+    ]
+    const knee = dining
+      ? [s * 0.142, 0.682, 0.395]
+      : joint(
+          hip,
+          foot.ankle,
+          [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
+          0.409,
+        )
     const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
     link(p, detail ? 'trouser' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
     link(p, detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
@@ -291,8 +319,8 @@ export function person(
       }
     }
     const shoulder = torso.at(
-      s * 0.2,
-      1.339 + (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
+      s * 0.194,
+      1.351 + (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
       -0.006,
     )
     const { wrist, elbow } = armPose(

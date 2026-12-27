@@ -30,7 +30,8 @@ test('全城独立地址，门口、首层、屋主和物件都能到达，出�
     assert.ok(enter(g))
     assert.ok(!changeSeat(g))
     const room = roomOf[b.key]
-    moveRoom(g, 0, -1, 1.245)
+    // Cover the same 3.86 m at the indoor walking pace, then approach the exhibit.
+    moveRoom(g, 0, -1, 1.6)
     assert.ok(within(g.inside, room.host))
     moveRoom(g, Math.sign(room.focus.x), 0, 1.7)
     assert.ok(!overlap(walker(g.inside), room.focus))
@@ -65,7 +66,7 @@ test('街坊对话、接单、存档、送错地址与一次性结算', () => {
   g = JSON.parse(JSON.stringify(g))
   restoreStreet(g)
   assert.equal(g.inside.key, parcelFor(n).key)
-  moveRoom(g, 0, -1, 1)
+  moveRoom(g, 0, -1, 1.3)
   deliver(g)
   deliver(g)
   assert.equal(g.cash, 26)

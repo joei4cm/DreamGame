@@ -18,7 +18,11 @@ export function facePerformance(t, v, acting, focus) {
   const intensity = acting?.emphasis ?? 0
   const gaze = focus ? 0 : clamp((at(2) + 8) / 25)
   const pitch = focus ? 0 : clamp((at(4) + 42) / 22 - 0.2)
-  const cheek = clamp((at(5) - 10) / 37 + 0.3 * intensity)
+  // A wrinkled nose lifts the upper cheek. Keep the capture's unilateral
+  // squint out of the full-blink channel, or the other eye closes with it.
+  const wrinkle = clamp((at(11) - 11) / 30)
+  const lidBias = clamp(at(10) / 61)
+  const cheek = clamp((at(5) - 10) / 37 + 0.21 * wrinkle + 0.28 * intensity)
   const raised = clamp((0.38 * at(6)) / 73 + (lift ? 0.44 : stress ? -0.19 : 0.06))
   const chin = clamp(at(7) * 0.004 + Math.sin(0.7 * t + v) * 0.16)
   const seal = clamp((at(9) - 5) / 27 + (stress ? 0.23 : 0))
@@ -29,7 +33,7 @@ export function facePerformance(t, v, acting, focus) {
     extra:
       (nibble(pitch) * 16 + nibble(gaze)) * 65536 +
       (nibble(raised) * 16 + nibble(cheek)) * 256 +
-      (nibble(chin) * 16 + nibble(0.6 * asym + 0.4 * seal)),
+      (nibble(chin) * 16 + nibble(0.54 * asym + 0.23 * seal + 0.66 * lidBias)),
   }
 }
 

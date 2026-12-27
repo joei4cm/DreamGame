@@ -1,3 +1,6 @@
+import { finishShop } from './shopfit.js'
+import { daylight } from './clock.js'
+import { roomPerformance } from './speech.js'
 import { machine, instrumentWall } from './machinery.js'
 import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
@@ -6,7 +9,7 @@ import * as T from 'three'
 import { batch, local } from './geometry.js'
 import { buildings } from './addresses.js'
 import { roomOf } from './rooms.js'
-import { person, operators } from './models.js'
+import { person, proprietor } from './models.js'
 
 const ink = 0x25212b,
   oak = 0x813d23,
@@ -28,8 +31,7 @@ function furnish(put, sign, obj, b, t, on) {
   p('shade', 0, 0.028, 0, obj.w * 3.07, obj.l * 3.16, 1, 0x281626, 0, 0, -pi / 2)
   function desk(w = 2.21, d = 1.13) {
     for (const s of [-1, 1])
-      for (const u of [-1, 1])
-        block((w / 2 - 0.14) * s, 0.468, (d / 2 - 0.125) * u, 0.116, 0.94, 0.116, oak)
+      for (const u of [-1, 1]) block((w / 2 - 0.14) * s, 0.468, (d / 2 - 0.125) * u, 0.116, 0.94, 0.116, oak)
     block(0, 0.936, 0, w, 0.128, d, 0xb16b39)
     block(0, 0.838, 0, w - 0.061, 0.09, d - 0.067, oak)
   }
@@ -64,16 +66,7 @@ function furnish(put, sign, obj, b, t, on) {
           -a,
           -0.77,
         )
-        p(
-          'ball',
-          0.19 * Math.cos(a),
-          1.42,
-          0.19 * Math.sin(a),
-          0.23,
-          0.25,
-          0.22,
-          i % 2 ? 0xffaa23 : 0xf04b24,
-        )
+        p('ball', 0.19 * Math.cos(a), 1.42, 0.19 * Math.sin(a), 0.23, 0.25, 0.22, i % 2 ? 0xffaa23 : 0xf04b24)
       }
       break
     case '落地灯':
@@ -136,8 +129,7 @@ function furnish(put, sign, obj, b, t, on) {
           const x = ((t * 0.759 + i * 0.612) % 4.284) - 2.142
           block(x, 1.278, 0.213, 0.576, 0.357, 0.041, ink)
           for (let k = -1; k <= 1; k++) p('glow', x + k * 0.168, 1.317, 0.24, 0.098, 0.088, 0.015, 0xffcf79)
-          for (const s of [-1, 1])
-            block(x + s * 0.167, 1.088, 0.231, 0.119, 0.121, 0.039, ink, 0, t * 2.842)
+          for (const s of [-1, 1]) block(x + s * 0.167, 1.088, 0.231, 0.119, 0.121, 0.039, ink, 0, t * 2.842)
         }
         label('松 北 记 忆', -0.34, 2.631, 0.225, 2.075, 0.542, '#292939')
       } else {
@@ -171,14 +163,18 @@ function furnish(put, sign, obj, b, t, on) {
         for (const x of [-2.389, 2.389])
           for (let i = 0; i < 3; i++) pipe(x + i * 0.224, 1.889, 0.19, 0.306, 3.2, 0.275, red)
       } else {
-        block(0, 2, 0, 5.22, 2.57, 0.22, oak)
+        const cafe = type === '菜牌'
+        const width = cafe ? 3.92 : 5.22,
+          gap = cafe ? 0.475 : 0.745,
+          top = cafe ? 2.77 : 2.736
+        block(0, top - gap, 0, width, gap * 3 + 0.25, 0.22, oak)
         const lines =
           type === '黑板'
             ? ['一 九 九 六　冬', '好好学习　天天向上', '值日生　小林　小燕']
             : type === '菜牌'
               ? ['今 日 供 应', '酸菜馅饺子　 3 元', '手擀面　　　2 元']
               : ['松 北　发 车 表', '北岗  20:10　工农  20:40', '南站  21:20　末班  22:00']
-        lines.forEach((s, j) => label(s, 0, 2.736 - 0.745 * j, 0.149, 4.965, 0.682, '#173d36'))
+        lines.forEach((s, j) => label(s, 0, top - gap * j, 0.149, width - 0.25, gap - 0.053, '#173d36'))
       }
       break
     case '病床':
@@ -343,9 +339,14 @@ export function interior(art) {
   scene.add(lamp, new T.HemisphereLight(0xffe4c9, 0xb78a9d, 1.683), fire)
   camera.position.set(0, 12, 14)
   camera.lookAt(0, 1.392, 0)
-  return (renderer, g, t) => {
+  function render(renderer, g, t) {
     const a = innerWidth / innerHeight
-    const h = Math.max(innerHeight < 490 ? 14 : 12.19, 11.74 / a)
+    const h = Math.max(innerHeight < 490 ? 13.1 : 11.95, 11.84 / a)
+    const sun = daylight(g)
+    scene.background.setHex(0x121823)
+    lamp.intensity = 1.83 + 0.81 * sun
+    camera.position.set(2.49, 11.6, 17)
+    camera.lookAt(0, 1.24, 0)
     Object.assign(camera, { left: (-h * a) / 2, right: (h * a) / 2, top: h / 2, bottom: -h / 2 })
     camera.updateProjectionMatrix()
     const room = g.inside,
@@ -411,8 +412,7 @@ export function interior(art) {
     }
     if (b.gate) {
       for (let k = -4; k <= 4; k++)
-        for (const dir of [-1, 1])
-          box(dir * 1.365, 0.027, k * 0.692, 0.399, 0.019, 0.121, brass, -dir * 0.63)
+        for (const dir of [-1, 1]) box(dir * 1.365, 0.027, k * 0.692, 0.399, 0.019, 0.121, brass, -dir * 0.63)
     } else for (let i = 0; i < 9; i++) box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
     if (home) {
       const newlywed = g.block.family?.married != null
@@ -423,8 +423,7 @@ export function interior(art) {
         put('pole', u, 1.18, -3.03, 0.32, 0.31, 0.32, 0xa23f28)
         put('ball', u, 1.45, -3.03, 0.4, 0.37, 0.39, 0x467437)
       }
-      if (room.guest != null)
-        sign(identity({ id: room.guest }) + ' 来串门', host.x, 2.34, host.z, 1.9, 0.418)
+      if (room.guest != null) sign(identity({ id: room.guest }) + ' 来串门', host.x, 2.34, host.z, 1.9, 0.418)
     }
     sign(home ? '我的家 · ' + b.name : b.name, 0, 3.652, -3.459, 4.463, 0.746)
     for (const side of [-1, 1]) {
@@ -435,8 +434,19 @@ export function interior(art) {
         box(x, 0.089, 3.55, 0.461, 0.022, 0.41, oak)
       }
     }
+    if (!home) finishShop(put, art, b, objects, t, room.active)
     for (const obj of objects)
       furnish(put, art.sign, obj, b, b.gate && t ? Math.max(0, t - (room.started ?? 0)) : t, room.active)
+    if (!home && !b.outer) {
+      // Wayfinding tokens float over the 3D targets, not the camera.
+      sign('…', host.x, 2.07 + Math.sin(t * 2) * 0.038, host.z, 0.53, 0.335)
+      const focus = roomOf[b.key].focus
+      if (!g.memories.includes(b.key)) {
+        const y = 1.87 + 0.08 * Math.sin(t * 2)
+        put('box', focus.x, y, focus.z + 0.23, 0.24, 0.24, 0.065, 0xffd169, 0, 0, 0.785)
+        put('box', focus.x, y, focus.z + 0.29, 0.103, 0.103, 0.068, 0xb15124, 0, 0, 0.785)
+      }
+    }
     if (b.outer) {
       sign(b.host, host.x, 2.38, host.z, 2.15, 0.431)
       const focus = roomOf[b.key].focus
@@ -448,20 +458,25 @@ export function interior(art) {
       fire.intensity = 11
       fire.position.set(host.x > 0 ? 3.624 : -3.624, 1.35, -2.24)
     }
-    const operator = !b.outer ? operators[b.id] : null
+    const [localFace, coat] = proprietor(b)
+    const speaking = roomPerformance()
     if (!home || room.guest != null)
       person(
         put,
         host.x,
         host.z,
         Math.atan2(room.x - host.x, room.z - host.z),
-        home ? 3 + (room.guest % 3) : operator?.[1] ?? (b.id === 4 ? 0 : 3 + (b.key % 3)),
+        home ? 3 + (room.guest % 3) : coat,
         0,
         t,
         true,
-        b.outer ? { run: 0, gesture: room.active ? 'wave' : b.gesture } : 0,
+        {
+          run: 0,
+          gesture: speaking ? 'talk' : b.outer ? (room.active ? 'wave' : b.gesture) : '',
+          acting: speaking ?? { turn: 0.064 * Math.sin(t * 0.82), look: 1 },
+        },
         false,
-        home ? room.guest + 1 : b.outer ? b.key + 1 : operator?.[0] ?? 0,
+        home ? room.guest + 1 : localFace,
       )
     const kin = occupants(g)
 
@@ -490,10 +505,10 @@ export function interior(art) {
       room.z,
       room.angle,
       g.role,
-      room.walk * 3.16,
+      (room.walk * Math.PI) / 0.94,
       t,
       true,
-      room.moving ? 1 : 0,
+      room.pace ?? (room.moving ? 1 : 0),
       g.hp < 70,
       0,
       g.gear?.wear?.coat,
@@ -502,4 +517,18 @@ export function interior(art) {
     flush()
     renderer.render(scene, camera)
   }
+  render.pick = (g, x, y) => {
+    const room = roomOf[g.inside.key]
+    for (const key of ['host', 'focus']) {
+      const pos = room[key]
+      const v = new T.Vector3(pos.x, 1.01, pos.z).project(camera)
+      const pixels = innerHeight / (camera.top - camera.bottom)
+      if (
+        Math.abs(x - (innerWidth * (1 + v.x)) / 2) < Math.max(25, pixels * (key === 'host' ? 0.61 : 1.18)) &&
+        Math.abs(y - (innerHeight * (1 - v.y)) / 2) < Math.max(28, pixels * 1.19)
+      )
+        return key
+    }
+  }
+  return render
 }

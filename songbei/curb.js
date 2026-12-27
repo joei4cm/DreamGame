@@ -206,7 +206,7 @@ export function curbActions(g, n, message) {
   return result
 }
 
-const greetings = [
+export const greetings = [
   '今儿有空唠唠？',
   '哎，可算碰着了！',
   '路滑，慢点走！',

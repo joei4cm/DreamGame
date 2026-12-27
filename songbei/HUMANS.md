@@ -60,3 +60,11 @@
 | eyes | eye-eyefold-up、eye-height2-incr、eye-bag-incr、eye-corner2-up，各取 l- 和 r- 前缀的两个文件 |
 | cheek | cheek-bones-incr，取 l- 和 r- 前缀的两个文件 |
 | expression/units/asian | mouth-parling、mouth-elevation、mouth-depression-retraction、mouth-eversion、nose-left-elevation、nose-right-elevation、eyebrows-left-extern-up、eyebrows-right-extern-up |
+
+
+## 新安街的日常对白与衣料
+
+- 头部沿用上面的 Lee Perry-Smith 扫描，在 36 个邻近采样点上估算光滑表面，提取局部高差。避开睫毛、眼球与唇缝，再将细节应用到不同头型。身体仍为分段建模和关节求解。Face Cap 片段补采左右眼睑闭合差和鼻翼收缩，推动眼周与颧部的不对称动作。
+- 服装法线 `twill.png` 取自 [Khronos SheenCloth](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenCloth)，原文件 `glTF/technicalFabricSmall_normal_256.png`，Microsoft，CC0。使用变形后的切线方向在衣袖、衣身和裤腿上表现细纹。
+- `node tools/neighbours.mjs` 从人物和地址数据生成 `daily.json` 与 `calls.json`。在上文的 Kokoro 语音工作目录分别运行 `python3 /path/to/songbei/tools/dub.py --daily` 和 `python3 /path/to/songbei/tools/dub.py --calls`，生成单声道 MP3 和对应的 `dailyCues.json`、`callCues.json`。不带参数仍生成案件包。验证命令为 `node --test neighbours.test.js thread.test.js`。
+- 每次打开对白先停止当前街头短句，切换话题时释放上一段音频。切到后台会暂停。口型使用实际播放位置，暂停时合嘴。门铃、餐具、纸页、修理声与地毯脚步使用本地 Web Audio 合成。

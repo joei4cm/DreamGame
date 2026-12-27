@@ -48,3 +48,17 @@ test('持枪和跨越曲线在边界复位，后坐和收膝时序正确', () =>
   assert.ok(sampleLeap(0.6).back > 0.98 && sampleLeap(0.6).front < 0.6)
   assert.deepEqual(sampleLeap(1), { front: 0, back: 0 })
 })
+
+test('支撑脚离地后连续往后，再随抬膝向前，鞋跟不会突然反向滑步', () => {
+  for (const side of [-1, 1])
+    for (const run of [0, 1]) {
+      const z = Array.from(
+        { length: 48 },
+        (_, i) => sampleGait((side * Math.PI) / 2 + (i * Math.PI) / 24, run, side).z,
+      )
+      const start = run ? 8 : 18
+      const end = run ? 23 : 30
+      for (let i = start + 1; i <= end; i++) assert.ok(z[i] <= z[i - 1] + 0.001)
+      for (let i = end + 1; i <= 43; i++) assert.ok(z[i] >= z[i - 1] - 0.004)
+    }
+})

@@ -10,6 +10,8 @@
 
 | BVH | 取样帧 | 使用方式 |
 | --- | --- | --- |
+| 016/16_17.bvh | 0–134 | 步行时髋部和肩线的独立旋转、脚踝回收与手摆 |
+| 009/09_01.bvh | 34–122 | 跑步时重心、腕部、肩线和脚跟的相位 |
 | 002/02_01.bvh | 69–199 | 步行的踝、足尖、手腕、重心与躯干扭转 |
 | 002/02_03.bvh | 5–99 | 奔跑步态，与步行按速度混合 |
 | 013/13_17.bvh | 342–382、3341–3410、1032–1087 | 刺拳、直拳、摆拳的肩转和伸拳节奏 |
@@ -21,9 +23,12 @@
 
 ## 可选重建
 
-把六个 BVH 按原文件名放在同一目录，保留原换行符。使用 Python 3、NumPy 和 SciPy，在游戏目录运行下列命令。脚本按 SHA-256 校验输入。平常构建及游玩均无需下载原始动捕。
+把八个 BVH 按原文件名放在同一目录，保留原换行符。使用 Python 3、NumPy 和 SciPy，在游戏目录运行下列命令。脚本按 SHA-256 校验输入。平常构建及游玩均无需下载原始动捕。
 
 ```sh
 python3 tools/gait.py /path/to/bvh > /tmp/songbei-gait.js && cmp gaitData.js /tmp/songbei-gait.js
-node --test gait.test.js humanPose.test.js boarding.test.js
+python3 tools/locomotion.py /path/to/bvh > /tmp/songbei-stride.js && cmp strideData.js /tmp/songbei-stride.js
+node --test neighbours.test.js gait.test.js humanPose.test.js boarding.test.js
 ```
+
+足底接触用行进距离驱动。离开固定着地点后，以原片段中脚跟回摆的最远处为终点平滑过渡，避免支撑脚在地面来回滑动。转身按最短角度逐渐转向，持枪时保留独立上身瞄准和横移。

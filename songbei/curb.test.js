@@ -17,12 +17,14 @@ function start() {
 
 test('A walk follows the real player, keeps the personal story across a save and pays once', () => {
   let g = start()
-  for (let i = 0; i < 5; i++) update(g, 0, 1, 0.8, false, { run: false })
+  // At 1.9 m/s the story starts after just over 5 seconds.
+  for (let i = 0; i < 8; i++) update(g, 0, 1, 0.8, false, { run: false })
+  assert.ok(g.block.stroll.meters >= 10 && g.block.stroll.meters < 13)
   assert.equal(curbCaption(g, g.people[0]), residents[0].question)
   g = JSON.parse(JSON.stringify(g))
   restoreStreet(g)
   const n = g.people[0]
-  for (let i = 0; i < 7; i++) update(g, 0, 1, 0.8, false, { run: false })
+  for (let i = 0; i < 12; i++) update(g, 0, 1, 0.8, false, { run: false })
   assert.equal(g.block.stroll, undefined)
   assert.equal(g.rep, 2)
   assert.equal(history(g, n.id).log[0].kind, '散步')

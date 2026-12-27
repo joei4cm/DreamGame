@@ -1,11 +1,59 @@
-import lines from './voices.json' with { type: 'json' }
-import cues from './speech.json' with { type: 'json' }
+import calls from './calls.json' with { type: 'json' }
+import callCues from './callCues.json' with { type: 'json' }
+import daily from './daily.json' with { type: 'json' }
+import extra from './dailyCues.json' with { type: 'json' }
+import story from './voices.json' with { type: 'json' }
+import mainCues from './speech.json' with { type: 'json' }
 import samples from './capture.json' with { type: 'json' }
 
-let player
+const cues = { ...mainCues, ...extra, ...callCues },
+  lines = { ...story, ...daily, ...calls }
+let player,
+  gain = 1
+const key = 'songbei.voice'
+export function initSpeech() {
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved !== null && [0, 0.5, 1].includes(+saved)) gain = +saved
+  } catch {}
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) quietStreet()
+    if (!player) return
+    if (document.hidden && !player.paused) {
+      player.dataset.resume = '1'
+      player.pause()
+    } else if (!document.hidden && player.dataset.resume) {
+      delete player.dataset.resume
+      player.play().catch(() => {})
+    }
+  })
+}
+function mixButton(title, clip) {
+  const mix = document.createElement('button')
+  mix.className = 'replay voiceLevel'
+  mix.title = '对白音量'
+  mix.type = 'button'
+  const apply = () => {
+    clip.muted = !gain
+    clip.volume = gain
+    mix.textContent = gain === 1 ? '100%' : gain ? '50%' : '0%'
+    mix.setAttribute('aria-label', mix.title + ' ' + mix.textContent)
+  }
+  mix.onclick = () => {
+    gain = gain === 1 ? 0.5 : gain === 0 ? 1 : 0
+    apply()
+    try {
+      localStorage.setItem(key, gain)
+    } catch {}
+    if (gain && (clip.paused || clip.ended)) clip.play().catch(() => {})
+  }
+  title.append(mix)
+  apply()
+}
+
 const clamp = (x) => Math.max(0, Math.min(1, x))
 export function performanceAt(id, time) {
-  const [rate, frames] = cues[id]
+  const [rate, frames] = cues[id] ?? [24000, []]
   const cursor = (time * rate) / 600
   const at = (i) => frames[i] || 0
   const i = Math.floor(cursor),
@@ -35,25 +83,31 @@ export function performanceAt(id, time) {
   }
 }
 export function silence() {
+  quietStreet()
   if (!player) return
+  player.onerror = player.onplay = player.onpause = player.ontimeupdate = player.onloadedmetadata = null
   player.pause()
   player.removeAttribute('src')
   player.load()
   player = null
 }
 export function speak(dlg, id) {
+  silence()
+  const heading = dlg.querySelector('h2')
+  heading.querySelectorAll('.listen,.voiceLevel').forEach((b) => b.remove())
   const clip = new Audio('./speech/' + id + '.mp3')
+  clip.dataset.line = id
   player = clip
   if (phrasing[id]) {
     clip.preservesPitch = true
     const shape = () => {
       const { rate, volume } = direction(id, clip.currentTime)
       if (clip.playbackRate !== rate) clip.playbackRate = rate
-      clip.volume = volume
+      clip.volume = volume * gain
     }
     clip.ontimeupdate = shape
     shape()
-    const [rate, frames] = cues[id]
+    const [rate, frames] = cues[id] ?? [24000, []]
     const preRoll = Math.max(0, (frames.findIndex((n) => n > 14) * 600) / rate - 0.16)
     clip.onloadedmetadata = () => {
       if (preRoll > 0) clip.currentTime = preRoll
@@ -64,14 +118,20 @@ export function speak(dlg, id) {
   btn.textContent = '▷'
   btn.title = '重听'
   btn.setAttribute('aria-label', btn.title)
-  dlg.querySelector('h2').append(btn)
+  heading.append(btn)
+  mixButton(heading, clip)
+  clip.onerror = () => {
+    btn.title = '语音加载失败，点此重试'
+    btn.textContent = '↻'
+  }
   const start = () =>
     clip.play().catch(() => {
       btn.textContent = '▷'
     })
   btn.onclick = () => {
+    if (clip.error) clip.load()
     if (clip.paused) {
-      clip.currentTime = 0
+      if (clip.ended) clip.currentTime = 0
       start()
     } else clip.pause()
   }
@@ -81,10 +141,11 @@ export function speak(dlg, id) {
     btn.setAttribute('aria-label', btn.title)
   }
   clip.onpause = () => {
-    btn.textContent = '↻'
-    btn.title = '重听'
+    btn.textContent = clip.ended ? '↻' : '▷'
+    btn.title = clip.ended ? '重听' : '继续'
     btn.setAttribute('aria-label', btn.title)
   }
+  clip.onended = clip.onpause
   start()
   return clip
 }
@@ -278,4 +339,63 @@ export function direction(id, time) {
   const [start, rate] = beats.findLast(([at]) => at <= time) || beats[0]
   const force = id === 'tender' ? 0.84 : id === 'push' || id === 'caught' ? 1 : 0.94
   return { rate, volume: force * (0.93 + 0.07 * Math.exp(-((time - start) * 3))) }
+}
+
+export function roomPerformance() {
+  const id = player?.dataset.line
+  if (!id || !daily[id] || player.paused || player.ended) return
+  const face = performanceAt(id, player.currentTime)
+  return { ...face, speaking: true, nod: face.emphasis * 0.085, mood: 3 }
+}
+
+// Street barks never compete with an interview. An emote is a one-shot
+// object; do not play it again after a pause, shop visit or dialogue.
+const heard = new WeakSet()
+let nearbyClip, nearbyActor
+const callMap = new Map(Object.entries(calls).map(([key, [, text]]) => [text, key.slice(0, -1)]))
+export function quietStreet() {
+  nearbyClip?.pause()
+  nearbyClip = nearbyActor = null
+}
+export function hearStreet(g, enabled) {
+  if (!enabled || g.drive || g.inside || player || !gain) {
+    quietStreet()
+    return
+  }
+  if (nearbyClip?.ended) quietStreet()
+  if (nearbyClip) {
+    const distance = Math.hypot(g.x - nearbyActor.x, g.z - nearbyActor.z)
+    if (distance > 8 || nearbyActor.hidden) quietStreet()
+    else nearbyClip.volume = gain * 0.79 * Math.min(1, 3 / Math.max(distance, 1))
+    return
+  }
+  for (const n of g.people) {
+    const e = n.emote
+    if (
+      !e ||
+      e.until <= g.time ||
+      !e.text ||
+      heard.has(e) ||
+      n.hidden ||
+      Math.hypot(g.x - n.x, g.z - n.z) > 5.7
+    )
+      continue
+    heard.add(e)
+    const call = callMap.get(e.text === '到啦！人缘 +1' ? '到啦！' : e.text)
+    const take = call ? call + ([0, 3].includes(daily['street' + n.id]?.[0]) ? 'f' : 'm') : 'family' + n.id
+    if (!call && daily[take]?.[1] !== e.text) continue
+    const clip = new Audio('./speech/' + take + '.mp3')
+    clip.dataset.line = take
+    nearbyActor = n
+    nearbyClip = clip
+    clip.volume = 0.62 * gain
+    clip.play().catch(() => {
+      if (nearbyClip === clip) quietStreet()
+    })
+    return
+  }
+}
+export function streetPerformance(n) {
+  if (n !== nearbyActor || !nearbyClip || nearbyClip.paused || nearbyClip.ended) return
+  return { ...performanceAt(nearbyClip.dataset.line, nearbyClip.currentTime), speaking: true }
 }

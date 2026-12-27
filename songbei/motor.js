@@ -237,3 +237,55 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
     }
   } else previous = null
 }
+
+// A single audio clock for the threshold, the player's feet and the room.
+// No long-lived timers continue to clatter after a player leaves a shop.
+let roomState
+export function roomSound(room, kind, action = 'step') {
+  if (!ctx) return
+  if (action === 'enter' || action === 'exit') {
+    roomState = null
+    sound(1700, 0.09, 0.09)
+    sound(146, 0.12, 0.166, 0.087, true)
+    if (action === 'enter' && !['车间', '民居'].includes(kind)) {
+      for (const hz of [1318, 2156, 3230]) {
+        const chime = ctx.createOscillator(),
+          level = ctx.createGain()
+        const t = ctx.currentTime + 0.055
+        chime.frequency.value = hz
+        chime.connect(level).connect(ctx.destination)
+        level.gain.setValueAtTime((0.032 * 1200) / hz, t)
+        level.gain.exponentialRampToValueAtTime(0.0001, t + 0.62)
+        chime.start(t)
+        chime.stop(t + 0.63)
+      }
+    }
+    return
+  }
+  const step = Math.floor(room.walk / 0.94 + 0.5)
+  const pulse = Math.floor(room.clock / 3.4)
+  if (roomState?.room === room) {
+    if (step !== roomState.step) {
+      const soft = Math.abs(room.x) < 1.1
+      sound(soft ? 129 : 212, soft ? 0.031 : 0.062, 0.109, 0, true)
+      sound(soft ? 530 : 1630, soft ? 0.054 : 0.112, 0.114, 0.02)
+    }
+    if (action === 'item' || pulse !== roomState.pulse) {
+      if (kind === '饭馆') {
+        sound(2300, 0.037, 0.077)
+        sound(1430, 0.022, 0.112, 0.022, true)
+        sound(2400, 0.034, 0.09, 0.109)
+        sound(1163, 0.031, 0.173, 0.128, true)
+        if (room.active) sound(2970, 0.065, 0.73, 0.183)
+      } else if (kind === '车间') {
+        sound(768, 0.105, 0.18)
+        sound(1846, 0.041, 0.13, 0.035, true)
+        sound(940, 0.06, 0.15, 0.27)
+      } else if (kind === '书店' || kind === '阅览室' || action === 'item') {
+        sound(2780, 0.044, 0.25)
+        sound(5210, 0.052, 0.227, 0.132)
+      }
+    }
+  }
+  roomState = { room, step, pulse }
+}

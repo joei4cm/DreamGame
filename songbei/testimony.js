@@ -5,7 +5,7 @@ import { setDressing } from './soundstage.js'
 import { performanceAt, speak } from './speech.js'
 import * as T from 'three'
 import { batch } from './geometry.js'
-import { person, statureOf, operators } from './models.js'
+import { person, statureOf, operators, proprietor } from './models.js'
 
 // Qiao, Meng and Lu. Colour temperature and eye line change with the location.
 const cast = [
@@ -76,14 +76,10 @@ function booth() {
       flush()
       renderer.render(scene, sideCam)
     },
-    render(id, mood, time, voice, line, progress) {
-      const [v, role, angle, warm, cool] = cast[id] ?? [
-        id - 4,
-        3 + ((id - 5) % 3),
-        id % 2 ? -0.23 : 0.22,
-        0xffd4ac,
-        0x7ba8ff,
-      ]
+    render(id, mood, time, voice, line, progress, shop) {
+      const [v, role, angle, warm, cool] = shop
+        ? [...proprietor(shop), -0.24, 0xffd69b, 0xf58a3b]
+        : (cast[id] ?? [id - 4, 3 + ((id - 5) % 3), id % 2 ? -0.23 : 0.22, 0xffd4ac, 0x7ba8ff])
       const sign = Math.sign(angle)
       key.color.setHex(warm)
       key.position.set(sign * 2.4, 1.66, 2.1)
@@ -104,7 +100,7 @@ function booth() {
         acting.nod += 0.03 * voice.emphasis
         acting.mood = mood >= 4 || (progress > 0.22 && progress < 0.75) ? mood : mood ? mood + 3 : 0
       }
-      if (line) {
+      if (line && id < 5) {
         const beat = Math.sin(Math.min(1, progress) * Math.PI)
         acting.gesture = (id === 2 ? 0.94 : 0.69) * beat
         acting.turn += sign * (mood === 1 ? -0.3 : 0.15) * Math.sin(progress * 6.28)
@@ -116,7 +112,14 @@ function booth() {
       const focus = sign * 0.084
       camera.position.set(focus, y + 0.034, (cap ? 1.102 : 1.011) - 0.045 * response)
       camera.lookAt(focus, y, 0.056)
-      if (line) {
+      if (shop) {
+        // Chest-up, warm practicals and the same coat and face as the shop floor.
+        camera.position.set(-0.13, y - 0.044, 1.64 - 0.063 * response)
+        camera.lookAt(-0.125, y - 0.102, 0.05)
+        acting.turn += 0.04 * Math.sin(time * 1.2)
+        acting.lean = 0.057 * Math.sin(progress * Math.PI)
+      }
+      if (line && id < 5) {
         const near = line !== 'stamp' && progress > 0.38 && progress < 0.9
         const push = Math.min(1, progress / 0.38)
         const drift = progress > 0.88 ? (progress - 0.88) / 0.12 : push
@@ -149,14 +152,15 @@ export function trailActors() {
   active = null
   return prepare() && { canvas: stage.canvas, render: stage.track }
 }
-export function witness(dlg, id, mood, line, gl = true) {
+export function witness(dlg, id, mood, line, gl = true, shop = null) {
   const clip = line ? speak(dlg, line) : null
-  if (line) dlg.classList.add('cinema')
+  if (line && id < 5) dlg.classList.add('cinema')
   if (!gl || !prepare()) return
   if (id > 4) dlg.classList.add('wire', 'streetChat')
   const strip = document.createElement('figure')
   strip.className = 'replay witness seat' + (id % 3)
-  if (line) strip.classList.add('shot')
+  if (line && id < 5) strip.classList.add('shot')
+  if (shop) strip.classList.add('shopTalk')
   strip.append(stage.canvas)
   dlg.querySelector('p').before(strip)
   active = {
@@ -164,6 +168,7 @@ export function witness(dlg, id, mood, line, gl = true) {
     mood,
     clip,
     line,
+    shop,
     insert: line === 'stamp' ? ticketInsert(strip) : null,
     start: performance.now(),
     last: -Infinity,
@@ -182,14 +187,15 @@ export function testimonyFrame(dlg, now, still) {
   stage.render(
     active.id,
     active.mood,
-    still ? 5 : active.clip ? active.clip.currentTime : Math.max(0, time),
+    still ? 5 : Math.max(0, time),
     active.clip
-      ? still || active.clip.ended
+      ? still || active.clip.ended || active.clip.paused
         ? { jaw: 0, emphasis: 0 }
         : performanceAt(active.line, active.clip.currentTime)
       : null,
     active.line,
     progress,
+    active.shop,
   )
   active.last = now
 }

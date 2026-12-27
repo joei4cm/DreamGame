@@ -1299,3 +1299,18 @@ body.exhibit #showcase button { flex-shrink: 0 }
   body.exhibit #showcase :is(#previous,#next){width:37px;padding:6px}
   body.exhibit #framing {max-width: 75px;white-space:normal}
 }
+
+/* Align replay and spoken-volume controls without pushing the text off a phone. */
+:is(dialog,.reelCaption,.stationHUD) h2 :is(.voiceLevel,.listen) {
+ display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;min-width:32px;min-height:32px;
+ width:auto;margin:0 0 0 6px;padding:4px 7px;font:600 12px system-ui;border:1px solid #eabe7899;color:#fff1c0;background:#192637;border-radius:8px;
+}
+.voiceLevel::before {content:'';width:11px;height:12px;background:currentColor;margin-right:4px;clip-path:polygon(0% 33%,30% 33%,75% 0%,75% 100%,30% 67%,0% 67%)}
+
+.wire.streetChat .shopTalk {
+  background:
+    radial-gradient(circle at 14% 21%, #fff4bd 0 1.2%, #ffc36b 2%, transparent 7%),
+    radial-gradient(circle at 84% 16%, #ffae54 0 3%, transparent 12%),
+    repeating-linear-gradient(90deg, #48281862 0 2.5%, transparent 4% 15%),
+    linear-gradient(158deg, #502113, #965330 52%, #1f2727 67%, #351e14);
+}

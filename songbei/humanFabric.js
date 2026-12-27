@@ -1,3 +1,5 @@
+import { TextureLoader, RepeatWrapping } from 'three'
+let clothNormal
 // Woven yarn in rest space. Derivative cutoff prevents the thread pattern from
 // shimmering when seen from a moving car. Scale stays fixed at every zoom.
 export function tailor(material, shapes) {
@@ -27,6 +29,11 @@ export function tailor(material, shapes) {
     }
   }
   material.onBeforeCompile = (s) => {
+    if (!clothNormal) {
+      clothNormal = new TextureLoader().load('./twill.png')
+      clothNormal.wrapS = clothNormal.wrapT = RepeatWrapping
+    }
+    s.uniforms.weave = { value: clothNormal }
     const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
     s.vertexShader =
       vars +
@@ -45,6 +52,7 @@ export function tailor(material, shapes) {
     s.fragmentShader =
       vars +
       `
+  uniform sampler2D weave;
   float spun(vec2 p){
    vec3 q=fract(p.xyx*vec3(.103,.113,.097));
    q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
@@ -93,6 +101,10 @@ export function tailor(material, shapes) {
     float seam=abs(yoke);
     float run=abs(v.z)<.14?.0:1.;
     if(v.z<0.){
+     float crease=abs(v.x)-.087+.018*sin(v.y*27.+v.x*3.);
+     tone*=1.-.13*exp(-1800.*crease*crease)*smoothstep(.9,1.2,v.y);
+     float vent=abs(v.x+.004*sin(15.*v.y));
+     tone*=1.-.32*(1.-smoothstep(.001,.004,vent));
      tone*=1.-.37*(1.-smoothstep(.001,.006,seam));
      tone+=.27*(1.-smoothstep(.001,.003,abs(yoke-.005)))*stitch;
     }
@@ -102,9 +114,32 @@ export function tailor(material, shapes) {
    return max(.18,tone);
   }
   ` +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      s.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+  #include <normal_fragment_maps>
+  // Microsoft's technical cloth, CC0. Orient the normal along the garment,
+  // including mirrored sleeves. Finer yarn averages out at street distance.
+  vec3 localP=garment*(abs(fabric-5.)<.4?vec3(.17,.45,.17):vec3(1.));
+  vec2 clothUV=vec2(localP.x+.59*localP.z,localP.y-.21*localP.z)*6.;
+  vec3 warp=dFdx(-vViewPosition),weft=dFdy(-vViewPosition);
+  vec2 u=dFdx(clothUV),v=dFdy(clothUV);
+  vec3 U=cross(weft,normal)*u.x+cross(normal,warp)*v.x;
+  vec3 V=cross(weft,normal)*u.y+cross(normal,warp)*v.y;
+  if(fabric>3.5 && textureSize(weave,0).x>1){
+    vec2 n=textureGrad(weave,clothUV,u,v).xy*2.-1.;
+    normal=normalize(normal+.58*(U*n.x+V*n.y)*inversesqrt(max(1e-12,max(dot(U,U),dot(V,V)))));
+  }
+  if(abs(fabric-3.)<.4){
+    float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    diffuseColor.rgb+=vec3(.034,.028,.023)*rim*(.7+.3*cos(flow*.72));
+  }
+  `,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `
   #include <color_fragment>
   diffuseColor.rgb*=twill();
   if(abs(fabric-3.)<.4) {
@@ -121,6 +156,6 @@ export function tailor(material, shapes) {
     diffuseColor.rgb+=vec3(.13,.103,.077)*trim*(.58+.42*crossing);
   }
   `,
-      )
+        )
   }
 }

@@ -101,10 +101,15 @@ export function fieldControls(player, message, persist, manual) {
     if (cursor.x > innerWidth - band) return -Math.min(2.6, ((cursor.x - innerWidth + band) / band) * 2.6)
     return 0
   }
-  const operate = (id) => {
+  const operate = (id, shortcut = false) => {
     const g = player()
     const cycleFree = id === 'cycle' && g.arms?.free && g.arms.drawn && g.heat
-    if (document.querySelector('dialog').open || tray.hidden || (el(id)?.hidden && !cycleFree)) return
+    if (
+      document.querySelector('dialog').open ||
+      tray.hidden ||
+      (el(id)?.hidden && !cycleFree && !(shortcut && id === 'aim'))
+    )
+      return
     if (['spar', 'punch', 'block'].includes(id)) {
       manual()
       sprint = false
@@ -133,7 +138,7 @@ export function fieldControls(player, message, persist, manual) {
           ? '点地图瞄准 · 按开火射击'
           : matchMedia('(pointer: coarse)').matches
             ? '拖动瞄准 · 滑至边缘转身 · 按住开火'
-            : '左键开火 · 按住右键转身',
+            : '左键开火 · 右键切换瞄准 · 右拖转身',
       )
     } else if (hint) message(hint)
     if (id === 'fire' && statusArms(g, walkable).ammo < before) flash = g.time
@@ -330,6 +335,10 @@ export function fieldControls(player, message, persist, manual) {
   return {
     operate,
     pointer,
+    pointAt(x, y, world) {
+      cursor = { x, y, flat: false }
+      sight(player(), false, world)
+    },
     edge,
     reset,
     draw,

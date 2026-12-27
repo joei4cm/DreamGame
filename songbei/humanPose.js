@@ -240,8 +240,8 @@ export function armPose(
   const t = time
   const offset = [
     s * (0.061 + 0.016 * cos(t * 0.57 + s)),
-    -0.546 + 0.016 * cos(t * 1.8 + s) + s*.017,
-    0.051 + 0.037 * sin(t * 0.94 + s) + .037*s,
+    -0.546 + 0.016 * cos(t * 1.8 + s) + s * 0.017,
+    0.051 + 0.037 * sin(t * 0.94 + s) + 0.037 * s,
   ]
   const swing = gait ? [gait.armX, gait.armY, gait.armZ] : offset
   const airborne = [s * 0.155, -0.257, 0.11 - s * 0.257]
@@ -287,6 +287,12 @@ export function armPose(
           pole = [0.5, -1, -0.3]
         }
         break
+      case 'dine': {
+        const sip = s > 0 ? acting.sip : 0
+        wrist = [s * (0.168 - 0.072 * sip), 1.089 + 0.274 * sip, 0.439 - 0.213 * sip]
+        pole = [s * 0.57, -1, -0.1]
+        break
+      }
       case 'talk':
         wrist = [
           s * (0.189 + 0.071 * sin(t * 3 + s)),

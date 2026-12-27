@@ -41,6 +41,15 @@ _,idx = cKDTree(np.column_stack((x[valid],y[valid]))).query(np.column_stack((x[m
 a[missing],b[missing] = a[valid[idx]],b[valid[idx]]
 for cx,cy,w,r in [(0,-.72,.31,.16),(-.29,0,.22,.13),(.29,0,.22,.13)]:
     weight*=np.clip(((x-cx)/w)**2+((y-cy)/r)**2-.8,0,1)
-disp=np.clip(((h-2.28)*.43-z+.15)*.15,-.04,.04)
+# Separate the shape of this sitter's skull from local surface relief.
+# Reproject the residuals around cheekbones, nasolabial fold and nose,
+# without flattening the distinct MPFB identities into one scanned face.
+coords = np.column_stack((x[valid],y[valid]))
+dist,adj = cKDTree(coords).query(coords,k=36)
+kernel = np.exp(-.5*(dist/.072)**2)
+surface = (h[valid[adj]]*kernel).sum(axis=1)/kernel.sum(axis=1)
+detail = np.zeros_like(h)
+detail[valid] = np.clip(.43*(h[valid]-surface),-.023,.023)
+disp = np.clip(((h-2.28)*.43-z+.15)*.13,-.034,.034) + .77*detail
 payload=np.nan_to_num(np.column_stack((a,b,weight,disp*weight))*16000).astype('<i2')
 (game/'skinScan.js').write_text("// Lee Perry-Smith, Infinite-Realities, CC BY 3.0. See HUMANS.md\nexport default '"+base64.b64encode(payload.tobytes()).decode()+"'\n")

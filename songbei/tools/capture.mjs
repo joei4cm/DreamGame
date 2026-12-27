@@ -27,6 +27,8 @@ const frames = Array.from(track.times, (_, i) => {
     read('mouthLeft') - read('mouthRight'),
     read('browOuterUp_L') - read('browOuterUp_R'),
     pair('mouthPress'),
+    read('eyeBlink_L') - read('eyeBlink_R'),
+    pair('noseSneer'),
   ].map((v) => Math.round(v * 100))
 })
 fs.writeFileSync(new URL('../capture.json', import.meta.url), JSON.stringify(frames) + '\n')

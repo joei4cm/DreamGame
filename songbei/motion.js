@@ -67,9 +67,9 @@ export function stride(g, x, z, h, input, ice) {
           ? 11.6
           : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1)
   const target =
-    (speed * (ice || sprint ? 1 : g.arms?.sheltered ? 0.16 : g.arms?.drawn ? 0.36 : 0.41)) /
+    (speed * (ice ? 1 : sprint ? 0.815 : g.arms?.sheltered ? 0.125 : g.arms?.drawn ? 0.202 : 0.25)) /
     Math.max(1, Math.hypot(x, z))
-  const accel = m.height ? 6 : ice ? 14 : active ? 35 : 47
+  const accel = m.height ? 6 : ice ? 14 : active ? (sprint ? 17 : 14) : 23
   const ax = x * target - m.vx,
     az = z * target - m.vz
   const fraction = Math.min(1, (accel * h) / Math.max(0.0001, Math.hypot(ax, az)))
@@ -90,7 +90,8 @@ export function stride(g, x, z, h, input, ice) {
       m.touchdown++
     }
   }
-  m.run = follow(m.run, sprint ? 1 : 0, 12, h)
+  const blend = Math.min(1, Math.max(0, (Math.hypot(m.vx, m.vz) - 1.95) / 3.48))
+  m.run = follow(m.run, ice ? 0 : blend, 19, h)
   return { dx: m.vx, dz: m.vz }
 }
 
@@ -101,7 +102,17 @@ export function stepPose(g, travel, h, manual) {
     m.hold = false
     m.run = follow(m.run, travel / h > 5 ? 1 : 0, 13, h)
   }
-  m.pace = follow(m.pace, Math.min(1, (travel / h) * 0.5), 17, h)
+  m.pace = follow(m.pace, Math.min(1, travel / h / (g.arms?.drawn ? 1.48 : 1.84)), 17, h)
+  if (travel && !g.brawl && !g.arms?.drawn) {
+    const facing = g.angle ?? Math.atan2(m.vx, m.vz)
+    const delta = facing - (m.heading ?? facing)
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    m.heading = facing - turn * Math.exp(-16 * h)
+    m.bank = follow(m.bank || 0, clamp(turn * 0.16, 0.115), 13, h)
+  } else {
+    m.heading = undefined
+    m.bank = follow(m.bank || 0, 0, 15, h)
+  }
   if (m.pace < 0.0001) m.pace = 0
   const aiming = g.arms?.drawn || g.brawl
   if (!aiming || !manual) m.strafe = 0
