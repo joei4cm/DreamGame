@@ -1,3 +1,4 @@
+import { paintFace } from './portraitUV.js'
 import { sculpts, speechShape } from './sculptData.js'
 import { expression, worry, smile, purse } from './actingMesh.js'
 import * as T from 'three'
@@ -129,12 +130,20 @@ export function visage(female, age, build = 0) {
         (female ? 0.0042 : 0.0026) * bridge -
         0.0018 * pad(0, -0.562, 0.042, 0.094) +
         0.0012 * side * pad(0.14, -0.462, 0.192, 0.19)
+      // Add volume to the mandibular angle without scaling the eyes or sockets.
+      positions[k] *=
+        1 - 0.16 * Math.min(1, Math.max(0, (-y - 0.92) * 2.83)) * Math.min(1, Math.max(0, (0.1 - z) * 4))
+      positions[k] += x * (female ? 0.01 : 0.009) * pad(0.49, -0.64, 0.2, 0.43)
+      positions[k + 1] += (0.007 + (female ? 0.004 : 0)) * pad(0.05, -1.095, 0.55, 0.395)
+      positions[k + 2] += 0.003 * pad(0, -1.027, 0.328, 0.2)
       positions[k] += build * x * (0.0112 * jaw + 0.0032 * cheek)
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
         build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.004 * pad(0, -1, 0.39, 0.24)) + 0.0016 * cheek
     }
-    cells.push(i >= eyeStart ? 1 : 0, female ? 1 : 0, age)
+    const k = 3 * i
+    const [u, v] = paintFace(id, rest[k], rest[k + 1])
+    cells.push(i >= eyeStart ? 1 : 0, u, v)
   }
   for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells }))
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
@@ -168,8 +177,9 @@ export const skinMaterial = new T.MeshPhongMaterial({
   specular: 0x1d1613,
   shininess: 21,
 })
-let pores, complexion
+let pores, complexion, castMap
 skinMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.castMap = { value: (castMap ??= new T.TextureLoader().load('./cast.webp')) }
   shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
   shader.uniforms.complexion = { value: (complexion ??= new T.TextureLoader().load('./complexion.jpg')) }
   const vars =
@@ -214,7 +224,8 @@ skinMaterial.onBeforeCompile = (shader) => {
   float aroundMouth=exp(-23.*rest.x*rest.x-32.*pow(abs(rest.y+.721),2.));
   transformed.x+=aroundMouth*high.z*.005;
   transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
-  transformed+=delta*(.124+.087*low.y)*(1.-shut)*step(-.27,rest.y);
+  // Keep the resting lid off the pupil. The capture tracks closure from rest.
+  transformed+=delta*(-.036+.055*low.y)*(1.-shut)*step(-.27,rest.y);
   if(mood==1.)transformed+=tension.xyz;
   if(mood==2.)transformed+=alarmed.xyz;
   if(mood==3.)transformed+=relief.xyz;
@@ -238,101 +249,61 @@ skinMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader =
     vars +
     `
- uniform sampler2D pores,complexion;
+ uniform sampler2D pores,complexion,castMap;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  vec3 skin(){
   float x=abs(uvw.x),y=uvw.y,z=uvw.z;
-  float female=features.y,age=features.z;
   vec2 eye=vec2(x-.294,y);
   if(features.x>.5){
-    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.008*action.z,.001+.017*action.w);
+    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.011*action.z,.004+.010*action.w);
     float d=length(a);
-    vec3 eyeball=mix(vec3(.344,.304,.277),vec3(.038,.017,.009),1.-smoothstep(.058,.066,d));
-    eyeball+=vec3(.09,.042,.015)*gauss(vec2((d-.041)/.009,0.))*smoothstep(.0,.04,-y);
-    eyeball*=.25+.75*smoothstep(.023,.029,d);
-    eyeball*=1.+.12*cos(atan(a.y,a.x)*34.)*(1.-smoothstep(.045,.055,d));
-    return eyeball*(.9-.64*smoothstep(-.012,.051,y))+vec3(1.35)*gauss((a-vec2(.017,.015))/.008)+vec3(.35)*gauss((a+vec2(.021,.011))/.005);
+    vec3 white=mix(vec3(.51,.457,.406),vec3(.32,.168,.132),smoothstep(.065,.131,abs(a.x)));
+    float fibre=cos(atan(a.y,a.x)*44.+sin(d*215.));
+    vec3 iris=vec3(.071,.033,.015)*(.91+.23*fibre);
+    iris*=.2+.8*smoothstep(.022,.030,d);
+    iris*=1.-.8*smoothstep(.042,.055,d);
+    iris+=vec3(.049,.031,.022)*gauss((a+vec2(.01,.036))/.021);
+    vec3 sclera=mix(iris,white,smoothstep(.057,.066,d));
+    float shadow=1.-.81*smoothstep(-.018,.046,y);
+    return sclera*shadow+vec3(1.15)*gauss((a-vec2(.017,.016))/.010)+vec3(.45)*gauss((a+vec2(.023,.014))/.006);
   }
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
-  // The original scan uses a single male albedo. Restrict its influence
-  // to skin, preserving dynamic eyelids, eyebrows, lip edges and stubble.
-  vec3 sampleColor=texture2D(complexion,reliefUV.xy).rgb;
-  vec3 detail=clamp(sampleColor/vec3(.78,.606,.535),.51,1.35);
-  float clean=1.-.89*gauss(eye/vec2(.29,.275));
-  clean*=1.-.94*gauss(vec2(x/.288,(y+.713)/.154));
-  float beard=smoothstep(.38,.69,-y)*(.62+.33*female);
-  tint*=mix(vec3(1.),detail*detail,reliefUV.z*clean*(1.-beard));
-  tint*=.967+n*.066;
-  // Colder temples and blood flow in the ears, nose and upper cheeks.
-  float blush=gauss((vec2(x,y)-vec2(.48,-.24))/vec2(.24,.21));
-  tint=mix(tint,tint*vec3(1.035,.971,.988),blush);
-  tint*=1.-vec3(.015,.11,.08)*smoothstep(.62,.95,x);
-  tint*=1.-.125*gauss(vec2((x-.106)/.055,(y+.27)/.17));
-  float front=smoothstep(-.25,.04,z);
-  tint*=.68+.32*front;
-  tint*=1.-.22*smoothstep(.36,.9,y);
+  vec3 scan=texture2D(complexion,reliefUV.xy).rgb;
+  vec3 sampleColor=texture2D(castMap,features.yz).rgb;
+  // The sheet is stored as sRGB bytes. Convert to reflectance, suppressing
+  // broad photographic shadows so the street lights define the planes.
+  vec3 paint=pow(max(sampleColor,vec3(.001)),vec3(1.89))*vec3(1.12,1.03,.975);
+  float front=smoothstep(-.22,.045,z);
+  float sides=1.-smoothstep(.50,.704,x);
+  float coverage=sides*front*(1.-smoothstep(.43,.665,y))*smoothstep(-1.202,-1.045,y);
+  // Keep the underlying skin visible while the atlas downloads or if it fails.
+  coverage*=step(2.,float(textureSize(castMap,0).x));
+  float lid=.021-.026*pow(min(1.,abs(eye.x)/.14),2.)+.08*eye.x;
+  float lash=gauss(vec2(pow(abs(eye.x)/.142,4.),(y-lid)/.012));
+  float lip=y+.725-.086*x;
+  float mouth=gauss(vec2(pow(x/.229,4.),lip/.083));
+  // Never sample a neighbouring portrait, even with texture minification.
+  tint*=mix(vec3(1.),clamp(scan/vec3(.78,.606,.535),.60,1.26),reliefUV.z*.56);
+  tint*=.77+.23*front;
+  paint*=vec3(.94,.903,.865)+.18*action.x;
+  tint=mix(tint,paint,coverage);
+  tint *= 1. - .29*smoothstep(.14,.58,y);
+  tint *= 1. - .18*smoothstep(.41,.69,x)*smoothstep(-.72,.23,y);
+  tint *= 1. - .31*smoothstep(.9,1.32,-y)*smoothstep(-.13,.02,-z);
+  tint *= 1. - .15*gauss(vec2(eye.x/.16,(eye.y-.054)/.042));
+  tint*=1.-lash*.62;
+  tint*=1.-.22*gauss(eye/vec2(.204,.071));
+  tint*=1.-.4*gauss((vec2(x,y)-vec2(.095,-.468))/vec2(.039,.023));
+  tint*=1.-mouth*.97*(1.-smoothstep(.19,.25,z+x*x));
+  tint*=1.-.27*gauss(vec2(x/.201,lip/.013));
+  tint*=1.-.175*smoothstep(.34,.80,y);
+  tint*=.97+.06*n;
   if(front<.01){
    float nape=smoothstep(-.66,-.47,y-.07*n)*(1.-smoothstep(-1.32,-.90,z));
    return mix(tint,vec3(.018,.012,.011)*(.5+n),nape);
   }
-  tint*=1.-vec3(.035,.074,.062)*gauss((vec2(x,y)-vec2(.41,-.26))/vec2(.22,.15));
-  tint*=1.-vec3(.021,.12,.096)*gauss((vec2(x,y)-vec2(.04,-.39))/vec2(.14,.10));
-  tint*=1.-vec3(.23,.29,.27)*gauss(eye/vec2(.21,.124));
-  tint*=1.-vec3(.15,.21,.175)*gauss(vec2(eye.x/.15,(y+.074-.15*eye.x)/.032));
-  tint*=1.-.85*gauss((vec2(x,y)-vec2(.085,-.472))/vec2(.043,.024));
-  float lid=.012+.015*(1.-pow(abs(eye.x)/.126,2.))+.115*eye.x;
-  tint*=1.-(.68+.18*female)*gauss(vec2(pow(abs(eye.x)/.149,4.),(y-lid+.06*action.y)/.011));
-  float brow=.13+.185*eye.x+.018*(x-.3)+.009*(female-.5)-2.86*pow(max(0.,eye.x-.004),2.)+female*.024;
-  float width=(.038-.012*female)*clamp(1.-eye.x*2.3,.4,1.23);
-  float strand=.009*(n-.5)+.004*sin(x*310.-y*70.);
-  float mask=(1.-smoothstep(.21,1.24,abs(y-brow+strand)/width))*smoothstep(.081,.209,x)*(1.-smoothstep(.385,.538,x));
-  float hairs=.5+.5*cos(370.*x-165.*y*sin(7.*x)+n);
-  tint=mix(tint,vec3(.025,.016,.014)*(.55+hairs),mask*(.78+.188*hairs));
-  tint*=1.-.17*gauss(vec2(eye.x/.209,(y-brow)/.047));
-  tint*=1.-.16*smoothstep(.96,.998,grain(floor(uvw.xy*102.)))*blush;
-  tint+=vec3(.046,.035,.023)*gauss(vec2((x-.385)/.13,(y+.18)/.033));
-  float concern=max(0.,delivery.y-.4);
-  float crease=x-.055-.115*(y-.17);
-  tint*=1.-(.11+concern*.39)*age*gauss(vec2(crease/.013,(y-.19)/.098));
-  tint*=1.-(.1+delivery.x*.33)*age*gauss(vec2((x-.19+.45*(y+.464))/.034,(y+.58)/.18));
-  tint*=1.-.12*age*gauss(vec2((x-.33)/.146,(y+.131-.11*eye.x)/.045));
-  tint+=vec3(.063,.048,.034)*gauss(vec2((x-.118)/.037,(y+.701)/.026));
-  float lip=y+.727-.126*x;
-  float edge=.068+.014*female-.024*gauss(vec2(x/.046,0.));
-  float arch=lip-edge+.016*pow(x/.147,2.);
-  float damp=gauss(vec2(x/.109,(lip+.038)/.019));
-  tint*=1.-vec3(.22,.37,.31)*gauss(vec2(x/.201,arch/.036));
-  tint+=damp*vec3(.074,.036,.034);
-  float vermilion=gauss(vec2(pow(x/.229,3.),lip/.09));
-  tint=mix(tint,vec3(.425,.135,.136),vermilion*(.54+.33*female));
-  tint*=1.-.41*gauss(vec2(x/.211,lip/.01));
-  tint*=1.-vermilion*.91*(1.-smoothstep(.185,.245,z+x*x));
-  float stubble=gauss(vec2(x/.55,(y+.954)/.222))+.7*gauss(vec2(x/.24,(y+.588)/.059));
-  tint*=1.-stubble*(.132+.23*age)*(.33+n)*(1.-female);
-  tint*=1.-age*.26*gauss(vec2((x-.166+.53*(y+.447))/.022,(y+.578)/.193));
-  // The older driver's close-trimmed moustache follows the changing upper lip.
-  if(age>.59&&age<.64&&female<.5){
-    float top=.597+.29*x+.03*exp(-1250.*x*x);
-    float follicles=gauss(vec2(pow(x/.219,4.),(y+top)/.038));
-    float ends=gauss(vec2((x-.211)/.029,(y+.706)/.065));
-    tint*=1.-(.54+.43*n)*min(1.,follicles+.64*ends);
-    tint*=1.-.29*gauss(vec2(x/.215,(y+.965)/.091));
-  }
-  float lines=0.;
-  for(int i=-1;i<=1;i++){
-    float crease=y-.34-float(i)*.065+.026*cos(8.*x+float(i))+.008*sin(38.*x);
-    lines+=gauss(vec2((x-.18)/.32,crease/.009));
-    float wrinkle=y-.14*(x-.4)*float(i)+.027;
-    lines+=gauss(vec2((x-.477)/.073,wrinkle/.008));
-  }
-  tint*=1.-lines*age*.25;
-  float beardEdge=smoothstep(-.89,-.67,-x)*smoothstep(.39,.72,-y+.19*x);
-  tint=mix(tint,tint*vec3(.65,.80,.91),beardEdge*age*(1.-female)*(.5+n*.5));
-  tint*=1.-age*.16*gauss(vec2((x-.31)/.15,(y+.109-.23*eye.x)/.014));
-  tint+=vec3(.05,.036,.018)*gauss(vec2(eye.x/.14,(y+.048)/.011));
-  tint*=1.-.29*gauss(vec2((x-.22)/.022,(y+.697)/.025));
   return tint;
  }
  ` +

@@ -75,7 +75,7 @@ function section(rows, power = 1, n = 20, wrinkle = 0, quilted = false) {
     const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 2.03 + 0.14 * bunch - seam - 0.12 * channel)
     return [
       0.5 * w * curve(sin(a)) * (1 + fold) * (cloth && !sleeves ? 0.943 : 1),
-      y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.006 * sin(3 * a + j * 0.3) : 0),
+      y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.003 * sin(3 * a + j * 0.3) : 0),
       z + 0.5 * d * curve(cos(a)) * (1 + fold),
       shade,
     ]
@@ -99,7 +99,7 @@ function lapel(side) {
     [1.468, 0.087, 0.024, -0.057],
     [1.441, 0.073, 0.018, -0.095],
   ]
-  return rings(rows.length, 18, (i, a) => {
+  return rings(rows.length, 28, (i, a) => {
     const [y, x, width, z] = rows[i],
       dx = sin(a) * width
     const ridge = cos(a)
@@ -109,6 +109,8 @@ function lapel(side) {
       y - 0.25 * side * dx,
       z + 0.009 * ridge - dx * side * 0.57 + 0.004 * ridge * ridge,
       ao * (1 - 0.22 * Math.pow(Math.abs(sin(a)), 8)),
+      7,
+      Math.abs(sin(a)),
     ]
   })
 }
@@ -161,16 +163,18 @@ function placket(zipped) {
   })
 }
 function collar() {
-  return rings(12, 32, (j, a) => {
-    const t = j / 11,
+  return rings(16, 48, (j, a) => {
+    const t = j / 15,
       k = sin(Math.PI * t)
     const r = 0.102 + 0.015 * (1 - t) + 0.01 * k
     const front = Math.max(0, cos(a))
     return [
       sin(a) * r,
-      1.371 + 0.111 * t - 0.037 * front ** 4 + 0.003 * sin(a * 3),
-      -0.005 + cos(a) * (r + 0.014) + 0.007 * front ** 4,
-      0.71 + 0.29 * k - 0.08 * sin(4 * a),
+      1.371 + 0.119 * t - 0.08 * front ** 7 + 0.003 * sin(a * 3),
+      -0.005 + cos(a) * (r + 0.014) + 0.01 * front ** 3,
+      0.68 + 0.28 * k - 0.08 * sin(4 * a),
+      7,
+      t,
     ]
   })
 }
@@ -184,11 +188,11 @@ function wrap() {
     return [
       sin(a) * w,
       1.394 +
-        0.095 * t -
-        0.058 * front ** 3 * (1 - 0.71 * t) +
+        0.109 * t -
+        0.049 * front ** 3 * (1 - 0.71 * t) +
         0.017 * sin(a * 2 + t) +
         0.009 * cos(a * 3 - t),
-      -0.012 + cos(a) * (w + 0.004) + front ** 4 * (0.094 - 0.091 * t),
+      -0.012 + cos(a) * (w + 0.004) + front ** 4 * (0.089 - 0.085 * t),
       0.8 + 0.2 * fold + 0.26 * t,
       1,
       t,
@@ -275,7 +279,49 @@ const tailoring = [
   [1.456, 0.232, 0.22, -0.023, 0.65],
   [1.48, 0.16, 0.17, -0.022, 0.42],
 ]
+function frames() {
+  const g = new T.TorusGeometry(1, 0.049, 6, 40)
+  const p = g.attributes.position
+  const colors = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i)
+    p.setXYZ(i, x * 0.026, y * 0.017 * (1 + 0.23 * x * x) + 0.002 * x * x, p.getZ(i) * 0.022)
+    const light = 0.78 + 0.25 * y
+    colors.push(light, light, light)
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
+}
+// Doubled fisherman's rib with a rolled edge and a soft six-panel crown.
+function watchCap() {
+  return rings(27, 72, (i, a) => {
+    const band = i < 7,
+      t = Math.max(0, (i - 7) / 19),
+      top = t * Math.PI * 0.492
+    const roll = band ? Math.sin((i * Math.PI) / 6) : 0
+    const seam = Math.pow(0.5 + 0.5 * cos(a * 6), 18)
+    const r =
+      (1 + 0.054 * roll - 0.039 * seam * t + 0.015 * sin(4 * a + t * 12) + 0.016 * sin(7 * a - t * 11)) *
+      cos(top)
+    return [
+      0.096 * r * sin(a) - 0.016 * t,
+      0.0 +
+        1.67 +
+        (band ? i * 0.006 : 0.029 + 0.086 * sin(top)) +
+        0.009 * sin(a - 0.8) * r -
+        0.006 * seam * t,
+      -0.015 + 0.116 * r * cos(a),
+      0.79 + 0.17 * roll + 0.18 * sin(top) - 0.27 * seam * t,
+      1,
+      a * 70,
+    ]
+  })
+}
 export const humanShapes = {
+  spectacles: frames(),
+  knitCap: watchCap(),
   sling: sling(),
   webbingL: webbing(-1),
   webbingR: webbing(1),
@@ -384,7 +430,7 @@ export const humanShapes = {
     const w = 0.113 + 0.025 * sin(Math.PI * v) + 0.007 * fold - 0.022 * v
     return [
       sin(twist) * w,
-      1.378 + v * 0.118 + 0.006 * sin(a * 2 + v) + 0.007 * sin(a),
+      1.38 + v * 0.124 + 0.007 * sin(a * 2 + v) + 0.007 * sin(a),
       -0.001 + cos(twist) * (w + 0.011),
       0.86 + 0.13 * fold - 0.22 * (1 - v),
     ]

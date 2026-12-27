@@ -24,7 +24,7 @@ export function facePerformance(t, v, acting, focus) {
   const seal = clamp((at(9) - 5) / 27 + (stress ? 0.23 : 0))
   const asym = clamp((at(8) - 1) * 0.18 + 0.23 * Math.sin(v + 1.41 * t))
   return {
-    blink: clamp((at(0) - 9) / 34, 0, 1),
+    blink: clamp((at(0) - 19) / 24, 0, 1),
     // Each of the three colour floats has spare precision for two 4-bit channels.
     extra:
       (nibble(pitch) * 16 + nibble(gaze)) * 65536 +

@@ -2,16 +2,7 @@ import * as T from 'three'
 import { local } from './geometry.js'
 import { person, statureOf } from './models.js'
 import { strips } from './echo.js'
-const cast = [
-  [9, 5],
-  [8, 4],
-  [11, 3],
-  [2, 4],
-  [7, 3],
-  [4, 4],
-  [12, 3],
-  [5, 5],
-]
+import { witnesses as cast } from './cast.js'
 const { PI, cos, sin } = Math
 const brass = 0xcb9f54,
   ink = 0x17202a,
@@ -187,11 +178,11 @@ export function fileStage(scene) {
     }
     if (v?.portrait) {
       key.visible = rim.visible = true
-      key.position.set(0.64, 2.17, 0.73)
-      rim.position.set(-0.57, 2.13, -0.42)
-      key.intensity = 1.37
-      rim.intensity = 2.52
-      key.color.set(0xffdfb2)
+      key.position.set(0.31, 2.03, 1.05)
+      rim.position.set(-0.84, 1.96, -0.57)
+      key.intensity = 2.52
+      rim.intensity = 4.28
+      key.color.set(0xffe8cb)
       return
     }
     if (!key.visible) return

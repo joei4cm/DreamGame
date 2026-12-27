@@ -19,9 +19,16 @@ function hands() {
         color = []
       for (let i = 0; i < n; i++) {
         const j = 2 + (i + pose * n) * 6
-        const x = data.getInt16(j, true) / 20000
-        const y = data.getInt16(j + 2, true) / 20000
-        const z = data.getInt16(j + 4, true) / 20000
+        // Keep the wrist fixed while relaxing the fingers toward a loose curl.
+        const axis = (offset) => {
+          const from = data.getInt16(j + offset, true)
+          if (key !== 'rest') return from / 20000
+          const closed = data.getInt16(j + offset + n * 6, true)
+          return (0.69 * from + 0.31 * closed) / 20000
+        }
+        const x = axis(0),
+          y = axis(2),
+          z = axis(4)
         xyz.push(x * side, y, z)
         const shade = 0.9 + 0.15 * Math.tanh(39 * x) - 0.28 * T.MathUtils.smoothstep(y, -0.02, 0.02)
         color.push(shade, shade, shade)

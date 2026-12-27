@@ -145,7 +145,7 @@ export function presentEvidence(put, wrist, acting, time, skin) {
   const card = frame(
     put,
     zero,
-    hand.at(-0.047, 0.07, 0.084),
+    hand.at(-0.039, 0.023, 0.106),
     -0.18,
     -0.115 + 0.055 * sin(2.17 * time),
     -0.07 + 0.12 * (1 - amount),

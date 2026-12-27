@@ -1,3 +1,5 @@
+import { portraitLens } from './portraitLens.js'
+import { portraits } from './cast.js'
 import { streetBudget } from './renderBudget.js'
 import { chaseStage } from './crossfireStage.js'
 import { fileStage } from './fieldStage.js'
@@ -26,7 +28,7 @@ import * as T from 'three'
 import { batch, local, randomSequence } from './geometry.js'
 import { surfaces, pavement } from './surfaces.js'
 import { district } from './district.js'
-import { person, sedan, cruiser, chassis, roadCar } from './models.js'
+import { person, statureOf, sedan, cruiser, chassis, roadCar } from './models.js'
 import { interior } from './interior.js'
 
 export function street(canvas) {
@@ -36,6 +38,7 @@ export function street(canvas) {
     Math.min(innerWidth, innerHeight) < 620 ||
     (matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) <= 1024)
   const r = new T.WebGLRenderer({ canvas, antialias: !compact, preserveDrawingBuffer: !compact })
+  const photograph = portraitLens(r)
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
@@ -228,6 +231,7 @@ export function street(canvas) {
       ((aiming ? 1 : 0) - shoulder) * (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-14 * delta) : 1)
     const offset = (portrait ? 0.46 : 0.81) * shoulder
     const stud = menu && showcase?.mode
+    const [variant, costume] = stud === 1 ? portraits[showcase.index] : [0, null]
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
     const chase =
       !menu && !high && g.drive && !hood ? rig(g, t, yaw, moving, portrait, zoom, entrances) : null
@@ -260,12 +264,17 @@ export function street(canvas) {
       if (stud) {
         const face = stud === 1
         const a = showcase.yaw + pan * 0.45
-        const d = (face ? (portrait ? 1.91 : 1.31) : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
+        const d =
+          (face
+            ? showcase.full
+              ? Math.max(3.61, 1.35 / camera.aspect)
+              : Math.max(0.89, 0.56 / camera.aspect)
+            : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
         const u = face ? 0 : car.x,
           v = face ? 0 : car.z
-        const y = face ? 1.539 : 0.91
+        const y = face ? (showcase.full ? 0.86 : 1.548) * statureOf(variant) : 0.91
         camera.position.set(u + Math.sin(a) * d, y + d * (face ? 0.075 : 0.21), v + Math.cos(a) * d)
-        camera.lookAt(u, portrait ? y - 0.085 : y, v)
+        camera.lookAt(u, face ? y : portrait ? y - 0.085 : y, v)
       }
     } else if (hood) {
       const f = Math.sin(g.angle),
@@ -552,7 +561,7 @@ export function street(canvas) {
       const n = g.spar
       person(put, n.x, n.z, n.angle, 3, n.step || 0, t, true, n.pace || 0, false, 7, null, false, n)
     }
-    const actor = menu ? (preview === 3 ? 1 : preview) : g.role,
+    const actor = menu ? (costume ?? (preview === 3 ? 1 : preview)) : g.role,
       heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : g.angle
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
       footprints = []
@@ -601,9 +610,22 @@ export function street(canvas) {
           phase,
           t,
           true,
-          menu ? walking : pose ? { run: moving.pace, gesture: pose.gesture } : moving.pace,
+          stud === 1
+            ? {
+                run: 0,
+                acting: {
+                  look: Math.round(2 * Math.sin(showcase.yaw + 0.39)),
+                  turn: 0.09 * Math.sin(showcase.yaw + 0.39),
+                  mood: 0,
+                },
+              }
+            : menu
+              ? walking
+              : pose
+                ? { run: moving.pace, gesture: pose.gesture }
+                : moving.pace,
           !menu && g.hp < 70,
-          0,
+          variant,
           !menu && g.gear?.wear?.coat,
           !menu && g.patrol?.loot > 0,
           menu ? null : g,
@@ -719,7 +741,10 @@ export function street(canvas) {
         p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
       }
     }
-    if (stud === 2 && showcase.index > 0) {
+    if (stud === 1) {
+      // Leave the turntable clear on both sides of the actor.
+      headlight.intensity = tailLight.intensity = 0
+    } else if (stud === 2 && showcase.index > 0) {
       const [style, color] = [
         ['coupe', 0x75322c],
         ['pickup', 0x27585a],
@@ -844,7 +869,15 @@ export function street(canvas) {
     sky.position.copy(camera.position)
     if (!menu && budget.frame(performance.now()))
       r.setPixelRatio(budget.ratio(innerWidth, innerHeight, devicePixelRatio))
-    r.render(scene, camera)
+    const focus =
+      stud === 1
+        ? Math.hypot(camera.position.x, camera.position.z)
+        : closeup && investigation.file && !investigation.mode && investigation.place
+          ? portrait
+            ? 1.34
+            : 1.17
+          : 0
+    photograph(scene, camera, focus)
   }
   function project(p, h = 1.7) {
     const v = new T.Vector3(p.x, h, p.z).project(camera)

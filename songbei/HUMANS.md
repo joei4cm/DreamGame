@@ -2,7 +2,15 @@
 
 近景头部与眼球取自 [MakeHuman 社区 MPFB2 的模型数据](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data)，由 Data Collection AB、Joel Palmius 和 Jonas Hauquier 发布，采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 授权。这里只使用模型与形态数据，未引入 Blender 插件代码。
 
-`tools/humanMesh.py` 截取头颈及眼球，统一瞳距与坐标，将四组脸型和眼睑、下颌的形变压缩到 `humanMesh.js`。运行时无外部下载。眼眉、唇色、胡茬和眼神光由 `humanSkin.js` 绘制，在四组基础网格上生成八种角色脸型，眨眼和开口结合面捕时序、角色状态与预先标注的对白驱动。冬装、帽子、发型与肢体仍使用项目内的程序建模及骨点动作。
+`tools/humanMesh.py` 截取头颈及眼球，统一瞳距与坐标，将四组脸型和眼睑、下颌的形变压缩到 `humanMesh.js`。运行时无外部下载。`humanSkin.js` 将角色面部颜色与扫描皮肤法线、眼球高光结合，在四组基础网格上生成八种角色脸型，眨眼和开口结合面捕时序、角色状态与预先标注的对白驱动。冬装、帽子、发型与肢体仍使用项目内的程序建模及骨点动作。
+
+## 八张面部纹理
+
+`cast.webp` 是用 OpenAI 图像生成制作的虚构成年角色正面参考图，1536 × 1024，四列两行。生成时使用均匀的正面光、自然表情和深色冬衣。此 WebP 即游戏的纹理源，不需要联网加载。顺序从上到下、从左到右为青年、年轻女性、中年人、瘦脸、圆脸、长者、心形脸和年长女性。
+
+`portraitUV.js` 以像素记录八组瞳孔、鼻翼、唇缝和下巴坐标，在中性网格上计算每个顶点的采样位置。上、下眼皮分别取睫毛上、下的皮肤，眼球独立着色。转头及表情变化时坐标跟随三维网格。每个顶点沿用 `cells` 的三个分量，分别保存眼球标记和 UV。调整图集后要同步校准锚点，运行 `node --test portrait.test.js humanPose.test.js`，再从「人物近景」检查正脸、侧脸、眨眼和发际线。
+
+`cast.js` 让剧情与近景共用角色编号。展示模式和案件对话的景深由 `portraitLens.js` 根据深度缓冲生成，退出特写后释放渲染目标。街头远景仍使用简化模型。镜头、姿态和换装以外的状态由原游戏逻辑管理。
 
 ## 可选的离线重建
 
@@ -28,7 +36,7 @@
 
 ## 三案访谈的头部扫描与表演
 
-- 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。同一来源的 `Map-COL.jpg` 原样保存为 `complexion.jpg`，许可随附在 [LeePerrySmith_License.txt](LeePerrySmith_License.txt)。投影时避开独立的眼球和口腔 UV，运行时与程序肤色及法线混合。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。不同角色共用一份皮肤细节。
+- 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。同一来源的 `Map-COL.jpg` 原样保存为 `complexion.jpg`，许可随附在 [LeePerrySmith_License.txt](LeePerrySmith_License.txt)。投影时避开独立的眼球和口腔 UV，运行时与程序肤色及法线混合。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。角色仍共享这一层细节，正脸分别使用下文的八份纹理。
 - [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。从同一段表演提取十个通道，包含眨眼、眉毛、水平与垂直视线、眯眼、脸颊、微笑与皱眉的差值、嘴角侧移、左右眉差和抿唇。不同角色错开使用这个片段，未分发原 GLB。
 - 小乔、小孟、卢师傅、宋晓梅和小周使用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 通用合成声线，模型许可为 Apache-2.0。东北口语写在 `voices.json`，发音偏普通话。要重新生成，在工作目录解压 [sherpa-onnx 语音包](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 `kokoro-multi-lang-v1_1` 子目录。安装 Python 3、NumPy、ONNX Runtime 和 FFmpeg，运行 `python3 /仓库路径/songbei/tools/dub.py`。输出 `speech/*.mp3` 和 `speech.json`，客户端无需语音模型。
 - `speech.js` 以实际音频时间定位音素，用每 600 个采样点的响度控制下颌和重音，按声韵切换闭唇、圆唇和张口。眉眼融合通用面捕和台词情绪，点头与注视由程序补间。重听会从第一帧开始。没有为每句台词分别录制真人表演。

@@ -33,7 +33,7 @@ export function portrait(
   focus = false,
   acting,
 ) {
-  const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x382628 : 0x302a29
+  const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x302223 : 0x272425
   if (!detail) {
     f('head', 0, 0, 0, 1, 1, 1, skin)
     f('ball', 0, 1.709, -0.019, 0.197, 0.154, 0.249, hair)
@@ -42,7 +42,7 @@ export function portrait(
   const since = ((time + 0.24 * v) % (4.78 + 0.38 * (v % 6))) - 1.57
   const blink = 1 - 0.96 * Math.exp(-((since / (since < 0 ? 0.061 : 0.097)) ** 2))
   const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
-  const width = (female ? 1.055 : role === 1 ? 1.053 : role === 2 ? 0.953 : 1.023) + (v % 4) * 0.008
+  const width = (female ? 1.102 : role === 1 ? 1.07 : role === 2 ? 1.015 : 1.045) + (v % 4) * 0.008
   const face = female
     ? mature
       ? 'visageElder'
@@ -62,8 +62,8 @@ export function portrait(
   f(face, 0, 0, 0, width, 1, 1, signal)
   const furHat = (role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
-  const bobble = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2
-  const underHat = !role || furHat || driverHat || bobble
+  const watchCap = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14
+  const underHat = !role || furHat || driverHat || watchCap
   const style = underHat
     ? 'underHair'
     : female
@@ -77,9 +77,10 @@ export function portrait(
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
     if (v === 8 || (v > 9 && v % 6 === 2)) {
-      f('wheel', s * 0.035, 1.624, 0.108, 0.062, 0.045, 0.009, 0x59483d, s * 0.122)
-      f('box', s * 0.076, 1.628, 0.049, 0.003, 0.003, 0.113, black, -s * 0.177)
-      f('box', 0, 1.632, 0.112, 0.017, 0.003, 0.003, black)
+      f('spectacles', s * 0.034, 1.624, 0.104, 1, 1, 1, 0x4a3424, s * 0.131)
+      f('box', s * 0.071, 1.632, 0.046, 0.0022, 0.0026, 0.112, 0x493226, -s * 0.132)
+      f('ball', s * 0.061, 1.632, 0.102, 0.006, 0.004, 0.004, 0x9b7554)
+      if (s > 0) f('pole', 0, 1.629, 0.108, 0.0023, 0.018, 0.0023, 0x735739, 0, 1.571)
     }
   }
   if (hurt) f('round', -0.031, 1.669, 0.093, 0.058, 0.015, 0.007, 0xf5dfbf, -0.292, 0.128)
@@ -92,52 +93,31 @@ export function portrait(
     for (const s of [-1, 1]) f('ball', s * 0.08, 1.692, 0.076, 0.013, 0.013, 0.013, gold)
   } else if (furHat) {
     const fur = role === 1 ? 0x825e42 : 0x6d6357
-    f('furCap', 0, 0, 0, 1, 1, 1, hat)
-    f('furTrim', 0, 1.734, 0.108, 0.206, 0.075, 0.056, fur, 0, 0, -0.12)
+    f('furCap', 0, 0.181, 0, 0.874, 0.89, 0.9, hat)
+    f('furTrim', 0, 1.716, 0.105, 0.188, 0.066, 0.043, fur, 0, 0, -0.12)
     for (const s of [-1, 1]) {
-      f('furTrim', s * 0.103, 1.645, -0.018, 0.037, 0.159, 0.151, hat, 0, 0.095 * s, 0.134)
-      f('furTrim', s * 0.105, 1.613, 0.057, 0.036, 0.107, 0.029, fur, 0, 0.051 * s, 0.134)
-      f('pole', s * 0.102, 1.528, -0.048, 0.012, 0.045, 0.011, hat, 0, 0.123 * s, 0.176)
+      f('furTrim', s * 0.091, 1.646, -0.018, 0.033, 0.15, 0.151, hat, 0, 0.095 * s, 0.134)
+      f('furTrim', s * 0.093, 1.613, 0.057, 0.036, 0.107, 0.029, fur, 0, 0.051 * s, 0.134)
+      f('pole', s * 0.091, 1.544, -0.048, 0.012, 0.045, 0.011, hat, 0, 0.123 * s, 0.176)
     }
   } else if (driverHat) {
-    f('flatCap', 0, -0.007, 0, 0.942, 1, 0.974, hat)
-    f('ball', 0, 1.679, 0.116, 0.184, 0.016, 0.114, hat, 0, 0, 0.162)
-    f('ball', 0, 1.774, -0.017, 0.019, 0.01, 0.019, hat)
+    f('flatCap', 0, -0.012, 0, 0.873, 1, 0.888, hat)
+    f('ball', 0, 1.676, 0.107, 0.17, 0.012, 0.109, hat, 0, 0, 0.162)
+    f('ball', 0, 1.769, -0.017, 0.019, 0.01, 0.019, hat)
     if (v === 11) {
-      // Brass rivets, a faded cap band and the silver at Lu's temples.
-      for (const side of [-1, 1]) {
-        f('ball', 0.098 * side, 1.625, 0.034, 0.012, 0.076, 0.036, 0x473f39, 0, side * 0.055, -0.24)
-        for (let j = 0; j < 5; j++)
-          f(
-            'ball',
-            0.103 * side,
-            1.629 + j * 0.003,
-            0.024 + j * 0.004,
-            0.005,
-            0.048,
-            0.002,
-            0x827b71,
-            0,
-            side * 0.058,
-            -0.28,
-          )
-        f('ball', 0.099 * side, 1.682, 0.051, 0.012, 0.013, 0.014, 0xbd9258)
-      }
-      f('ball', 0, 1.681, 0.109, 0.18, 0.022, 0.117, 0x222933, 0, 0, 0.162)
-      f('ball', 0, 1.684, 0.113, 0.181, 0.022, 0.116, hat, 0, 0, 0.159)
+      // Silver sideburns are part of Lu's own hair mesh.
+      for (const s of [-1, 1]) f('ball', 0.087 * s, 1.696, 0.05, 0.01, 0.011, 0.011, 0xbd9258)
     }
     if (hero) {
-      f('round', 0, 1.718, 0.148, 0.043, 0.025, 0.004, 0x49321d, 0, 0, 0.25)
-      f('star', 0, 1.719, 0.152, 0.021, 0.021, 0.004, 0xb78c40, 0, 0, 0.25)
+      f('round', 0, 1.713, 0.137, 0.043, 0.025, 0.004, 0x49321d, 0, 0, 0.25)
+      f('star', 0, 1.714, 0.141, 0.021, 0.021, 0.004, 0xb78c40, 0, 0, 0.25)
     }
   } else if (role === 6) {
     f('furTrim', 0, 1.557, 0.043, 0.184, 0.122, 0.185, 0x25272c)
-  } else if (bobble) {
-    f('furCap', 0, -0.011, 0, 0.94, 1, 1, hat)
-    f('furTrim', 0, 1.69, 0, 0.227, 0.064, 0.267, hat)
-    f('ball', 0, 1.799, -0.024, 0.094, 0.091, 0.09, hat)
+  } else if (watchCap) {
+    f('knitCap', 0, 0, 0, 1, 1, 1, hat)
   } else if (female && v % 2) {
-    f('pole', 0, 1.695, -0.116, 0.114, 0.021, 0.113, hat, 0, 0, 1.57)
+    f('pole', 0, 1.689, -0.133, 0.099, 0.016, 0.095, hat, 0, 0, 1.57)
   }
 }
 
@@ -187,7 +167,19 @@ export function glove(p, s, wrist, elbow, open, aiming, detail, color, { vault, 
     return
   }
   const closed = brawl || (ride && (ride.phase > 0.81 || ride.reach > 0.55))
-  p((closed ? 'fist' : open ? 'spread' : 'rest') + name, x, y, z, 1, 1, 1, color, 0, roll, pitch)
+  p(
+    (closed ? 'fist' : open ? 'spread' : 'rest') + name,
+    x,
+    y,
+    z,
+    1,
+    1,
+    1,
+    color,
+    closed || open ? 0 : -s * 0.37,
+    roll,
+    pitch,
+  )
 }
 
 export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v) {
@@ -207,19 +199,23 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
   const collar = police ? 0x2e4038 : taxi ? 0x916a4e : repair ? 0x293c58 : coat
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
   if (fieldJacket) {
-    torso('collar', 0, 0, 0, 1, 1, 1, collar)
-    torso('muffler', 0, 0.002, 0, 0.878, 1, 0.959, scarf)
+    torso('collar', 0, 0, 0, 1.09, 1, 1.17, collar)
+    torso('muffler', 0, 0.019, 0, 0.823, 1, 0.812, scarf)
   } else {
     const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
     torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
     if (wrap) torso('shawl', 0, 0, 0, 1.035, 1, 1.019, v === 2 ? 0x9e3930 : scarf)
-    else torso('muffler', 0, -0.002, 0, 0.788, 1, 0.971, knit)
+    else torso('muffler', 0, -0.002, 0, 0.824, 1, 0.904, knit)
   }
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
   if (fieldJacket) {
+    for (const s of [-1, 1]) {
+      pad(s * 0.065, 1.394, 0.145, 0.036, 0.031, 0.007, collar, 0.34 * s, -0.23 * s)
+      stud(s * 0.065, 1.394, 0.152, 0.013, 0x8e846e)
+    }
     torso('zipper', 0, 0, 0, 1, 1, padded ? 1.036 : 1, leather)
-    pad(0, 1.311, 0.17, 0.012, 0.036, 0.006, brass, 0, 0.18, 0.27)
+    pad(0, 1.311, 0.178, 0.012, 0.036, 0.006, brass, 0, 0.18, 0.27)
   } else {
     torso('placket', 0.003, 0, 0, 1, 1, 1.02, coat)
     for (const [y, z] of [

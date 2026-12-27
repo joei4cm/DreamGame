@@ -1,3 +1,4 @@
+import { witnessNames } from './cast.js'
 import { pursuit, caseTitle } from './crossfire.js'
 import { streetFile } from './fieldCases.js'
 import { onFoot } from './stationHud.js'
@@ -379,9 +380,13 @@ function toggleCamera() {
 $('#camera').onclick = toggleCamera
 const showcase = { mode: 0, index: 0, yaw: 0, zoom: 1 }
 function exhibit(mode, index = 0) {
-  const names = mode === 1 ? roles : ['枣红旅行车', '白桦双门跑车', '林场皮卡', '面包车', '轿车']
+  const names =
+    mode === 1 ? [...roles, ...witnessNames] : ['枣红旅行车', '白桦双门跑车', '林场皮卡', '面包车', '轿车']
   index = (index + names.length) % names.length
-  Object.assign(showcase, { mode, index, yaw: mode === 1 ? -0.39 : -0.25, zoom: 1 })
+  if (mode !== showcase.mode) showcase.full = false
+  Object.assign(showcase, { mode, index, yaw: mode === 1 ? -0.54 : -0.25, zoom: 1 })
+  $('#framing').hidden = mode !== 1
+  $('#framing').textContent = showcase.full ? '近景' : '全身'
   preview = mode === 1 ? index : 3
   $('body').classList.toggle('exhibit', !!mode)
   for (const id of ['#previous', '#showname', '#next', '#backstage']) $(id).hidden = !mode
@@ -389,7 +394,11 @@ function exhibit(mode, index = 0) {
   $('#showname').textContent = names[index]
   dirty = true
 }
-$('#faces').onclick = () => exhibit(1, 1)
+$('#framing').onclick = () => {
+  showcase.full = !showcase.full
+  exhibit(1, showcase.index)
+}
+$('#faces').onclick = () => exhibit(1, 3)
 $('#motors').onclick = () => exhibit(2)
 $('#previous').onclick = () => exhibit(showcase.mode, showcase.index - 1)
 $('#next').onclick = () => exhibit(showcase.mode, showcase.index + 1)

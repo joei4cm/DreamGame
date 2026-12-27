@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { portraits, witnesses, witnessNames } from './cast.js'
+import { humanShapes } from './humanSculpt.js'
+import { person } from './models.js'
+import { paintFace, principals } from './portraitUV.js'
+
+test('独立的肖像定位，眼睑不会把虹膜投到闭合的眼皮上', () => {
+  const cells = new Set()
+  for (const [id, [left, right, eyes, noseX, noseY, mouthX, mouthY]] of principals.entries()) {
+    const pixel = (x, y) => {
+      const [u, v] = paintFace(id, x, y)
+      return [u * 1536, (1 - v) * 1024]
+    }
+    assert.ok(Math.abs(pixel(0, -0.461)[0] - noseX) < 1)
+    assert.ok(Math.abs(pixel(0, -0.461)[1] - noseY) < 1)
+    assert.ok(Math.abs(pixel(0, -0.721)[0] - mouthX) < 1)
+    assert.ok(Math.abs(pixel(0, -0.721)[1] - mouthY) < 1)
+    for (const s of [-1, 1]) {
+      const top = pixel(s * 0.294, 0.019),
+        bottom = pixel(s * 0.294, -0.041)
+      assert.ok(Math.abs(top[0] - (s > 0 ? right : left)) < 1)
+      assert.ok(top[1] < eyes - 5 && bottom[1] > eyes + 5)
+    }
+    cells.add(Math.floor(noseX / 384) + 4 * Math.floor(noseY / 512))
+  }
+  assert.equal(cells.size, 8)
+})
+
+test('八个近景网格有不同的纹理坐标，眼球与嘴唇保留独立形变', () => {
+  const slots = new Set()
+  for (const [name, mesh] of Object.entries(humanShapes)) {
+    if (!name.startsWith('visage')) continue
+    const { cells, delta, rest } = mesh.attributes
+    const ids = new Set()
+    for (let i = 0; i < cells.count; i++) {
+      const u = cells.getY(i),
+        v = cells.getZ(i)
+      if (cells.getX(i)) {
+        assert.equal(delta.getY(i), 0)
+      } else if (Math.abs(rest.getX(i)) < 0.7 && rest.getZ(i) > -0.22 && Math.abs(rest.getY(i)) < 1.15) {
+        ids.add(Math.floor(u * 4) + 4 * Math.floor((1 - v) * 2))
+      }
+    }
+    assert.equal(ids.size, 1, name)
+    slots.add([...ids][0])
+  }
+  assert.equal(slots.size, 8)
+})
+
+test('人物近景与案件使用相同人物，浏览不更换职业或服装', () => {
+  assert.equal(portraits.length, 3 + witnessNames.length)
+  for (const [id, role] of portraits) {
+    if (id) assert.ok(witnesses.includes(portraits.find((x) => x[0] === id)))
+    const parts = []
+    person((name) => parts.push(name), 0, 0, 0, role, 0, 2, true, { run: 0, acting: { look: 0 } }, false, id)
+    assert.equal(parts.filter((x) => x.startsWith('visage')).length, 1)
+    assert.equal(parts.filter((x) => x.endsWith('Hair')).length, 1)
+  }
+})

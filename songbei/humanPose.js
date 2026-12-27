@@ -239,9 +239,9 @@ export function armPose(
 ) {
   const t = time
   const offset = [
-    s * (0.048 + 0.016 * cos(t * 0.57 + s)),
-    -0.538 + 0.012 * cos(t * 1.8 + s),
-    0.075 + 0.029 * sin(t * 0.94 + s),
+    s * (0.061 + 0.016 * cos(t * 0.57 + s)),
+    -0.546 + 0.016 * cos(t * 1.8 + s) + s*.017,
+    0.051 + 0.037 * sin(t * 0.94 + s) + .037*s,
   ]
   const swing = gait ? [gait.armX, gait.armY, gait.armZ] : offset
   const airborne = [s * 0.155, -0.257, 0.11 - s * 0.257]
