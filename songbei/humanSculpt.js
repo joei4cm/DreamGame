@@ -1,3 +1,4 @@
+import { chest, arm } from './bodyPanels.js'
 import { calf, thigh } from './denim.js'
 import { haircut } from './humanHair.js'
 import { handShapes } from './hands.js'
@@ -43,6 +44,10 @@ function section(rows, power = 1, n = 20, wrinkle = 0, quilted = false) {
   const curve = (t) => Math.sign(t) * Math.pow(Math.abs(t), power)
 
   const cloth = rows.length >= 16
+  const sleeves = cloth && rows[0][0] < 0
+  // Match the section count to the joint-space scan. Thin the relief where
+  // a collar, zipper or pocket has to sit flush against the coat.
+  if (cloth) n = sleeves ? 24 : 48
   const count = cloth ? rows.length * 2 - 1 : rows.length
   return rings(count, cloth ? Math.max(16, n) : n, (index, a) => {
     const j = cloth ? index * 0.5 : index
@@ -56,7 +61,13 @@ function section(rows, power = 1, n = 20, wrinkle = 0, quilted = false) {
       ao = mix(4, 1)
 
     const roll = sin(3 * a - 0.8 * j) * cos(5 * a + 0.26 * j)
-    const sleeves = cloth && rows[0][0] < 0
+    const data = sleeves ? arm : chest
+    const u = Math.round((a * n) / (2 * Math.PI)) % n
+    const band = Math.round((index * (data.length / (2 * n) - 1)) / (count - 1))
+    const offset = (band * n + u) * 2
+    const fit = !cloth ? 0 : sleeves ? 0.39 : 0.45 - 0.32 * Math.max(0, cos(a))
+    const radius = cloth ? (data[offset] * fit) / 550 : 0
+    const light = cloth ? data[offset + 1] / 420 : 0
     const bias = sleeves
       ? 0.2 + 0.8 * Math.exp(-((Math.abs(y) - 0.3) ** 2) / 0.014)
       : 0.17 + 0.83 * Math.exp(-((y - 1.09) ** 2) / 0.03)
@@ -75,10 +86,10 @@ function section(rows, power = 1, n = 20, wrinkle = 0, quilted = false) {
     const seam = sleeves ? 0.23 * Math.pow(Math.abs(sin(a)), 115) : 0
     const shade = ao * (1 + 0.05 * cos(2 * a) + fold * 2.03 + 0.14 * bunch - seam - 0.12 * channel)
     return [
-      0.5 * w * curve(sin(a)) * (1 + fold) * (cloth && !sleeves ? 0.943 : 1),
+      0.5 * w * curve(sin(a)) * (1 + fold + radius) * (cloth && !sleeves ? 0.943 : 1),
       y + 0.086 * wrinkle * roll + (cloth && !sleeves ? 0.003 * sin(3 * a + j * 0.3) : 0),
-      z + 0.5 * d * curve(cos(a)) * (1 + fold),
-      shade,
+      z + 0.5 * d * curve(cos(a)) * (1 + fold + radius),
+      shade * (1 + light + radius * 0.79),
     ]
   })
 }

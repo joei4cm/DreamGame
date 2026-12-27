@@ -12,14 +12,27 @@ export function sampleGait(step, run, side) {
   const t = sample - i
   const mix = Math.min(1, Math.max(run, 0))
   const base = side < 0 ? 7 : 0
+  // Periodic tangents keep wrists, shoulders and hip rotation moving
+  // through sample boundaries. Leave planted travel on the distance clock.
+  const prev = (i + walk.length - 1) % walk.length,
+    next = (j + 1) % walk.length
+  const u = 1 - t,
+    f = u * u * (1 + 2 * t),
+    h = 0.5 * t * u
+  function curve(data, k) {
+    const a = data[i][k],
+      b = data[j][k]
+    return a * f + b * (1 - f) + h * (u * (b - data[prev][k]) - t * (data[next][k] - a))
+  }
   function read(k) {
-    const a = walk[i][k] * (1 - t) + walk[j][k] * t
-    const b = sprint[i][k] * (1 - t) + sprint[j][k] * t
+    const fixed = k === base + 2
+    const a = fixed ? walk[i][k] * u + walk[j][k] * t : curve(walk, k)
+    const b = fixed ? sprint[i][k] * u + sprint[j][k] * t : curve(sprint, k)
     return (a + (b - a) * mix) * 0.001
   }
   const track = (k) => {
-    const a = amble[i][k] * (1 - t) + amble[j][k] * t
-    const b = jog[i][k] * (1 - t) + jog[j][k] * t
+    const a = curve(amble, k)
+    const b = curve(jog, k)
     return (a + (b - a) * mix) * 0.001
   }
   // Retain the old heel clock so that footsteps, snow prints and sound agree.
@@ -30,7 +43,7 @@ export function sampleGait(step, run, side) {
   const scale = Math.min(1, 0.58 / Math.hypot(armX, armY, armZ))
   return {
     x: read(base),
-    y: 0.53 * read(base + 1) + 0.47 * track(arm + 3),
+    y: Math.max(0, 0.53 * read(base + 1) + 0.47 * track(arm + 3)),
     z: read(base + 2),
     toe: read(base + 3),
     armX: 0.63 * read(base + 4) + 0.37 * scale * armX,

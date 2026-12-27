@@ -89,7 +89,8 @@ export function visage(female, age, build = 0) {
     }
     // Cheek, chin, nose and lower jaw change independently of the eyeball.
     if (i < eyeStart) {
-      positions[3 * i + 2] += surface.array[4 * i + 3] * 0.105
+      // Reproject measured relief per identity while preserving eyelids and the lip seam.
+      positions[3 * i + 2] += surface.array[4 * i + 3] * (female ? 0.123 : 0.148 + age * 0.015)
       const k = i * 3,
         x = rest[k],
         y = rest[k + 1],
@@ -140,6 +141,19 @@ export function visage(female, age, build = 0) {
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
         build * (0.011 * pad(0.06, -0.32, 0.14, 0.22) - 0.004 * pad(0, -1, 0.39, 0.24)) + 0.0016 * cheek
+    }
+    if (i < eyeStart) {
+      const k = 3 * i,
+        x = rest[k],
+        y = rest[k + 1]
+      const mask = (u, v, w, h) =>
+        Math.exp(-(((Math.abs(x) - u) / w) ** 2 + ((y - v) / h) ** 2)) * surface.getZ(i)
+      positions[k + 2] +=
+        (0.0028 - 0.0004 * id) * mask(0.34, -0.32, 0.23, 0.17) +
+        0.0028 * mask(0.08, -0.37, 0.105, 0.13) -
+        0.0021 * mask(0.35, -0.085, 0.139, 0.052) -
+        0.0018 * mask(0.267 + 0.19 * (-0.46 - y), -0.586, 0.047, 0.18) * (0.4 + age)
+      positions[k] += (female ? -0.0021 : 0.0009) * Math.sign(x) * mask(0.48, -0.72, 0.21, 0.29)
     }
     const k = 3 * i
     const [u, v] = paintFace(id, rest[k], rest[k + 1])
@@ -268,8 +282,8 @@ skinMaterial.onBeforeCompile = (shader) => {
     iris*=1.-.8*smoothstep(.042,.055,d);
     iris+=vec3(.049,.031,.022)*gauss((a+vec2(.01,.036))/.021);
     vec3 sclera=mix(iris,white,smoothstep(.057,.066,d));
-    float shadow=1.-.81*smoothstep(-.018,.046,y);
-    return sclera*shadow+vec3(1.15)*gauss((a-vec2(.017,.016))/.010)+vec3(.45)*gauss((a+vec2(.023,.014))/.006);
+    float shadow=1.-.64*smoothstep(-.018,.046,y);
+    return sclera*shadow+vec3(1.25)*gauss((a-vec2(.017,.016))/.013)+vec3(.45)*gauss((a+vec2(.023,.014))/.006);
   }
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
@@ -293,7 +307,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   paint*=vec3(.94,.903,.865)+.18*action.x;
   // Carry scan contrast across the transition at the temples.
   vec3 localContrast=clamp(scan/vec3(.78,.606,.535),.76,1.20);
-  paint*=mix(vec3(1.),localContrast,reliefUV.z*.23);
+  paint*=mix(vec3(1.),localContrast,reliefUV.z*.46);
   tint=mix(tint,paint,coverage);
   tint *= 1. - .29*smoothstep(.14,.58,y);
   tint *= 1. - .18*smoothstep(.41,.69,x)*smoothstep(-.72,.23,y);
@@ -305,7 +319,10 @@ skinMaterial.onBeforeCompile = (shader) => {
   tint*=1.-mouth*.97*(1.-smoothstep(.19,.25,z+x*x));
   tint*=1.-.27*gauss(vec2(x/.201,lip/.013));
   tint*=1.-.175*smoothstep(.34,.80,y);
-  tint*=.97+.06*n;
+  // Warm cheek and ear blood flow, with finer detail fading at street scale.
+  float flesh=gauss((vec2(x,y)-vec2(.39,-.34))/vec2(.23,.21));
+  tint*=vec3(1.+.104*flesh,1.-.041*flesh,1.-.032*flesh);
+  tint*=1.+(n-.5)*.087*(1.-smoothstep(.01,.05,fwidth(y)));
   if(front<.01){
    float nape=smoothstep(-.66,-.47,y-.07*n)*(1.-smoothstep(-1.32,-.90,z));
    return mix(tint,vec3(.018,.012,.011)*(.5+n),nape);

@@ -48,6 +48,15 @@ def phones(line):
             if line[i:i+2]=="得嘞": arr[i]="ㄉㄜ2"
             if line[i:i+2]=="暖和": arr[i+1]="ㄏ我5"
             if line[i:i+2]=="里走": arr[i]="ㄌㄧ3"
+            if line[i:i+2]=="着呢": arr[i]="ㄓㄜ5"
+            if line[i:i+2]=="瞅着" or line[i:i+2]=="不着": arr[i+1]="ㄓㄠ2"
+            if line[i:i+2]=="找着": arr[i+1]="ㄓㄠ2"
+            if line[i:i+2]=="消停": arr[i+1]="ㄊ应5"
+            if line[i:i+2]=="稀罕": arr[i+1]="ㄏㄢ5"
+            if line[i:i+2]=="动静": arr[i+1]="ㄐ应5"
+            if line[i:i+2]=="筋道": arr[i+1]="ㄉㄠ5"
+            if line[i:i+2]=="哥们": arr[i+1]="ㄇㄣ5"
+            if line[i:i+2]=="着没": arr[i]="ㄓㄠ2"
             if line[i:i+2]=="冻够": arr[i]="ㄉ中4"
     for word, sounds in {
         "这": "ㄓㄟ4", "那": "ㄋㄟ4", "寻思": "ㄒ阴2 ㄙㄭ5", "一宿": "ㄧ1 ㄒ又3",
@@ -112,8 +121,23 @@ for name,(actor,line) in lines.items():
     # Keep cues sample-accurate through changes of pace between phrases.
     if shop:
         import re
-        takes=[read(chunk,sid,speed * (1.055 if i == 0 and len(chunk)<9 else .97 if chunk.endswith('。') else 1.018))
-               for i,chunk in enumerate(re.findall(r'[^。！？]+[。！？]?',line))]
+        # Preserve the model's internal phrasing. At a cut, shorten only
+        # silent 25ms frames and their matching alignment counts.
+        takes=[]
+        for i,chunk in enumerate(re.findall(r'[^。！？]+[。！？]?',line)):
+            pace=(1.11,1.06,1.09,1.04,1.07)[actor]
+            if chunk.endswith('！'): pace*=1.07
+            if chunk.endswith('？'): pace*=.986
+            w,d,t=read(chunk,sid,speed*pace)
+            blocks=w.reshape(-1,600)
+            loud=np.flatnonzero(np.max(np.abs(blocks),axis=1)>.007)
+            if loud.size:
+                before=min(int(d[0])-1,max(0,int(loud[0])-2))
+                after=min(int(d[-1])-1,max(0,len(blocks)-int(loud[-1])-6))
+                d[0]-=before
+                d[-1]-=after
+                w=w[600*before:len(w)-600*after]
+            takes.append((w,d,t))
         wave=np.concatenate([w for w,_,_ in takes])
         dur=np.concatenate([d for _,d,_ in takes])
         ph="  ".join(t for _,_,t in takes)

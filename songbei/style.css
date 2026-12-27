@@ -2125,3 +2125,142 @@ body.indoors:not(.flat) output {top:116px;bottom:auto;height:fit-content;pointer
  #stall{width: min(340px,55%);bottom:47px;padding:7px 12px}
  #stall p{font-size:13px}
 }
+
+/* Hold Tab or drag from the holster. The reticle stays visible at the hub. */
+#field #draw,
+#field #fire {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#field #draw::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border: 1.5px dashed #ffd08c;
+  border-radius: 50%;
+}
+#quickWheel:not([hidden]) {
+  --diam: min(390px, 86vw, 72dvh);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: var(--diam);
+  height: var(--diam);
+  border-radius: 50%;
+  color: #ffe7b7;
+  z-index: 15;
+  user-select: none;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    #07151eb8 21%,
+    #ba945e 21.4%,
+    #10212ff5 22%,
+    #122732ec 67%,
+    #081722f7 70%
+  );
+  box-shadow:
+    0 0 0 2px #d2ac75,
+    0 0 0 8px #0a151ba8,
+    0 16px 54px #01070c91;
+  text-align: center;
+  animation: openWheel 0.14s ease-out;
+}
+#quickWheel div {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  clip-path: polygon(0 0, 100% 0, 50% 50%);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  font: bold clamp(11px, calc(var(--diam) * 0.039), 16px) / 1.18 system-ui;
+  padding-top: 3%;
+  box-sizing: border-box;
+  transform: rotate(var(--turn, 0deg));
+  mask: radial-gradient(circle, transparent 21.6%, black 22%);
+}
+#quickWheel div:nth-child(2) {
+  --turn: 90deg;
+}
+#quickWheel div:nth-child(3) {
+  --turn: 180deg;
+}
+#quickWheel div:nth-child(4) {
+  --turn: -90deg;
+}
+#quickWheel div > * {
+  transform: rotate(calc(-1 * var(--turn, 0deg)));
+}
+#quickWheel div svg {
+  width: 20%;
+  height: 20%;
+  filter: drop-shadow(0 2px 3px #0009);
+}
+#quickWheel div:nth-child(3) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  padding: 2%;
+  box-sizing: border-box;
+}
+#quickWheel div:nth-child(even) svg {
+  margin-top: 3%;
+}
+#quickWheel div:nth-child(even) span,
+#quickWheel div:nth-child(even) b {
+  position: absolute;
+  top: 16%;
+}
+#quickWheel div:nth-child(2) b {
+  left: 61%;
+}
+#quickWheel div:nth-child(2) span {
+  right: 58%;
+  width: 20%;
+}
+#quickWheel div:nth-child(4) b {
+  right: 61%;
+}
+#quickWheel div:nth-child(4) span {
+  left: 58%;
+  width: 20%;
+}
+#quickWheel div.current {
+  box-shadow: inset 0 0 0 5px #7ddac9;
+}
+#quickWheel div.absent > :is(svg, span) {
+  opacity: 0.53;
+}
+#quickWheel div.selected {
+  background: linear-gradient(#db8b3e, #573117 39%);
+  color: white;
+}
+#quickWheel strong {
+  position: absolute;
+  display: grid;
+  inset: 0;
+  margin: auto;
+  width: 26%;
+  height: 26%;
+  place-items: center;
+  font-size: clamp(11px, calc(var(--diam) * 0.039), 16px);
+}
+@keyframes openWheel {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #quickWheel:not([hidden]) {
+    animation: none;
+  }
+}

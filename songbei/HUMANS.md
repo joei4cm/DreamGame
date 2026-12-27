@@ -69,10 +69,12 @@
 - `node tools/neighbours.mjs` 从人物和地址数据生成 `daily.json` 与 `calls.json`。在上文的 Kokoro 语音工作目录分别运行 `python3 /path/to/songbei/tools/dub.py --daily` 和 `python3 /path/to/songbei/tools/dub.py --calls`，生成单声道 MP3 和对应的 `dailyCues.json`、`callCues.json`。不带参数仍生成案件包。验证命令为 `node --test neighbours.test.js thread.test.js`。
 - 每次打开对白先停止当前街头短句，切换话题时释放上一段音频。切到后台会暂停。口型使用实际播放位置，暂停时合嘴。门铃、餐具、纸页、修理声与地毯脚步使用本地 Web Audio 合成。
 
-## 进店后的近距离人物
+## 主角、街坊与进店后的近距离人物
 
 夜班司机使用 [3d scan man 1](https://sketchfab.com/3d-models/3d-scan-man-1-ad42febfaeb64aa0992e804acc9e7ccd)，作者 [rusttm88](https://sketchfab.com/rusttm88)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[原始署名](visitor-LICENSE.txt)随网页导出。输入文件取自[带许可证的 glTF 镜像](https://github.com/kobir1989/three-js-room-with-paintings/tree/HEAD/public/3d_scan_man_1)。
 
 - 用 meshoptimizer 0.24 和 ImageMagick 离线运行 `node tools/body.cjs /path/to/scene.gltf`，合并子网格、对齐地面、简化到 20,771 个三角面、量化坐标并压缩贴图。进入首次相关场景时加载一次。低速网络或加载失败时保留旧角色。呼吸、转向和下颌是局部程序形变。
 - 在装有 NumPy 和 SciPy 的环境运行 `python3 tools/denim.py /path/to/scene.gltf > denim.js`。从扫描的裤腿提取环形截面，按人物自己的髋、膝、踝方向变形。主角和部分行人使用这些截面，沿用原人物的头部、外套和行走系统。
+- 用 NumPy、SciPy 和 Pillow 运行 `python3 tools/bodyPanels.py /path/to/scene.gltf > bodyPanels.js`。基于上面同一份 rusttm88 扫描，按胸腰、臂、头部截面采样半径差及明暗，去掉大范围投影，用在三名主角与近处街坊的外套、衣袖及头发轮廓。面部使用前述独立脸型、肖像纹理及 Lee Perry-Smith 皮肤扫描。仅夜班司机直接加载整身简化网格，其他人物保留可活动关节和角色服装。远景仍使用低细节模型。
+- 行人按实际走过的路程推进脚步，相邻采样帧之间平滑过渡，脚掌支撑阶段的前后位移按距离插值。夜班司机通过高度和横向距离近似划分肢体，屈膝、脚掌接触和手臂遮挡仍不及单独绑定的骨骼。
 - 店铺语音用上述本地合成工作流加 `--shop` 参数生成。输入是 `shopLines.json`，输出为逐句 MP3 和 `shopCues.json`。针对具体台词调整多音字、轻声、儿化和停顿。音频按句播放，表情根据当前播放位置读取对应帧。方言效果来自文本和发音编辑，未使用真人东北话录音。

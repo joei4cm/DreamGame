@@ -15,7 +15,7 @@ import { noirCar, noirTarget } from './noir.js'
 import { buildBarriers } from './barrierArt.js'
 import { industrial } from './industrial.js'
 import { drawFire } from './standoffFx.js'
-import { getMotion } from './motion.js'
+import { getMotion, pedestrianStride } from './motion.js'
 import { season, weather, festival } from './seasons.js'
 import { riverBank, onRiver, skiff } from './waterfront.js'
 import { cars } from './living.js'
@@ -160,6 +160,7 @@ export function street(canvas) {
     previous = 0,
     walking = 0,
     shoulder = 0,
+    precision = 0,
     lastDraw = -1,
     footprints = [],
     wheels = null,
@@ -230,7 +231,10 @@ export function street(canvas) {
     lastDraw = t
     shoulder +=
       ((aiming ? 1 : 0) - shoulder) * (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-14 * delta) : 1)
-    const offset = (portrait ? 0.46 : 0.81) * shoulder
+    precision +=
+      ((aiming && moving.focus ? 1 : 0) - precision) *
+      (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-11 * delta) : 1)
+    const offset = (portrait ? 0.46 : 0.88) * shoulder
     const stud = menu && showcase?.mode
     const [variant, costume] = stud === 1 ? portraits[showcase.index] : [0, null]
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
@@ -251,7 +255,7 @@ export function street(canvas) {
             : chase && effects
               ? chase.fov
               : effects
-                ? 48 - 5 * shoulder + 3 * moving.run
+                ? 48 - 5 * shoulder - 10 * precision + 3 * moving.run
                 : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
@@ -336,6 +340,7 @@ export function street(canvas) {
             ) + bob,
         z - offset * sx,
       )
+      if (effects && aiming && g.arms.kick) camera.rotateX(g.arms.kick * (g.arms.long ? 0.029 : 0.012))
       if (effects && g.drive) {
         camera.rotateZ(moving.roll * 0.33)
         camera.rotateX(moving.pitch * 0.21 + moving.impact * 0.018 * Math.sin(15 * moving.impact))
@@ -460,6 +465,7 @@ export function street(canvas) {
       if (d > 33 || (menu && d < 6) || (lightMode && !visible(n.x, 1, n.z, 1.64))) continue
       // Pedestrians close to the player should never obscure the portrait or the car in the showroom.
       if (stud && Math.hypot(camera.position.x - n.x, camera.position.z - n.z) < 6) continue
+      const gait = pedestrianStride(n, g.time, statureOf(n.id + 1))
       let pose = n.pose || (n.moving ? 1 : 0)
       if (
         !menu &&
@@ -488,10 +494,10 @@ export function street(canvas) {
         n.z,
         n.angle,
         3 + (n.id % 3),
-        n.step * (Math.PI / 0.94),
+        gait.phase,
         t,
-        d < (lightMode ? 9.5 : 15),
-        pose,
+        d < (lightMode ? 11.7 : 17.5),
+        { ...pose, run: gait.pace, stride: gait.pace, sprint: gait.run },
         n.hurtUntil > g.minutes,
         n.id + 1,
       )

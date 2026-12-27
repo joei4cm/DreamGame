@@ -1,3 +1,5 @@
+import { pressTrigger, takePress, cancelPress } from './weaponInput.js'
+import { quickWheel, selectTool } from './quickWheel.js'
 import { streetShelter } from './freeAim.js'
 import { box, boxingHUD, leaveBout } from './brawl.js'
 import { fight, statusArms, setSight } from './standoff.js'
@@ -45,7 +47,39 @@ export function fieldControls(player, message, persist, manual) {
   let cursor = null,
     drag = null,
     trigger = null
+  let heldAim = null
+  function releaseAim() {
+    const held = heldAim
+    if (!held) return
+    heldAim = null
+    const { g, arms, drawn, free } = held
+    getMotion(g).focus = false
+    trigger = drag = null
+    cancelPress(g)
+    if (player() !== g || g.arms !== arms || !arms.drawn) return
+    if (!!arms.free !== free) fight(g, 'aim', walkable)
+    if (!drawn) fight(g, 'draw', walkable)
+    cursor = null
+    persist()
+  }
+  function holdAim() {
+    const g = player()
+    if (heldAim || tray.hidden || document.querySelector('dialog').open || !g?.arms) return false
+    const arms = g.arms,
+      drawn = !!arms.drawn,
+      free = !!arms.free
+    if (!drawn) fight(g, 'draw', walkable)
+    if (!arms.drawn) return false
+    if (!free) fight(g, 'aim', walkable)
+    heldAim = { g, arms, drawn, free }
+    getMotion(g).focus = true
+    manual()
+    sprint = false
+    return true
+  }
   const endPointer = () => {
+    releaseAim()
+    cancelPress(player())
     trigger = drag = null
   }
   function sight(g, flat, world) {
@@ -65,6 +99,7 @@ export function fieldControls(player, message, persist, manual) {
     return setSight(g, world.ray(cursor.x, cursor.y), walkable)
   }
   function pointer(e, flat, world) {
+    if (wheel.active()) return true
     const g = player()
     if (!g?.arms?.free || !g.arms.drawn || tray.hidden || document.querySelector('dialog').open) return false
     const mouse = e.pointerType === 'mouse'
@@ -95,7 +130,7 @@ export function fieldControls(player, message, persist, manual) {
     return true
   }
   function edge() {
-    if (!cursor || cursor.flat || drag === null) return 0
+    if (!cursor || cursor.flat || (drag === null && !heldAim)) return 0
     const band = Math.min(85, innerWidth * 0.17)
     if (cursor.x < band) return Math.min(2.6, ((band - cursor.x) / band) * 2.6)
     if (cursor.x > innerWidth - band) return -Math.min(2.6, ((cursor.x - innerWidth + band) / band) * 2.6)
@@ -107,7 +142,7 @@ export function fieldControls(player, message, persist, manual) {
     if (
       document.querySelector('dialog').open ||
       tray.hidden ||
-      (el(id)?.hidden && !cycleFree && !(shortcut && id === 'aim'))
+      (el(id)?.hidden && !cycleFree && !(shortcut && id === 'aim') && !(heldAim && id === 'fire'))
     )
       return
     if (['spar', 'punch', 'block'].includes(id)) {
@@ -123,12 +158,18 @@ export function fieldControls(player, message, persist, manual) {
       return
     }
     if (id === 'jump') {
+      cancelPress(g)
       jump = true
       return
     }
     if (['draw', 'aim', 'cycle', 'swap'].includes(id)) {
       endPointer()
       cursor = null
+    }
+    if (['duck', 'reload'].includes(id)) cancelPress(g)
+    if (id === 'fire' && pressTrigger(g)) {
+      manual()
+      return
     }
     const before = statusArms(g, walkable).ammo
     const hint = fight(g, id, walkable)
@@ -138,7 +179,7 @@ export function fieldControls(player, message, persist, manual) {
           ? '点地图瞄准 · 按开火射击'
           : matchMedia('(pointer: coarse)').matches
             ? '拖动瞄准 · 滑至边缘转身 · 按住开火'
-            : '左键开火 · 右键切换瞄准 · 右拖转身',
+            : '左键开火 · 按住右键精瞄 · 右拖转身',
       )
     } else if (hint) message(hint)
     if (id === 'fire' && statusArms(g, walkable).ammo < before) flash = g.time
@@ -162,13 +203,22 @@ export function fieldControls(player, message, persist, manual) {
       key +
       '</kbd>'
     if (id === 'fire') {
+      let finger
       btn.onpointerdown = (e) => {
         if (e.button !== 0) return
         btn.setPointerCapture(e.pointerId)
+        if (e.pointerType === 'touch' && cursor && !cursor.flat) finger = { x: e.clientX, y: e.clientY }
         trigger = e.pointerId
         operate('fire')
       }
+      btn.onpointermove = (e) => {
+        if (!finger || trigger !== e.pointerId || !cursor) return
+        cursor.x = Math.max(0, Math.min(innerWidth, cursor.x + (e.clientX - finger.x) * 1.6))
+        cursor.y = Math.max(0, Math.min(innerHeight, cursor.y + (e.clientY - finger.y) * 1.6))
+        finger = { x: e.clientX, y: e.clientY }
+      }
       btn.onlostpointercapture = () => {
+        finger = null
         trigger = null
       }
       btn.onclick = (e) => {
@@ -178,7 +228,31 @@ export function fieldControls(player, message, persist, manual) {
     tray.append(btn)
   }
   el('swap').onclick = () => operate('swap')
+  const wheel = quickWheel(
+    el('draw'),
+    () =>
+      !tray.hidden &&
+      !el('draw').hidden &&
+      !document.querySelector('dialog').open &&
+      !heldAim &&
+      !player().spar &&
+      !!player().arms,
+    player,
+    () => {
+      endPointer()
+      sprint = false
+      manual()
+    },
+    (id) => {
+      const hint = selectTool(player(), id, walkable)
+      if (hint) message(hint)
+      cursor = null
+      manual()
+      persist()
+    },
+  )
   const reset = () => {
+    wheel.close()
     sprint = jump = false
     flash = -1
     endPointer()
@@ -193,15 +267,14 @@ export function fieldControls(player, message, persist, manual) {
       el('dash').classList.toggle('skid', Math.abs(m.slip) > 3)
     }
     tray.hidden = !!(g.drive || g.inside || g.block.boat)
+    if (tray.hidden) wheel.close()
     const path = tray.hidden ? null : sight(g, flat, world)
-    if (
-      !tray.hidden &&
-      trigger !== null &&
-      g.arms?.drawn &&
-      !(g.arms.next > g.time || g.arms.loadUntil > g.time)
-    ) {
-      const { ammo, reserve } = statusArms(g, walkable)
-      if (ammo || reserve) operate('fire')
+    if (!tray.hidden && !wheel.active() && g.arms?.drawn && !document.querySelector('dialog').open) {
+      if (takePress(g)) operate('fire')
+      else if (trigger !== null && !m.pendingShot && !(g.arms.next > g.time || g.arms.loadUntil > g.time)) {
+        if (g.arms.clips[g.gear.wear.weapon]) operate('fire')
+        else trigger = null
+      }
     }
     const a = statusArms(g, walkable)
     const armed = !tray.hidden && a.drawn
@@ -252,7 +325,7 @@ export function fieldControls(player, message, persist, manual) {
     if (caption.dataset.label !== drawText) {
       caption.dataset.label = drawText
       caption.textContent = drawText
-      el('draw').title = drawText + ' · Z'
+      el('draw').title = drawText + ' · Z / Tab'
       el('draw').setAttribute('aria-label', drawText)
     }
     el('reload').hidden = el('cycle').hidden = el('fire').hidden = !armed
@@ -288,7 +361,15 @@ export function fieldControls(player, message, persist, manual) {
     )
     el('combatCue').textContent = a.reloading
       ? a.label + ' ' + Math.round(100 * g.arms.reload) + '%'
-      : a.label || ''
+      : a.label === '放下武器' || g.arms?.messageUntil > g.time
+        ? a.label
+        : m.peekUntil > g.time
+          ? '探身射击'
+          : m.focus
+            ? '精确瞄准'
+            : g.arms?.sheltered
+              ? '掩体内 · 按开火探身'
+              : a.label || ''
     el('fire').classList.toggle('held', g.time - flash < 0.14)
     el('reload').classList.toggle('warn', !a.ammo || a.reloading)
     if (!armed) return
@@ -333,7 +414,15 @@ export function fieldControls(player, message, persist, manual) {
     ctx.restore()
   }
   return {
+    wheel,
     operate,
+    holdAim,
+    releaseAim,
+    chord(down) {
+      if (!heldAim) return
+      trigger = down ? 'chord' : null
+      if (down) operate('fire')
+    },
     pointer,
     pointAt(x, y, world) {
       cursor = { x, y, flat: false }
@@ -373,7 +462,7 @@ function crosshair(ctx, g, cursor, path) {
   ctx.shadowColor = '#111'
   ctx.fillStyle = color
   ctx.fillRect(-1.5, -1.5, 3, 3)
-  const gap = 5 + g.arms.kick * 11 + getMotion(g).pace * 3
+  const gap = (getMotion(g).focus ? 3 : 5) + g.arms.kick * (g.arms.long ? 19 : 11) + getMotion(g).pace * 3
   ctx.beginPath()
   for (let i = 0; i < 4; i++) {
     ctx.moveTo(gap, 0)

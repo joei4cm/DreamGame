@@ -29,8 +29,8 @@ export function fixtures(b, room) {
           need: 'brew',
         }
       : {
-          x: -Math.sign(room.host.x) * 1.41,
-          z: -1.06,
+          x: room.host.x < 0 ? 0.78 : -1.41,
+          z: room.host.x < 0 ? 0.17 : -0.71,
           r: 0.34,
           y: 1.98,
           label: garage ? '老钳工' : books ? '读者' : '冰场姑娘',
@@ -157,3 +157,15 @@ export function lineText(id) {
   return lines[id]?.[1]
 }
 export const shopAt = (g) => buildings[g.inside.key]
+
+// Rotate lines only on an actual conversation, never on tooltip refresh.
+export function nextLine(g, b, id) {
+  if (id === 'driverThanks' || id === 'fitterThanks') return id.replace('Thanks', 'Done')
+  if (!lines[id + 'Again']) return id
+  const key = b.key + '-' + id
+  g.shopChats ??= {}
+  const previous = g.shopChats[key]
+  g.shopChats[key] = !previous
+  if (previous) return id + 'Again'
+  return id === 'dumpling' && g.minutes % 1440 < 17 * 60 ? 'dumplingDay' : id
+}

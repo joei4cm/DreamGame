@@ -6,7 +6,8 @@ import { evidenceCards, deskView, followView, platformFrame, releasePlatform } f
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
 import { roomAxes } from './shopLens.js'
-import { lineText, shopOffer, fixtures, nearestFixture, shopAt } from './premises.js'
+import { liveFixtures } from './shopRoutine.js'
+import { lineText, shopOffer, nextLine, nearestFixture, shopAt } from './premises.js'
 import { shopGreeting, roomVoice, dailyVoice } from './everyday.js'
 import { roomSound } from './motor.js'
 import { hearStreet, speak, silence, initSpeech } from './speech.js'
@@ -418,8 +419,7 @@ $('#previous').onclick = () => exhibit(showcase.mode, showcase.index - 1)
 $('#next').onclick = () => exhibit(showcase.mode, showcase.index + 1)
 $('#backstage').onclick = () => exhibit(0)
 const freeAim = () => role >= 0 && !g.inside && !g.drive && g.arms?.drawn && g.arms.free
-// A right drag always orbits. A click is committed only on release, so
-// inspecting a suspect cannot accidentally draw a weapon or fire at them.
+// Immediate drag orbits. Holding still briefly engages a momentary shoulder sight.
 let quickDraw = null,
   restoreLock = false
 document.addEventListener('contextmenu', (e) => {
@@ -449,8 +449,30 @@ function secondary(e) {
   if (freeAim()) field.pointAt(e.clientX, e.clientY, world)
   dirty = true
 }
+function engageSight(o) {
+  if (
+    orbit !== o ||
+    o.dragged ||
+    o.focus ||
+    g.drive ||
+    g.inside ||
+    flat ||
+    role < 0 ||
+    investigation ||
+    dlg.open ||
+    g.spar ||
+    g.block.boat
+  )
+    return
+  if (field.holdAim()) {
+    o.focus = true
+    field.pointAt(o.x, o.y, world)
+    dirty = true
+  }
+}
 let draggedRoom = false
 canvas.onpointerdown = (e) => {
+  if (field.wheel.active()) return
   draggedRoom = false
   if (g.inside && !flat && role >= 0) {
     if (g.inside.overhead || orbit) return
@@ -471,6 +493,7 @@ canvas.onpointerdown = (e) => {
       return
     canvas.setPointerCapture(e.pointerId)
     orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw, zoom, right: true, dragged: false }
+    setTimeout(engageSight, 175, orbit)
     return
   }
   if (investigation?.tail || (investigation?.talking && !investigation.file)) return
@@ -500,6 +523,25 @@ canvas.onpointermove = (e) => {
   }
   if (!orbit && freeAim() && field.pointer(e, flat, world)) return
   if (orbit?.id !== e.pointerId || flat || investigation?.talking) return
+  // While the right button owns capture, the second mouse button arrives
+  // as pointermove with a changed buttons mask (not another pointerdown).
+  if (orbit.right && !orbit.dragged && (e.buttons & 3) === 3 && !orbit.focus) engageSight(orbit)
+  if (orbit.focus) {
+    if (!(e.buttons & 2)) {
+      field.releaseAim()
+      orbit = null
+      dirty = true
+      return
+    }
+    if (freeAim()) field.pointAt(e.clientX, e.clientY, world)
+    const fire = !!(e.buttons & 1)
+    if (fire !== !!orbit.trigger) {
+      orbit.trigger = fire
+      field.chord(fire)
+    }
+    dirty = true
+    return
+  }
   if (orbit.right && !orbit.dragged) {
     if (Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 6) return
     orbit.dragged = true
@@ -517,6 +559,12 @@ canvas.onpointermove = (e) => {
 }
 canvas.onpointerup = (e) => {
   if (orbit?.right && orbit.id === e.pointerId) {
+    if (orbit.focus) {
+      field.releaseAim()
+      orbit = null
+      dirty = true
+      return
+    }
     if (!orbit.dragged && e.button === 2 && Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) < 6)
       secondary(e)
     return
@@ -525,6 +573,7 @@ canvas.onpointerup = (e) => {
     investigation.tap(world, e.clientX, e.clientY)
 }
 canvas.onlostpointercapture = () => {
+  if (orbit?.focus) field.releaseAim()
   if (orbit && g.drive) released = -0.34
   orbit = null
 }
@@ -1060,7 +1109,7 @@ function showOffer(target, result) {
   }
 }
 function roomTargets() {
-  return fixtures(shopAt(g), roomOf[g.inside.key])
+  return liveFixtures(shopAt(g), roomOf[g.inside.key], g.inside)
 }
 function directAction(key) {
   const target = roomTargets()[key]
@@ -1070,15 +1119,21 @@ function directAction(key) {
   if (key === 'host') {
     const b = shopAt(g)
     if (!roomTargets().driver || parcel() === b || flat) return roomAction()
-    return showOffer(target, { line: shopGreeting(b), button: '聊聊这家店', run: () => roomAction() })
+    return showOffer(target, {
+      line: nextLine(g, b, shopGreeting(b)),
+      button: '聊聊这家店',
+      run: () => roomAction(),
+    })
   }
-  showOffer(target, shopOffer(g, shopAt(g), target))
+  const offer = shopOffer(g, shopAt(g), target)
+  if (offer.line) offer.line = nextLine(g, shopAt(g), offer.line)
+  showOffer(target, offer)
 }
 function roomAction() {
   const p = g.inside,
     b = buildings[p.key],
     room = roomOf[p.key]
-  if (!within(p, room.host)) {
+  if (!within(p, roomTargets().host)) {
     if (within(p, room.focus)) return useItem()
     return message('沿地毯走近' + (p.guest != null ? identity({ id: p.guest }) : b.host) + '，再按互动。')
   }
@@ -1401,8 +1456,8 @@ $('#car').onclick = () => {
         message(
           store.name +
             (matchMedia('(pointer: coarse)').matches
-              ? ' · 点收银台买装备或抢店'
-              : ' · Shift 跑 · 空格跳 · Z 拔枪 · X 收银台'),
+              ? ' · 点收银台 · 长按拔枪滑选装备'
+              : ' · Shift 跑 · 空格跳 · 按住 Tab 选装备 · X 收银台'),
         )
       else message('已停好车 · 在车旁可重新上车')
     }
@@ -1446,6 +1501,7 @@ window.onkeydown = (e) => {
     return
   }
   if (role < 0 || dlg.open) return
+  if (!investigation && !orbit && field.wheel.key(e)) return
   if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(e.key)) e.preventDefault()
   const k = e.key.toLowerCase()
   keys.add(k)
@@ -1494,7 +1550,10 @@ window.onkeydown = (e) => {
       f: $('#car').onclick,
     })[k]?.()
 }
-window.onkeyup = (e) => keys.delete(e.key.toLowerCase())
+window.onkeyup = (e) => {
+  keys.delete(e.key.toLowerCase())
+  field.wheel.release(e)
+}
 window.onblur = () => {
   orbit = null
   investigation?.release()
@@ -1898,7 +1957,7 @@ function draw() {
   }
   if (inside) {
     const room = roomOf[inside.key]
-    const near = (!homeRoom(g) || inside.guest != null) && within(inside, room.host),
+    const near = (!homeRoom(g) || inside.guest != null) && within(inside, roomTargets().host),
       item = within(inside, room.focus)
     door.hidden = !item
     door.textContent = place.task
@@ -2210,6 +2269,7 @@ function frame(now) {
   let dt = Math.min(goal ? 0.56 : 0.26, (now - last) / 1000)
   last = now
   if (role >= 0) {
+    if (field.wheel.active()) dt *= 0.18
     const pedal = g.drive && (keys.has('pedal') || keys.has('shift'))
     const boost = g.drive && keys.has('gas')
     const x = stick[0] + button('d', 'arrowright') - button('a', 'arrowleft'),
@@ -2228,7 +2288,7 @@ function frame(now) {
       s = flat ? 0 : Math.sin(facing)
     const jump = field.consumeJump()
     if (g.inside) {
-      const action = approachCounter(g, ...roomAxes(g.inside, x, z, flat), dt)
+      const action = approachCounter(g, ...roomAxes(g.inside, x, z, flat), dt, inspecting)
       if (inspecting && !within(g.inside, inspecting)) dismissOffer()
       if (action) directAction(action)
       if (x || z || orbit || g.inside.overhead) turnRoom = null
@@ -2295,7 +2355,7 @@ function frame(now) {
         message(tip)
         persist()
       }
-      if (g.arms?.drawn && !flat && !orbit && !high && !g.drive) {
+      if (g.arms?.drawn && !flat && (!orbit || orbit.focus) && !high && !g.drive) {
         if (g.arms.free) yaw += field.edge() * step
         else if (g.arms.target >= 0 && g.patrol) {
           const diff = g.arms.angle + Math.PI - yaw

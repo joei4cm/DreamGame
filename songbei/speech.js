@@ -101,7 +101,9 @@ export function speak(dlg, id) {
   clip.dataset.line = id
   if (shop[id]) {
     clip.preservesPitch = true
-    clip.playbackRate = 1.1
+    // A rushed question, an older shopkeeper and a short greeting have
+    // different cadences. Playback time remains the lip-sync clock.
+    clip.playbackRate = [1.025, 1.04, 1.115, 1.05, 1.01][shop[id][0]]
   }
   player = clip
   if (phrasing[id]) {
@@ -351,7 +353,29 @@ export function roomPerformance() {
   const id = player?.dataset.line
   if (!id || (!daily[id] && !shop[id]) || player.paused || player.ended) return
   const face = performanceAt(id, player.currentTime)
-  return { id, ...face, speaking: true, nod: face.emphasis * 0.085, mood: 3 }
+  if (!shop[id]) return { id, ...face, speaking: true, nod: face.emphasis * 0.085, mood: 3 }
+  const t = player.currentTime
+  const actor = shop[id][0]
+  const reply = /Thanks|Done|Again/.test(id)
+  const question = shop[id][1].endsWith('？')
+  const end = Number.isFinite(player.duration) ? clamp((player.duration - t) / 0.51) : 1
+  const ease = clamp(t / 0.36) * end
+  const beat = ease * (0.48 + 0.31 * Math.sin(4.6 * t + actor) + face.emphasis * 0.21)
+  const reach = reply ? Math.sin(Math.PI * clamp((t - 0.11) / 1.3)) : 0
+  return {
+    id,
+    ...face,
+    speaking: true,
+    mood: reply ? 6 : 3,
+    nod: 0.059 * face.emphasis + 0.077 * beat - (question ? 0.115 * (1 - end) : 0),
+    bank: (question ? 0.082 : -0.038) * beat,
+    turn: Math.sin(t * 2.15) * 0.09 * ease,
+    gesture: beat * (actor === 2 ? 0.77 : 0.54),
+    gestureSide: actor % 2 ? -1 : 1,
+    exchange: reach,
+    lean: reach * 0.081,
+    lift: beat * 0.019,
+  }
 }
 
 // Street barks never compete with an interview. An emote is a one-shot

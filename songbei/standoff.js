@@ -154,7 +154,10 @@ export function advanceArms(g, dt, walkable) {
   refresh(g, walkable)
   if (a.sheltered && (!streetShelter(g) || getMotion(g).height || getMotion(g).vault)) a.sheltered = false
   if (a.sheltered || a.duck)
-    a.duck = a.sheltered ? Math.min(1, (a.duck || 0) + dt * 4.6) : Math.max(0, a.duck - dt * 5.4)
+    a.duck =
+      a.sheltered && !(getMotion(g).peekUntil > g.time)
+        ? Math.min(1, (a.duck || 0) + dt * 4.6)
+        : Math.max(0, a.duck - dt * 5.4)
   advanceBoxing(g, dt, walkable)
   a.kick = Math.max(0, a.kick - 5 * dt)
   if (!a.drawn) {
@@ -277,8 +280,9 @@ export function fight(g, action, walkable) {
     a.loadUntil = a.reload = 0
   }
   if (action === 'reload' || !a.clips[armed(g)]) return reload(g)
-  if (a.sheltered || a.duck > 0.22) return '先探身再开火'
+  if ((a.sheltered && !(getMotion(g).peekUntil > g.time)) || a.duck > 0.22) return '先探身再开火'
   if (a.next > g.time) return ''
+  if (a.sheltered) getMotion(g).peekUntil = g.time + 0.265
   a.next = g.time + w.cooldown
   a.clips[armed(g)]--
   const first = !g.patrol

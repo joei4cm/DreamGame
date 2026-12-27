@@ -2,6 +2,7 @@ import { localized } from '../languages/display.js'
 import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { identity } from './life.js'
+import { liveFixtures } from './shopRoutine.js'
 import { roomOf } from './rooms.js'
 import { buildings } from './addresses.js'
 
@@ -117,7 +118,13 @@ export function floor(ctx, g) {
     label(o.kind, x, z + 0.095, w * 1.86, active ? '#ffe488' : '#ffeec4')
   }
   const family = occupants(g)
-  for (const p of [...family, ...(home && player.guest == null ? [player] : [room.host, player])]) {
+  const people = liveFixtures(b, room, player)
+  for (const p of [
+    ...family,
+    ...(home && player.guest == null
+      ? [player]
+      : [people.host, ...[people.driver, people.patron, people.diner].filter(Boolean), player]),
+  ]) {
     const ink = p === player ? '#bcedfa' : p.child ? '#97eab7' : p.name ? '#ff887e' : '#ffc047'
     ctx.save()
     ctx.translate(p.x, p.z)
@@ -137,7 +144,7 @@ export function floor(ctx, g) {
       ctx.fill()
     }
     ctx.restore()
-    label(p === player ? '你' : p.name || host, p.x, p.z - 0.62, 2.3, ink)
+    label(p === player ? '你' : p.name || (p !== people.host && p.label) || host, p.x, p.z - 0.62, 2.3, ink)
   }
   ctx.restore()
 }

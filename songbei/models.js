@@ -99,9 +99,11 @@ export function person(
   const walk = down ? 0 : min(1, max(0, speed))
   // Street walkers supply a gait intensity, not a stride multiplier. They
   // travel a full step even when their arms swing just a little.
-  const legs = !actor && variant && walk && motion?.run ? 1 : walk
+  const legs = down ? 0 : (motion?.stride ?? (!actor && variant && walk && motion?.run ? 1 : walk))
   const run =
-    down || aiming || box || ride || vault ? 0 : (player?.run ?? (actor?.arms || role === 6 ? walk : 0))
+    down || aiming || box || ride || vault
+      ? 0
+      : (player?.run ?? motion?.sprint ?? (actor?.arms || role === 6 ? walk : 0))
   const slide = player && (aiming || box) && walk ? player.strafe : 0
   const tuck = min(1, lift * 1.29) * (vault ? 0.65 : 1)
   // Compression peaks after contact, never in the first airborne frame.
@@ -154,7 +156,7 @@ export function person(
     door * (ride?.side || 0) * 0.054
   // Let the planted leg straighten as the pelvis passes over the boot.
   // Zero this arch at each heel strike and leave sprint flight to the clip.
-  const rise = 0.022 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
+  const rise = 0.014 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
   const transfer = legs * (1 - tuck) * (1 - crouch) * (1 - ready) * (ride || down || box || skate ? 0 : 1)
   const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
   const bob = down
@@ -179,7 +181,7 @@ export function person(
     (down
       ? 0.28
       : 0.023 +
-        0.144 * run * walk +
+        (0.032 + 0.145 * run) * walk +
         (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +
@@ -230,16 +232,16 @@ export function person(
       : ride
         ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
         : (motion?.acting?.speaking ? 0.28 : 1) * rest.glance * idle +
-          twist * 0.28 +
-          0.038 * walk * sin(step - 0.78)
+          twist * (walk ? -0.58 : 0.28) +
+          0.021 * walk * sin(step - 0.78)
   const acting = motion?.acting
   const face = frame(
     p,
     [0, 1.485, 0.016],
     pivot,
     glance + (acting?.turn || 0),
-    tilt * 0.61 + (acting?.bank || 0) + rest.shrug * idle,
-    lean * 0.24 + nod + (acting?.nod || 0) + idle * rest.drop,
+    tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
+    lean * (walk ? -0.39 : 0.24) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
   const prop = gesture && detail ? heldProp(p, gesture, gait, step, walk, time) : null
   const aim = aiming ? holds(p, arms, ready, kick, crouch, bob, step, walk) : null
@@ -294,9 +296,9 @@ export function person(
           0.409,
         )
     const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
-    const jeans = detail && (hero || (variant && variant % 3 !== 1))
-    link(p, jeans ? 'denimCalf' : detail ? 'trouser' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
-    link(p, jeans ? 'denimThigh' : detail ? 'trouser' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
+
+    link(p, detail ? 'denimCalf' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
+    link(p, detail ? 'denimThigh' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
     const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
     shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
     if (detail) {

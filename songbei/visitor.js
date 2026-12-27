@@ -29,6 +29,8 @@ export function visitor(scene) {
     pending = false,
     failed = false
   const clock = { value: 0 },
+    stepPhase = { value: 0 },
+    stride = { value: 0 },
     glance = { value: 0 },
     jaw = { value: 0 }
   return (at, t, player, face) => {
@@ -43,9 +45,9 @@ export function visitor(scene) {
           map.colorSpace = T.SRGBColorSpace
           const mat = new T.MeshStandardMaterial({ map, roughness: 0.83 })
           mat.onBeforeCompile = (s) => {
-            Object.assign(s.uniforms, { clock, glance, jaw })
+            Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw })
             s.vertexShader =
-              'uniform float clock,glance,jaw;\n' +
+              'uniform float clock,stepPhase,stride,glance,jaw;\n' +
               s.vertexShader.replace(
                 '#include <begin_vertex>',
                 `
@@ -55,6 +57,16 @@ export function visitor(scene) {
         float neck=smoothstep(1.475,1.586,h);
         float arm=smoothstep(.166,.228,abs(position.x))*(1.-smoothstep(.91,1.39,h))*smoothstep(.64,.81,h);
         float yaw=neck*glance;
+        float swing=side*cos(stepPhase)*stride;
+        float swingLeg=side*sin(stepPhase);
+        float leg=1.-smoothstep(.67,.94,h);
+        float bend=stride*max(0.,swingLeg);
+        float rot=swing*.367*leg-swing*.29*arm;
+        float pivot=mix(.9,1.368,arm);
+        vec2 limb=transformed.yz-vec2(pivot,0.);
+        transformed.yz=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*limb+vec2(pivot,0.);
+        transformed.z-=bend*.117*(1.-smoothstep(.05,.45,h));
+        transformed.y=mix(transformed.y,h,leg*(1.-smoothstep(.13,.53,h)))+bend*.064*leg-.036*stride*cos(stepPhase)*cos(stepPhase)*smoothstep(.08,.88,h);
         float lips=exp(-dot((position-vec3(.005,1.587,.135))*vec3(19.,39.,16.),(position-vec3(.005,1.587,.135))*vec3(19.,39.,16.)));
         transformed.y-=lips*jaw*.021;
         transformed.xz=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*transformed.xz;
@@ -74,10 +86,13 @@ export function visitor(scene) {
     }
     if (!actor) return false
     clock.value = t
+    stepPhase.value = ((at.walk || 0) * Math.PI) / 0.65
+    stride.value = at.pace || 0
     jaw.value = face?.jaw || 0
     const diff = Math.atan2(player.x - at.x, player.z - at.z) - at.angle
     const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
-    const attention = T.MathUtils.clamp(1.28 - Math.hypot(player.x - at.x, player.z - at.z) * 0.26, 0, 1)
+    const attention =
+      (1 - stride.value) * T.MathUtils.clamp(1.28 - Math.hypot(player.x - at.x, player.z - at.z) * 0.26, 0, 1)
     glance.value = T.MathUtils.clamp(turn * 0.38, -0.64, 0.64) * attention + 0.082 * Math.sin(t * 0.94)
     actor.position.set(at.x, 0.017, at.z)
     actor.rotation.y = at.angle + attention * T.MathUtils.clamp(turn, -1.39, 1.39) * 0.62

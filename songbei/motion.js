@@ -67,7 +67,16 @@ export function stride(g, x, z, h, input, ice) {
           ? 11.6
           : 7.6 * (g.gear?.wear.coat === 'wind' ? 1.22 : 1) * (g.gear?.rush > g.time ? 1.32 : 1)
   const target =
-    (speed * (ice ? 1 : sprint ? 0.815 : g.arms?.sheltered ? 0.125 : g.arms?.drawn ? 0.202 : 0.25)) /
+    (speed *
+      (ice
+        ? 1
+        : sprint
+          ? 0.815
+          : g.arms?.sheltered || (m.focus && g.arms?.drawn)
+            ? 0.125
+            : g.arms?.drawn
+              ? 0.202
+              : 0.25)) /
     Math.max(1, Math.hypot(x, z))
   const accel = m.height ? 6 : ice ? 14 : active ? (sprint ? 17 : 14) : 23
   const ax = x * target - m.vx,
@@ -309,4 +318,22 @@ export function drive(g, input, h, max, sky = '晴') {
     dz: Math.cos(yaw) * forward - Math.sin(yaw) * m.slip,
     yaw,
   }
+}
+
+// Travel distance keeps planted feet in phase across slow and fast frames.
+// Never count a teleport or a long absence from the visible street as a step.
+export function pedestrianStride(n, time, scale = 1) {
+  const m = getMotion(n)
+  const dt = time - (m.at ?? time - 0.04)
+  if (dt <= 0) return m
+  const distance = Math.max(0, n.step - (m.lastStep ?? n.step))
+  m.at = time
+  m.lastStep = n.step
+  const speed = distance / dt
+  const run = Math.max(0, Math.min(1, (speed - 1.94) / 2.25))
+  const k = 1 - Math.exp(-dt * 14)
+  m.run += (run - m.run) * k
+  m.pace += (Math.min(1, speed / 0.83) - m.pace) * k
+  if (dt < 0.58 && speed < 10) m.phase += (distance * Math.PI) / (stepDistance(m.run, 0) * scale)
+  return m
 }

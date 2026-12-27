@@ -1,5 +1,5 @@
 import { roomFinishes } from './surfaces.js'
-import { fixtures } from './premises.js'
+import { liveFixtures } from './shopRoutine.js'
 import { visitor } from './visitor.js'
 import { followRoom, pickMark, roomLabels, paintMarks } from './shopLens.js'
 import { finishShop, furniture } from './shopfit.js'
@@ -431,7 +431,7 @@ export function interior(art) {
     const room = g.inside,
       b = buildings[room.key],
       { host, objects } = layout(g, roomOf[b.key])
-    const targets = fixtures(b, roomOf[b.key])
+    const targets = liveFixtures(b, roomOf[b.key], room)
     const shop = !!targets.driver
     const home = homeRoom(g),
       style = home ? g.block.decor[b.id] || 0 : 0
@@ -567,7 +567,9 @@ export function interior(art) {
     const driverVoice = voice?.id.startsWith('driver') ? voice : null
     const guestVoice =
       targets.patron &&
-      (voice?.id.startsWith(targets.patron.request) || voice?.id === 'still' || voice?.id === 'shared')
+      (voice?.id.startsWith(targets.patron.request) ||
+        voice?.id === 'still' ||
+        voice?.id.startsWith('shared'))
         ? voice
         : null
     if (!home) finishShop(put, art, b, objects, t, room.active, guestVoice)
@@ -594,14 +596,15 @@ export function interior(art) {
           put,
           o.x,
           o.z,
-          Math.atan2(room.x - o.x, room.z - o.z),
+          o.angle,
           3,
-          0,
+          (o.walk * Math.PI) / 0.94,
           t,
           true,
           {
-            run: 0,
-            gesture: face ? 'talk' : '',
+            run: o.pace,
+            stride: o.pace,
+            gesture: face ? '' : o.work,
             acting: face ?? { turn: 0.09 * Math.sin(t * 0.741), look: 0.5 },
           },
           false,
@@ -611,22 +614,32 @@ export function interior(art) {
       else put('shade', driver.x, 0.036, driver.z, 1.07, 0.76, 1, 0x21151c, 0, 0, -pi / 2)
       if (b.kind !== '饭馆') guest(patron, guestVoice, patron.request === 'fitter' ? 11 : 14)
     }
+    const clerk = targets.host
     if (!home || room.guest != null)
-      put('shade', host.x, 0.035, host.z, 1.3, 0.83, 1, 0x301c1f, 0, 0, -pi / 2)
+      put('shade', clerk.x, 0.035, clerk.z, 1.3, 0.83, 1, 0x301c1f, 0, 0, -pi / 2)
     if (!hide) put('shade', room.x, 0.046, room.z, 1.32, 0.87, 1, 0x301c1f, 0, 0, -pi / 2)
     if (!home || room.guest != null)
       person(
         put,
-        host.x,
-        host.z,
-        Math.atan2(room.x - host.x, room.z - host.z),
+        clerk.x,
+        clerk.z,
+        clerk.angle ?? Math.atan2(room.x - clerk.x, room.z - clerk.z),
         home ? 3 + (room.guest % 3) : coat,
-        0,
+        ((clerk.walk || 0) * Math.PI) / 0.94,
         t,
         true,
         {
-          run: 0,
-          gesture: speaking ? 'talk' : b.outer ? (room.active ? 'wave' : b.gesture) : '',
+          run: clerk.pace || 0,
+          stride: clerk.pace,
+          gesture: speaking
+            ? shop
+              ? ''
+              : 'talk'
+            : b.outer
+              ? room.active
+                ? 'wave'
+                : b.gesture
+              : clerk.work || '',
           acting: speaking ?? { turn: 0.064 * Math.sin(t * 0.82), look: 1 },
         },
         false,

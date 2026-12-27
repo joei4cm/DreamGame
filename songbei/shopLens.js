@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fixtures } from './premises.js'
+import { liveFixtures } from './shopRoutine.js'
 const clamp = T.MathUtils.clamp
 export function roomAxes(p, x, z, flat) {
   const a = flat || p.overhead ? 0 : p.orbit || 0
@@ -49,7 +49,7 @@ export function followRoom(camera, p, room, aspect) {
 }
 export function roomLabels(cam, b, room, player) {
   const pins = []
-  for (const [key, pos] of Object.entries(fixtures(b, room))) {
+  for (const [key, pos] of Object.entries(liveFixtures(b, room, player))) {
     const from = cam.position
     const target = new T.Vector3(pos.x, pos.y, pos.z)
     if (cam.isPerspectiveCamera) {

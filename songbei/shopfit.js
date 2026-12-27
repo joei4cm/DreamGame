@@ -111,7 +111,7 @@ export function finishShop(put, art, b, objects, t, active, guest) {
         disk(-0.44, 1.382, 0.37, 0.051, 0.018, 0.051, gold)
       }
       const side = Math.sign(o.x)
-      const talking = guest && (guest.id === 'shared') === side < 0 ? guest : null
+      const talking = guest && guest.id.startsWith('shared') === (side < 0) ? guest : null
       const sip = talking ? 0 : drink[Math.floor(t * 20 + (side > 0 ? 0 : 93)) % drink.length] * 0.001
       person(
         put,

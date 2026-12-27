@@ -33,7 +33,12 @@ export function portrait(
   focus = false,
   acting,
 ) {
-  const hair = v && v % 11 === 0 ? 0x706765 : female ? 0x302223 : 0x272425
+  const hair =
+    v && v % 11 === 0
+      ? 0x786d61
+      : female
+        ? [0x2f211e, 0x432e2a, 0x221e23][v % 3]
+        : [0x221d19, 0x332723, 0x241e1a, 0x342c28][(v + role) % 4]
   if (!detail) {
     f('head', 0, 0, 0, 1, 1, 1, skin)
     f('ball', 0, 1.709, -0.019, 0.197, 0.154, 0.249, hair)

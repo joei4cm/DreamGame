@@ -1,4 +1,4 @@
-import { fixtures } from './premises.js'
+import { liveFixtures, tendShop } from './shopRoutine.js'
 import { layout, occupants } from './decor.js'
 import { homeRoom } from './living.js'
 import { business } from './clock.js'
@@ -134,10 +134,10 @@ export function inspect(g) {
 // interaction to a different host. The grid is rebuilt only on a tap.
 function floorSpace(g, room) {
   const obstacles = [...room.objects, ...occupants(g)]
-  const { driver, patron, diner } = fixtures(buildings[g.inside.key], room)
+  const { driver, patron, diner, host } = liveFixtures(buildings[g.inside.key], room, g.inside)
   if (driver) obstacles.push(driver, patron)
   if (diner) obstacles.push(diner)
-  if (!homeRoom(g) || g.inside.guest != null) obstacles.push(room.host)
+  if (!homeRoom(g) || g.inside.guest != null) obstacles.push(host)
   return (p) => Math.abs(p.x) <= 4.54 && Math.abs(p.z) <= 3.54 && !obstacles.some((o) => overlap(p, o))
 }
 const trips = new WeakMap()
@@ -145,7 +145,7 @@ export function walkToCounter(g, choice) {
   const p = g.inside
   trips.delete(p)
   const room = layout(g, roomOf[p.key])
-  const target = fixtures(buildings[p.key], room)[choice]
+  const target = liveFixtures(buildings[p.key], room, p)[choice]
   if (!target) return false
   const open = floorSpace(g, room)
   const queue = [{ x: p.x, z: p.z, i: 0, j: 0 }]
@@ -176,9 +176,10 @@ export function walkToCounter(g, choice) {
   }
   return false
 }
-export function approachCounter(g, x, z, dt) {
+export function approachCounter(g, x, z, dt, inspecting) {
   const p = g.inside
   const trip = trips.get(p)
+  tendShop(buildings[p.key], roomOf[p.key], p, dt, inspecting || trip?.target, !!trip)
   if (!trip || x || z) {
     trips.delete(p)
     moveRoom(g, x, z, dt)

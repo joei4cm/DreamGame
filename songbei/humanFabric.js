@@ -81,7 +81,7 @@ export function tailor(material, shapes) {
    if(hair){
     float strands=flow*1.83+sin(flow*.21)*1.17;
     tone+=.25*thread(strands)+.14*thread(strands*2.74);
-    tone*=.79+.27*sin(garment.y*45.+garment.z*28.+garment.x*19.);
+    tone*=.93+.19*sin(garment.y*45.+garment.z*28.+garment.x*19.);
 
     // flow is painted across the mesh, not projected from the camera.
     tone+=.39*thread(2.75*flow+sin(flow*1.3))+.27*thread(flow*1.18)+.25*grain;
@@ -108,8 +108,17 @@ export function tailor(material, shapes) {
      tone*=1.-.37*(1.-smoothstep(.001,.006,seam));
      tone+=.27*(1.-smoothstep(.001,.003,abs(yoke-.005)))*stitch;
     }
+    // Folded winter shoulder seam, stitch holes and faded elbows.
+    float shoulder=abs(v.y-1.36+.23*abs(v.x)+.008*sin(15.*v.z));
+    tone*=1.-.18*(1.-smoothstep(.002,.008,shoulder));
+    tone+=.132*(1.-smoothstep(.001,.004,abs(shoulder-.009)))*stitch;
     float dart=abs(abs(v.x)-.142+.018*cos(v.y*12.));
     tone*=1.-run*.22*(1.-smoothstep(.001,.004,dart));
+   }
+   if(abs(fabric-5.)<.4){
+     float crease=abs(garment.y+.29+.026*sin(garment.z*7.));
+     tone+=.105*exp(-40.*crease*crease);
+     tone*=1.-.19*(1.-smoothstep(.002,.009,crease));
    }
    return max(.18,tone);
   }
@@ -144,7 +153,7 @@ export function tailor(material, shapes) {
   diffuseColor.rgb*=twill();
   if(abs(fabric-3.)<.4) {
     float glint=.5+.5*thread(flow*2.+sin(flow*.12));
-    diffuseColor.rgb+=glint*glint*vec3(.004,.0037,.0033);
+    diffuseColor.rgb+=glint*glint*vec3(.009,.007,.005);
   }
   if(abs(fabric-6.)<.4){
     float line = flow * 18.;

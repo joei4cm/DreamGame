@@ -1,6 +1,7 @@
 // A salon style is one opaque instanced mesh, including its silhouette wisps.
 // Control points are millimetres relative to the ear line. The B channel runs
 // across each lock so the fibre highlights bend with its path, even on the bun.
+import { scalp } from './bodyPanels.js'
 import * as T from 'three'
 const { PI, sin, cos, max, min, sqrt, exp } = Math
 const tau = PI * 2
@@ -51,13 +52,17 @@ export function haircut(style) {
     const hairline = bob ? 1 : 1 - 0.276 * min(1, back * 1.8) * max(0, 1 - 4.2 * t)
     const level = bottom + ((cap ? 156 : long ? 173 : 164) - bottom) * sin(t * PI * 0.5)
     const r = sqrt(max(0, 1 - (max(0, level - 59) / (cap ? 97 : long ? 114 : 105)) ** 2))
-    const shape = hairline * (1 + 0.01 * volume + 0.018 * sin(4 * a + 2 * t) - 0.039 * ridge) * r
+    const crown = Math.min(21, Math.round(t * 21))
+    const u = Math.round((a * 40) / tau) % 40
+    const at = 2 * (40 * crown + u)
+    const relief = 1 + scalp[at] * 0.00052
+    const shape = relief * hairline * (1 + 0.01 * volume + 0.018 * sin(4 * a + 2 * t) - 0.039 * ridge) * r
     const volumeBack = bob ? 24 : 0
     return [
       (long ? 90 : 86) * h * shape + 5 * t * part,
       level - ridge * 7 * sin(t * PI),
       -14 + f * (f > 0 ? 110 : long ? 114 : 110) * shape - back * volumeBack * (1 - t),
-      (0.89 + 0.19 * volume - 0.42 * ridge) * (0.56 + 0.44 * min(1, t * 7)),
+      (0.92 + scalp[at + 1] * 0.0013 + 0.157 * volume - 0.42 * ridge) * (0.56 + 0.44 * min(1, t * 7)),
       flow * 94,
     ]
   })
@@ -90,6 +95,39 @@ export function haircut(style) {
         phase + w * sin(a) * 2.1 + sin(5 * t + phase) * 0.45,
       ]
     })
+  }
+  if (!cap) {
+    for (let k = 0; k < 24; k++) {
+      const side = k % 2 === 0 ? 1 : -1
+      const d = sin(3.67 * k),
+        a = cos(k * 0.87)
+      const u = side * (69 + 12 * a)
+      lock(
+        [
+          [u * 0.81, 126 + 6 * d, 52 - 8 * a],
+          [u, 105 + d * 5, 58 - 12 * a],
+          [side * (82 + 6 * a), 73 + d * 12, 34 - 13 * a],
+          [side * (86 + 5 * a), 35 + d * 16 - (bob ? 49 : 0), 20 - 20 * a],
+        ],
+        1.03 + 0.38 * d,
+        0.96,
+        1.22 + 0.29 * a,
+        6,
+      )
+      if (k % 3 === 0 && !bun)
+        lock(
+          [
+            [u * 0.57, 99, -104],
+            [u * 0.78, 70, -105],
+            [u, 35, -84],
+            [u * 0.88, 1 + 13 * d - (bob ? 62 : 0), -66],
+          ],
+          1.51,
+          1.05,
+          1.28,
+          5,
+        )
+    }
   }
   for (const s of [-1, 1]) {
     // Loose lengths curl back behind the ears.
