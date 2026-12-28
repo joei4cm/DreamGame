@@ -1,3 +1,4 @@
+import { bendLegs, jointGeometry, kneeDepth, trousers } from './legSkin.js'
 import { vehicleShapes } from './coachwork.js'
 import { skinMaterial } from './humanSkin.js'
 import { humanShapes, humanCloth } from './humanSculpt.js'
@@ -71,9 +72,18 @@ export function batch(scene, materials, dynamic = false) {
     scale = new T.Vector3(),
     color = new T.Color()
   function put(type, x, y, z, w, h, d, c, ry = 0, rz = 0, rx = 0) {
+    // Paired upper and lower transforms are emitted in the same order.
+    // Keep the thigh as a joint, not a second, intersecting mesh.
+    if (type.startsWith('denimThigh_')) {
+      const lower = groups.get(type.replace('Thigh', 'Calf'))
+      matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
+      matrix.toArray(lower.thighs, 16 * (lower.count - 1))
+      return
+    }
     let group = groups.get(type)
     if (!group) {
       group = { matrices: [], colors: [], count: 0 }
+      if (type.startsWith('denimCalf_')) group.thighs = []
       groups.set(type, group)
     }
     matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
@@ -96,6 +106,7 @@ export function batch(scene, materials, dynamic = false) {
       if (!mesh || mesh.instanceMatrix.count < g.count) {
         if (mesh) {
           scene.remove(mesh)
+          if (g.thighs) mesh.geometry.dispose()
           mesh.dispose()
         }
         const [shape, material] = materials[type] ||
@@ -104,7 +115,10 @@ export function batch(scene, materials, dynamic = false) {
             type === 'glow' || type === 'star' ? light : matte,
           ]
         const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
-        mesh = g.mesh = new T.InstancedMesh(shapes[shape], material, cap)
+        mesh = g.mesh = g.thighs
+          ? new T.InstancedMesh(jointGeometry(shapes[shape], cap), trousers, cap)
+          : new T.InstancedMesh(shapes[shape], material, cap)
+        if (g.thighs) mesh.customDepthMaterial = kneeDepth
         if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
           mesh.castShadow =
             !!humanShapes[type] ||
@@ -118,6 +132,7 @@ export function batch(scene, materials, dynamic = false) {
       }
       mesh.count = g.count
       if (!g.count) continue
+      if (g.thighs) bendLegs(mesh, g.matrices, g.thighs, g.count)
       mesh.instanceMatrix.array.set(g.matrices)
       mesh.instanceColor.array.set(g.colors)
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true

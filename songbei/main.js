@@ -10,7 +10,8 @@ import { liveFixtures } from './shopRoutine.js'
 import { lineText, shopOffer, nextLine, nearestFixture, shopAt } from './premises.js'
 import { shopGreeting, roomVoice, dailyVoice } from './everyday.js'
 import { roomSound } from './motor.js'
-import { hearStreet, speak, silence, initSpeech } from './speech.js'
+import takes from './voices.json' with { type: 'json' }
+import { hearStreet, speak, silence, initSpeech, performanceAt } from './speech.js'
 import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
 import { testimonyFrame, witness as closeUp } from './testimony.js'
 import { echoStage } from './echoStage.js'
@@ -393,12 +394,23 @@ function toggleCamera() {
   dirty = true
 }
 $('#camera').onclick = toggleCamera
+const excerpts = ['shift', 'call', 'video', 'slip', 'film']
 const showcase = { mode: 0, index: 0, yaw: 0, zoom: 1 }
 function exhibit(mode, index = 0) {
   const names =
     mode === 1 ? [...roles, ...witnessNames] : ['枣红旅行车', '白桦双门跑车', '林场皮卡', '面包车', '轿车']
   index = (index + names.length) % names.length
+  if (showcase.clip) {
+    silence()
+    showcase.clip = null
+    showcase.expression = null
+    $('#excerpt').hidden = true
+  }
   if (mode !== showcase.mode) showcase.full = false
+  $('#reading').hidden = mode !== 1 || index < 3 || showcase.full
+  if (!showcase.full) showcase.stride = 0
+  $('#stride').hidden = mode !== 1 || !showcase.full
+  $('#stride').textContent = ['步行', '奔跑', '站立'][showcase.stride]
   Object.assign(showcase, { mode, index, yaw: mode === 1 ? -0.54 : -0.25, zoom: 1 })
   $('#framing').hidden = mode !== 1
   $('#framing').textContent = showcase.full ? '近景' : '全身'
@@ -407,6 +419,20 @@ function exhibit(mode, index = 0) {
   for (const id of ['#previous', '#showname', '#next', '#backstage']) $(id).hidden = !mode
   for (const id of ['#faces', '#motors']) $(id).hidden = !!mode
   $('#showname').textContent = names[index]
+  dirty = true
+}
+$('#reading').onclick = () => {
+  const id = excerpts[showcase.index - 3]
+  const panel = $('#excerpt')
+  panel.hidden = false
+  panel.querySelector('span').textContent = takes[id][1]
+  $('#reading').hidden = true
+  showcase.clip = speak(panel, id)
+  dirty = true
+}
+$('#stride').onclick = () => {
+  showcase.stride = (showcase.stride + 1) % 3
+  $('#stride').textContent = ['步行', '奔跑', '站立'][showcase.stride]
   dirty = true
 }
 $('#framing').onclick = () => {
@@ -597,6 +623,7 @@ const touch = matchMedia('(pointer: coarse)')
 const driveHint = () =>
   touch.matches ? '左手转向 · 右侧油门和脚刹' : 'W 加速 · Shift 刹车 · C 换视角 · F 下车'
 function choose(i, reset = false, free = false) {
+  if (showcase.mode) exhibit(0)
   persist()
   path = []
   goal = null
@@ -1691,7 +1718,7 @@ function draw() {
     world.draw(
       g,
       role < 0,
-      reduce.matches ? 0 : role < 0 ? performance.now() / 1000 : g.time,
+      reduce.matches && !(role < 0 && showcase.stride) ? 0 : role < 0 ? performance.now() / 1000 : g.time,
       yaw,
       high,
       zoom,
@@ -2231,6 +2258,23 @@ let lastImpact = -10
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
+  const voice = showcase.clip
+  if (voice) {
+    const speaking = !voice.paused && !voice.ended
+    if (speaking || showcase.expression) {
+      const id = voice.dataset.line
+      const face = performanceAt(id, voice.currentTime)
+      showcase.expression = speaking
+        ? {
+            ...face,
+            speaking,
+            mood: id === 'call' ? 5 : id === 'slip' ? 4 : 0,
+            nod: 0.04 * face.emphasis + 0.023 * Math.sin(voice.currentTime * 3.7),
+          }
+        : null
+      if (!speaking || (!reduce.matches && now - last >= (world?.software ? 110 : 33))) dirty = true
+    }
+  }
   const sound = role >= 0 && !document.hidden && !dlg.open
   hearStreet(g, sound && !investigation && !g.arms?.drawn)
   if (sound && g.inside) roomSound(g.inside, buildings[g.inside.key].kind)
@@ -2261,7 +2305,7 @@ function frame(now) {
   }
   if (
     !dirty &&
-    ((role < 0 && (flat || reduce.matches || world.software)) ||
+    ((role < 0 && (flat || (!showcase.stride && (reduce.matches || world.software)))) ||
       now - last <
         (flat ? 20 : world.software ? (g.inside ? 60 : investigation ? 100 : 240) : role < 0 ? 50 : 32))
   )

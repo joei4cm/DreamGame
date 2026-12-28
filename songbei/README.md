@@ -2,6 +2,14 @@
 
 [进入松北](https://joei4cm.github.io/DreamGame/songbei/) · 1996 年东北工业小城的单人开放世界游戏。在街头开车、经营小铺、追捕逃犯，或者结识街坊、恋爱成家。松北的街景、人物、案件和厂名均为原创虚构内容。
 
+## 看人物与试听对白
+
+[小乔试听画面](screenshots/voice-close.jpg) · [宋晓梅跑姿](screenshots/stride.jpg)
+
+选「人物近景」切换三位主角和五位案件人物。拖动旋转、上下拖动或滚轮调距离。五名案件人物有「试听」，可以看口型、调音量或重听。切换角色会停掉上一段。点「全身」后依次点「步行」「奔跑」「站立」可以从同一角度比较动作。
+
+按「自由驾驶」进入街景，按 F 下车，W 步行、Shift 加速，右键按住瞄准、左键开火，回到车门旁按 F 上车。想听完整的开场对白可以选「空号来电」或「两声短铃」。角色使用[独立体型数据和合成配音](HUMANS.md)，动作采用[真人动捕与关节约束](GAIT.md)。在本目录运行 `node --test performance.test.js humanPose.test.js boarding.test.js thread.test.js` 复测。
+
 ## 下车后试试快捷轮盘
 
 ![街头快捷轮盘](screenshots/quick-wheel.jpg)

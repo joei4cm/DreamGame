@@ -588,7 +588,8 @@ export function street(canvas) {
         })
       }
     } else walking *= 0.63
-    const phase = menu ? 0 : moving.phase
+    const exercise = stud === 1 && showcase.full ? showcase.stride : 0
+    const phase = menu ? (exercise ? t * (exercise === 1 ? 6.61 : 8.44) : 0) : moving.phase
     if (!menu && g.block.boat) skiff(put, g, t)
     else if (entry) boardPerson(put, g, entry, t, person)
     else if ((!g.drive || menu) && stud !== 2) {
@@ -622,11 +623,13 @@ export function street(canvas) {
           true,
           stud === 1
             ? {
-                run: 0,
+                run: exercise ? 1 : 0,
+                sprint: exercise === 2 ? 1 : 0,
                 acting: {
                   look: Math.round(2 * Math.sin(showcase.yaw + 0.39)),
                   turn: 0.09 * Math.sin(showcase.yaw + 0.39),
                   mood: 0,
+                  ...showcase.expression,
                 },
               }
             : menu

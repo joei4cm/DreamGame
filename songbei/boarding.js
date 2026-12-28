@@ -1,5 +1,6 @@
 // Seat changes commit immediately in town.js. Only the visual hand-off lives
 // here: a reload, another seat change, or moving away cancels it cleanly.
+import { carTransfer } from './performance.js'
 import { doorLimits, hinged } from './boardingHinge.js'
 import * as T from 'three'
 import { shells } from './coachwork.js'
@@ -75,8 +76,9 @@ export function sampleBoarding(g) {
   const reach =
     ease(0.06, 0.21, phase) * (1 - ease(0.435, 0.54, phase)) +
     ease(0.65, 0.76, phase) * (1 - ease(0.895, 0.98, phase))
-  const sit = ease(0.39, 0.79, phase)
-  const bend = ease(0.31, 0.57, phase) * (1 - ease(0.61, 0.9, phase))
+  const transfer = carTransfer(enter, phase)
+  const sit = 0.48 * ease(0.39, 0.79, phase) + 0.52 * transfer.weight
+  const bend = 0.39 * ease(0.31, 0.57, phase) * (1 - ease(0.61, 0.9, phase)) + 0.61 * transfer.fold
   const lift = ease(0.4, 0.74, phase)
   const swing = style === 'coupe' ? 0.99 : 1.12
   const door = { side, hinge, yaw: -side * swing * open, open }
@@ -101,6 +103,7 @@ export function sampleBoarding(g) {
   const height = shape.roof - 0.985
   const ride = {
     phase,
+    transfer,
     side,
     height,
     sit,

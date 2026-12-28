@@ -1,3 +1,5 @@
+import { strideLayer, shotLayer } from './performance.js'
+import { costume } from './fitting.js'
 import { posture } from './facePerformance.js'
 import { doorTrim } from './boardingHinge.js'
 import { auto, axle } from './carTrim.js'
@@ -109,13 +111,23 @@ export function person(
   // Compression peaks after contact, never in the first airborne frame.
   const land = sin(PI * (player?.landing || 0))
   const poses = walk
-    ? [-1, 1].map((s) => directedGait(sampleGait(step, run, s), step, run, s, slide, gesture === 'carry'))
+    ? [-1, 1].map((s) =>
+        directedGait(
+          strideLayer(sampleGait(step, run, s), step, run, s, variant || role),
+          step,
+          run,
+          s,
+          slide,
+          gesture === 'carry',
+        ),
+      )
     : null
   const gait = poses?.[1]
   const draw = local(put, x, z, yaw)
+  const pattern = detail ? costume(variant, role) : null
   const p = (type, u, y, v, w, h, d, ...args) =>
     draw(
-      type,
+      pattern?.[type] ?? type,
       u * girth,
       y * stature + (type === 'shade' ? 0 : lift),
       v * girth,
@@ -158,6 +170,7 @@ export function person(
   // Zero this arch at each heel strike and leave sprint flight to the clip.
   const rise = 0.014 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
   const transfer = legs * (1 - tuck) * (1 - crouch) * (1 - ready) * (ride || down || box || skate ? 0 : 1)
+  const fire = aiming ? shotLayer(arms.kick || 0) : null
   const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
   const bob = down
     ? -0.657
@@ -181,7 +194,7 @@ export function person(
     (down
       ? 0.28
       : 0.023 +
-        (0.032 + 0.145 * run) * walk +
+        (0.032 + 0.145 * run + (gait?.lean || 0)) * walk +
         (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +
@@ -196,7 +209,7 @@ export function person(
   const twist = box
     ? box.twist
     : aiming
-      ? -0.146 * ready + 0.082 * recoil - 0.109 * reload + 0.06 * walk * sin(step)
+      ? -0.146 * ready + 0.082 * recoil - 0.109 * reload + 0.06 * walk * sin(step) + 0.041 * fire.drift
       : (motion?.acting?.turn || 0) * 0.31 -
         0.084 * idle +
         (gait?.twist || 0) * walk -
@@ -241,10 +254,10 @@ export function person(
     pivot,
     glance + (acting?.turn || 0),
     tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
-    lean * (walk ? -0.39 : 0.24) + nod + (acting?.nod || 0) + idle * rest.drop,
+    (gait?.nod || 0) * walk + lean * (walk ? -0.39 : 0.24) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
   const prop = gesture && detail ? heldProp(p, gesture, gait, step, walk, time) : null
-  const aim = aiming ? holds(p, arms, ready, kick, crouch, bob, step, walk) : null
+  const aim = aiming ? holds(p, arms, ready, kick, crouch, bob, step, walk, fire) : null
   p('shade', 0, 0.025, 0, 1.24 - 0.33 * tuck, 1.04 - 0.27 * tuck, 1, 0x0a101a, 0, 0, -PI / 2)
   for (const s of [-1, 1]) {
     const pose = poses?.[s > 0 ? 1 : 0]
@@ -323,7 +336,10 @@ export function person(
     }
     const shoulder = torso.at(
       s * 0.194,
-      1.351 + (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
+      1.351 +
+        walk * (pose?.shoulder || 0) +
+        (fire?.shoulder || 0) * (s > 0 ? 0.024 : 0.009) +
+        (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
       -0.006,
     )
     const { wrist, elbow } = armPose(
@@ -417,7 +433,7 @@ export function person(
     detail,
     hero,
     aiming || !!brawl,
-    acting,
+    fire ? { ...acting, flinch: Math.max(0, fire.lift) } : acting,
   )
   if (gesture) gestureProps(prop || p, gesture, time)
   if (aiming) {

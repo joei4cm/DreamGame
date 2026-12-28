@@ -1,0 +1,106 @@
+Songbei cast: registered to joint space, resampled and altered for winter clothing and fictional faces.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+6cf55  https://raw.githubusercontent.com/Badmiaoo/TutoPhoto/f983c050ebd8c1e0eb8acdfe3487a9e394ec1b28/app/public/scenes/parc/eric_rigged_001/
+Model Information:
+* title:	Eric Rigged 001 - Rigged 3D Business Man
+* source:	https://sketchfab.com/3d-models/eric-rigged-001-rigged-3d-business-man-a46bc9f67aaa415bb4f3241eef900e7f
+* author:	Renderpeople (https://sketchfab.com/renderpeople)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Eric Rigged 001 - Rigged 3D Business Man" (https://sketchfab.com/3d-models/eric-rigged-001-rigged-3d-business-man-a46bc9f67aaa415bb4f3241eef900e7f) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+37ef8  https://raw.githubusercontent.com/Badmiaoo/TutoPhoto/f983c050ebd8c1e0eb8acdfe3487a9e394ec1b28/app/public/scenes/parc/nathan_animated_003/
+Model Information:
+* title:	Nathan Animated 003 - Walking 3D Man
+* source:	https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc
+* author:	Renderpeople (https://sketchfab.com/renderpeople)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Nathan Animated 003 - Walking 3D Man" (https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+9a27e  https://raw.githubusercontent.com/Badmiaoo/TutoPhoto/f983c050ebd8c1e0eb8acdfe3487a9e394ec1b28/app/public/scenes/parc/dennis_posed_004/
+Model Information:
+* title:	Dennis Posed 004 - Male Standing Business Model
+* source:	https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61
+* author:	Renderpeople (https://sketchfab.com/renderpeople)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Dennis Posed 004 - Male Standing Business Model" (https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+6f3bc  https://raw.githubusercontent.com/Badmiaoo/TutoPhoto/f983c050ebd8c1e0eb8acdfe3487a9e394ec1b28/app/public/scenes/parc/sophia_animated_003/
+Model Information:
+* title:	Sophia Animated 003 - Animated 3D Woman
+* source:	https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf
+* author:	Renderpeople (https://sketchfab.com/renderpeople)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Sophia Animated 003 - Animated 3D Woman" (https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+2c752  https://raw.githubusercontent.com/fumusi/RG-rolerkoster/c45cb8c1d00c99801e8509227250dc5990a8b81a/Resources/person2/
+Model Information:
+* title:	Woman Walking
+* source:	https://sketchfab.com/3d-models/woman-walking-7fdd3ab66966442db81cc8a7f4f741aa
+* author:	Arion Digital (https://sketchfab.com/andrewswihart)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Woman Walking" (https://sketchfab.com/3d-models/woman-walking-7fdd3ab66966442db81cc8a7f4f741aa) by Arion Digital (https://sketchfab.com/andrewswihart) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+9a6e9  https://raw.githubusercontent.com/JaimeCabary/Marsoverse/1d018efa761914268dbd7968c74c09337216e2c6/mars-viewer/public/models/man2/
+Model Information:
+* title:	FREE DOWNLOAD Athletic African man walking 223
+* source:	https://sketchfab.com/3d-models/free-download-athletic-african-man-walking-223-f9a8e3b108f04e998815593f78f163b1
+* author:	deep3dstudio (https://sketchfab.com/deep3dstudio)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "FREE DOWNLOAD Athletic African man walking 223" (https://sketchfab.com/3d-models/free-download-athletic-african-man-walking-223-f9a8e3b108f04e998815593f78f163b1) by deep3dstudio (https://sketchfab.com/deep3dstudio) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+e842d  https://raw.githubusercontent.com/FiratROVNet/FiratROVNet/6e6d385195a89bb4e04b0efd8ef6b7c631cb09a3/Models-3D/human/
+Model Information:
+* title:	Human
+* source:	https://sketchfab.com/3d-models/human-a75f10c50fb44a70a1b04bcb49f3d71f
+* author:	Thunk3D scanner (https://sketchfab.com/Diana123456)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Human" (https://sketchfab.com/3d-models/human-a75f10c50fb44a70a1b04bcb49f3d71f) by Thunk3D scanner (https://sketchfab.com/Diana123456) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+8d279  https://raw.githubusercontent.com/Badmiaoo/TutoPhoto/f983c050ebd8c1e0eb8acdfe3487a9e394ec1b28/app/public/scenes/parc/fabienne_percy_posed_001/
+Model Information:
+* title:	Fabienne & Percy 001 - Mother and Child
+* source:	https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb
+* author:	Renderpeople (https://sketchfab.com/renderpeople)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Fabienne & Percy 001 - Mother and Child" (https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

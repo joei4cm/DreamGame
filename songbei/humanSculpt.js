@@ -1,3 +1,4 @@
+import { fitGarments } from './fitting.js'
 import { chest, arm } from './bodyPanels.js'
 import { calf, thigh } from './denim.js'
 import { haircut } from './humanHair.js'
@@ -506,3 +507,4 @@ export const humanShapes = {
 }
 
 tailor(humanCloth, humanShapes)
+fitGarments(humanShapes, rings)

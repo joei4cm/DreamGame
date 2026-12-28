@@ -10,6 +10,10 @@
 
 | BVH | 取样帧 | 使用方式 |
 | --- | --- | --- |
+| 007/07_12.bvh | 78–182 | 快步时头、肩、肘腕和骨盆的相对运动 |
+| 009/09_03.bvh | 25–116 | 跑步时躯干前倾和双臂的非对称摆动 |
+| 014/14_31.bvh | 113–324、786–980 | 坐矮凳与起身，分开采样髋高、弯腰与扶手动作 |
+| 080/80_03.bvh | 424–470 | 模拟射击的肩、肘与持枪手漂移和回正 |
 | 016/16_17.bvh | 0–134 | 步行时髋部和肩线的独立旋转、脚踝回收与手摆 |
 | 009/09_01.bvh | 34–122 | 跑步时重心、腕部、肩线和脚跟的相位 |
 | 002/02_01.bvh | 69–199 | 步行的踝、足尖、手腕、重心与躯干扭转 |
@@ -19,13 +23,14 @@
 | 079/79_96.bvh | 292–337 | 射击时支撑手回缩 |
 | 127/127_26.bvh | 43–133 | 跨越时先抬膝，再收后脚 |
 
-`gaitData.js` 仅保存提取的数值曲线。骨骼比例、地面接触、翻墙撑手、双手握持和击中判定由游戏求解。上下车是按门轴、座椅和脚下位置单独编排的程序动画。
+`gaitData.js` 仅保存提取的数值曲线。骨骼比例、地面接触、翻墙撑手、双手握持和击中判定由游戏求解。上下车将坐起轨迹与门把手、门槛、方向盘和座高约束相结合。演员原片中只有矮凳，跨门与转身由游戏计算。射击片段是演员的模拟动作，命中与弹道仍以游戏判定为准。
 
 ## 可选重建
 
-把八个 BVH 按原文件名放在同一目录，保留原换行符。使用 Python 3、NumPy 和 SciPy，在游戏目录运行下列命令。脚本按 SHA-256 校验输入。平常构建及游玩均无需下载原始动捕。
+把表中 BVH 按原文件名放在同一目录，保留原换行符。使用 Python 3、NumPy 和 SciPy，在游戏目录运行下列命令。脚本按 SHA-256 校验输入。平常构建及游玩均无需下载原始动捕。
 
 ```sh
+python3 tools/performance.py /path/to/bvh > /tmp/songbei-performance.js && cmp performanceData.js /tmp/songbei-performance.js
 python3 tools/gait.py /path/to/bvh > /tmp/songbei-gait.js && cmp gaitData.js /tmp/songbei-gait.js
 python3 tools/locomotion.py /path/to/bvh > /tmp/songbei-stride.js && cmp strideData.js /tmp/songbei-stride.js
 node --test neighbours.test.js gait.test.js humanPose.test.js boarding.test.js

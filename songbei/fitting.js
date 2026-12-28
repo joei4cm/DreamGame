@@ -1,0 +1,81 @@
+// Coordinates are joint-local, in metres, with +Z forward. Channel 0 is
+// the measured deviation from the fitting ellipse, 1 is local albedo.
+import packed from './castBodies.js'
+import { portraits } from './cast.js'
+const surfaces = packed.map((parts) => parts.map((part) => atob(part)))
+const widths = [28, 28, 48, 24, 40]
+function panel(actor, part, t, radians, channel = 0) {
+  const data = surfaces[actor][part],
+    w = widths[part]
+  const x = (radians / (2 * Math.PI) + 1) * w,
+    y = Math.max(0, Math.min(1, t)) * (data.length / (2 * w) - 1)
+  const i = Math.floor(x),
+    j = Math.floor(y)
+  const line = (row) => {
+    const index = (a) => data.charCodeAt(2 * (row * w + (a % w)) + channel)
+    return index(i) + (x - i) * (index(i + 1) - index(i))
+  }
+  return (line(j) + (y - j) * (line(Math.ceil(y)) - line(j)) - 128) / (channel ? 195 : 240)
+}
+const patterns = portraits.map((_, id) =>
+  Object.fromEntries(
+    ['denimCalf', 'denimThigh', 'parka', 'overcoat', 'sleeve'].map((k) => [k, k + '_' + id]),
+  ),
+)
+export function costume(v, role) {
+  const id = v ? portraits.findIndex(([n]) => n === v) : role
+  return v || role < 3 ? patterns[id] : undefined
+}
+// Keep lip, eyeball and lid vertices on their anatomical expression rig.
+export function contour(id, p, k) {
+  const x = p[k],
+    y = p[k + 1],
+    z = p[k + 2]
+  if (y < 1.512 || y > 1.728) return
+  const actor = [0, 3, 1, 2, 5, 6, 4, 7][id]
+  const edge = Math.min(1, (y - 1.512) * 26, (1.728 - y) * 25)
+  const a = Math.atan2(x, z)
+  const side = Math.min(1, Math.abs(x) * 16)
+  const shape = panel(actor, 4, (y - 1.51) / 0.24, a) * edge
+  const jaw = Math.min(1, Math.max(0, (1.596 - y) * 20))
+  p[k] += x * shape * (0.18 * side ** 3 + 0.14 * jaw)
+  p[k + 2] += 0.011 * shape * (0.7 * side ** 3 + 0.3 * jaw)
+}
+export function fitGarments(shapes, rings) {
+  for (const [id, names] of patterns.entries()) {
+    shapes[names.denimCalf] = rings(49, 28, (j, a) => {
+      const y = j / 24 - 1,
+        part = Number(y > 0),
+        t = part ? y : 1 + y
+      const r = panel(id, part, t, a),
+        tone = panel(id, part, t, a, 1)
+      // One continuous trouser leg. Keep fabric around the kneecap, gather
+      // it just above the boot and carry the inseam all the way to the hip.
+      const cut = part ? 1 + 0.32 * Math.sin(t * 1.88) : 0.87 + 0.13 * t + 0.12 * Math.sin(t * Math.PI)
+      const fade = Math.min(1, Math.abs(y) * 5)
+      const fold = 0.033 * Math.sin(42 * y + 2 * Math.sin(a)) * Math.exp(-16 * y * y)
+      const radius = 0.5 * (cut + 0.49 * r * fade + fold) * (j === 0 ? 0.84 : 1)
+      const shade = 0.91 + (0.22 * r + 0.33 * tone) * fade - 0.13 * Math.abs(Math.sin(a)) ** 80 + 1.8 * fold
+      return [Math.sin(a) * radius, y, Math.cos(a) * radius, shade, 5, shade]
+    })
+    for (const key of ['parka', 'overcoat', 'sleeve']) {
+      const g = (shapes[names[key]] = shapes[key].clone())
+      const { position: p, color: c } = g.attributes
+      const sleeve = key === 'sleeve',
+        part = sleeve ? 3 : 2
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          z = p.getZ(i),
+          y = p.getY(i)
+        const t = sleeve ? y + 0.5 : (y - 0.85) / 0.57
+        const a = Math.atan2(x, z)
+        // Keep sewn pockets, collar and belt in registration.
+        const fit = sleeve ? 0.32 : 0.22 - 0.19 * Math.max(0, Math.cos(a))
+        const scale = 1 + fit * panel(id, part, t, a) * Math.min(1, Math.max(0, Math.min(t, 1 - t) * 8))
+        p.setXYZ(i, x * scale, y, z * scale)
+        c.setX(i, c.getX(i) * (0.99 + 0.38 * panel(id, part, t, a, 1)))
+      }
+      g.computeVertexNormals()
+    }
+  }
+}

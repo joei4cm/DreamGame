@@ -5,16 +5,17 @@ const black = 0x1c1c20,
 const { sin, cos, abs, min, max } = Math
 // R is eyelid closure, G is articulation, B packs affect, eye direction and skin tone.
 export function expressionCode(time, v, role, blink, talk, tense, acting) {
-  const muscle = facePerformance(time, v, acting, tense)
+  const muscle = facePerformance(time, v || role * 13, acting, tense)
   const t = time + v * 0.29
   const speech = talk ? Math.max(0, 0.7 + 0.7 * sin(t * 3.9) + 0.45 * sin(t * 7.7)) : 0
   const jaw = acting?.jaw ?? Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
   const mood = tense ? 1 : (acting?.mood ?? 0)
   const gaze = tense ? 0 : (acting?.look ?? Math.round(1.6 * sin(t * 1.9) + 0.38 * sin(t * 2.68)))
   const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
+  const flinch = acting?.flinch || 0
   const lids =
-    Math.round(31 * max(acting?.blink ?? 0, blink, muscle.blink)) +
-    32 * Math.round(7 * (acting?.brow ?? 0.43))
+    Math.round(31 * max(acting?.blink ?? 0, blink, muscle.blink, 0.56 * flinch)) +
+    32 * Math.round(7 * max(0, (acting?.brow ?? 0.43) - flinch * 0.29))
   const lips = Math.round(jaw * 100) + 64 * Math.round(3 * (acting?.round ?? 0))
   return muscle.extra * 16777216 + ((lids << 16) | (lips << 8) | flags)
 }
@@ -44,9 +45,9 @@ export function portrait(
     f('ball', 0, 1.709, -0.019, 0.197, 0.154, 0.249, hair)
     return
   }
-  const since = ((time + 0.24 * v) % (4.78 + 0.38 * (v % 6))) - 1.57
+  const since = ((time + 0.24 * v + (hero ? role * 0.51 : 0)) % (4.78 + 0.38 * (v % 6))) - 1.57
   const blink = 1 - 0.96 * Math.exp(-((since / (since < 0 ? 0.061 : 0.097)) ** 2))
-  const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
+  const mature = v === 5 || role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
   const width = (female ? 1.102 : role === 1 ? 1.07 : role === 2 ? 1.015 : 1.045) + (v % 4) * 0.008
   const face = female
     ? mature
@@ -65,6 +66,15 @@ export function portrait(
             : 'visageM'
   const signal = expressionCode(time, v, role, 1 - blink, talk, focus || hurt, acting)
   f(face, 0, 0, 0, width, 1, 1, signal)
+  // Behind the moving lip seam. Socket depth varies with the face scan.
+  const aperture = ((signal >> 8) & 63) / 132
+  if (aperture > 0.025) {
+    const y = female ? (mature ? 1.551 : 1.555) : mature || v === 11 ? 1.55 : 1.552
+    const z = mature || v === 11 ? 0.079 : 0.084
+    f('ball', 0, y - 0.005, z - 0.008, 0.048 * width, 0.029, 0.022, 0x290f11)
+    f('ball', 0, y + 0.001, z, 0.033 * width, 0.009, 0.009, 0xbaa497)
+    f('ball', 0, y - 0.006 - 0.015 * aperture, z - 0.002, 0.031 * width, 0.008, 0.01, 0x863730)
+  }
   const furHat = (role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
   const watchCap = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14

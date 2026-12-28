@@ -1,5 +1,6 @@
 // Render-only constraints. The receiver, stock, loading hand and ammunition
 // share a transform. IK finishes at the wrist, behind the centre of the fist.
+import { shotLayer } from './performance.js'
 import { frame, ease } from './humanPose.js'
 const { sin, cos, PI } = Math
 const zero = [0, 0, 0]
@@ -8,7 +9,7 @@ const metal = 0x373c41,
   brass = 0xd5ac54,
   dark = 0x1e2022
 
-export function holds(p, arms, ready, kick, crouch, bob, step, walk) {
+export function holds(p, arms, ready, kick, crouch, bob, step, walk, fire = shotLayer(arms.kick || 0)) {
   const t = arms.reload || 0
   const long = arms.long
   // Hold open for the loading stroke instead of opening and closing
@@ -18,14 +19,23 @@ export function holds(p, arms, ready, kick, crouch, bob, step, walk) {
   const sway = (1 - kick) * walk * ready
   const pitch = (arms.pitch || 0) * ready * (1 - load)
   const angle =
-    pitch + (long ? 0.147 : 0.207) * kick - load * (long ? 0.154 : -0.18) - low * (long ? 0.42 : 0.89)
-  const roll = load * (long ? 0.193 : -0.253) - 0.057 * kick + 0.019 * sin(step) * sway
+    pitch +
+    (long ? 0.126 : 0.162) * kick +
+    fire.lift * (long ? 0.038 : 0.067) -
+    load * (long ? 0.154 : -0.18) -
+    low * (long ? 0.42 : 0.89)
+  const roll = load * (long ? 0.193 : -0.253) - 0.057 * kick + fire.drift * 0.062 + 0.019 * sin(step) * sway
   const centre = [
-    0.08 + 0.121 * low + load * (long ? 0.105 : 0.039) + 0.012 * sway * sin(step),
+    0.08 +
+      fire.drift * (long ? 0.008 : 0.016) +
+      0.121 * low +
+      load * (long ? 0.105 : 0.039) +
+      0.012 * sway * sin(step),
     1.38 -
       0.452 * crouch -
       load * (long ? 0.194 : 0.163) +
-      0.036 * kick -
+      0.036 * kick +
+      0.012 * fire.lift -
       0.378 * low +
       0.307 * sin(pitch) +
       0.167 * sway * bob,
@@ -58,6 +68,7 @@ export function holds(p, arms, ready, kick, crouch, bob, step, walk) {
     return { emit: f, wrist: f.at(0, 0, 0) }
   }
   return {
+    brace: fire.elbow,
     grip: anchor(lead, angle, roll),
     support: anchor(support, handTilt - 0.588 * (retrieve - bring), roll + 0.19),
     renderFeed() {

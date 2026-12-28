@@ -1,3 +1,4 @@
+import { contour } from './fitting.js'
 import { paintFace } from './portraitUV.js'
 import { sculpts, speechShape } from './sculptData.js'
 import { expression, worry, smile, purse } from './actingMesh.js'
@@ -156,6 +157,7 @@ export function visage(female, age, build = 0) {
       positions[k] += (female ? -0.0021 : 0.0009) * Math.sign(x) * mask(0.48, -0.72, 0.21, 0.29)
     }
     const k = 3 * i
+    if (i < eyeStart) contour(id, positions, k)
     const [u, v] = paintFace(id, rest[k], rest[k + 1])
     cells.push(i >= eyeStart ? 1 : 0, u, v)
   }
@@ -220,7 +222,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   float packedFace=floor(signal.b*255.+.5);
   float mood=floor(packedFace/32.);
   float look=mod(floor(packedFace/4.),8.)-3.;
-  float jaw=mod(floor(signal.g*255.+.5),64.)/100.;
+  float jaw=mod(floor(signal.g*255.+.5),64.)/132.;
   float pucker=floor(floor(signal.g*255.+.5)/64.);
   float browPower=floor(signal.r*255.+.5);
   float closure=mod(browPower,32.)/31.;
@@ -242,7 +244,9 @@ skinMaterial.onBeforeCompile = (shader) => {
   transformed.x+=aroundMouth*high.z*.005;
   transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
   // Keep the resting lid off the pupil. The capture tracks closure from rest.
-  transformed+=delta*(-.036+.055*low.y)*(1.-shut)*step(-.27,rest.y);
+  float squint=(mood==1.||mood==4.)?.126:.0;
+  float restLid=clamp(.07+.09*low.y+.049*high.x+squint-.09*high.y,0.,.29);
+  transformed+=delta*restLid*(1.-shut)*step(-.27,rest.y);
   if(mood==1.)transformed+=tension.xyz;
   if(mood==2.)transformed+=alarmed.xyz;
   if(mood==3.)transformed+=relief.xyz;
@@ -259,6 +263,8 @@ skinMaterial.onBeforeCompile = (shader) => {
   transformed.z+=.0018*innerBrow*(mood==1.?1.:0.);
   float cheekRise=exp(-47.*pow(abs(abs(rest.x)-.398),2.)-57.*pow(abs(rest.y+.244),2.));
   float corners=exp(-91.*pow(abs(abs(rest.x)-.204),2.)-124.*pow(abs(rest.y+.707),2.));
+  // Let cheek tension feed the lower lid, with one corner leading the other.
+  transformed.y+=corners*low.z*sign(rest.x)*.0024*(1.-jaw);
   transformed.y+=cheekRise*(.0034*shut+.002*jaw+.0041*low.y)+corners*(.003*jaw+.002*rest.x);
   transformed.x+=sign(rest.x)*corners*(.0048*jaw-.0016*floor(pucker));
  `,
@@ -285,6 +291,11 @@ skinMaterial.onBeforeCompile = (shader) => {
     float shadow=1.-.64*smoothstep(-.018,.046,y);
     return sclera*shadow+vec3(1.25)*gauss((a-vec2(.017,.016))/.013)+vec3(.45)*gauss((a+vec2(.023,.014))/.006);
   }
+  // The open mouth reveals the inside of the cheek mesh. Do not project
+  // the portrait over it. Preserve the vermilion at the edge of the lips.
+  float innerDepth=z+.65*x*x;
+  float inside=(1.-smoothstep(.201,.243,innerDepth))*
+    (1.-smoothstep(.186,.245,x))*(1.-smoothstep(.092,.14,abs(y+.731)));
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
   vec3 scan=texture2D(complexion,reliefUV.xy).rgb;
@@ -327,7 +338,9 @@ skinMaterial.onBeforeCompile = (shader) => {
    float nape=smoothstep(-.66,-.47,y-.07*n)*(1.-smoothstep(-1.32,-.90,z));
    return mix(tint,vec3(.018,.012,.011)*(.5+n),nape);
   }
-  return tint;
+  vec3 lining=mix(vec3(.018,.003,.004),vec3(.102,.017,.013),
+    smoothstep(.135,.235,innerDepth)*(1.-smoothstep(-.825,-.75,y)));
+  return mix(tint,lining,inside);
  }
  ` +
     shader.fragmentShader

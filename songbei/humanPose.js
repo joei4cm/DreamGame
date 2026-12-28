@@ -190,13 +190,14 @@ export function footPose(
     yaw -= 0.54 * roll * vault.side
   } else if (ride) {
     const outside = s === ride.side
-    const weight = ease(outside ? 0.528 : 0.31, outside ? 0.855 : 0.692, ride.phase)
+    const weight = ease(outside ? 0.5 : 0.322, outside ? 0.849 : 0.696, ride.phase)
     const stepOver = sin(PI * weight)
-    dx = mix(dx, s * 0.121, weight) + 0.11 * s * stepOver
+    dx = mix(dx, s * 0.121, weight) + 0.074 * s * stepOver
     dz = mix(dz, 0.535 - 0.045 * s, weight)
     const floor = max(0.295, ride.height - 0.47)
-    y = mix(y, floor, weight) + 0.299 * stepOver
-    toe = -0.188 * weight
+    y = mix(y, floor, weight) + (outside ? 0.201 : 0.153) * stepOver
+    toe = -0.154 * weight + (outside ? 0.19 : -0.15) * stepOver
+    yaw += s * 0.28 * stepOver
   } else if (box) {
     const push = s === box.side ? box.turn : 0
     const stance = 1 - 0.78 * motion
@@ -248,10 +249,10 @@ export function armPose(
   const airborne = [s * 0.155, -0.257, 0.11 - s * 0.257]
   const arm = blend(blend(offset, swing, walk), airborne, tuck)
   let wrist = arm.map((v, i) => shoulder[i] + v)
-  let pole = [s * 0.33, -0.25, -1]
+  let pole = [s * 0.33, -0.25 + 0.94 * walk * (gait?.elbow || 0), -1]
   if (aim) {
     wrist = (s > 0 ? aim.grip : aim.support).wrist
-    pole = [s * 0.53, -1, -0.24]
+    pole = [s * (0.53 + 0.156 * aim.brace), -1, -0.24 - 0.14 * aim.brace]
   } else if (down) {
     wrist = [s * 0.264, 0.169, 0.13]
     pole = [s * 0.4, 0, -1]
@@ -269,6 +270,11 @@ export function armPose(
     const hand = s === (latching ? ride.side : -ride.side)
     const wheel = [s * 0.154, shoulder[1] - 0.111, 0.461]
     wrist = blend(wrist, wheel, ease(0.23, 0.82, ride.phase))
+    if (ride.transfer) {
+      wrist[1] += 0.061 * ride.transfer.handLift
+      wrist[2] += 0.071 * ride.transfer.handPush
+      wrist[0] += s * 0.078 * ride.transfer.fold
+    }
     if (hand) wrist = blend(wrist, ride.handle, ride.reach)
     pole = [s * 0.46, -1, -0.37]
   } else if (box) {
