@@ -4,15 +4,17 @@
 
 ## 看人物与试听对白
 
-| 宋晓梅 · 同机位旧版 | 宋晓梅 · 近景更新 |
+| 宋晓梅 · 上版默认视角 | 宋晓梅 · 新版默认视角 |
 | --- | --- |
 | ![原头部与围巾](screenshots/portrait-before.jpg) | ![新版头发、面部与织物](screenshots/portrait-after.jpg) |
 
-[民警](screenshots/police-close.jpg) · [出租车司机](screenshots/driver-close.jpg) · [机修工](screenshots/mechanic-close.jpg)
+[宋晓梅侧脸](screenshots/songbei-profile.jpg) · [民警](screenshots/police-close.jpg) · [出租车司机](screenshots/driver-close.jpg) · [机修工](screenshots/mechanic-close.jpg)
 
-近景使用一次 Loop 细分，头部每个网格从 8,800 个三角面增加至 35,200 个。街道和室内按同款模型中离镜头最近的角色切换精度。角色仍使用可做表情的公共基础拓扑、分角色肖像与扫描体型数据，并非八套独立的真人扫描原模。三位主角和五名案件人物的每只衣袖现在从肩到腕连成一个网格。旋转看发际线、耳侧、后颈和围巾，再切到全身看跑步时肘部的弯曲。
+在「人物近景」横拖至侧面，观察下巴和围巾之间的空隙。切换到「全身」后，依次点「步行」「奔跑」「站立」，看手腕的位置、膝盖处的褶皱和鞋面。转到背面能看到围巾随跑动摆动，流苏和围巾共用同一条曲线。
 
-[小乔试听画面](screenshots/voice-close.jpg) · [宋晓梅跑姿](screenshots/stride.jpg)
+近景镜头的垂直视角从 38° 收至 23°，同时后移，减轻鼻尖和脸颊的透视变形。街景和近景共用面部网格，依据每张肖像的瞳距、鼻底、唇线与下巴位置校准比例，眼球单独取样左右虹膜。头颈下沿延伸到衣领内。近距离使用一次 Loop 细分，头部从 8,800 个三角面增加至 35,200 个。三位主角和五名案件人物仍共用基础拓扑，使用分角色的肖像和扫描体型数据，尚未换成八套独立真人扫描原模。
+
+[小乔试听画面](screenshots/voice-close.jpg) · [宋晓梅走路](screenshots/mei-walk.jpg) · [宋晓梅跑姿](screenshots/stride.jpg)
 
 选「人物近景」切换三位主角和五位案件人物。拖动旋转、上下拖动或滚轮调距离。五名案件人物有「试听」，可以看口型、调音量或重听。切换角色会停掉上一段。点「全身」后依次点「步行」「奔跑」「站立」可以从同一角度比较动作。
 
@@ -53,21 +55,6 @@
 
 已有本地人声涵盖街坊的职业台词、心事与选择后续、店主问候与店铺故事、部分街头招呼和案件。语音为中文合成，随游戏按句加载。界面提示、动态订单地址和部分任务文字仍用字幕。
 
-
-## 人物近景
-
-在 3D 主菜单点「人物近景」，从宋晓梅开始看五位案件人物与三位可玩角色。点左右箭头切换人物，横拖旋转，竖拖或滚轮缩放，点「全身」检查服装、站姿和背面。这里可以看人物，不会改变正在玩的角色或存档。点「返回」退出。
-
-| 饺子馆的宋晓梅 | 火车站的卢师傅 |
-| --- | --- |
-| ![宋晓梅近景](screenshots/portrait-mei.jpg) | ![卢师傅近景](screenshots/portrait-lu.jpg) |
-
-<details>
-<summary>平板竖屏，转至侧面与全身</summary>
-
-<img width="300" src="screenshots/portrait-side.jpg" alt="宋晓梅侧脸"> <img width="300" src="screenshots/portrait-mechanic.jpg" alt="机修工全身">
-
-</details>
 
 ## 走进案发现场
 

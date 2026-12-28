@@ -91,3 +91,53 @@ test('近景细分保留眼球与表情分界，远处退回基础网格，切�
   assert.equal(again[0], close)
   assert.equal(again[1], hair)
 })
+
+test('眼球取自各自肖像的左右虹膜，头颈所有开放边均收进衣领', () => {
+  for (const [name, mesh] of Object.entries(humanShapes)) {
+    if (!name.startsWith('visage')) continue
+    const { cells, position, rest } = mesh.attributes
+    const ids = new Set()
+    const eyes = new Set()
+    const boundary = new Set()
+    const triangles = mesh.index.array
+    for (let i = 0; i < triangles.length; i++) {
+      const a = triangles[i],
+        b = triangles[i + (i % 3 === 2 ? -2 : 1)]
+      const edge = Math.min(a, b) * position.count + Math.max(a, b)
+      if (!boundary.delete(edge)) boundary.add(edge)
+    }
+    assert.ok(boundary.size > 0)
+    for (const key of boundary) {
+      for (const i of [Math.floor(key / position.count), key % position.count]) {
+        assert.ok(position.getY(i) < 1.43, name)
+        assert.ok(Math.hypot(position.getX(i), position.getZ(i)) < 0.08, name)
+      }
+    }
+    for (let i = 0; i < cells.count; i++) {
+      if (cells.getX(i) === 0) continue
+      const u = cells.getY(i),
+        v = 1 - cells.getZ(i)
+      const id = Math.floor(u * 4) + 4 * Math.floor(v * 2)
+      const side = Number(rest.getX(i) > 0)
+      ids.add(id)
+      eyes.add(side)
+      assert.ok(Math.abs(principals[id][side] - u * 1536) < 0.01, name)
+      assert.ok(Math.abs(principals[id][2] - v * 1024) < 0.01, name)
+    }
+    assert.equal(ids.size, 1)
+    assert.equal(eyes.size, 2)
+  }
+})
+test('八人站立时双腕自然垂落，衣袖和裤腿接到袖口与裤裆', () => {
+  for (const [id, role] of portraits) {
+    for (let k = 0; k < 16; k++) {
+      const parts = []
+      person((name, x, y) => parts.push({ name, y }), 0, 0, 0, role, 0, k / 2, true, { run: 0 }, false, id)
+      const wrists = parts.filter(({ name }) => name === 'restR' || name === 'restL')
+      assert.equal(wrists.length, 2)
+      assert.ok(Math.abs(wrists[0].y - wrists[1].y) < 0.036)
+      assert.equal(parts.filter(({ name }) => name === 'knitCuff').length, 2)
+      assert.ok(parts.some(({ name }) => name === 'denimSeat'))
+    }
+  }
+})

@@ -103,14 +103,14 @@ function lapel(side) {
     [1.282, 0.052, 0.033, 0.177],
     [1.343, 0.081, 0.048, 0.155],
     [1.354, 0.09, 0.054, 0.159],
-    [1.368, 0.073, 0.031, 0.162],
-    [1.367, 0.096, 0.048, 0.166],
+    [1.368, 0.073, 0.031, 0.15],
+    [1.367, 0.096, 0.048, 0.148],
     [1.389, 0.094, 0.048, 0.143],
     [1.422, 0.096, 0.056, 0.109],
     [1.451, 0.096, 0.041, 0.061],
     [1.465, 0.097, 0.028, 0.004],
-    [1.468, 0.087, 0.024, -0.057],
-    [1.441, 0.073, 0.018, -0.095],
+    [1.453, 0.081, 0.021, -0.048],
+    [1.43, 0.069, 0.018, -0.09],
   ]
   return rings(rows.length, 28, (i, a) => {
     const [y, x, width, z] = rows[i],
@@ -120,21 +120,27 @@ function lapel(side) {
     return [
       side * x + dx,
       y - 0.25 * side * dx,
-      z + 0.009 * ridge - dx * side * 0.42 + 0.004 * ridge * ridge,
+      z + 0.008 * ridge - dx * side * 0.285 + 0.004 * ridge * ridge,
       ao * (1 - 0.22 * Math.pow(Math.abs(sin(a)), 8)),
       7,
       Math.abs(sin(a)),
     ]
   })
 }
+// Draw the fringes on the same local curve as the scarf so they pivot
+// with the cloth even on a sharp turn or at the apex of a running stride.
+export function scarfPoint(y, a) {
+  const gather = Math.exp(-((y / 0.056) ** 2))
+  const x = 0.052 * (1 - 0.42 * gather) * sin(a) + 0.012 * sin(y * 19)
+  const z = 0.064 * gather + 0.011 * cos(a) + 0.006 * sin(4 * a + y * 9) + 0.009 * sin(y * 24)
+  const shade = 0.88 + 0.14 * sin(4 * a + y * 9) - 0.27 * gather
+  return [x, y + 0.006 * sin(3 * a + y * 21), z, shade]
+}
 function knit() {
-  return rings(24, 16, (j, a) => {
-    const y = (j / 23 - 1) * 0.39
-    const x = 0.052 * sin(a) + 0.014 * sin(y * 19)
-    const z =
-      0.032 * Math.max(0, 1 + y * 9) ** 2 + 0.015 * cos(a) + 0.004 * sin(4 * a + y * 9) + 0.018 * sin(y * 16)
-    const tint = j === 2 || j === 4 || j === 5 ? 1.91 : 0.97 + 0.17 * sin(4 * a + y * 9)
-    return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
+  return rings(36, 28, (j, a) => {
+    const point = scarfPoint((j / 35 - 1) * 0.39, a)
+    if (j === 3 || j === 5 || j === 6) point[3] *= 1.83
+    return point
   })
 }
 // A tucked-in rib knit, storm flap and turned up collar. The placket follows
@@ -193,26 +199,29 @@ function collar() {
 }
 // Knitted yarn follows the diagonal overlap of each wrap.
 function wrap() {
-  return rings(48, 72, (j, a) => {
-    const t = j / 47,
-      front = Math.max(0, cos(a))
-    const slant = sin(a * 2 + t)
-    const fold = cos(18 * t + 1.32 * slant + 0.41 * sin(a * 3 - 3 * t))
+  // A folded tube around the throat. Close the return under the jaw so
+  // the top of the collar is cloth at every view angle.
+  return rings(52, 72, (j, a) => {
+    const t = j / 51,
+      front = Math.max(0, cos(a)),
+      side = sin(a)
+    const fold = cos(16 * t + 1.52 * sin(a + t * 2) + 0.51 * sin(3 * a - 3 * t))
+    const top = Math.max(0, (t - 0.81) / 0.19),
+      lower = Math.max(0, 1 - t * 9)
     const rim = Math.sin(Math.PI * t) ** 0.6
-    const tuck = Math.max(0, (t - 0.858) / 0.142)
-    const w = 0.132 - 0.031 * t + 0.013 * rim + 0.004 * fold - 0.071 * tuck * tuck
+    const w = 0.119 - 0.028 * t + 0.009 * rim + 0.006 * fold - 0.071 * top * top - 0.025 * lower
     return [
-      sin(a) * w,
-      1.398 +
-        0.118 * t -
-        0.017 * tuck * tuck -
-        0.052 * front ** 3 * (1 - 0.79 * t) +
-        0.009 * slant +
-        0.006 * cos(a * 3 - t),
-      -0.013 + cos(a) * (w + 0.011) + front ** 3 * (0.017 + 0.041 * rim - 0.01 * t),
-      0.71 + 0.17 * fold + 0.17 * rim + 0.1 * t - 0.67 * tuck,
+      side * w,
+      1.39 +
+        0.111 * t -
+        0.031 * top * top -
+        0.069 * front ** 3 * (1 - 0.78 * t) +
+        0.006 * sin(2 * a + t) +
+        0.004 * cos(3 * a - t),
+      -0.015 + cos(a) * (w + 0.012) + front ** 3 * (0.024 + 0.026 * rim - 0.026 * t) + 0.009 * sin(a * 2),
+      0.74 + 0.155 * fold + 0.11 * rim + 0.09 * t - 0.74 * top - 0.27 * lower,
       1,
-      t + 0.026 * slant,
+      t + 0.029 * sin(a * 2 + t),
     ]
   })
 }
@@ -222,14 +231,14 @@ function sling() {
   const stops = [
     [0.161, 0.964, -0.085, 0.91],
     [0.131, 0.992, -0.129, 0.65],
-    [0.09, 1.052, -0.153, 0.35],
+    [0.09, 1.052, -0.162, 0.3],
     [0.019, 1.142, -0.171, 0.06],
     [-0.046, 1.23, -0.176, -0.12],
-    [-0.094, 1.294, -0.16, -0.23],
-    [-0.132, 1.348, -0.13, -0.47],
-    [-0.151, 1.391, -0.108, -0.55],
-    [-0.156, 1.407, -0.08, -0.52],
-    [-0.156, 1.417, -0.038, -0.29],
+    [-0.094, 1.294, -0.177, -0.21],
+    [-0.132, 1.348, -0.16, -0.36],
+    [-0.151, 1.391, -0.131, -0.42],
+    [-0.156, 1.418, -0.107, -0.4],
+    [-0.156, 1.437, -0.066, -0.24],
     [-0.154, 1.415, 0.01, 0],
   ]
   return rings(stops.length, 14, (i, a) => {
@@ -293,8 +302,8 @@ const tailoring = [
   [1.374, 0.471, 0.282, -0.01, 0.94],
   [1.405, 0.397, 0.264, -0.011, 1],
   [1.429, 0.338, 0.236, -0.016, 0.94],
-  [1.456, 0.232, 0.22, -0.023, 0.65],
-  [1.48, 0.16, 0.17, -0.022, 0.42],
+  [1.45, 0.221, 0.205, -0.023, 0.65],
+  [1.462, 0.142, 0.144, -0.022, 0.42],
 ]
 function frames() {
   const g = new T.TorusGeometry(1, 0.049, 6, 40)
@@ -345,7 +354,45 @@ function denim(profile) {
     return [radius * Math.sin(a), i / (profile.length - 1) - 0.5, radius * Math.cos(a), shade]
   })
 }
+// One arched row with a shallow groove between incisors. In metres,
+// the centre line is the closed lip seam, +Z is towards the lips.
+function incisors() {
+  return rings(13, 80, (i, a) => {
+    const t = i / 12,
+      x = sin(a),
+      end = Math.abs(x)
+    const groove = Math.pow(Math.abs(cos(2 * Math.PI * x)), 17)
+    const edge = 1 - 0.13 * Math.pow(Math.abs(2 * t - 1), 6)
+    return [
+      0.0165 * x * edge,
+      0.009 * (t - 0.5) + 0.0016 * end + 0.0006 * groove,
+      0.0029 * cos(a) * edge - 0.005 * x * x - 0.00025 * groove,
+      (0.41 + 0.35 * cos(a)) * (1 - 0.31 * groove) * (1 - 0.56 * end * end),
+    ]
+  })
+}
 export const humanShapes = {
+  incisors: incisors(),
+  knitCuff: rings(9, 32, (i, a) => {
+    const t = i / 8,
+      rib = cos(a * 16)
+    const radius = 0.398 + 0.071 * t + 0.023 * sin(Math.PI * t) + 0.006 * rib
+    return [radius * sin(a), t - 0.5, radius * cos(a), 0.67 + 0.12 * rib + 0.1 * sin(Math.PI * t)]
+  }),
+  // A single gusset joins the articulated trouser legs under the coat hem.
+  denimSeat: rings(15, 40, (i, a) => {
+    const t = i / 14,
+      x = sin(a),
+      z = cos(a),
+      r = Math.sqrt(1 - (1 - t) ** 5)
+    const seam = Math.exp(-160 * x * x)
+    return [
+      0.155 * x * r,
+      0.763 + 0.163 * t + 0.045 * x * x * (1 - t),
+      -0.01 + (0.104 - 0.006 * seam) * z * r,
+      0.41 + 0.45 * t - 0.09 * seam,
+    ]
+  }),
   denimThigh: denim(thigh),
   denimCalf: denim(calf),
   spectacles: frames(),
@@ -462,9 +509,9 @@ export const humanShapes = {
     const w = 0.114 + 0.012 * sin(Math.PI * v) + 0.004 * fold - 0.016 * v - 0.046 * rim
     return [
       sin(twist) * w,
-      1.342 + v * 0.181 + 0.007 * sin(a * 2 + v) + 0.007 * sin(a) - 0.017 * front ** 3 - 0.02 * rim,
+      1.342 + v * 0.159 + 0.006 * sin(a * 2 + v) + 0.004 * sin(a) - 0.022 * front ** 3 - 0.033 * rim,
       -0.001 + cos(twist) * (w + 0.011) + front ** 3 * 0.08 * (1 - v) ** 1.24,
-      0.79 + 0.14 * fold - 0.19 * (1 - v) - 0.38 * rim,
+      0.79 + 0.14 * fold - 0.19 * (1 - v) - 0.57 * rim,
     ]
   }),
   furCap: section(
@@ -530,6 +577,22 @@ export const humanShapes = {
   ),
 }
 
+// A boot has a broad ball and a narrower heel. Keep the stitched welt
+// below the upper and soften the toe box above the last.
+const boots = humanShapes.boot.attributes.position
+for (let i = 0; i < boots.count; i++) {
+  const z = boots.getZ(i),
+    y = boots.getY(i)
+  const heel = 1 - T.MathUtils.smoothstep(z, -0.066, 0.109)
+  const toe = T.MathUtils.smoothstep(z, 0.122, 0.199)
+  boots.setXYZ(
+    i,
+    boots.getX(i) * (1 - 0.153 * heel - 0.09 * toe),
+    y - 0.016 * toe * T.MathUtils.smoothstep(y, 0.053, 0.1),
+    z,
+  )
+}
+humanShapes.boot.computeVertexNormals()
 // Eight wool gores join at the button of the flat cap.
 const cap = humanShapes.flatCap
 for (let i = 0; i < cap.attributes.position.count; i++) {
@@ -537,7 +600,8 @@ for (let i = 0; i < cap.attributes.position.count; i++) {
   const seam = Math.abs(cos(4 * a)) ** 26
   const pos = cap.attributes.position
   const r = 1 - 0.018 * seam
-  pos.setXYZ(i, pos.getX(i) * r, pos.getY(i) - 0.0011 * seam, pos.getZ(i) * r)
+  const rise = 0.021 * Math.max(0, 1 - Math.floor(i / 80) / 3) * Math.max(0, cos(a)) ** 2
+  pos.setXYZ(i, pos.getX(i) * r, pos.getY(i) + rise - 0.0011 * seam, pos.getZ(i) * r)
   cap.attributes.color.setX(i, cap.attributes.color.getX(i) * (1 - 0.34 * seam))
 }
 cap.computeVertexNormals()

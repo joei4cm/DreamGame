@@ -53,13 +53,13 @@ export function haircut(style, tucked = false) {
     const flow = a + 0.24 * t * (h - part) + 0.048 * sin(5 * a + 3 * t) + 0.15 * t * t
     const volume = cos(flow * 26) + 0.44 * sin(flow * 37)
     const bottom =
-      43 +
-      (long ? 55 : 50) * front -
-      (bob ? 173 : bun ? 59 : 87) * back -
+      42 +
+      (long ? 57 : 53) * front -
+      (bob ? 173 : bun ? 59 : 78) * back -
       22 * exp(-((f - 0.49) ** 2) / 0.022) +
       4 * h +
       volume * 1.6
-    const hairline = bob ? 1 : 1 - (0.095 + 0.21 * min(1, back * 2.1)) * max(0, 1 - 5 * t)
+    const hairline = 1 - (bob ? 0.095 * front : 0.102 + 0.21 * min(1, back * 2.1)) * max(0, 1 - 7 * t)
     const level = bottom + ((cap ? 156 : long ? 173 : 164) - bottom) * sin(t * PI * 0.5)
     const r = sqrt(max(0, 1 - (max(0, level - 59) / (cap ? 97 : long ? 114 : 105)) ** 2))
     const crown = Math.min(21, Math.round(t * 21))
@@ -215,7 +215,7 @@ export function haircut(style, tucked = false) {
       const spread = j / 21
       const d = spread * 1.7
       const phase = sin(j * 3.44)
-      const fall = short ? 3 : bob ? 11 : bun ? 5 : 6
+      const fall = short ? -2 : bob ? 4 : bun ? -2 : 0
       const lift = short ? 9 : bun ? 10 : 13
       const points = [
         [-s * (31 + 6 * cos(d)), 105 + spread * 38, 73 - 81 * spread],
@@ -225,7 +225,7 @@ export function haircut(style, tucked = false) {
         [s * (78 - 10 * spread), 26 + spread * 49 + phase * 8, 8 - 75 * spread],
       ]
       lock(points, 5.6 + 1.5 * cos(j * 6.93), 2.6, 1.03 + 0.23 * phase, 14)
-      if (j < 8) {
+      if (j < 4) {
         const ends = points.map(([x, y, z], k) => [
           x + sin(j * 3 + k) * 3,
           y - 3 - 3 * cos(k * 0.7 + j * 5),
@@ -248,24 +248,6 @@ export function haircut(style, tucked = false) {
         1 + 0.18 * sin(j),
       )
     }
-    // Thin asymmetric wavy fringe over the temples.
-    for (let i = 0; i < (bun ? 0 : 10); i++) {
-      const t = i / 10
-      const w = 0.32 + 0.11 * cos(27 * t),
-        h = bob ? 9 : 16
-      lock(
-        [
-          [-s * (32 - 8 * t), 105, 79],
-          [s * (-24 + 11 * t), 84 + h + 15 * t, 99 + 2 * cos(i * 3)],
-          [s * (2 + 39 * t), 65 + h + 17 * t + sin(t * 19) * 4, 99 - 6 * t],
-          [s * (13 + 55 * t), 61 + h + 8 * t + 6 * cos(i * 2.1), 96 - 31 * t * t],
-        ],
-        w,
-        0.31,
-        1.2 + 0.25 * sin(i),
-        14,
-      )
-    }
   }
   for (const s of [-1, 1]) {
     for (let i = 0; i < (cap ? 5 : 9); i++) {
@@ -273,9 +255,9 @@ export function haircut(style, tucked = false) {
       lock(
         [
           [s * 66, 87, 46],
-          [s * (73 + 8 * t), 66, 60 - 14 * t],
-          [s * (72 + 6 * t), 44, 51 - 14 * t],
-          [s * (70 + 8 * t), 23 + sin(23 * t) * 6, 41 - 8 * t],
+          [s * (71 + 7 * t), 66, 55 - 14 * t],
+          [s * (69 + 6 * t), 44, 46 - 14 * t],
+          [s * (66 + 7 * t), (cap ? 36 : 24) + sin(23 * t) * 5 + 12 * t, 37 - 8 * t],
         ],
         2.4,
         1.25,
@@ -287,34 +269,49 @@ export function haircut(style, tucked = false) {
   // Each strand follows a curved parting and curls in at its own length.
   // Fine outer fibres share the same sweep, so tips never float free.
   if (!cap) {
-    // Wisps between the parting and temples soften the cap at the roots.
+    // Sweep from a soft hairline towards the crown instead of drawing
+    // several parallel strands down across the brow.
     for (const dir of [-1, 1])
-      for (let i = 0; i < 31; i++) {
-        const a = i / 30,
-          r = cos(i * 7.2),
-          h = sin(4.173 * i)
-        const x = dir * (6 + 63 * a)
-        const y = 93 - 33 * a * a + 3 * r
-        const z = 94 - 32 * a * a
+      for (let i = 0; i < 49; i++) {
+        const f = i / 49,
+          j = sin(31 * i),
+          d = dir * (f * 69 + j * 2)
+        const y = 99 - 36 * f ** 2 + 2 * sin(8 * f) + 2 * j
+        const z = 89 - 35 * f ** 2
         lock(
           [
-            [x * 0.86, y + 20, z - 8],
-            [x, y + 3, z + 1.9 * h],
-            [x + dir * (4 + 5 * a), y - 3 + 3 * h, z - 2 * a],
-            [x + dir * (12 - 5 * a), y - 7 - 7 * a + 3 * h, z - 6 - 9 * a],
+            [d, y, z - 6],
+            [d + dir * 2, y + 6, z + 4],
+            [d + dir * (8 + 3 * j), y + 17, z + 1],
+            [d * 0.88 + dir * 14, y + 36, z - 15],
           ],
-          0.34 + 0.17 * r,
-          0.35,
-          1.48 + 0.26 * h,
-          6,
+          0.49 + 0.22 * j,
+          0.44,
+          1.19 + 0.38 * j,
+          9,
         )
       }
   }
   if (bob) {
+    // A curved underlayer keeps highlights on the outer locks separated
+    // without exposing the background between them at oblique angles.
+    sweep(16, 100, (t, a) => {
+      const angle = 1.84 * sin(a),
+        edge = 1 - 0.12 * max(0, cos(a))
+      const curl = 0.2 * (1 - t) ** 3
+      const rad = edge * (1 - 0.28 * t ** 3 - 0.096 * (1 - t) ** 3)
+      const y = -117 + 224 * t + 5 * cos(7 * a) + 11 * Math.abs(sin(angle)) * (1 - t)
+      const bend = angle * (1 - 0.12 * (1 - t) ** 3) + 0.039 * sin(t * 6 + angle)
+      return [
+        89 * rad * sin(bend),
+        y,
+        -16 - 123 * rad * cos(bend) - curl * 94 + 0.016 * y,
+        0.56 + 0.16 * sin(22 * bend + 2 * t),
+        112 * bend + 3 * t,
+      ]
+    })
     for (let i = -67; i <= 67; i++) {
       const theta = i * 0.0178
-      const u = sin(theta),
-        v = cos(theta)
       const f = sin(i * 71.93),
         g = cos(i * 2.82),
         h = sin(i * 0.46)
@@ -323,20 +320,28 @@ export function haircut(style, tucked = false) {
         zz = cos(a)
       const side = Math.sign(i),
         curl = sin(i * 0.18 + 2)
-      const width = 93 + 3 * h + 1.6 * f
-      const len = -108 + 7 * h + 4 * curl + 10 * f + 8 * zz
+      const width = 90 + 3 * h + 1.6 * f
+      const len = -126 + 7 * h + 6 * curl + 7 * f + 6 * zz + 24 * Math.abs(i / 67) ** 6
       const path = [
         [53 * xx + 1, 134, -13 - 56 * zz],
         [85 * xx, 94, -13 - 102 * zz],
         [width * xx, 48, -10 - 121 * zz],
-        [(width + 4) * xx + side * h, -16, -16 - 130 * zz],
-        [(width + 1) * sin(a - 0.055 * side) + 4 * curl, -72 + 7 * g, -21 - 131 * cos(a - 0.055 * side)],
-        [(width - 10 + 6 * g) * sin(a - 0.115 * side) + 4 * curl, len, -29 - 118 * cos(a - 0.12 * side)],
+        [(width + 4) * xx + side * h, -16, -7 - 130 * zz + 6 * curl],
+        [
+          (width + 2) * sin(a - 0.15 * side) + 5 * curl,
+          -72 + 7 * g,
+          -12 - 131 * cos(a - 0.145 * side) + 6 * h,
+        ],
+        [
+          (width - 12 + 6 * g) * sin(a - 0.19 * side) + 5 * curl,
+          len,
+          -15 - 117 * cos(a - 0.225 * side) + 10 * curl,
+        ],
       ]
       // Bring a few lengths forward over the temples.
       if (Math.abs(i) > 54)
         for (let k = 1; k < 6; k++) path[k][2] += (Math.abs(i) - 54) * (k === 1 ? 0.9 : 1.58)
-      lock(path, 5.2 + f, 1.8 + 0.44 * g, 1.23 + 0.21 * h + 0.28 * f, 13)
+      lock(path, 6.4 + f, 2.7 + 0.44 * g, 1.23 + 0.21 * h + 0.28 * f, 13)
       if (i % 2)
         lock(
           path.map(([x, y, z], j) => [x + (3 + j * 0.52) * xx, y + 2 - j * 1.56, z - (4 + j * 0.49) * zz]),
@@ -347,23 +352,24 @@ export function haircut(style, tucked = false) {
         )
     }
   }
-  if (!cap && !bun && !bob) {
+  if (!bun && !bob) {
     // Stagger the nape. Layers follow the occipital curve, with sides
     // clipped closer than the crown and an angled sweep at the back.
     for (let i = -53; i <= 53; i++) {
       const a = i * 0.026,
         f = sin(i * 42.56),
         g = cos(i * 13.55)
-      const h = -52 + 53 * sin(a) ** 2 + f * 5
+      const h = -42 + 34 * sin(a) ** 4 + f * 2 + 3 * g
       const path = [
         [41 * sin(a - 0.26), 147, -15 - 53 * cos(a - 0.26)],
         [75 * sin(a - 0.21), 117, -17 - 92 * cos(a - 0.21)],
-        [87 * sin(a - 0.15), 63, -16 - 111 * cos(a - 0.15)],
+        [83 * sin(a - 0.15), 64, -16 - 106 * cos(a - 0.15)],
         [86 * sin(a - 0.04), 24 + 10 * g, -13 - 111 * cos(a - 0.04)],
         [77 * sin(a + 0.04), h + 18, -13 - 96 * cos(a + 0.04)],
-        [66 * sin(a + 0.08), h, -9 - 84 * cos(a + 0.08)],
+        [68 * sin(a + 0.08), h, -12 - 78 * cos(a + 0.08)],
       ]
-      lock(path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, 12)
+      // Under a uniform cap only the hair below the band is exposed.
+      lock(cap ? path.slice(2) : path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, cap ? 6 : 12)
     }
   }
   const geo = new T.BufferGeometry()

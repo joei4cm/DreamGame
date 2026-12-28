@@ -1,3 +1,5 @@
+import { frame } from './humanPose.js'
+import { scarfPoint } from './humanSculpt.js'
 import { facePerformance } from './facePerformance.js'
 const black = 0x1c1c20,
   leather = 0x412e28,
@@ -72,11 +74,12 @@ export function portrait(
   // Behind the moving lip seam. Socket depth varies with the face scan.
   const aperture = ((signal >> 8) & 63) / 132
   if (aperture > 0.025) {
-    const y = female ? (mature ? 1.551 : 1.555) : mature || v === 11 ? 1.55 : 1.552
-    const z = mature || v === 11 ? 0.079 : 0.084
-    f('ball', 0, y - 0.005, z - 0.008, 0.048 * width, 0.029, 0.022, 0x290f11)
-    f('ball', 0, y + 0.001, z, 0.033 * width, 0.009, 0.009, 0xbaa497)
-    f('ball', 0, y - 0.006 - 0.015 * aperture, z - 0.002, 0.031 * width, 0.008, 0.01, 0x863730)
+    const y = female && !mature ? 1.554 : 1.55
+    const z = mature || v === 11 ? 0.081 : 0.085
+    const parted = Math.min(1, aperture / 0.22)
+    f('ball', 0, y - 0.005, z - 0.014, 0.044 * width, 0.027, 0.018, 0x290f11)
+    f('incisors', 0, y + 0.003 - 0.0037 * parted, z, width, 1, 1, 0xe6d8c5)
+    f('ball', 0, y - 0.004 - 0.017 * aperture, z - 0.004, 0.029 * width, 0.007, 0.009, 0x8f4b47)
   }
   const furHat = (role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
@@ -96,7 +99,7 @@ export function portrait(
             : 'croppedHair'
   f(style, 0, 0, 0, width, 1, 1, hair)
   for (const s of [-1, 1]) {
-    if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
+    if (female) f('ball', s * 0.072 * width, 1.579, 0.008, 0.0055, 0.0075, 0.0055, gold)
     if (v === 8 || (v > 9 && v % 6 === 2)) {
       f('spectacles', s * 0.034, 1.624, 0.104, 1, 1, 1, 0x4a3424, s * 0.131)
       f('box', s * 0.071, 1.632, 0.046, 0.0022, 0.0026, 0.112, 0x493226, -s * 0.132)
@@ -142,7 +145,17 @@ export function portrait(
   }
 }
 
-export function glove(p, s, wrist, elbow, open, aiming, detail, color, { vault, ride, brawl } = {}) {
+export function glove(
+  p,
+  s,
+  wrist,
+  elbow,
+  open,
+  aiming,
+  detail,
+  color,
+  { vault, ride, brawl, relax = 0 } = {},
+) {
   const [x, y, z] = wrist
   const [dx, dy, dz] = wrist.map((v, i) => v - elbow[i])
   if (!detail) {
@@ -199,7 +212,7 @@ export function glove(p, s, wrist, elbow, open, aiming, detail, color, { vault, 
     color,
     closed || open ? 0 : -s * 0.37,
     roll,
-    pitch,
+    closed || open ? pitch : pitch * (1 - 0.35 * relax),
   )
 }
 
@@ -221,12 +234,12 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
   if (fieldJacket) {
     torso('collar', 0, 0, 0, 1.09, 1, 1.17, collar)
-    torso('muffler', 0, 0.008, 0, 0.77, 1, 0.756, scarf)
+    torso('muffler', 0, 0.017, 0, 0.77, 1, 0.756, scarf)
   } else {
     const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
     torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
-    if (wrap) torso('shawl', 0, 0.006, 0, 0.978, 1, 1.0, v === 2 ? 0x9e3930 : scarf)
-    else torso('muffler', 0, -0.002, 0, 0.824, 1, 0.945, knit)
+    if (wrap) torso('shawl', 0, 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
+    else torso('muffler', 0, 0.012, 0, 0.824, 1, 0.945, knit)
   }
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
@@ -295,27 +308,15 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
   } else if (wrap && !bag && !vest && v % 5 !== 1) {
     const breeze = run + 0.33 * tuck
-    const angle = 0.065 + breeze * (0.72 + 0.21 * sin(step * 1.67)) + 0.038 * sin(time * 2.8)
-    const flick = 0.108 + 0.115 * sin(step - 0.5) * breeze
-    const x = -0.034,
-      y = 1.482,
-      z = -0.165
+    const angle = 0.045 + breeze * (0.55 + 0.154 * sin(step * 1.67)) + 0.024 * sin(time * 2.8)
+    const flick = 0.088 + 0.125 * sin(step - 0.5) * breeze
     const tailColor = v === 2 ? 0x9e3930 : scarf
-
-    torso('scarfTail', x, y, z, 1, 1, 1, tailColor, 0, flick, angle)
-    for (let i = -4; i <= 4; i++)
-      pad(
-        x + 0.011 * i + 0.39 * sin(flick) * cos(angle) - 0.011,
-        y - 0.405 * cos(angle),
-        z - 0.399 * sin(angle),
-        0.005,
-        0.048,
-        0.007,
-        tailColor,
-        0,
-        flick + i * 0.032,
-        angle,
-      )
+    const tail = frame(torso, [0, 0, 0.064], [-0.03, 1.468, -0.119], 0, flick, angle)
+    tail('scarfTail', 0, 0, 0, 1, 1, 1, tailColor)
+    for (let i = -4; i <= 4; i++) {
+      const [x, y, z] = scarfPoint(-0.39, Math.PI - Math.asin(0.22 * i))
+      tail('round', x, y - 0.013, z, 0.004, 0.032, 0.004, tailColor, 0, 0.03 * i)
+    }
   }
   if (v === 11) {
     // Red enamel railway pin and two worn strap adjusters.

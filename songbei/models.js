@@ -319,18 +319,19 @@ export function person(
       if (skate) shoe('round', 0, 0.003, 0.061, 0.014, 0.052, 0.363, chrome)
       if (hero) {
         for (let k = 0; k < 3; k++)
-          shoe(
-            'round',
-            0,
-            0.106 + k * 0.01,
-            0.139 - k * 0.021,
-            0.086,
-            0.009,
-            0.011,
-            0x564942,
-            0,
-            0.081 * sin(k),
-          )
+          for (const side of [-1, 1])
+            shoe(
+              'round',
+              0,
+              0.105 + k * 0.0105,
+              0.135 - k * 0.019,
+              0.074,
+              0.004,
+              0.005,
+              0x463c33,
+              side * 0.31,
+              side * 0.161,
+            )
         shoe('round', 0, 0.043, -0.078, 0.086, 0.025, 0.013, 0x453831)
       }
     }
@@ -367,7 +368,7 @@ export function person(
     link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
     link(p, pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
     if (detail) {
-      link(p, 'pole', end, cuff, 0.109, 0.119, wind ? 0xefe2c8 : pants, 0.009)
+      link(p, 'knitCuff', end, cuff, 0.102, 0.11, wind ? 0xd9d1bd : pants, 0.021)
       if (!role || wind) {
         const badge = shoulder.map((v, i) => v + 0.33 * (elbow[i] - v))
         // Align the sewn badge to the upper sleeve, even with the arm raised.
@@ -416,9 +417,10 @@ export function person(
         aiming,
         detail,
         variant ? skin : leather,
-        { vault, ride, brawl },
+        { vault, ride, brawl, relax: gesture ? 0 : idle },
       )
   }
+  if (detail && !ride && !dining && !down) torso('denimSeat', 0, 0, 0, 1, 1, 1, pants)
   winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant)
   portrait(
     face,

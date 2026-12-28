@@ -253,7 +253,9 @@ export function street(canvas) {
       : investigation?.photo
         ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
         : stud
-          ? 38
+          ? stud === 1 && !showcase.full
+            ? 23
+            : 38
           : hood
             ? portrait
               ? 77
@@ -279,12 +281,16 @@ export function street(canvas) {
           (face
             ? showcase.full
               ? Math.max(3.61, 1.35 / camera.aspect)
-              : Math.max(0.89, 0.56 / camera.aspect)
+              : Math.max(1.41, 0.884 / camera.aspect)
             : Math.max(6.12, 8.15 / camera.aspect)) * showcase.zoom
         const u = face ? 0 : car.x,
           v = face ? 0 : car.z
-        const y = face ? (showcase.full ? 0.86 : 1.548) * statureOf(variant) : 0.91
-        camera.position.set(u + Math.sin(a) * d, y + d * (face ? 0.075 : 0.21), v + Math.cos(a) * d)
+        const y = face ? (showcase.full ? 0.86 : 1.557) * statureOf(variant) : 0.91
+        camera.position.set(
+          u + Math.sin(a) * d,
+          y + d * (face ? (showcase.full ? 0.075 : 0.043) : 0.21),
+          v + Math.cos(a) * d,
+        )
         camera.lookAt(u, face ? y : portrait ? y - 0.085 : y, v)
       }
     } else if (hood) {

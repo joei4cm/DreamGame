@@ -8,7 +8,11 @@ export function tailor(material, shapes) {
     const kind =
       key.startsWith('lapel') || key === 'collar' || key === 'visor' || key === 'flatCap'
         ? 7
-        : key === 'knitCap' || key === 'muffler' || key === 'scarfTail' || key === 'innerShirt'
+        : key === 'knitCuff' ||
+            key === 'knitCap' ||
+            key === 'muffler' ||
+            key === 'scarfTail' ||
+            key === 'innerShirt'
           ? 1
           : key === 'shawl'
             ? 6

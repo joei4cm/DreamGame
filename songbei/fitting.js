@@ -51,13 +51,19 @@ export function fitGarments(shapes, rings) {
         tone = panel(id, part, t, a, 1)
       // One continuous trouser leg. Keep fabric around the kneecap, gather
       // it just above the boot and carry the inseam all the way to the hip.
-      const cut = part ? 1 + 0.32 * Math.sin(t * 1.88) : 0.87 + 0.13 * t + 0.12 * Math.sin(t * Math.PI)
+      const cut = part
+        ? 1 + 0.32 * Math.sin(t * 1.88)
+        : 1 - 0.102 * Math.sin(2 * Math.PI * t) + 0.042 * Math.sin(Math.PI * t)
       const fade = Math.min(1, Math.abs(y) * 5)
-      const fold = 0.033 * Math.sin(42 * y + 2 * Math.sin(a)) * Math.exp(-16 * y * y)
+      const gather =
+        0.051 * Math.sin(39 * y + 1.8 * Math.cos(a) + Math.sin(2 * a)) * Math.exp(-(((y + 0.81) / 0.16) ** 2))
+      const fold =
+        0.042 * Math.sin(37 * y + 2 * Math.sin(a) + 1.5 * Math.cos(2 * a)) * Math.exp(-16 * y * y) + gather
       const tuck = part ? Math.min(1, Math.max(0, (y - 0.65) * 3.3)) : 0
       const radius = 0.5 * (cut + 0.36 * r * fade + fold) * (j === 0 ? 0.84 : 1) * (1 - 0.37 * tuck * tuck)
       const shade = 0.91 + (0.22 * r + 0.33 * tone) * fade - 0.13 * Math.abs(Math.sin(a)) ** 80 + 1.8 * fold
-      return [Math.sin(a) * radius, y, Math.cos(a) * radius, shade, 5, shade]
+      const back = -0.089 * Math.exp(-(((y + 0.4) / 0.24) ** 2))
+      return [Math.sin(a) * radius, y, Math.cos(a) * radius + back, shade, 5, shade]
     })
     // The cuff, gathered elbow and padded sleeve head share a continuous
     // surface. Sample the scan once over the full arm, wrist to shoulder.
@@ -75,7 +81,7 @@ export function fitGarments(shapes, rings) {
       const fold =
         0.026 * Math.sin(44 * y + 3 * z + 1.31 * Math.sin(3 * a)) * pinch +
         0.021 * Math.sin(52 * y - 2 * x + z) * wrist +
-        0.015 * Math.sin(17 * y + 5 * a)
+        0.007 * Math.sin(17 * y + 5 * a)
       const cuff = t < 0.084
       const radius =
         (cuff ? 0.384 : 0.47 + 0.103 * t + fold + 0.103 * pattern - 0.016 * seam) *
