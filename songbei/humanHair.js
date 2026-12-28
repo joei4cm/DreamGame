@@ -5,7 +5,7 @@ import { scalp } from './bodyPanels.js'
 import * as T from 'three'
 const { PI, sin, cos, max, min, sqrt, exp } = Math
 const tau = PI * 2
-export function haircut(style, tucked = false) {
+export function haircut(style, tucked = false, cut = '') {
   const p = [],
     c = [],
     ind = [],
@@ -42,7 +42,7 @@ export function haircut(style, tucked = false) {
     bun = style === 'bun',
     cap = style === 'cap'
   const long = bob || bun
-  const part = style === 'part' ? 0.36 : bun ? -0.12 : -0.38
+  const part = cut === 'driver' ? -0.21 : style === 'part' ? 0.36 : bun ? -0.12 : -0.38
   // Forehead, temples, sideburns and neckline.
   sweep(30, 112, (t, a) => {
     const f = cos(a),
@@ -370,6 +370,78 @@ export function haircut(style, tucked = false) {
       ]
       // Under a uniform cap only the hair below the band is exposed.
       lock(cap ? path.slice(2) : path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, cap ? 6 : 12)
+    }
+  }
+  // The nape and sideburns stay visible in the chase camera. Clip the
+  // officer's neckline, leave curls outside the mechanic's cap, and
+  // feather the older conductor's silver temples.
+  if (cap) {
+    // Blend the temple into the area above the ear under a peaked cap.
+    for (const side of [-1, 1])
+      for (let j = 0; j < 26; j++) {
+        const t = j / 25,
+          h = sin(j * 5.22)
+        lock(
+          [
+            [side * 66, 93, 36 - 91 * t],
+            [side * 78, 74, 42 - 102 * t],
+            [side * (81 + 3 * h), 48, 39 - 104 * t],
+            [side * (79 - 5 * t), 22 + 6 * h, 34 - 102 * t],
+            [side * 74, 12 + 7 * h - 14 * t, 29 - 99 * t],
+          ],
+          3.9,
+          2.2,
+          1 + 0.32 * h,
+          10,
+        )
+      }
+  }
+  if (cap && cut && cut !== 'uniform') {
+    for (let j = -32; j <= 32; j++) {
+      const a = j * 0.045,
+        bend = sin(j * 3.17 + 1),
+        tip = cos(j * 1.74)
+      const reach = cut === 'garage' ? 14 : 5
+      const point = (r, y, t) => [r * sin(a + t) * 0.77, y, -14 - r * cos(a + t)]
+      lock(
+        [
+          point(94, 56, 0),
+          point(111, 27, 0.05 * bend),
+          point(103, 2, 0.08 * bend),
+          point(95, -14 + 19 * sin(a) ** 2, 0.11 * bend),
+          point(91 + tip * reach, -34 + 34 * sin(a) ** 2 + tip * reach, 0.04 * bend),
+        ],
+        2.6 + 0.65 * tip,
+        1.7,
+        cut === 'silver' ? 1.32 + 0.55 * tip : 1.12 + 0.32 * bend,
+        9,
+      )
+    }
+  }
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i],
+      y = p[i + 1] - 1.6,
+      z = p[i + 2]
+    const neck = min(1, max(0, (0.053 - y) * 12))
+    if (cut === 'uniform') {
+      p[i] *= 1 - 0.066 * neck
+      p[i + 1] += 0.019 * neck
+      p[i + 2] *= 1 - 0.082 * neck
+    } else if (cut === 'silver') {
+      c[i] *= 1 + max(0, (Math.abs(x) - 0.045) * 14) * (0.72 + 0.34 * sin(c[i + 2]))
+      p[i + 1] -= 0.011 * neck
+    } else if (cut === 'garage') {
+      p[i + 2] += neck * 0.005 * sin(213 * x + 71 * y)
+      p[i + 1] -= 0.009 * neck
+    } else if (cut === 'driver') {
+      const brow = max(0, min(1, z * 17)) * max(0, min(1, (0.144 - y) * 16))
+      p[i + 1] += 0.014 * brow * (0.44 + sin(x * 29) ** 2)
+      p[i] += 0.005 * sin(z * 27) * neck
+      c[i] *= 1.19 + 0.13 * sin(c[i + 2] * 2)
+    } else if (bob && y < 0.012) {
+      const ends = min(1, (0.012 - y) * 6.8)
+      p[i + 1] += ends * (tucked ? 0.048 : 0.014 * sin(x * 21))
+      p[i] *= 1 + ends * (tucked ? -0.06 : 0.048)
     }
   }
   const geo = new T.BufferGeometry()

@@ -40,6 +40,15 @@ function hands() {
       out[key + (side === 1 ? 'L' : 'R')] = g
     }
   }
+  for (const side of ['L', 'R']) {
+    const curled = out['rest' + side].clone()
+    // Keep the fingers relaxed in a sprint, clearing the hip on recovery.
+    const p = curled.attributes.position.array,
+      q = out['fist' + side].attributes.position.array
+    for (let i = 0; i < p.length; i++) p[i] += 0.63 * (q[i] - p[i])
+    curled.computeVertexNormals()
+    out['jog' + side] = curled
+  }
   return out
 }
 export const handShapes = hands()

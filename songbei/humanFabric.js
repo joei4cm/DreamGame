@@ -164,7 +164,40 @@ export function tailor(material, shapes) {
           '#include <color_fragment>',
           `
   #include <color_fragment>
-  diffuseColor.rgb*=twill();
+  float fibre=twill();
+  diffuseColor.rgb*=fibre;
+  // Panel keys 10..17 coats, 20..27 sleeves, 30..37 trousers.
+  // Cut on the resting garment: piping follows the sleeve as the elbow bends.
+  if(fabric>3.5 && fabric<5.5 && flow>=10. && flow<29.){
+    vec3 q=garment;
+    bool arm=flow>19.;
+    float cut=flow-(arm?20.:10.);
+    float ax=abs(q.x);
+    if(abs(cut-2.)<.2){
+      float y=arm?(q.y-.50+.06*q.z)*.34:q.y-1.29-.11*ax;
+      float band=1.-smoothstep(.032,.038,abs(y));
+      float binding=1.-smoothstep(.002,.007,abs(y+.019));
+      vec3 canvas=mix(vec3(.49,.128,.027),vec3(.74,.56,.32),binding);
+      diffuseColor.rgb=mix(diffuseColor.rgb,canvas*fibre*vColor.r/max(.005,vColor.r+.008),band*.85);
+    }else if(abs(cut-1.)<.2){
+      float hem=arm?(q.y+.77)*.35:q.y-.913;
+      float seam=arm?abs(hem):abs(q.y-1.25-.39*ax);
+      diffuseColor.rgb*=1.-.50*(1.-smoothstep(.002,.008,seam));
+      diffuseColor.rgb+=vec3(.117,.064,.026)*(1.-smoothstep(.001,.005,abs(seam-.011)));
+      if(hem<0.)diffuseColor.rgb*=.61+.16*thread(400.*q.x);
+    }else if(!arm && cut<.2){
+      float fold=q.y-1.27-.12*ax;
+      diffuseColor.rgb*=1.+.15*smoothstep(.0,.016,fold)-.31*(1.-smoothstep(.0,.009,abs(fold)));
+    }else if(!arm && cut<4.5){
+      float dart=abs(ax-.123-.24*abs(q.y-1.028));
+      diffuseColor.rgb*=1.-.35*(1.-smoothstep(.001,.006,dart));
+      if(abs(cut-3.)<.2 && abs(q.y-1.014)<.034)diffuseColor.rgb*=.57;
+    }else if(cut>4.5){
+      float row=(arm?q.y*3.3:q.y*9.)+.33*ax;
+      float pitch=abs(fract(row+.5)-.5);
+      diffuseColor.rgb*=.89+.14*sin(3.14*pitch)-.35*(1.-smoothstep(.01,.09,pitch));
+    }
+  }
   if(abs(fabric-3.)<.4) {
     float glint=.5+.5*thread(flow*2.+sin(flow*.12));
     float lobe=pow(.5+.5*cos(garment.y*26.+garment.x*6.+garment.z*9.+.4*thread(flow*.048)),8.);

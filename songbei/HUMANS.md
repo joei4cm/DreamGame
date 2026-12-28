@@ -86,8 +86,8 @@
 | 角色 | 输入目录 | 全身素材 | 作者 |
 | --- | --- | --- | --- |
 | 民警 | 6cf55 | Eric Rigged 001 | Renderpeople |
-| 出租车司机 | 37ef8 | Nathan Animated 003 | Renderpeople |
-| 机修工 | 9a27e | Dennis Posed 004 | Renderpeople |
+| 出租车司机 | 9a27e | Dennis Posed 004 | Renderpeople |
+| 机修工 | 37ef8 | Nathan Animated 003 | Renderpeople |
 | 宋晓梅 | 6f3bc | Sophia Animated 003 | Renderpeople |
 | 话务员小乔 | 2c752 | Woman Walking | Arion Digital |
 | 小孟 | 9a6e9 | Athletic African man walking 223 | deep3dstudio |
@@ -96,9 +96,25 @@
 
 小乔素材提供了几何、纹理和许可，未核实真人扫描工艺。其余七项采用扫描供应方的模型。原始姿态、服装、细分密度各不相同。卢师傅的输入有约 137 万顶点，无颜色贴图。赵丹使用成年人未被遮挡的部分，遮挡处保留冬装的基础裁片。
 
-工具按脚踝、膝、髋、腰、肩、腕与头部对齐身体，分别采样截面半径和局部明暗。游戏用这些数据拟合自己的冬装、头型和关节。眼睑、嘴唇、眼球保留表情网格，面部底图仍是虚构肖像。腿部一次绘制一条连续裤管，屈膝处在两段骨骼之间平滑过渡。行人远景继续使用简化模型。浏览器无需加载原始高模。
+### 从静态姿势到可动网格
 
-离线重建时，将对应版本的 scene.gltf、scene.bin 和纹理按各自相对路径放进表中的输入目录，在每个目录的 source 文件中记录下载目录 URL，在上一级的 licenses 中放入以对应目录名开头的原始许可文本。使用 Python 3、NumPy、SciPy 和 Pillow 执行 `python3 tools/castBodies.py /path/to/sources`。动作数据来源见 [GAIT.md](GAIT.md)。
+1. `tools/scanTailor.py` 读取原始 GLTF 顶点与明度。在每条肩肘腕和髋膝踝骨链的局部坐标中展开衣料，过滤落到其他肢体的点。按各自的采样位置做 Delaunay 三角化，补上被遮挡的区域，合拢接缝。调整领口、腰带、关节和袖口以容纳冬装。扫描表面的起伏与衣料明暗保留在 `scanData.js` 中。
+2. 每人有独立的衣身、袖管、裤管和肘膝混合权重。同一角色的左右肢体复用自身裁片。手、鞋、帽子等配件仍在角色间复用。游戏用 `legSkin.js` 同步更新可见表面和投影。普通远景行人保留简化模型。
+3. `tools/scanFaces.mjs` 使用 MPFB2 的离线表情网格，按肖像坐标和各自的头形数据调整轮廓，细分后锁定眼睑和唇缝再分别减面。输出到 `faceStreams.js` 的九组几何中有八名主要角色和一款老年女性。每颗头常规 13,200 个三角面，近景 52,800 个。五官取自虚构肖像，头发用曲线生成，没有还原扫描对象本人的长相。
+4. `scanBinding.test.js` 从实际人物装配函数中读取头、发、衣和四肢，检查各自的来源、几何差异、关节权重和动捕轨迹。三位主角和五名案件人物在同一套运动逻辑上按自身比例绑定。
+
+### 离线重建
+
+将对应版本的 scene.gltf、scene.bin 和纹理按各自相对路径放进表中的输入目录，在每个目录的 source 文件中记录下载目录 URL，在上一级的 licenses 中放入以对应目录名开头的原始许可文本。使用 Python 3、NumPy、SciPy 和 Pillow。头部重建还需 Node.js、项目依赖和可供 Node 解析的 `meshoptimizer@1.3.0`。正常构建直接打包已生成的数据，无需模型下载或 Python 环境。
+
+```sh
+python3 tools/castBodies.py /path/to/sources
+python3 tools/scanTailor.py /path/to/sources
+node tools/scanFaces.mjs
+node --test scanBinding.test.js portrait.test.js humanPose.test.js
+```
+
+`castBodies.js` 只用于离线头形拟合，表内数组保持旧采样顺序，由 `contour` 单独映射。四肢动捕来源和重建见 [GAIT.md](GAIT.md)。
 
 ### 剧情对白
 

@@ -406,16 +406,20 @@ export const humanShapes = {
   tuckedHair: haircut('bob', true),
   tiedHair: haircut('bun'),
   underHair: haircut('cap'),
+  driverHair: haircut('part', false, 'driver'),
+  uniformHair: haircut('cap', false, 'uniform'),
+  garageHair: haircut('cap', false, 'garage'),
+  veteranHair: haircut('cap', false, 'silver'),
   ...handShapes,
-  visageM: visage(false, 0),
-  visageF: visage(true, 0),
-  visageMature: visage(false, 0.61, 0.33),
-  visageLean: visage(false, 0.23, -0.64),
-  visageRound: visage(false, 0.16, 0.8),
-  visageSilver: visage(false, 0.98, -0.78),
-  visageBelle: visage(true, 0.17, -0.82),
-  visageDan: visage(true, 0.21, 0.36, true),
-  visageElder: visage(true, 0.78, 0.65),
+  visageM: visage('visageM'),
+  visageF: visage('visageF'),
+  visageMature: visage('visageMature'),
+  visageLean: visage('visageLean'),
+  visageRound: visage('visageRound'),
+  visageSilver: visage('visageSilver'),
+  visageBelle: visage('visageBelle'),
+  visageDan: visage('visageDan'),
+  visageElder: visage('visageElder'),
   lapelL: lapel(-1),
   lapelR: lapel(1),
   scarfTail: knit(),
@@ -606,4 +610,4 @@ for (let i = 0; i < cap.attributes.position.count; i++) {
 }
 cap.computeVertexNormals()
 tailor(humanCloth, humanShapes)
-fitGarments(humanShapes, rings)
+fitGarments(humanShapes)

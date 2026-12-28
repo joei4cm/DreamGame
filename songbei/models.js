@@ -1,4 +1,4 @@
-import { strideLayer, shotLayer } from './performance.js'
+import { strideLayer, shotLayer, rigs } from './performance.js'
 import { costume } from './fitting.js'
 import { posture } from './facePerformance.js'
 import { doorTrim } from './boardingHinge.js'
@@ -110,10 +110,12 @@ export function person(
   const tuck = min(1, lift * 1.29) * (vault ? 0.65 : 1)
   // Compression peaks after contact, never in the first airborne frame.
   const land = sin(PI * (player?.landing || 0))
+  const pattern = costume(variant, role)
+  const binding = pattern?.id ?? (variant || role) % rigs.length
   const poses = walk
     ? [-1, 1].map((s) =>
         directedGait(
-          strideLayer(sampleGait(step, run, s), step, run, s, variant || role),
+          strideLayer(sampleGait(step, run, s), step, run, s, binding),
           step,
           run,
           s,
@@ -124,10 +126,9 @@ export function person(
     : null
   const gait = poses?.[1]
   const draw = local(put, x, z, yaw)
-  const pattern = detail ? costume(variant, role) : null
   const p = (type, u, y, v, w, h, d, ...args) =>
     draw(
-      pattern?.[type] ?? type,
+      detail ? (pattern?.[type] ?? type) : type,
       u * girth,
       y * stature + (type === 'shade' ? 0 : lift),
       v * girth,
@@ -147,7 +148,7 @@ export function person(
       ? 0x623c2c
       : variant
         ? [
-            0x394e59, 0x74313e, 0x835137, 0x4c3644, 0x35504e, 0x41596b, 0x673330, 0x304657, 0x51433b,
+            0x394e59, 0x74313e, 0x7c2835, 0x4c3644, 0x35504e, 0x41596b, 0x673330, 0x304657, 0x51433b,
             0x986340, 0x75444c,
           ][variant % 11]
         : base
@@ -336,7 +337,7 @@ export function person(
       }
     }
     const shoulder = torso.at(
-      s * 0.194,
+      s * rigs[binding][0],
       1.351 +
         walk * (pose?.shoulder || 0) +
         (fire?.shoulder || 0) * (s > 0 ? 0.024 : 0.009) +
@@ -366,7 +367,7 @@ export function person(
     const cuff = wrist.map((v, i) => v + 0.02 * (elbow[i] - v))
     const end = wrist.map((v, i) => v + 0.09 * (elbow[i] - v))
     link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
-    link(p, pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
+    link(p, detail && pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
     if (detail) {
       link(p, 'knitCuff', end, cuff, 0.102, 0.11, wind ? 0xd9d1bd : pants, 0.021)
       if (!role || wind) {
@@ -417,7 +418,7 @@ export function person(
         aiming,
         detail,
         variant ? skin : leather,
-        { vault, ride, brawl, relax: gesture ? 0 : idle },
+        { vault, ride, brawl, relax: gesture ? 0 : idle, jogging: !gesture && run * walk > 0.48 },
       )
   }
   if (detail && !ride && !dining && !down) torso('denimSeat', 0, 0, 0, 1, 1, 1, pants)

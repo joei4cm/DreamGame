@@ -9,7 +9,7 @@ import { threadTarget } from './thread.js'
 import { echoTarget } from './echo.js'
 import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
 import { seriesTarget } from './series.js'
-import { cameraLimit, followRig, streetBoom } from './followCamera.js'
+import { cameraLimit, followRig, streetBoom, pedestrianLift } from './followCamera.js'
 import { entrances } from './outskirts.js'
 import { noirCar, noirTarget } from './noir.js'
 import { buildBarriers } from './barrierArt.js'
@@ -115,6 +115,7 @@ export function street(canvas) {
     sun.shadow.bias = -0.0003
   }
   const rig = followRig()
+  const clearTraffic = pedestrianLift()
   const headlight = new T.SpotLight(0xffe1ac, 0, 28, 0.49, 0.75, 1.4)
   const tailLight = new T.PointLight(0xff2414, 0, 4.8, 1.4)
   scene.add(headlight, headlight.target, tailLight)
@@ -329,8 +330,16 @@ export function street(canvas) {
       distance = T.MathUtils.lerp(distance, aimDistance, shoulder)
       height = T.MathUtils.lerp(height, 1.88, shoulder)
       const boom = !high && !g.drive && shoulder < 0.01 ? streetBoom(x, z, sx, cz, distance, entrances) : null
-      if (boom) height += boom.lift
-      else {
+      if (boom) {
+        height += boom.lift
+        const rise = clearTraffic(g, t, boom.dx, boom.dz, height)
+        // A flat vertical lift alone still leaves the roof between the
+        // camera and the shoulders when traffic brushes past a pedestrian.
+        const tuck = 1 - 0.57 * T.MathUtils.smoothstep(rise, 0.65, 2.55)
+        boom.dx *= tuck
+        boom.dz *= tuck
+        height += rise
+      } else {
         const limit = cameraLimit(x + offset * cz, z - offset * sx, sx, cz, distance, entrances)
         height += Math.sqrt(distance * distance - limit * limit)
         distance = limit

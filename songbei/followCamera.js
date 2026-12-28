@@ -88,3 +88,46 @@ export function streetBoom(x, z, sx, cz, distance, plots) {
   const dz = end.dz * (1 - slide) + (cross ? along : out) * slide
   return { dx, dz, lift: lost * (0.72 - 0.61 * slide) }
 }
+
+// Trace the chest-height sight line through each vehicle in its own
+// frame. Use the near roof edge, not the centre, to clear a passing van.
+export function pedestrianLift() {
+  let previous,
+    time = 0,
+    lift = 0
+  return (g, t, dx, dz, height) => {
+    let needed = 0
+    function trace(b) {
+      const x = g.x - b.x,
+        z = g.z - b.z
+      if (x * x + z * z > dx * dx + dz * dz + 8 * Math.hypot(dx, dz) + 16) return
+      const c = Math.cos(b.angle ?? 0),
+        s = Math.sin(b.angle ?? 0)
+      let near = 0,
+        far = 1
+      function slab(u, d, r) {
+        if (Math.abs(d) < 1e-6) return Math.abs(u) <= r
+        const a = (-r - u) / d,
+          b = (r - u) / d
+        near = Math.max(near, Math.min(a, b))
+        far = Math.min(far, Math.max(a, b))
+        return near <= far
+      }
+      const tall = b.style === 'van' || b.style === 'pickup'
+      if (!slab(x * c - z * s, dx * c - dz * s, (b.w ?? 1) + 0.18)) return
+      if (!slab(x * s + z * c, dx * s + dz * c, (b.l ?? 2.3) - (tall ? 0.24 : 0.74))) return
+      const roof = tall ? 2.24 : 1.63
+      // Near contact: keep the horizon visible even when backed against a door.
+      needed = Math.max(needed, Math.min(2.55, 1.19 + (roof - 1.19) / Math.max(0.12, near) - height))
+    }
+    for (const b of g.traffic ?? []) trace(b)
+    for (const b of g.parked ?? []) trace(b)
+    if (g.car) trace(g.car)
+    const dt = t - time
+    if (g !== previous || dt <= 0 || dt > 0.5) lift = needed
+    else lift += (needed - lift) * (1 - Math.exp(-dt * (needed > lift ? 17 : 4)))
+    time = t
+    previous = g
+    return lift
+  }
+}

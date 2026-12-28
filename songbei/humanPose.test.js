@@ -207,12 +207,16 @@ test('不同脸型保留眼位，近景肌肉和对话表情随时间变化', ()
   }
   const lean = humanShapes.visageLean.attributes,
     wide = humanShapes.visageRound.attributes
-  let widthDelta = 0
-  for (let i = 0; i < lean.position.count; i++)
-    if (!lean.cells.getX(i)) {
-      widthDelta = Math.max(widthDelta, Math.abs(lean.position.getX(i) - wide.position.getX(i)))
+  // Each face has its own triangle indices. Compare the same anatomical slab.
+  function jawRadius({ position: p, cells }) {
+    let w = 0
+    for (let i = 0; i < p.count; i++) {
+      if (!cells.getX(i) && Math.abs(p.getY(i) - 1.55) < 0.01 && p.getZ(i) > 0)
+        w = Math.max(w, Math.abs(p.getX(i)))
     }
-  assert.ok(widthDelta > 0.008)
+    return w
+  }
+  assert.ok(jawRadius(wide) > jawRadius(lean) + 0.004)
   const codes = []
   for (const mood of [0, 2, 3, 4]) {
     person(

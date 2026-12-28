@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chaseYaw, cameraLimit, followRig, streetBoom } from './followCamera.js'
+import { chaseYaw, cameraLimit, followRig, streetBoom, pedestrianLift } from './followCamera.js'
 test('camera follows through wrap and eases after manual rotation', () => {
   const g = { speed: 17, angle: Math.PI - 0.02 }
   const m = { slip: 0 }
@@ -29,4 +29,20 @@ test('影院墙边沿街跑动，镜头留在街侧并避开招牌', () => {
   assert.ok(fromDoor.dx < -3 && fromDoor.dz > 4 && fromDoor.lift === 0)
   const clear = streetBoom(0, 0, 0, 1, 5, [])
   assert.deepEqual(clear, { dx: 0, dz: 5, lift: 0 })
+})
+
+test('步行镜头越过横穿视线的面包车，驶离后平稳复位，忽略身后与侧街的车', () => {
+  const f = pedestrianLift(),
+    van = { x: 0, z: 3, angle: Math.PI / 2, style: 'van' }
+  const g = { x: 0, z: 0, traffic: [van] }
+  const at = (t) => f(g, t, 0, 5.95, 2.19)
+  const high = at(0)
+  assert.ok(high > 1 && high <= 2.55)
+  van.x = 6
+  assert.ok(at(0.05) > 0 && at(0.1) < high)
+  for (let i = 2; i < 28; i++) at(i * 0.1)
+  assert.ok(at(2.9) < 0.001)
+  van.x = 0
+  van.z = -3
+  assert.equal(at(4), 0)
 })

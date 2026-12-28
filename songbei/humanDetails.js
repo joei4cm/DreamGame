@@ -85,18 +85,21 @@ export function portrait(
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
   const watchCap = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14
   const underHat = !role || furHat || driverHat || watchCap
-  const style =
-    v === 5
-      ? 'tuckedHair'
-      : underHat
-        ? 'underHair'
-        : female
-          ? v % 2
-            ? 'tiedHair'
-            : 'longHair'
-          : (hero && role === 1) || v % 2 === 0
-            ? 'partedHair'
-            : 'croppedHair'
+  const style = hero
+    ? ['uniformHair', 'driverHair', 'garageHair'][role]
+    : v === 11
+      ? 'veteranHair'
+      : v === 5
+        ? 'tuckedHair'
+        : underHat
+          ? 'underHair'
+          : female
+            ? v % 2
+              ? 'tiedHair'
+              : 'longHair'
+            : (hero && role === 1) || v % 2 === 0
+              ? 'partedHair'
+              : 'croppedHair'
   f(style, 0, 0, 0, width, 1, 1, hair)
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.072 * width, 1.579, 0.008, 0.0055, 0.0075, 0.0055, gold)
@@ -154,7 +157,7 @@ export function glove(
   aiming,
   detail,
   color,
-  { vault, ride, brawl, relax = 0 } = {},
+  { vault, ride, brawl, relax = 0, jogging = false } = {},
 ) {
   const [x, y, z] = wrist
   const [dx, dy, dz] = wrist.map((v, i) => v - elbow[i])
@@ -202,7 +205,7 @@ export function glove(
   }
   const closed = brawl || (ride && (ride.phase > 0.81 || ride.reach > 0.55))
   p(
-    (closed ? 'fist' : open ? 'spread' : 'rest') + name,
+    (closed ? 'fist' : open ? 'spread' : jogging ? 'jog' : 'rest') + name,
     x,
     y,
     z,
@@ -257,6 +260,13 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
       [1.083, 0.176],
       [1.165, 0.18],
     ]) {
+      if (v === 2) {
+        for (const s of [-1, 1]) {
+          stud(s * 0.065, y, z - 0.013, 0.026, leather)
+          stud(s * 0.065, y, z - 0.009, 0.019, 0xb08a58)
+        }
+        continue
+      }
       stud(0, y, z, 0.023, leather)
       stud(0, y, z + 0.003, 0.016, police ? gold : wrap ? 0x2c2322 : brass)
     }
@@ -339,11 +349,11 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
   }
   if (vest)
     for (const s of [-1, 1]) {
-      pad(0, 1.205, s * 0.164, 0.431, 0.399, 0.097, 0x26312b)
+      pad(0, 1.219, s * 0.164, 0.364, 0.322, 0.079, 0x324037)
       for (const x of [-0.139, 0.139])
         pad(x, 1.372, s * 0.139, 0.082, 0.188, 0.072, 0x37423c, 0, 0, -s * 0.31)
-      for (let j = 0; j < 3; j++) pad(0, 1.115 + j * 0.058, s * 0.218, 0.379, 0.028, 0.022, 0x47514a)
-      pad(0, 1.323, s * 0.219, 0.23, 0.057, 0.011, 0x19221e)
-      for (const x of [-0.096, 0.096]) pad(x, 1.323, s * 0.224, 0.016, 0.039, 0.01, 0x938976)
+      for (let j = 0; j < 3; j++) pad(0, 1.119 + j * 0.055, s * 0.204, 0.322, 0.021, 0.015, 0x47514a)
+      pad(0, 1.317, s * 0.205, 0.23, 0.057, 0.011, 0x19221e)
+      for (const x of [-0.096, 0.096]) pad(x, 1.317, s * 0.212, 0.016, 0.039, 0.01, 0x938976)
     }
 }

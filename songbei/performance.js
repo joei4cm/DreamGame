@@ -1,3 +1,17 @@
+import { regular, relaxed, pace, sprint } from './reachData.js'
+
+// Shoulder breadth, upper and lower arm, walk take mix, sprint take mix,
+// pelvis travel, rib-cage rotation. Indexed in cast order, not NPC number.
+export const rigs = [
+  [0.196, 0.302, 0.285, 0.56, 0.32, 0.92, 1.02],
+  [0.206, 0.307, 0.281, 0.14, 0.72, 0.83, 0.84],
+  [0.192, 0.311, 0.291, 0.82, 0.54, 1.06, 1.13],
+  [0.178, 0.288, 0.275, 0.27, 0.36, 1.06, 0.86],
+  [0.181, 0.294, 0.271, 0.46, 0.23, 1.14, 0.99],
+  [0.203, 0.309, 0.284, 0.71, 0.87, 1.05, 1.12],
+  [0.191, 0.295, 0.279, 0.08, 0.15, 0.73, 0.74],
+  [0.185, 0.298, 0.278, 0.49, 0.67, 1.11, 1.08],
+]
 import { brisk, dash, sit, stand, settle } from './performanceData.js'
 
 function track(data, f, loop = false) {
@@ -14,18 +28,37 @@ export function strideLayer(g, step, run, side, id) {
   const walk = track(brisk, t, true),
     fast = track(dash, t, true)
   const k = side > 0 ? 3 : 7
-  const style = [0.9, 1.07, 1.04, 0.97, 1.02, 1.09, 0.87, 0.95][id % 8]
-  const read = (i) => style * (walk(i) * (1 - run) + fast(i) * run)
+  const [, arm, forearm, walkMix, runMix, travel, rotation] = rigs[id % rigs.length]
+  const read = (i) => walk(i) * (1 - run) + fast(i) * run
   g.lean = read(0)
   g.nod = read(1)
   g.shoulder = read(k)
-  g.elbow = read(k + 3)
+  g.sway *= travel
+  g.pelvis *= rotation
+  g.twist *= rotation
   g.bob = 0.68 * g.bob + 0.32 * read(2)
-  const y = -0.538 + run * 0.214 + read(k + 1),
-    z = 0.036 + run * 0.161 + read(k + 2) * 1.28
-  const ratio = Math.min(1, 0.573 / Math.hypot(g.armX, y, z))
-  g.armY = 0.42 * g.armY + 0.58 * ratio * y
-  g.armZ = 0.42 * g.armZ + 0.58 * ratio * z
+  // Reconstruct each wrist from the recorded segment directions. All four
+  // takes start on the same right footfall, including their elbow poles.
+  const a = track(regular, t, true),
+    b = track(relaxed, t, true),
+    c = track(pace, t, true),
+    d = track(sprint, t, true)
+  function reach(axis) {
+    const i = (side > 0 ? 0 : 6) + axis
+    return (a(i) * (1 - walkMix) + b(i) * walkMix) * (1 - run) + (c(i) * (1 - runMix) + d(i) * runMix) * run
+  }
+  const y = arm * reach(1) + forearm * reach(4)
+  const z = arm * reach(2) + forearm * reach(5)
+  const clearance = 0.069 + 0.012 * run
+  const x =
+    side * (clearance + 0.24 * side * (arm * reach(0) + forearm * reach(3)) - 0.16 * Math.max(0, z - 0.12))
+  const scale = Math.min(1, 0.579 / Math.hypot(x, y, z))
+  g.elbow = reach(2) * arm
+  g.poleY = reach(1)
+  g.poleX = reach(0)
+  g.armX = x * scale
+  g.armY = y * scale
+  g.armZ = z * scale
   return g
 }
 

@@ -8,7 +8,7 @@ import { humanCloth } from './humanSculpt.js'
 function bend(shader, arm = false) {
   const joint = arm ? 'elbowJoint' : 'thighJoint'
   shader.vertexShader =
-    'attribute mat4 ' +
+    'attribute float proximal; attribute mat4 ' +
     joint +
     ';\n' +
     shader.vertexShader
@@ -26,7 +26,7 @@ function bend(shader, arm = false) {
  vec3 lower=vec3(position.x,.383+.883*position.y,position.z);
  vec3 upper=vec3(.786*position.x,-.388+.888*position.y,.742*position.z);`
  }
- float w=smoothstep(-.28,.28,position.y);
+ float w=proximal;
  transformed=mix(lower,(${joint}*vec4(upper,1.)).xyz,w);
  `,
       )
@@ -35,8 +35,15 @@ function bend(shader, arm = false) {
         `
  #include <beginnormal_vertex>
  mat3 m=mat3(${joint});
- vec3 n=normalize(m*(normal*${arm ? 'vec3(.88,1.,.916)' : 'vec3(.786,1.,.742)'}));
- objectNormal=normalize(mix(normal,n,smoothstep(-.28,.28,position.y)));
+ // Normal matrix of the blended linear transform, including local limb scale.
+ m[0]*=${arm ? '.88' : '.786'};
+ m[1]*=${arm ? '.844' : '.888'};
+ m[2]*=${arm ? '.916' : '.742'};
+ mat3 lowerScale=mat3(1.);
+ lowerScale[1].y=${arm ? '.782' : '.883'};
+ m=lowerScale+(m-lowerScale)*proximal;
+ mat3 cofactor=mat3(cross(m[1],m[2]),cross(m[2],m[0]),cross(m[0],m[1]));
+ objectNormal=normalize(cofactor*normal);
  `,
       )
 }

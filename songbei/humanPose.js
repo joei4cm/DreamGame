@@ -250,6 +250,9 @@ export function armPose(
   const arm = blend(blend(offset, swing, walk), airborne, tuck)
   let wrist = arm.map((v, i) => shoulder[i] + v)
   let pole = [s * 0.33, -0.25 + 0.94 * walk * (gait?.elbow || 0), -1]
+  if (gait?.poleY != null && !gesture) {
+    pole = blend(pole, [0.2 * s + 0.45 * gait.poleX, gait.poleY, gait.elbow * 3.2 - 0.25], walk * 0.78)
+  }
   if (aim) {
     wrist = (s > 0 ? aim.grip : aim.support).wrist
     pole = [s * (0.53 + 0.156 * aim.brace), -1, -0.24 - 0.14 * aim.brace]
