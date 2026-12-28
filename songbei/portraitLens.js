@@ -3,7 +3,7 @@ import * as T from 'three'
 // Focus on the actor in view space. The street is rendered only once. A mip
 // pyramid provides the wider footprint of distant lights without a large
 // convolution on phones. Outside portraits we don't allocate a depth target.
-export function portraitLens(renderer) {
+export function portraitLens(renderer, compact = false) {
   const size = new T.Vector2()
   const stage = new T.Scene()
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
@@ -50,6 +50,8 @@ export function portraitLens(renderer) {
     if (!w || !h) return
     if (!target) {
       target = new T.WebGLRenderTarget(w, h, {
+        samples: compact ? 0 : Math.min(4, renderer.capabilities.maxSamples),
+        colorSpace: T.SRGBColorSpace,
         minFilter: T.LinearMipmapLinearFilter,
         generateMipmaps: true,
         depthTexture: new T.DepthTexture(w, h),

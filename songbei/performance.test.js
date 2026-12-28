@@ -19,7 +19,8 @@ test('八名角色实际提交独立的扫描版躯干、衣袖和裤腿，眼�
     for (const [key, n] of [
       ['denimCalf', 2],
       ['denimThigh', 2],
-      ['sleeve', 4],
+      ['sleeve', 2],
+      ['upperArm', 2],
     ])
       assert.equal(parts.filter((x) => x === key + '_' + id).length, n)
     fits.add(humanShapes[coat].attributes.position.array.join(','))
@@ -63,7 +64,7 @@ test('八人走跑动捕在循环处连续，保持脚步锁定', () => {
       }
 })
 
-test('移动、举枪和换乘时裤管保持一个连续网格，批次扩容后关节仍与各人对应', async () => {
+test('移动、举枪和换乘时衣袖与裤管各自保持一个连续网格，批次扩容后关节仍与各人对应', async () => {
   const { Scene } = await import('three')
   const { batch } = await import('./geometry.js')
   const scene = new Scene()
@@ -89,6 +90,17 @@ test('移动、举枪和换乘时裤管保持一个连续网格，批次扩容�
       person(put, i, 0, 0.31 * i, 1, i * 0.47, 1, true, { run: actor ? 0 : 1 }, false, 0, null, false, actor)
     }
     flush()
+    const arms = scene.children.filter((m) => m.geometry.attributes.elbowJoint)
+    assert.equal(arms.length, 1)
+    const [arm] = arms
+    assert.equal(arm.count, 2 * count)
+    const joint = arm.geometry.attributes.elbowJoint
+    for (let i = 0; i < arm.count; i++) {
+      const m = joint.array.slice(i * 16, (i + 1) * 16)
+      assert.ok(m.every(Number.isFinite))
+      assert.ok(Math.abs(m[15] - 1) < 1e-5)
+    }
+    assert.ok(arm.customDepthMaterial)
     const legs = scene.children.filter((m) => m.geometry.attributes.thighJoint)
     assert.equal(legs.length, 1)
     const [leg] = legs

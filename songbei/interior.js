@@ -683,7 +683,7 @@ export function interior(art) {
         g.patrol?.loot > 0,
       )
     pins = home ? [] : roomLabels(camera, b, roomOf[b.key], room)
-    flush()
+    flush(camera)
     renderer.render(scene, camera)
   }
   render.pick = (g, x, y) => pickMark(pins, x, y)

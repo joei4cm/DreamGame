@@ -58,3 +58,36 @@ test('人物近景与案件使用相同人物，浏览不更换职业或服装',
     assert.equal(parts.filter((x) => x.endsWith('Hair')).length, 1)
   }
 })
+
+test('近景细分保留眼球与表情分界，远处退回基础网格，切回近景复用缓冲', async () => {
+  const { Scene, PerspectiveCamera } = await import('three')
+  const { batch } = await import('./geometry.js')
+  const scene = new Scene(),
+    camera = new PerspectiveCamera()
+  const { put, flush } = batch(scene, {}, true)
+  function draw(z) {
+    camera.position.z = z
+    for (const key of ['visageM', 'longHair']) put(key, 0, 0, 0, 1, 1, 1, 0)
+    flush(camera)
+    return scene.children.map((m) => m.geometry)
+  }
+  const [close, hair] = draw(1)
+  assert.equal(close.index.count, humanShapes.visageM.index.count * 4)
+  const { cells, delta, position } = close.attributes
+  for (const a of Object.values(close.attributes)) {
+    assert.equal(a.count, position.count)
+    assert.ok(a.array.every(Number.isFinite))
+  }
+  for (let i = 0; i < position.count; i++) {
+    const eye = cells.getX(i)
+    assert.ok(eye === 1 || eye === 0)
+    if (eye) assert.equal(delta.getY(i), 0)
+  }
+  const [far, short] = draw(10)
+  assert.equal(far, humanShapes.visageM)
+  assert.ok(short.index.count > 0 && short.index.count < hair.index.count)
+  assert.equal(short.attributes.position, hair.attributes.position)
+  const again = draw(1)
+  assert.equal(again[0], close)
+  assert.equal(again[1], hair)
+})

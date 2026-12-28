@@ -19,6 +19,7 @@ const pivot = [0, 1.624, 0.069]
 const indices = Array.from({ length: (view.byteLength - indexStart) / 2 }, (_, i) =>
   view.getUint16(indexStart + 2 * i, true),
 )
+const topology = new T.Uint16BufferAttribute(indices, 1)
 // Sparse expression units use the same vertex order as the neutral head.
 function unpack(source) {
   const result = new Float32Array(count * 3)
@@ -135,10 +136,10 @@ export function visage(female, age, build = 0, dan = false) {
         0.0012 * side * pad(0.14, -0.462, 0.192, 0.19)
       // Add volume to the mandibular angle without scaling the eyes or sockets.
       positions[k] *=
-        1 - 0.16 * Math.min(1, Math.max(0, (-y - 0.92) * 2.83)) * Math.min(1, Math.max(0, (0.1 - z) * 4))
-      positions[k] += x * (female ? 0.01 : 0.009) * pad(0.49, -0.64, 0.2, 0.43)
-      positions[k + 1] += (0.007 + (female ? 0.004 : 0)) * pad(0.05, -1.095, 0.55, 0.395)
-      positions[k + 2] += 0.003 * pad(0, -1.027, 0.328, 0.2)
+        1 - 0.034 * Math.min(1, Math.max(0, (-y - 0.92) * 2.83)) * Math.min(1, Math.max(0, (0.1 - z) * 4))
+      positions[k] += x * (female ? 0.008 : 0.012) * pad(0.49, -0.64, 0.2, 0.43)
+      positions[k + 1] += (female ? 0.008 : 0.004) * pad(0.05, -1.095, 0.55, 0.395)
+      positions[k + 2] += 0.005 * pad(0, -1.027, 0.328, 0.2)
       positions[k] += build * x * (0.0112 * jaw + 0.0032 * cheek)
       positions[k + 1] -= build * 0.009 * pad(0, -1, 0.4, 0.27)
       positions[k + 2] +=
@@ -155,10 +156,26 @@ export function visage(female, age, build = 0, dan = false) {
         0.0028 * mask(0.08, -0.37, 0.105, 0.13) -
         0.0021 * mask(0.35, -0.085, 0.139, 0.052) -
         0.0018 * mask(0.267 + 0.19 * (-0.46 - y), -0.586, 0.047, 0.18) * (0.4 + age)
-      positions[k] += (female ? -0.0021 : 0.0009) * Math.sign(x) * mask(0.48, -0.72, 0.21, 0.29)
+      positions[k] += (female ? 0.0004 : 0.0018) * Math.sign(x) * mask(0.48, -0.72, 0.21, 0.29)
     }
     const k = 3 * i
-    if (i < eyeStart) contour(dan ? 7 : id, positions, k)
+    if (i < eyeStart) {
+      const x = rest[k],
+        y = rest[k + 1],
+        z = rest[k + 2]
+      const muzzle =
+        Math.exp(-((x / 0.34) ** 2 + ((y + 0.7) / 0.24) ** 2)) * Math.max(0, Math.min(1, (z + 0.05) * 5))
+      positions[k + 2] -= (female ? 0.004 : 0.0026) * muzzle
+      positions[k + 1] -= 0.0017 * muzzle * (y > -0.721 ? 1 : 0) * Math.min(1, Math.abs(y + 0.721) * 15)
+    }
+    if (i < eyeStart) {
+      contour(dan ? 7 : id, positions, k)
+      // Tuck the flared base into the collar on both nods and head turns.
+      const blend = Math.min(1, Math.max(0, (1.506 - positions[k + 1]) / 0.032))
+      positions[k] *= 1 - 0.42 * blend
+      positions[k + 2] *= 1 - 0.31 * blend
+      positions[k + 1] -= 0.021 * blend
+    }
     if (dan) accent.set(paintFace(1, rest[k], rest[k + 1]), 2 * i)
     const [u, v] = paintFace(id, rest[k], rest[k + 1])
     cells.push(i >= eyeStart ? 1 : 0, u, v)
@@ -167,7 +184,7 @@ export function visage(female, age, build = 0, dan = false) {
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
   for (const [key, attr] of Object.entries(muscles)) g.setAttribute(key, attr)
   g.setAttribute('uv', new T.BufferAttribute(accent, 2))
-  g.setIndex(indices)
+  g.setIndex(topology)
   // Smooth only jaw and cheek facets. Preserve lip contours, nostrils and eyelids.
   const sums = new Float32Array(count * 3),
     degree = new Uint16Array(count)
@@ -249,7 +266,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
   // Keep the resting lid off the pupil. The capture tracks closure from rest.
   float squint=(mood==1.||mood==4.)?.126:.0;
-  float restLid=clamp(.07+.09*low.y+.049*high.x+squint-.09*high.y,0.,.29);
+  float restLid=clamp(.083+.065*low.y+.049*high.x+squint-.09*high.y,0.,.29);
   transformed+=delta*restLid*(1.-shut)*step(-.27,rest.y);
   if(mood==1.)transformed+=tension.xyz;
   if(mood==2.)transformed+=alarmed.xyz;
@@ -285,7 +302,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   if(features.x>.5){
     vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.011*action.z,.004+.010*action.w);
     float d=length(a);
-    vec3 white=mix(vec3(.51,.457,.406),vec3(.32,.168,.132),smoothstep(.065,.131,abs(a.x)));
+    vec3 white=mix(vec3(.445,.409,.39),vec3(.32,.168,.132),smoothstep(.065,.131,abs(a.x)));
     float fibre=cos(atan(a.y,a.x)*44.+sin(d*215.));
     vec3 iris=vec3(.071,.033,.015)*(.91+.23*fibre);
     iris*=.2+.8*smoothstep(.022,.030,d);
@@ -293,13 +310,13 @@ skinMaterial.onBeforeCompile = (shader) => {
     iris+=vec3(.049,.031,.022)*gauss((a+vec2(.01,.036))/.021);
     vec3 sclera=mix(iris,white,smoothstep(.057,.066,d));
     float shadow=1.-.64*smoothstep(-.018,.046,y);
-    return sclera*shadow+vec3(1.25)*gauss((a-vec2(.017,.016))/.013)+vec3(.45)*gauss((a+vec2(.023,.014))/.006);
+    return sclera*shadow+vec3(1.05)*gauss((a-vec2(.017,.015))/.010)+vec3(.29)*gauss((a+vec2(.023,.014))/.006);
   }
   // The open mouth reveals the inside of the cheek mesh. Do not project
   // the portrait over it. Preserve the vermilion at the edge of the lips.
   float innerDepth=z+.65*x*x;
-  float inside=(1.-smoothstep(.201,.243,innerDepth))*
-    (1.-smoothstep(.186,.245,x))*(1.-smoothstep(.092,.14,abs(y+.731)));
+  float inside=(1.-smoothstep(.193,.229,innerDepth))*
+    (1.-smoothstep(.156,.221,x))*(1.-smoothstep(.092,.14,abs(y+.731)));
   float n=grain(floor(uvw.xy*355.));
   vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
   vec3 scan=texture2D(complexion,reliefUV.xy).rgb;
@@ -313,7 +330,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   // broad photographic shadows so the street lights define the planes.
   vec3 paint=pow(max(sampleColor,vec3(.001)),vec3(1.89))*vec3(1.12,1.03,.975);
   float front=smoothstep(-.22,.045,z);
-  float sides=1.-smoothstep(.50,.704,x);
+  float sides=1.-smoothstep(.512,.743,x);
   float coverage=sides*front*(1.-smoothstep(.43,.665,y))*smoothstep(-1.202,-1.045,y);
   // Keep the underlying skin visible while the atlas downloads or if it fails.
   coverage*=step(2.,float(textureSize(castMap,0).x));
@@ -328,24 +345,33 @@ skinMaterial.onBeforeCompile = (shader) => {
   // Carry scan contrast across the transition at the temples.
   vec3 localContrast=clamp(scan/vec3(.78,.606,.535),.76,1.20);
   paint*=mix(vec3(1.),localContrast,reliefUV.z*.46);
-  tint=mix(tint,paint,coverage);
-  tint *= 1. - .29*smoothstep(.14,.58,y);
+  tint=mix(tint,paint,coverage*.94);
+  tint *= 1. - .26*smoothstep(.22,.61,y);
+  float temple=smoothstep(.47,.71,x);
+  float root=smoothstep(.49,.78,y+temple*.41+.041*n);
+  tint*=1.-.71*root;
+  // Warm the helix, darken the recessed bowl and the fold below the earlobe.
+  float ear=smoothstep(.658,.771,x)*gauss((uvw.yz-vec2(-.19,-.57))/vec2(.34,.36));
+  float bowl=gauss((uvw.yz-vec2(-.19,-.58))/vec2(.168,.122));
+  tint*=vec3(1.+.04*ear,1.-.16*ear,1.-.2*ear)*(1.-.54*bowl*ear);
   tint *= 1. - .18*smoothstep(.41,.69,x)*smoothstep(-.72,.23,y);
   tint *= 1. - .31*smoothstep(.9,1.32,-y)*smoothstep(-.13,.02,-z);
   tint *= 1. - .15*gauss(vec2(eye.x/.16,(eye.y-.054)/.042));
   tint*=1.-lash*.62;
   tint*=1.-.22*gauss(eye/vec2(.204,.071));
   tint*=1.-.4*gauss((vec2(x,y)-vec2(.095,-.468))/vec2(.039,.023));
-  tint*=1.-mouth*.97*(1.-smoothstep(.19,.25,z+x*x));
-  tint*=1.-.27*gauss(vec2(x/.201,lip/.013));
+  tint*=1.-mouth*.53*(1.-smoothstep(.19,.25,z+x*x));
+  tint*=1.-.12*gauss(vec2(x/.201,lip/.013));
   tint*=1.-.175*smoothstep(.34,.80,y);
+  float throat=smoothstep(.81,1.18,-y)*(1.-smoothstep(-.16,.15,z));
+  tint*=1.-.38*throat;
   // Warm cheek and ear blood flow, with finer detail fading at street scale.
   float flesh=gauss((vec2(x,y)-vec2(.39,-.34))/vec2(.23,.21));
   tint*=vec3(1.+.104*flesh,1.-.041*flesh,1.-.032*flesh);
   tint*=1.+(n-.5)*.087*(1.-smoothstep(.01,.05,fwidth(y)));
   if(front<.01){
-   float nape=smoothstep(-.66,-.47,y-.07*n)*(1.-smoothstep(-1.32,-.90,z));
-   return mix(tint,vec3(.018,.012,.011)*(.5+n),nape);
+   float nape=smoothstep(-.834,-.26,y-.087*n-.16*x)*(1.-smoothstep(-1.32,-.90,z));
+   return mix(tint,vec3(.018,.012,.011)*(.5+n),nape*(1.-ear));
   }
   vec3 lining=mix(vec3(.018,.003,.004),vec3(.102,.017,.013),
     smoothstep(.135,.235,innerDepth)*(1.-smoothstep(-.825,-.75,y)));
@@ -364,7 +390,18 @@ skinMaterial.onBeforeCompile = (shader) => {
     vec3 sx=cross(dy,normal)*ux.x+cross(normal,dx)*uy.x;
     vec3 sy=cross(dy,normal)*ux.y+cross(normal,dx)*uy.y;
     float inv=inversesqrt(max(1.e-14,max(dot(sx,sx),dot(sy,sy))));
-    normal=normalize(normal+reliefUV.z*.91*inv*(bump.x*sx+bump.y*sy));`,
+    normal=normalize(normal+reliefUV.z*.53*inv*(bump.x*sx+bump.y*sy));`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+   if(features.x<.5){
+     float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+     vec3 fill=diffuseColor.rgb*vec3(.97,.84,.79);
+     outgoingLight=mix(outgoingLight,fill,.245)+fill*vec3(.15,.064,.036)*edge*edge;
+   }
+   #include <opaque_fragment>
+   `,
       )
       .replace(
         '#include <color_fragment>',

@@ -1,4 +1,5 @@
-import { bendLegs, jointGeometry, kneeDepth, trousers } from './legSkin.js'
+import { refine } from './surface.js'
+import { bindJoints, jointGeometry, kneeDepth, trousers, sleeves, elbowDepth } from './legSkin.js'
 import { vehicleShapes } from './coachwork.js'
 import { skinMaterial } from './humanSkin.js'
 import { humanShapes, humanCloth } from './humanSculpt.js'
@@ -73,17 +74,18 @@ export function batch(scene, materials, dynamic = false) {
     color = new T.Color()
   function put(type, x, y, z, w, h, d, c, ry = 0, rz = 0, rx = 0) {
     // Paired upper and lower transforms are emitted in the same order.
-    // Keep the thigh as a joint, not a second, intersecting mesh.
-    if (type.startsWith('denimThigh_')) {
-      const lower = groups.get(type.replace('Thigh', 'Calf'))
+    // Keep the upper link as a joint in the same garment mesh.
+    if (type.startsWith('denimThigh_') || type.startsWith('upperArm_')) {
+      const lower = groups.get(type.replace('Thigh', 'Calf').replace('upperArm', 'sleeve'))
       matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
-      matrix.toArray(lower.thighs, 16 * (lower.count - 1))
+      matrix.toArray(lower.joints, 16 * (lower.count - 1))
       return
     }
     let group = groups.get(type)
     if (!group) {
       group = { matrices: [], colors: [], count: 0 }
-      if (type.startsWith('denimCalf_')) group.thighs = []
+      group.arm = type.startsWith('sleeve_')
+      if (type.startsWith('denimCalf_') || group.arm) group.joints = []
       groups.set(type, group)
     }
     matrix.compose(position.set(x, y, z), quat.setFromEuler(rot.set(rx, ry, rz, 'YXZ')), scale.set(w, h, d))
@@ -100,13 +102,13 @@ export function batch(scene, materials, dynamic = false) {
     color.toArray(group.colors, group.count * 3)
     group.count++
   }
-  function flush() {
+  function flush(camera) {
     for (const [type, g] of groups) {
       let mesh = g.mesh
       if (!mesh || mesh.instanceMatrix.count < g.count) {
         if (mesh) {
           scene.remove(mesh)
-          if (g.thighs) mesh.geometry.dispose()
+          if (g.joints) mesh.geometry.dispose()
           mesh.dispose()
         }
         const [shape, material] = materials[type] ||
@@ -115,10 +117,10 @@ export function batch(scene, materials, dynamic = false) {
             type === 'glow' || type === 'star' ? light : matte,
           ]
         const cap = dynamic ? 2 ** Math.ceil(Math.log2(Math.max(g.count, 16))) : g.count
-        mesh = g.mesh = g.thighs
-          ? new T.InstancedMesh(jointGeometry(shapes[shape], cap), trousers, cap)
+        mesh = g.mesh = g.joints
+          ? new T.InstancedMesh(jointGeometry(shapes[shape], cap, g.arm), g.arm ? sleeves : trousers, cap)
           : new T.InstancedMesh(shapes[shape], material, cap)
-        if (g.thighs) mesh.customDepthMaterial = kneeDepth
+        if (g.joints) mesh.customDepthMaterial = g.arm ? elbowDepth : kneeDepth
         if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
           mesh.castShadow =
             !!humanShapes[type] ||
@@ -132,7 +134,26 @@ export function batch(scene, materials, dynamic = false) {
       }
       mesh.count = g.count
       if (!g.count) continue
-      if (g.thighs) bendLegs(mesh, g.matrices, g.thighs, g.count)
+      // Promote only a batch with an actor near the lens. The neutral face
+      // and close mesh share their animation inputs, even during a cut.
+      const original = humanShapes[type]
+      if (original && (mesh.material === skinMaterial || original.distant)) {
+        let near = !camera
+        const range = mesh.material === skinMaterial ? 3.4 : 5.6
+        for (let i = 0; i < g.count && !near; i++) {
+          const x = g.matrices[i * 16 + 12] - camera.position.x,
+            z = g.matrices[i * 16 + 14] - camera.position.z
+          near = x * x + z * z < range * range
+        }
+        mesh.geometry = original.distant
+          ? near
+            ? original
+            : original.distant
+          : near
+            ? refine(original)
+            : original
+      }
+      if (g.joints) bindJoints(mesh, g.matrices, g.joints, g.count)
       mesh.instanceMatrix.array.set(g.matrices)
       mesh.instanceColor.array.set(g.colors)
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true

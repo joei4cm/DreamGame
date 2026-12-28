@@ -108,7 +108,7 @@ export function portrait(
   if (!role) {
     f('crown', 0, 1.682, -0.009, 0.879, 0.81, 0.947, hat)
     f('pole', 0, 1.699, -0.004, 0.207, 0.033, 0.24, black)
-    f('ball', 0, 1.679, 0.111, 0.187, 0.012, 0.139, black, 0, 0, 0.125)
+    f('visor', 0, 1.688, 0.112, 1, 1, 1.13, black)
     f('ball', 0, 1.73, 0.125, 0.036, 0.037, 0.01, gold)
     f('star', 0, 1.731, 0.132, 0.025, 0.025, 0.003, 0xc01b18)
     for (const s of [-1, 1]) f('ball', s * 0.08, 1.692, 0.076, 0.013, 0.013, 0.013, gold)
@@ -123,7 +123,7 @@ export function portrait(
     }
   } else if (driverHat) {
     f('flatCap', 0, -0.012, 0, 0.873, 1, 0.888, hat)
-    f('ball', 0, 1.676, 0.107, 0.17, 0.012, 0.109, hat, 0, 0, 0.162)
+    f('visor', 0, 1.685, 0.105, 0.91, 0.73, 0.9, hat)
     f('ball', 0, 1.769, -0.017, 0.019, 0.01, 0.019, hat)
     if (v === 11) {
       // Silver sideburns are part of Lu's own hair mesh.
@@ -221,12 +221,12 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
   if (fieldJacket) {
     torso('collar', 0, 0, 0, 1.09, 1, 1.17, collar)
-    torso('muffler', 0, 0.019, 0, 0.823, 1, 0.812, scarf)
+    torso('muffler', 0, 0.008, 0, 0.77, 1, 0.756, scarf)
   } else {
     const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
     torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
-    if (wrap) torso('shawl', 0, 0, 0, 1.035, 1, 1.019, v === 2 ? 0x9e3930 : scarf)
-    else torso('muffler', 0, -0.002, 0, 0.824, 1, 0.904, knit)
+    if (wrap) torso('shawl', 0, 0.006, 0, 0.978, 1, 1.0, v === 2 ? 0x9e3930 : scarf)
+    else torso('muffler', 0, -0.002, 0, 0.824, 1, 0.945, knit)
   }
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
@@ -298,10 +298,10 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     const angle = 0.065 + breeze * (0.72 + 0.21 * sin(step * 1.67)) + 0.038 * sin(time * 2.8)
     const flick = 0.108 + 0.115 * sin(step - 0.5) * breeze
     const x = -0.034,
-      y = 1.478,
-      z = -0.154
+      y = 1.482,
+      z = -0.165
     const tailColor = v === 2 ? 0x9e3930 : scarf
-    torso('ball', x, y - 0.027, z + 0.047, 0.111, 0.069, 0.092, tailColor)
+
     torso('scarfTail', x, y, z, 1, 1, 1, tailColor, 0, flick, angle)
     for (let i = -4; i <= 4; i++)
       pad(

@@ -120,7 +120,7 @@ function lapel(side) {
     return [
       side * x + dx,
       y - 0.25 * side * dx,
-      z + 0.009 * ridge - dx * side * 0.57 + 0.004 * ridge * ridge,
+      z + 0.009 * ridge - dx * side * 0.42 + 0.004 * ridge * ridge,
       ao * (1 - 0.22 * Math.pow(Math.abs(sin(a)), 8)),
       7,
       Math.abs(sin(a)),
@@ -132,7 +132,7 @@ function knit() {
     const y = (j / 23 - 1) * 0.39
     const x = 0.052 * sin(a) + 0.014 * sin(y * 19)
     const z =
-      0.073 * Math.max(0, 1 + y * 9) ** 2 + 0.015 * cos(a) + 0.004 * sin(4 * a + y * 9) + 0.018 * sin(y * 16)
+      0.032 * Math.max(0, 1 + y * 9) ** 2 + 0.015 * cos(a) + 0.004 * sin(4 * a + y * 9) + 0.018 * sin(y * 16)
     const tint = j === 2 || j === 4 || j === 5 ? 1.91 : 0.97 + 0.17 * sin(4 * a + y * 9)
     return [x, y + 0.01 * sin(3 * a + y * 21), z, tint]
   })
@@ -193,22 +193,26 @@ function collar() {
 }
 // Knitted yarn follows the diagonal overlap of each wrap.
 function wrap() {
-  return rings(22, 32, (j, a) => {
-    const t = j / 21,
-      fold = cos(13 * t + 0.9 * sin(a * 2) + 0.46 * cos(a))
-    const w = 0.132 - 0.035 * t + 0.017 * sin(Math.PI * t) + 0.006 * fold
-    const front = Math.max(0, cos(a))
+  return rings(48, 72, (j, a) => {
+    const t = j / 47,
+      front = Math.max(0, cos(a))
+    const slant = sin(a * 2 + t)
+    const fold = cos(18 * t + 1.32 * slant + 0.41 * sin(a * 3 - 3 * t))
+    const rim = Math.sin(Math.PI * t) ** 0.6
+    const tuck = Math.max(0, (t - 0.858) / 0.142)
+    const w = 0.132 - 0.031 * t + 0.013 * rim + 0.004 * fold - 0.071 * tuck * tuck
     return [
       sin(a) * w,
-      1.394 +
-        0.109 * t -
-        0.049 * front ** 3 * (1 - 0.71 * t) +
-        0.017 * sin(a * 2 + t) +
-        0.009 * cos(a * 3 - t),
-      -0.012 + cos(a) * (w + 0.004) + front ** 4 * (0.089 - 0.085 * t),
-      0.8 + 0.2 * fold + 0.26 * t,
+      1.398 +
+        0.118 * t -
+        0.017 * tuck * tuck -
+        0.052 * front ** 3 * (1 - 0.79 * t) +
+        0.009 * slant +
+        0.006 * cos(a * 3 - t),
+      -0.013 + cos(a) * (w + 0.011) + front ** 3 * (0.017 + 0.041 * rim - 0.01 * t),
+      0.71 + 0.17 * fold + 0.17 * rim + 0.1 * t - 0.67 * tuck,
       1,
-      t,
+      t + 0.026 * slant,
     ]
   })
 }
@@ -449,16 +453,18 @@ export const humanShapes = {
     0.86,
     28,
   ),
-  muffler: rings(20, 30, (i, a) => {
-    const v = i / 19,
+  muffler: rings(34, 48, (i, a) => {
+    const v = i / 33,
       twist = a + v * 0.24
     const fold = cos(v * 15 + 0.8 * sin(2 * a) + 0.5 * cos(a))
-    const w = 0.113 + 0.025 * sin(Math.PI * v) + 0.007 * fold - 0.022 * v
+    const rim = Math.max(0, (v - 0.856) / 0.144) ** 2
+    const front = Math.max(0, cos(twist))
+    const w = 0.114 + 0.012 * sin(Math.PI * v) + 0.004 * fold - 0.016 * v - 0.046 * rim
     return [
       sin(twist) * w,
-      1.38 + v * 0.124 + 0.007 * sin(a * 2 + v) + 0.007 * sin(a),
-      -0.001 + cos(twist) * (w + 0.011),
-      0.86 + 0.13 * fold - 0.22 * (1 - v),
+      1.342 + v * 0.181 + 0.007 * sin(a * 2 + v) + 0.007 * sin(a) - 0.017 * front ** 3 - 0.02 * rim,
+      -0.001 + cos(twist) * (w + 0.011) + front ** 3 * 0.08 * (1 - v) ** 1.24,
+      0.79 + 0.14 * fold - 0.19 * (1 - v) - 0.38 * rim,
     ]
   }),
   furCap: section(
@@ -490,6 +496,22 @@ export const humanShapes = {
     32,
     0.071,
   ),
+  // Rolled edge and curved peak. The underlip sits just above the brow.
+  visor: rings(17, 64, (j, a) => {
+    const t = j / 16,
+      u = sin(a),
+      v = cos(a),
+      lip = Math.sin(Math.PI * t) ** 0.32
+    const scale = 0.927 + 0.073 * lip
+    return [
+      0.093 * u * scale,
+      0.006 * t - 0.017 * u * u - 0.012 * v,
+      0.059 * v * scale - 0.018 * u * u,
+      0.54 + 0.53 * t - 0.14 * lip,
+      7,
+      0.5 + 0.5 * lip,
+    ]
+  }),
   flatCap: section(
     [
       [1.667, 0.194, 0.258, -0.018, 0.54],
@@ -502,11 +524,22 @@ export const humanShapes = {
       [1.77, 0.12, 0.156, 0.001],
       [1.781, 0.047, 0.063, -0.009],
     ],
-    0.92,
-    28,
-    0.023,
+    0.95,
+    80,
+    0.006,
   ),
 }
 
+// Eight wool gores join at the button of the flat cap.
+const cap = humanShapes.flatCap
+for (let i = 0; i < cap.attributes.position.count; i++) {
+  const a = (2 * Math.PI * (i % 80)) / 80
+  const seam = Math.abs(cos(4 * a)) ** 26
+  const pos = cap.attributes.position
+  const r = 1 - 0.018 * seam
+  pos.setXYZ(i, pos.getX(i) * r, pos.getY(i) - 0.0011 * seam, pos.getZ(i) * r)
+  cap.attributes.color.setX(i, cap.attributes.color.getX(i) * (1 - 0.34 * seam))
+}
+cap.computeVertexNormals()
 tailor(humanCloth, humanShapes)
 fitGarments(humanShapes, rings)

@@ -6,7 +6,7 @@ export function tailor(material, shapes) {
   for (const [key, g] of Object.entries(shapes)) {
     if (key.startsWith('visage')) continue
     const kind =
-      key.startsWith('lapel') || key === 'collar'
+      key.startsWith('lapel') || key === 'collar' || key === 'visor' || key === 'flatCap'
         ? 7
         : key === 'knitCap' || key === 'muffler' || key === 'scarfTail' || key === 'innerShirt'
           ? 1
@@ -81,7 +81,9 @@ export function tailor(material, shapes) {
    if(hair){
     float strands=flow*1.83+sin(flow*.21)*1.17;
     tone+=.25*thread(strands)+.14*thread(strands*2.74);
-    tone*=.93+.19*sin(garment.y*45.+garment.z*28.+garment.x*19.);
+    float arc=garment.y*38.+garment.z*14.+garment.x*4.+sin(flow*.066)*.32;
+    float glimmer=pow(.5+.5*cos(arc),5.);
+    tone*=.97+.44*glimmer+.12*thread(flow*.39);
 
     // flow is painted across the mesh, not projected from the camera.
     tone+=.39*thread(2.75*flow+sin(flow*1.3))+.27*thread(flow*1.18)+.25*grain;
@@ -147,13 +149,22 @@ export function tailor(material, shapes) {
   `,
         )
         .replace(
+          '#include <opaque_fragment>',
+          `
+  // Broad reflected light on twill. Keep occluded folds from clipping to black.
+  if(abs(fabric-5.)<.4)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.20);
+  #include <opaque_fragment>
+  `,
+        )
+        .replace(
           '#include <color_fragment>',
           `
   #include <color_fragment>
   diffuseColor.rgb*=twill();
   if(abs(fabric-3.)<.4) {
     float glint=.5+.5*thread(flow*2.+sin(flow*.12));
-    diffuseColor.rgb+=glint*glint*vec3(.009,.007,.005);
+    float lobe=pow(.5+.5*cos(garment.y*26.+garment.x*6.+garment.z*9.+.4*thread(flow*.048)),8.);
+    diffuseColor.rgb+=vec3(.016,.014,.014)*(.19+lobe)*(.45+glint);
   }
   if(abs(fabric-6.)<.4){
     float line = flow * 18.;

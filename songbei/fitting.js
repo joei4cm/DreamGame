@@ -19,7 +19,7 @@ function panel(actor, part, t, radians, channel = 0) {
 }
 const patterns = portraits.map((_, id) =>
   Object.fromEntries(
-    ['denimCalf', 'denimThigh', 'parka', 'overcoat', 'sleeve'].map((k) => [k, k + '_' + id]),
+    ['denimCalf', 'denimThigh', 'parka', 'overcoat', 'sleeve', 'upperArm'].map((k) => [k, k + '_' + id]),
   ),
 )
 export function costume(v, role) {
@@ -54,26 +54,51 @@ export function fitGarments(shapes, rings) {
       const cut = part ? 1 + 0.32 * Math.sin(t * 1.88) : 0.87 + 0.13 * t + 0.12 * Math.sin(t * Math.PI)
       const fade = Math.min(1, Math.abs(y) * 5)
       const fold = 0.033 * Math.sin(42 * y + 2 * Math.sin(a)) * Math.exp(-16 * y * y)
-      const radius = 0.5 * (cut + 0.49 * r * fade + fold) * (j === 0 ? 0.84 : 1)
+      const tuck = part ? Math.min(1, Math.max(0, (y - 0.65) * 3.3)) : 0
+      const radius = 0.5 * (cut + 0.36 * r * fade + fold) * (j === 0 ? 0.84 : 1) * (1 - 0.37 * tuck * tuck)
       const shade = 0.91 + (0.22 * r + 0.33 * tone) * fade - 0.13 * Math.abs(Math.sin(a)) ** 80 + 1.8 * fold
       return [Math.sin(a) * radius, y, Math.cos(a) * radius, shade, 5, shade]
     })
-    for (const key of ['parka', 'overcoat', 'sleeve']) {
+    // The cuff, gathered elbow and padded sleeve head share a continuous
+    // surface. Sample the scan once over the full arm, wrist to shoulder.
+    shapes[names.sleeve] = rings(61, 32, (j, a) => {
+      const t = j / 60,
+        y = t * 2 - 1,
+        x = Math.sin(a),
+        z = Math.cos(a)
+      const pattern = (panel(id, 3, t - 0.05, a) + 2 * panel(id, 3, t, a) + panel(id, 3, t + 0.05, a)) * 0.25
+      const pigment = panel(id, 3, t, a, 1)
+      const cap = Math.max(0, (y - 0.76) / 0.24)
+      const seam = Math.abs(x) ** 80
+      const pinch = Math.exp(-((y + 0.04 + 0.07 * x) ** 2) / 0.065)
+      const wrist = Math.exp(-((y + 0.68 + 0.04 * z) ** 2) / 0.031)
+      const fold =
+        0.026 * Math.sin(44 * y + 3 * z + 1.31 * Math.sin(3 * a)) * pinch +
+        0.021 * Math.sin(52 * y - 2 * x + z) * wrist +
+        0.015 * Math.sin(17 * y + 5 * a)
+      const cuff = t < 0.084
+      const radius =
+        (cuff ? 0.384 : 0.47 + 0.103 * t + fold + 0.103 * pattern - 0.016 * seam) *
+        Math.sqrt(1 - 0.99 * cap * cap)
+      const shade = cuff
+        ? 0.6 + 0.15 * Math.cos(32 * a)
+        : 0.95 + 0.32 * pigment + 1.91 * fold - 0.147 * seam - 0.13 * pinch
+      return [radius * x, y, radius * z, shade, 5, t]
+    })
+    for (const key of ['parka', 'overcoat']) {
       const g = (shapes[names[key]] = shapes[key].clone())
       const { position: p, color: c } = g.attributes
-      const sleeve = key === 'sleeve',
-        part = sleeve ? 3 : 2
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i),
           z = p.getZ(i),
           y = p.getY(i)
-        const t = sleeve ? y + 0.5 : (y - 0.85) / 0.57
+        const t = (y - 0.85) / 0.57
         const a = Math.atan2(x, z)
         // Keep sewn pockets, collar and belt in registration.
-        const fit = sleeve ? 0.32 : 0.22 - 0.19 * Math.max(0, Math.cos(a))
-        const scale = 1 + fit * panel(id, part, t, a) * Math.min(1, Math.max(0, Math.min(t, 1 - t) * 8))
+        const fit = 0.22 - 0.19 * Math.max(0, Math.cos(a))
+        const scale = 1 + fit * panel(id, 2, t, a) * Math.min(1, Math.max(0, Math.min(t, 1 - t) * 8))
         p.setXYZ(i, x * scale, y, z * scale)
-        c.setX(i, c.getX(i) * (0.99 + 0.38 * panel(id, part, t, a, 1)))
+        c.setX(i, c.getX(i) * (0.99 + 0.38 * panel(id, 2, t, a, 1)))
       }
       g.computeVertexNormals()
     }

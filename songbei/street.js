@@ -39,7 +39,13 @@ export function street(canvas) {
     Math.min(innerWidth, innerHeight) < 620 ||
     (matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) <= 1024)
   const r = new T.WebGLRenderer({ canvas, antialias: !compact, preserveDrawingBuffer: !compact })
-  const photograph = portraitLens(r)
+  const photograph = portraitLens(r, compact)
+  let portraitQuality = false
+  function pixelRatio() {
+    if (!portraitQuality) return budget.ratio(innerWidth, innerHeight, devicePixelRatio)
+    const limit = software ? 1050000 : compact ? 1450000 : 3100000
+    return Math.min(Math.max(1.25, devicePixelRatio), 2, Math.sqrt(limit / (innerWidth * innerHeight)))
+  }
   const gl = r.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
@@ -202,6 +208,7 @@ export function street(canvas) {
       .lerp(daySun, day)
       .lerp(orange, twilight * 0.65)
     sun.intensity = 1.95 + day * 1.08
+    rim.position.set(39, 24, -38)
     rim.intensity = 1.23 + 0.58 * day
     road.color
       .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
@@ -234,7 +241,6 @@ export function street(canvas) {
     precision +=
       ((aiming && moving.focus ? 1 : 0) - precision) *
       (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-11 * delta) : 1)
-    const offset = (portrait ? 0.46 : 0.88) * shoulder
     const stud = menu && showcase?.mode
     const [variant, costume] = stud === 1 ? portraits[showcase.index] : [0, null]
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
@@ -302,14 +308,19 @@ export function street(canvas) {
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
-      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 6.98 : 5.27) * zoom
-      let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.38) * zoom
+      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 5.95 : 4.45) * zoom
+      let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.19) * zoom
       const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
       if (panorama) {
         distance = T.MathUtils.lerp(distance, 10.2 * zoom, panorama)
         height = T.MathUtils.lerp(height, 2.55 * zoom, panorama)
       }
-      distance = T.MathUtils.lerp(distance, portrait ? 4.3 : 3.24, shoulder)
+      const aimDistance = portrait ? 4.3 : 3.24
+      // A fixed shoulder offset pushes the head underneath the minimap when
+      // focusing on a narrow screen. Limit offset by the visible width.
+      const halfWidth = aimDistance * Math.tan((fov * Math.PI) / 360) * camera.aspect
+      const offset = T.MathUtils.clamp(0.46 * halfWidth, 0.36, portrait ? 0.46 : 0.88) * shoulder
+      distance = T.MathUtils.lerp(distance, aimDistance, shoulder)
       height = T.MathUtils.lerp(height, 1.88, shoulder)
       const boom = !high && !g.drive && shoulder < 0.01 ? streetBoom(x, z, sx, cz, distance, entrances) : null
       if (boom) height += boom.lift
@@ -331,7 +342,7 @@ export function street(canvas) {
           ? 0.3
           : T.MathUtils.lerp(
               T.MathUtils.lerp(
-                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.42)) * (portrait ? 0.937 : 1),
+                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.27)) * (portrait ? 0.937 : 1),
                 1.6,
                 shoulder,
               ),
@@ -755,6 +766,11 @@ export function street(canvas) {
       }
     }
     if (stud === 1) {
+      sun.color.setHex(0xffead8)
+      sun.position.set(-42, 24, 38).add(sun.target.position)
+      sun.intensity = 1.92
+      rim.position.set(31, 19, -35)
+      rim.intensity = 2.45
       // Leave the turntable clear on both sides of the actor.
       headlight.intensity = tailLight.intensity = 0
     } else if (stud === 2 && showcase.index > 0) {
@@ -872,7 +888,7 @@ export function street(canvas) {
           )
         }
     }
-    flush()
+    flush(camera)
     for (let i = 0; i < coords.length; i += 3) {
       coords[i] = x + ((seeds[i] * 42 + t * 0.479) % 42) - 21 + Math.sin(t + i) * 0.21
       coords[i + 1] = 19 - ((seeds[i + 1] * 19 + t * 1.57) % 19)
@@ -880,8 +896,11 @@ export function street(canvas) {
     }
     flakes.attributes.position.needsUpdate = true
     sky.position.copy(camera.position)
-    if (!menu && budget.frame(performance.now()))
-      r.setPixelRatio(budget.ratio(innerWidth, innerHeight, devicePixelRatio))
+    if (portraitQuality !== (stud === 1) || (!menu && budget.frame(performance.now()))) {
+      portraitQuality = stud === 1
+      const scale = pixelRatio()
+      if (scale !== r.getPixelRatio()) r.setPixelRatio(scale)
+    }
     const focus =
       stud === 1
         ? Math.hypot(camera.position.x, camera.position.z)
@@ -913,7 +932,7 @@ export function street(canvas) {
       camera.aspect = innerWidth / innerHeight
       camera.updateProjectionMatrix()
       // Bound software raster work independently of CSS-sized HUD and hit targets.
-      const ratio = budget.ratio(innerWidth, innerHeight, devicePixelRatio)
+      const ratio = pixelRatio()
       if (r.getPixelRatio() !== ratio) r.setPixelRatio(ratio)
       r.setSize(innerWidth, innerHeight)
     },

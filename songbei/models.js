@@ -362,10 +362,10 @@ export function person(
     )
     const thickness = wind || female ? 0.124 : 0.135
     const type = detail ? 'sleeve' : 'limb'
-    link(p, type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
     const cuff = wrist.map((v, i) => v + 0.02 * (elbow[i] - v))
     const end = wrist.map((v, i) => v + 0.09 * (elbow[i] - v))
     link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
+    link(p, pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
     if (detail) {
       link(p, 'pole', end, cuff, 0.109, 0.119, wind ? 0xefe2c8 : pants, 0.009)
       if (!role || wind) {

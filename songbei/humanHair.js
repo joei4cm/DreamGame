@@ -8,8 +8,10 @@ const tau = PI * 2
 export function haircut(style, tucked = false) {
   const p = [],
     c = [],
-    ind = []
-  function sweep(n, m, at) {
+    ind = [],
+    distant = []
+  function sweep(n, m, at, keep = true) {
+    const first = ind.length
     const start = p.length / 3
     for (let j = 0; j <= n; j++)
       for (let i = 0; i < m; i++) {
@@ -34,6 +36,7 @@ export function haircut(style, tucked = false) {
           b = start + (j - 1) * m + ((i + 1) % m)
         ind.push(a, b, a + m, b, b + m, a + m)
       }
+    if (keep) for (let i = first; i < ind.length; i++) distant.push(ind[i])
   }
   const bob = style === 'bob',
     bun = style === 'bun',
@@ -41,22 +44,22 @@ export function haircut(style, tucked = false) {
   const long = bob || bun
   const part = style === 'part' ? 0.36 : bun ? -0.12 : -0.38
   // Forehead, temples, sideburns and neckline.
-  sweep(16, 70, (t, a) => {
+  sweep(30, 112, (t, a) => {
     const f = cos(a),
       h = sin(a),
       front = max(f, 0),
       back = max(-f, 0)
     const ridge = exp(-((h - part) ** 2) / 0.008) * front
-    const flow = a + 0.08 * t * (h - part) + 0.035 * sin(7 * a + 2 * t)
+    const flow = a + 0.24 * t * (h - part) + 0.048 * sin(5 * a + 3 * t) + 0.15 * t * t
     const volume = cos(flow * 26) + 0.44 * sin(flow * 37)
     const bottom =
-      40 +
-      58 * front -
-      (bob ? 194 : bun ? 59 : 91) * back -
+      43 +
+      (long ? 55 : 50) * front -
+      (bob ? 173 : bun ? 59 : 87) * back -
       22 * exp(-((f - 0.49) ** 2) / 0.022) +
       4 * h +
       volume * 1.6
-    const hairline = bob ? 1 : 1 - 0.276 * min(1, back * 1.8) * max(0, 1 - 4.2 * t)
+    const hairline = bob ? 1 : 1 - (0.095 + 0.21 * min(1, back * 2.1)) * max(0, 1 - 5 * t)
     const level = bottom + ((cap ? 156 : long ? 173 : 164) - bottom) * sin(t * PI * 0.5)
     const r = sqrt(max(0, 1 - (max(0, level - 59) / (cap ? 97 : long ? 114 : 105)) ** 2))
     const crown = Math.min(21, Math.round(t * 21))
@@ -69,8 +72,8 @@ export function haircut(style, tucked = false) {
       (long ? 90 : 86) * h * shape + 5 * t * part,
       level - ridge * 7 * sin(t * PI),
       -14 + f * (f > 0 ? 110 : long ? 114 : 110) * shape - back * volumeBack * (1 - t),
-      (0.92 + scalp[at + 1] * 0.0013 + 0.157 * volume - 0.42 * ridge) * (0.56 + 0.44 * min(1, t * 7)),
-      flow * 94,
+      (0.92 + scalp[at + 1] * 0.0013 + 0.081 * volume - 0.42 * ridge) * (0.56 + 0.44 * min(1, t * 7)),
+      flow * 125,
     ]
   })
   let seed = 1
@@ -79,29 +82,34 @@ export function haircut(style, tucked = false) {
     const spline = new T.CatmullRomCurve3(points.map((v) => new T.Vector3(...v)))
     const phase = seed++ * 37
     let q, normal, side, k, at
-    sweep(n, w < 3 ? 5 : 8, (t, a) => {
-      if (t !== at) {
-        at = t
-        q = spline.getPoint(t)
-        const dir = spline.getTangent(t)
-        normal = q.clone()
-        normal.y = (normal.y - 65) * 0.56
-        normal.z += 13
-        side = dir.clone().cross(normal).normalize()
-        normal = side.clone().cross(dir).normalize()
-        k = 0.014 + 0.986 * Math.pow(sin(PI * t), 0.58)
-      }
-      const dx = sin(a) * k * w,
-        dz = cos(a) * k * h
-      const point = q.clone().addScaledVector(side, dx).addScaledVector(normal, dz)
-      return [
-        point.x,
-        point.y,
-        point.z,
-        bright * (0.79 + 0.37 * cos(a) + 0.12 * cos(a * 3 + phase)) * (0.78 + 0.22 * sin(t * PI)),
-        phase + w * sin(a) * 2.1 + sin(5 * t + phase) * 0.45,
-      ]
-    })
+    sweep(
+      n,
+      w < 3 ? 5 : 8,
+      (t, a) => {
+        if (t !== at) {
+          at = t
+          q = spline.getPoint(t)
+          const dir = spline.getTangent(t)
+          normal = q.clone()
+          normal.y = (normal.y - 65) * 0.56
+          normal.z += 13
+          side = dir.clone().cross(normal).normalize()
+          normal = side.clone().cross(dir).normalize()
+          k = 0.014 + 0.986 * Math.pow(sin(PI * t), 0.58)
+        }
+        const dx = sin(a) * k * w,
+          dz = cos(a) * k * h
+        const point = q.clone().addScaledVector(side, dx).addScaledVector(normal, dz)
+        return [
+          point.x,
+          point.y,
+          point.z,
+          bright * (0.79 + 0.37 * cos(a) + 0.12 * cos(a * 3 + phase)) * (0.78 + 0.22 * sin(t * PI)),
+          phase + w * sin(a) * 2.1 + sin(5 * t + phase) * 0.45,
+        ]
+      },
+      w > 5 || (bob && w > 3 && seed % 2 === 0),
+    )
   }
   if (!cap) {
     for (let k = 0; k < 24; k++) {
@@ -121,7 +129,7 @@ export function haircut(style, tucked = false) {
         1.22 + 0.29 * a,
         6,
       )
-      if (k % 3 === 0 && !bun)
+      if (k % 3 === 0 && !bun && bob)
         lock(
           [
             [u * 0.57, 99, -104],
@@ -138,24 +146,6 @@ export function haircut(style, tucked = false) {
   }
   for (const s of [-1, 1]) {
     // Loose lengths curl back behind the ears.
-    if (bob) {
-      for (let i = 0; i < 6; i++) {
-        const z = 37 - i * 23,
-          x = 91 - max(0, i - 2) ** 2 * 3
-        lock(
-          [
-            [s * 56, 127, z * 0.59],
-            [s * x, 68, z],
-            [s * (x + 4), 0, z - 11],
-            [s * (x + 4 * cos(i)), -76, z - 19],
-            [s * (x - 24), -124 + 11 * cos(i * 4), z - 32],
-          ],
-          19,
-          9,
-          0.94 + 0.16 * sin(i * 8),
-        )
-      }
-    }
     if (!cap) {
       lock(
         [
@@ -221,11 +211,11 @@ export function haircut(style, tucked = false) {
   if (!cap) {
     const s = part < 0 ? 1 : -1,
       short = style === 'short'
-    for (let j = 0; j < 16; j++) {
-      const spread = j / 15
+    for (let j = 0; j < 22; j++) {
+      const spread = j / 21
       const d = spread * 1.7
       const phase = sin(j * 3.44)
-      const fall = short ? 5 : bob ? 21 : bun ? 8 : 14
+      const fall = short ? 3 : bob ? 11 : bun ? 5 : 6
       const lift = short ? 9 : bun ? 10 : 13
       const points = [
         [-s * (31 + 6 * cos(d)), 105 + spread * 38, 73 - 81 * spread],
@@ -234,14 +224,14 @@ export function haircut(style, tucked = false) {
         [s * (74 + 6 * spread), 69 - fall * 0.63 + spread * 47 + phase * 3, 54 - 74 * spread],
         [s * (78 - 10 * spread), 26 + spread * 49 + phase * 8, 8 - 75 * spread],
       ]
-      lock(points, 6 + 2 * cos(j * 6.93), 4.3, 1.03 + 0.18 * phase)
+      lock(points, 5.6 + 1.5 * cos(j * 6.93), 2.6, 1.03 + 0.23 * phase, 14)
       if (j < 8) {
         const ends = points.map(([x, y, z], k) => [
           x + sin(j * 3 + k) * 3,
-          y - 7 - 5 * cos(k * 0.7 + j * 5),
+          y - 3 - 3 * cos(k * 0.7 + j * 5),
           z + 4,
         ])
-        lock(ends, 1.07 + 0.4 * phase, 0.9, 1.62)
+        lock(ends, 0.6 + 0.29 * phase, 0.4, 1.47, 14)
       }
     }
     for (let j = 0; j < 10; j++) {
@@ -261,8 +251,8 @@ export function haircut(style, tucked = false) {
     // Thin asymmetric wavy fringe over the temples.
     for (let i = 0; i < (bun ? 0 : 10); i++) {
       const t = i / 10
-      const w = 0.51 + 0.17 * cos(27 * t),
-        h = short ? 9 : 4
+      const w = 0.32 + 0.11 * cos(27 * t),
+        h = bob ? 9 : 16
       lock(
         [
           [-s * (32 - 8 * t), 105, 79],
@@ -271,8 +261,9 @@ export function haircut(style, tucked = false) {
           [s * (13 + 55 * t), 61 + h + 8 * t + 6 * cos(i * 2.1), 96 - 31 * t * t],
         ],
         w,
-        0.86,
+        0.31,
         1.2 + 0.25 * sin(i),
+        14,
       )
     }
   }
@@ -291,46 +282,88 @@ export function haircut(style, tucked = false) {
         0.84 + 0.29 * sin(4 * i),
       )
     }
-    if (bob)
-      for (let i = 0; i < 12; i++) {
-        const f = i / 11
+  }
+  // Comb an irregular curtain from the parietal ridge down past the ears.
+  // Each strand follows a curved parting and curls in at its own length.
+  // Fine outer fibres share the same sweep, so tips never float free.
+  if (!cap) {
+    // Wisps between the parting and temples soften the cap at the roots.
+    for (const dir of [-1, 1])
+      for (let i = 0; i < 31; i++) {
+        const a = i / 30,
+          r = cos(i * 7.2),
+          h = sin(4.173 * i)
+        const x = dir * (6 + 63 * a)
+        const y = 93 - 33 * a * a + 3 * r
+        const z = 94 - 32 * a * a
         lock(
           [
-            [s * 53, 92, 59],
-            [s * (74 + 8 * f), 56, 61 - 16 * f],
-            [s * (83 + f * 11), -22, 58 - 28 * f],
-            [s * (76 + 12 * f), -87 + 6 * cos(i), 56 - f * 23],
-            [s * (63 + 13 * f), -114 + 17 * sin(i * 4), 43 - 31 * f],
+            [x * 0.86, y + 20, z - 8],
+            [x, y + 3, z + 1.9 * h],
+            [x + dir * (4 + 5 * a), y - 3 + 3 * h, z - 2 * a],
+            [x + dir * (12 - 5 * a), y - 7 - 7 * a + 3 * h, z - 6 - 9 * a],
           ],
-          2.9 + 1.5 * sin(i),
-          2,
-          1.18 + 0.39 * sin(i),
+          0.34 + 0.17 * r,
+          0.35,
+          1.48 + 0.26 * h,
+          6,
         )
       }
   }
-  // Taper locks behind the crown into the nape. These remain attached to
-  // the scalp on head turns, with an uneven, side-swept lower edge.
-  if (!cap && !bun) {
-    for (let i = -14; i <= 14; i++) {
-      const a = i * 0.074,
-        r = sin(a),
-        d = cos(a),
-        jitter = sin(i * 21.71)
-      const h = (bob ? -139 : -50) + 37 * r * r + 5 * jitter
-      const rear = bob ? -150 : -121
-      lock(
-        [
-          [r * 42, 149, -52 * d - 10],
-          [r * 74 + 5, 118, -94 * d - 17],
-          [r * 86 + 3, 58, -113 * d - 15],
-          [r * (bob ? 88 : 80), 11, rear * d - 11 * r * r],
-          [r * (bob ? 90 : 63) + jitter * 2, h, (bob ? -151 : -94) * d - 13 * r * r],
-        ],
-        3.8 + 1.6 * jitter,
-        2.1,
-        1.05 + 0.22 * cos(i * 10),
-        9,
-      )
+  if (bob) {
+    for (let i = -67; i <= 67; i++) {
+      const theta = i * 0.0178
+      const u = sin(theta),
+        v = cos(theta)
+      const f = sin(i * 71.93),
+        g = cos(i * 2.82),
+        h = sin(i * 0.46)
+      const a = theta * 1.62
+      const xx = sin(a),
+        zz = cos(a)
+      const side = Math.sign(i),
+        curl = sin(i * 0.18 + 2)
+      const width = 93 + 3 * h + 1.6 * f
+      const len = -108 + 7 * h + 4 * curl + 10 * f + 8 * zz
+      const path = [
+        [53 * xx + 1, 134, -13 - 56 * zz],
+        [85 * xx, 94, -13 - 102 * zz],
+        [width * xx, 48, -10 - 121 * zz],
+        [(width + 4) * xx + side * h, -16, -16 - 130 * zz],
+        [(width + 1) * sin(a - 0.055 * side) + 4 * curl, -72 + 7 * g, -21 - 131 * cos(a - 0.055 * side)],
+        [(width - 10 + 6 * g) * sin(a - 0.115 * side) + 4 * curl, len, -29 - 118 * cos(a - 0.12 * side)],
+      ]
+      // Bring a few lengths forward over the temples.
+      if (Math.abs(i) > 54)
+        for (let k = 1; k < 6; k++) path[k][2] += (Math.abs(i) - 54) * (k === 1 ? 0.9 : 1.58)
+      lock(path, 5.2 + f, 1.8 + 0.44 * g, 1.23 + 0.21 * h + 0.28 * f, 13)
+      if (i % 2)
+        lock(
+          path.map(([x, y, z], j) => [x + (3 + j * 0.52) * xx, y + 2 - j * 1.56, z - (4 + j * 0.49) * zz]),
+          0.37 + 0.18 * f,
+          0.32,
+          1.42 + 0.24 * g,
+          14,
+        )
+    }
+  }
+  if (!cap && !bun && !bob) {
+    // Stagger the nape. Layers follow the occipital curve, with sides
+    // clipped closer than the crown and an angled sweep at the back.
+    for (let i = -53; i <= 53; i++) {
+      const a = i * 0.026,
+        f = sin(i * 42.56),
+        g = cos(i * 13.55)
+      const h = -52 + 53 * sin(a) ** 2 + f * 5
+      const path = [
+        [41 * sin(a - 0.26), 147, -15 - 53 * cos(a - 0.26)],
+        [75 * sin(a - 0.21), 117, -17 - 92 * cos(a - 0.21)],
+        [87 * sin(a - 0.15), 63, -16 - 111 * cos(a - 0.15)],
+        [86 * sin(a - 0.04), 24 + 10 * g, -13 - 111 * cos(a - 0.04)],
+        [77 * sin(a + 0.04), h + 18, -13 - 96 * cos(a + 0.04)],
+        [66 * sin(a + 0.08), h, -9 - 84 * cos(a + 0.08)],
+      ]
+      lock(path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, 12)
     }
   }
   const geo = new T.BufferGeometry()
@@ -338,5 +371,10 @@ export function haircut(style, tucked = false) {
   geo.setAttribute('color', new T.Float32BufferAttribute(c, 3))
   geo.setIndex(ind)
   geo.computeVertexNormals()
+  // Use a subset of the same locks in the distance without another VBO.
+  const far = new T.BufferGeometry()
+  for (const [k, v] of Object.entries(geo.attributes)) far.setAttribute(k, v)
+  far.setIndex(distant)
+  geo.distant = far
   return geo
 }
