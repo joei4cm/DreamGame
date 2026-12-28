@@ -5,7 +5,7 @@ import { scalp } from './bodyPanels.js'
 import * as T from 'three'
 const { PI, sin, cos, max, min, sqrt, exp } = Math
 const tau = PI * 2
-export function haircut(style) {
+export function haircut(style, tucked = false) {
   const p = [],
     c = [],
     ind = []
@@ -20,7 +20,14 @@ export function haircut(style) {
         const zFront = 105 * sqrt(dome) - 9
         const fringe = 0.36 * min(1, max(0, (z - 43) * 0.036)) * min(1, max(0, (y - 62) * 0.026))
         const depth = z - (z - zFront) * fringe
-        p.push(x * 0.001, 1.6 + (y - max(0, y - 95) * 0.22) * 0.001, depth * 0.001)
+        // Compress only the crown under a knitted hat. Leave the locks
+        // beside the cheeks and below the ears outside the ribbed band.
+        const fit = tucked ? 1 - 0.32 * min(1, max(0, (y - 53) / 25)) : 1
+        p.push(
+          x * fit * 0.001,
+          1.6 + (y - max(0, y - 95) * (tucked ? 0.38 : 0.22)) * 0.001,
+          depth * fit * 0.001,
+        )
         c.push(shade, 3, flow)
         if (!j) continue
         const a = start + (j - 1) * m + i,

@@ -25,6 +25,7 @@ test('八名角色实际提交独立的扫描版躯干、衣袖和裤腿，眼�
     fits.add(humanShapes[coat].attributes.position.array.join(','))
   }
   assert.equal(heads.size, 8)
+  assert.ok(heads.has('visageDan') && !heads.has('visageElder'))
   assert.equal(fits.size, 8)
   const licenses = readFileSync(new URL('./cast-LICENSE.txt', import.meta.url), 'utf8')
   assert.equal(new Set(licenses.match(/\* source:.*/g)).size, 8)

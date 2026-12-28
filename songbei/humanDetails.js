@@ -47,23 +47,26 @@ export function portrait(
   }
   const since = ((time + 0.24 * v + (hero ? role * 0.51 : 0)) % (4.78 + 0.38 * (v % 6))) - 1.57
   const blink = 1 - 0.96 * Math.exp(-((since / (since < 0 ? 0.061 : 0.097)) ** 2))
-  const mature = v === 5 || role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
+  const mature = role === 1 || (v % 11 === 0 && v !== 0) || v % 7 === 4
   const width = (female ? 1.102 : role === 1 ? 1.07 : role === 2 ? 1.015 : 1.045) + (v % 4) * 0.008
-  const face = female
-    ? mature
-      ? 'visageElder'
-      : v % 2
-        ? 'visageBelle'
-        : 'visageF'
-    : v && v % 11 === 0
-      ? 'visageSilver'
-      : mature
-        ? 'visageMature'
-        : role === 2 || v % 3 === 1
-          ? 'visageLean'
-          : v % 3 === 2
-            ? 'visageRound'
-            : 'visageM'
+  const face =
+    v === 5
+      ? 'visageDan'
+      : female
+        ? mature
+          ? 'visageElder'
+          : v % 2
+            ? 'visageBelle'
+            : 'visageF'
+        : v && v % 11 === 0
+          ? 'visageSilver'
+          : mature
+            ? 'visageMature'
+            : role === 2 || v % 3 === 1
+              ? 'visageLean'
+              : v % 3 === 2
+                ? 'visageRound'
+                : 'visageM'
   const signal = expressionCode(time, v, role, 1 - blink, talk, focus || hurt, acting)
   f(face, 0, 0, 0, width, 1, 1, signal)
   // Behind the moving lip seam. Socket depth varies with the face scan.
@@ -79,15 +82,18 @@ export function portrait(
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
   const watchCap = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14
   const underHat = !role || furHat || driverHat || watchCap
-  const style = underHat
-    ? 'underHair'
-    : female
-      ? v % 2
-        ? 'tiedHair'
-        : 'longHair'
-      : (hero && role === 1) || v % 2 === 0
-        ? 'partedHair'
-        : 'croppedHair'
+  const style =
+    v === 5
+      ? 'tuckedHair'
+      : underHat
+        ? 'underHair'
+        : female
+          ? v % 2
+            ? 'tiedHair'
+            : 'longHair'
+          : (hero && role === 1) || v % 2 === 0
+            ? 'partedHair'
+            : 'croppedHair'
   f(style, 0, 0, 0, width, 1, 1, hair)
   for (const s of [-1, 1]) {
     if (female) f('ball', s * 0.082, 1.579, 0.008, 0.008, 0.011, 0.008, gold)
@@ -130,7 +136,7 @@ export function portrait(
   } else if (role === 6) {
     f('furTrim', 0, 1.557, 0.043, 0.184, 0.122, 0.185, 0x25272c)
   } else if (watchCap) {
-    f('knitCap', 0, 0, 0, 1, 1, 1, hat)
+    f('knitCap', 0, 0, 0, v === 5 ? 1.14 : 1, 1, v === 5 ? 1.09 : 1, hat)
   } else if (female && v % 2) {
     f('pole', 0, 1.689, -0.133, 0.099, 0.016, 0.095, hat, 0, 0, 1.57)
   }

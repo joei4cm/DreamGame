@@ -139,7 +139,7 @@ export function person(
   const [base, pants, cap, wool] = uniforms[role] || uniforms[3]
   // Witnesses keep their colours in the street and in close-ups.
   const hat = variant === 11 ? 0x353f48 : variant === 2 ? 0x97322e : cap
-  const scarf = variant === 7 ? 0x376065 : variant === 11 ? 0x857162 : wool
+  const scarf = variant === 5 ? 0xa42e2d : variant === 7 ? 0x376065 : variant === 11 ? 0x857162 : wool
   const wind = outfit === 'wind'
   const coat = wind
     ? 0x207c7d

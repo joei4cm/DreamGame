@@ -54,7 +54,7 @@ for (const [axis, key] of ['tension', 'alarmed', 'relief'].entries()) {
     packed.setXYZW(i, v.getX(i), v.getY(i), v.getZ(i), speech.array[3 * i + axis])
   muscles[key] = packed
 }
-export function visage(female, age, build = 0) {
+export function visage(female, age, build = 0, dan = false) {
   const id = female
     ? age > 0.6
       ? 7
@@ -70,7 +70,8 @@ export function visage(female, age, build = 0) {
           : build < 0
             ? 3
             : 0
-  const sculpt = unpack(sculpts[id]).array
+  const sculpt = unpack(sculpts[dan ? 1 : id]).array
+  const accent = new Float32Array(count * 2)
   const g = new T.BufferGeometry(),
     positions = [],
     colors = [],
@@ -157,13 +158,15 @@ export function visage(female, age, build = 0) {
       positions[k] += (female ? -0.0021 : 0.0009) * Math.sign(x) * mask(0.48, -0.72, 0.21, 0.29)
     }
     const k = 3 * i
-    if (i < eyeStart) contour(id, positions, k)
+    if (i < eyeStart) contour(dan ? 7 : id, positions, k)
+    if (dan) accent.set(paintFace(1, rest[k], rest[k + 1]), 2 * i)
     const [u, v] = paintFace(id, rest[k], rest[k + 1])
     cells.push(i >= eyeStart ? 1 : 0, u, v)
   }
   for (const [id, a] of Object.entries({ position: positions, color: colors, rest, delta, cells }))
     g.setAttribute(id, new T.Float32BufferAttribute(a, 3))
   for (const [key, attr] of Object.entries(muscles)) g.setAttribute(key, attr)
+  g.setAttribute('uv', new T.BufferAttribute(accent, 2))
   g.setIndex(indices)
   // Smooth only jaw and cheek facets. Preserve lip contours, nostrils and eyelids.
   const sums = new Float32Array(count * 3),
@@ -199,7 +202,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
   shader.uniforms.complexion = { value: (complexion ??= new T.TextureLoader().load('./complexion.jpg')) }
   const vars =
-    'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery;\n'
+    'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery,accentUV;\n'
   shader.vertexShader =
     vars +
     'attribute vec3 delta,rest,cells,rounded; attribute vec4 tension,alarmed,relief;\n' +
@@ -208,6 +211,7 @@ skinMaterial.onBeforeCompile = (shader) => {
       `
   #include <begin_vertex>
   reliefUV=color.rgb;
+  accentUV=uv;
 
   uvw=rest;
   features=cells;
@@ -300,6 +304,11 @@ skinMaterial.onBeforeCompile = (shader) => {
   vec3 tint=mix(vec3(.415,.193,.112),vec3(.76,.406,.265),action.x);
   vec3 scan=texture2D(complexion,reliefUV.xy).rgb;
   vec3 sampleColor=texture2D(castMap,features.yz).rgb;
+  // Register both adult portraits on the same landmarks for Zhao Dan.
+  if(accentUV.x>0.) {
+    sampleColor=mix(sampleColor,texture2D(castMap,accentUV).rgb,.57);
+    sampleColor*=vec3(1.02,.977,.946);
+  }
   // The sheet is stored as sRGB bytes. Convert to reflectance, suppressing
   // broad photographic shadows so the street lights define the planes.
   vec3 paint=pow(max(sampleColor,vec3(.001)),vec3(1.89))*vec3(1.12,1.03,.975);
