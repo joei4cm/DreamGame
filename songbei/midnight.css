@@ -1314,3 +1314,51 @@ body.exhibit #showcase button { flex-shrink: 0 }
     repeating-linear-gradient(90deg, #48281862 0 2.5%, transparent 4% 15%),
     linear-gradient(158deg, #502113, #965330 52%, #1f2727 67%, #351e14);
 }
+
+/* Keep a long translated role name readable while viewing locomotion. */
+@media(max-width: 540px) {
+  body.exhibit #showcase:has(#stride:not([hidden])) #showname {
+    position:absolute;
+    bottom:calc(100% + 5px);
+    left:50%;
+    transform:translateX(-50%);
+    white-space:nowrap;
+    padding:4px 10px;
+  }
+}
+
+#excerpt {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  box-sizing:border-box;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 10px);
+  width: min(90vw, 470px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #0c1826ec;
+  padding: 10px 14px;
+  border-left: 3px solid #eabe79;
+  color: #fff1cf;
+  text-align: left;
+  font: 14px/1.55 system-ui,sans-serif;
+}
+#excerpt[hidden] {display:none}
+#excerpt h2 {display:flex;flex-shrink:0; gap:5px; margin:0}
+#excerpt h2 button {padding:7px; min-height:34px; min-width:34px; font-size:13px}
+@media(max-width:540px){
+ body.exhibit #showcase:has(#reading:not([hidden])) #showname {
+   position:absolute;
+   bottom:calc(100% + 6px);
+   left:50%;
+   transform:translateX(-50%);
+   white-space:nowrap;
+ }
+ #excerpt {flex-direction:column-reverse;gap:4px;font-size:13px;padding:7px 10px}
+}
+@media(max-height:500px){
+ #excerpt{left:50%;transform:translateX(-50%);width:min(94vw,690px);flex-direction:row;font-size:12px}
+}
