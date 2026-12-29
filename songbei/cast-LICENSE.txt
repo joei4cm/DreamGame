@@ -104,3 +104,43 @@ Model License:
 
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "Fabienne & Percy 001 - Mother and Child" (https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb) by Renderpeople (https://sketchfab.com/renderpeople) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+
+0f89f  https://raw.githubusercontent.com/alokatechnologies/VitaWise/d12ce24fad809ee769581312529fbc546a5272b9/public/assets/body-wise-3d/human/body-wise-male/
+Model Information:
+* title:	Ryan full body scan
+* source:	https://sketchfab.com/3d-models/ryan-full-body-scan-d0b560123d06492aa7bf9e5361642811
+* author:	FletchTech (https://sketchfab.com/FletchTech)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ryan full body scan" (https://sketchfab.com/3d-models/ryan-full-body-scan-d0b560123d06492aa7bf9e5361642811) by FletchTech (https://sketchfab.com/FletchTech) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+d4f9c  https://raw.githubusercontent.com/Gotcha26/DoF-simulator/5c6828d8bdc144f16205794a7e842013fe6b874f/public/assets/models/portrait/portrait.glb
+Model Information:
+* title:	Photogrammetry Headscan - Jon Tojek - 2022
+* source:	https://sketchfab.com/3d-models/photogrammetry-headscan-jon-tojek-2022-90fead28cf694f85800a351ed26f4b03
+* author:	tojek_vfx (https://sketchfab.com/tojek_vfx)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Photogrammetry Headscan - Jon Tojek - 2022" (https://sketchfab.com/3d-models/photogrammetry-headscan-jon-tojek-2022-90fead28cf694f85800a351ed26f4b03) by tojek_vfx (https://sketchfab.com/tojek_vfx) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+f2a98  https://raw.githubusercontent.com/Dplepler/5nightsat/dcc425fd509e43038a30b66304e8d3776e47d6cf/fivenightsatzixxxx9/assets/jacket/
+Model Information:
+* title:	#AgisoftClothesChallenge Checkered Jacket
+* source:	https://sketchfab.com/3d-models/agisoftclotheschallenge-checkered-jacket-796531a764284083803f6f8d6030d249
+* author:	Artyom Tarakanov (https://sketchfab.com/artyomtarakanov)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "#AgisoftClothesChallenge Checkered Jacket" (https://sketchfab.com/3d-models/agisoftclotheschallenge-checkered-jacket-796531a764284083803f6f8d6030d249) by Artyom Tarakanov (https://sketchfab.com/artyomtarakanov) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
