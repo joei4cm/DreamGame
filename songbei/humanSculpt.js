@@ -252,7 +252,7 @@ function sling() {
 
 // Shoulder straps travel up the chest, roll across the shoulder and seat
 // into the top edge of the bag. The same pattern is mirrored on both sides.
-function webbing(side) {
+function webbing(side, armor = false) {
   const rows = [
     [0.155, 1.095, 0.103, 0.62],
     [0.146, 1.14, 0.135, 0.55],
@@ -272,13 +272,18 @@ function webbing(side) {
   ]
   return rings(rows.length, 14, (i, a) => {
     const [x, y, z, bend] = rows[i],
-      dx = 0.022 * sin(a)
+      dx = (armor ? 0.036 : 0.022) * sin(a)
     const lo = rows[Math.max(0, i - 1)],
       hi = rows[Math.min(rows.length - 1, i + 1)]
     const dy = hi[1] - lo[1],
       dz = hi[2] - lo[2],
       r = (0.009 * cos(a) - side * bend * dx) / Math.hypot(dy, dz)
-    return [side * x + dx, y - r * dz, z + r * dy, Math.abs(sin(a)) > 0.93 ? 0.62 : 1]
+    return [
+      side * x + dx,
+      y - r * dz + (armor ? 0.008 : 0),
+      z + r * dy + (armor ? 0.042 * Math.sin(z * 10) : 0),
+      Math.abs(sin(a)) > 0.93 ? 0.62 : 1,
+    ]
   })
 }
 const tailoring = [
@@ -371,6 +376,33 @@ function incisors() {
     ]
   })
 }
+// A turned sheepskin edge. Keep the roll continuous around the back
+// and taper both ends into the lapels by the scarf knot.
+function fleece() {
+  const left = [
+    [-0.065, 1.307, 0.178],
+    [-0.116, 1.37, 0.145],
+    [-0.145, 1.422, 0.06],
+    [-0.13, 1.44, -0.051],
+    [-0.074, 1.445, -0.111],
+  ]
+  const line = new T.CatmullRomCurve3(
+    [...left, [0, 1.447, -0.125], ...left.reverse().map(([x, y, z]) => [-x, y, z])].map(
+      (v) => new T.Vector3(...v),
+    ),
+  )
+  return rings(73, 32, (j, a) => {
+    const t = j / 72,
+      point = line.getPoint(t),
+      tangent = line.getTangent(t)
+    const up = new T.Vector3(0, 1, 0).addScaledVector(tangent, -tangent.y).normalize()
+    const side = tangent.clone().cross(up)
+    const fluff = sin(j * 2.71 + cos(9 * a)) * cos(11 * a + j * 0.5) + sin(j * 0.67 + 5 * a) * 0.57
+    const r = (1 + 0.063 * fluff) * Math.min(1, 0.24 + Math.min(j, 72 - j) * 0.26)
+    point.addScaledVector(up, 0.031 * cos(a) * r).addScaledVector(side, 0.041 * sin(a) * r)
+    return [point.x, point.y, point.z, 0.79 + 0.18 * cos(a) + fluff * 0.1, 2, 8]
+  })
+}
 export const humanShapes = {
   incisors: incisors(),
   knitCuff: rings(9, 32, (i, a) => {
@@ -398,6 +430,26 @@ export const humanShapes = {
   spectacles: frames(),
   knitCap: watchCap(),
   sling: sling(),
+  // Pressed cotton carrier with rounded corners. Wrap both panels round the
+  // rib cage and cut the armholes inwards to clear the swinging sleeves.
+  armor: rings(37, 64, (i, a) => {
+    const t = i / 36
+    const width = 0.198 - 0.057 * T.MathUtils.smoothstep(t, 0.56, 0.97)
+    const x = width * Math.sign(sin(a)) * Math.pow(Math.abs(sin(a)), 0.73)
+    const trim = (1 - Math.min(1, i / 2, (36 - i) / 2)) * 0.008
+    const depth = 0.177 + 0.02 * sin(t * 2.23) - 1.23 * x * x
+    const seam = Math.pow(0.5 + 0.5 * cos(t * 9 * Math.PI), 8)
+    return [
+      x,
+      1.048 + 0.307 * t + 0.022 * t * t * (x / width) ** 2,
+      depth + (0.017 - trim - 0.003 * seam) * cos(a),
+      0.82 + 0.16 * cos(a) - 0.14 * seam,
+      4,
+      0,
+    ]
+  }),
+  strapL: webbing(-1, true),
+  strapR: webbing(1, true),
   webbingL: webbing(-1),
   webbingR: webbing(1),
   croppedHair: haircut('short'),
@@ -424,6 +476,7 @@ export const humanShapes = {
   lapelR: lapel(1),
   scarfTail: knit(),
   collar: collar(),
+  shearling: fleece(),
   innerShirt: shirt(),
   placket: placket(false),
   zipper: placket(true),

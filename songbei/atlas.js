@@ -960,7 +960,21 @@ function gauge() {
   const tiny = innerHeight < 490,
     small = innerWidth <= 620 || tiny
   const r = tiny ? 38 : small ? 49 : Math.min(90, Math.max(58, innerHeight * 0.091))
-  return { x: r + (small ? 12 : 24), y: innerHeight - r - (small ? 120 : 155), r }
+  return {
+    x: r + (small ? 12 : 24),
+    y:
+      innerHeight -
+      r -
+      (innerWidth > 900 &&
+      innerHeight > 500 &&
+      typeof matchMedia !== 'undefined' &&
+      matchMedia('(pointer:fine)').matches
+        ? 24
+        : small
+          ? 120
+          : 155),
+    r,
+  }
 }
 export function hitRadar(x, y) {
   const d = gauge()

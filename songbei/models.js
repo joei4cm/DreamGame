@@ -41,7 +41,7 @@ export function proprietor(b) {
 }
 const uniforms = [
   [0x455a4a, 0x303f43, 0x2e3935, 0x6e2c29],
-  [0x78492e, 0x334554, 0x463529, 0x87312e],
+  [0x61331f, 0x334554, 0x463529, 0x912723],
   [0x3a536c, 0x333541, 0x30384b, 0xab5b2a],
   [0x943c31, 0x372d37, 0x774b3d, 0xcf9c4d],
   [0x2a5858, 0x292633, 0x473425, 0xab6845],
@@ -225,7 +225,7 @@ export function person(
     (box?.hit || 0) * (box?.side || 0) * 0.182 +
     door * (ride?.side || 0) * 0.321
   const torso = frame(p, [0, 0.946, 0], [sway, 0.946 + bob, depth], twist, tilt, lean)
-  const pivot = torso.at(0, 1.485, 0.016)
+  const pivot = torso.at(0, 1.473, 0.023)
   const nod = aiming
     ? -(arms.pitch || 0) * 0.679 - 0.068 * kick + 0.226 * reload
     : box?.hit
@@ -337,7 +337,7 @@ export function person(
       }
     }
     const shoulder = torso.at(
-      s * rigs[binding][0],
+      s * (rigs[binding][0] - (pattern ? 0.007 : 0)),
       1.351 +
         walk * (pose?.shoulder || 0) +
         (fire?.shoulder || 0) * (s > 0 ? 0.024 : 0.009) +
@@ -382,9 +382,13 @@ export function person(
           -Math.asin(min(1, max(-1, side))),
           Math.atan2(shoulder[2] - elbow[2], shoulder[1] - elbow[1]),
         )
-        const inset = thickness * 0.5 + 0.001
-        patch('ball', s * inset, 0, 0, 0.027, 0.096, 0.079, wind ? 0xe4feb7 : 0x28334b)
-        if (!role) patch('ball', s * (inset + 0.014), 0, 0, 0.012, 0.039, 0.043, gold)
+        const inset = thickness * 0.5 + 0.007
+        patch('ball', s * inset, 0, 0, 0.018, 0.088, 0.076, wind ? 0xe4feb7 : 0x28334b)
+        if (!role) {
+          patch('ball', s * (inset + 0.006), 0, 0, 0.009, 0.071, 0.06, 0xbf9754)
+          patch('ball', s * (inset + 0.008), 0, 0, 0.007, 0.064, 0.054, 0x152339)
+          patch('star', s * (inset + 0.012), 0.002, 0, 0.034, 0.034, 0.002, gold, (s * Math.PI) / 2)
+        }
       }
     }
     if (s === 1 && dining) {

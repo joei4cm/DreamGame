@@ -1,3 +1,5 @@
+import { actorTextures } from './actorTextures.js'
+import { opening } from './opening.js'
 import { witnessNames } from './cast.js'
 import { pursuit, caseTitle } from './crossfire.js'
 import { streetFile } from './fieldCases.js'
@@ -108,6 +110,13 @@ let path = [],
   stick = [0, 0],
   notice,
   keyTime = 0
+if (world) {
+  document.body.classList.add('developing')
+  actorTextures(() => {
+    document.body.classList.remove('developing')
+    dirty = true
+  })
+}
 try {
   save = JSON.parse(localStorage.getItem(store)) || {}
 } catch {}
@@ -654,6 +663,7 @@ function choose(i, reset = false, free = false) {
   resetStick()
   $('main').hidden = false
   $('section').hidden = true
+  document.body.classList.remove('title-screen', 'casting', 'files')
   keys.clear()
   dirty = true
   message(
@@ -668,8 +678,10 @@ function choose(i, reset = false, free = false) {
           : g.free
             ? '街头可选竞速、商铺和装备 · 点找车返回停车处'
             : i === 0
-              ? '点「警情」出警 · P 键打开值班簿'
-              : '新街区开放 · 点「生活」或按 G 去江边',
+              ? touch.matches
+                ? '点「警情」出警'
+                : '点「警情」出警 · P 键打开值班簿'
+              : '街头菜单 → 生活 · 去江边',
   )
   persist()
 }
@@ -703,23 +715,29 @@ $('#premiere').onclick = () => {
   message('')
   nightShift()
 }
-if (save.roam) $('#roam').firstChild.textContent = '继续自由驾驶　↗'
-for (const b of document.querySelectorAll('[data-role]')) {
-  b.onfocus = b.onpointerenter = () => {
-    preview = +b.dataset.role
+const title = opening({
+  highlight: (i) => {
+    preview = i
+  },
+  refresh: () => {
     dirty = true
-  }
+  },
+  hasDrive: () => !!save.roam,
+})
+for (const b of document.querySelectorAll('[data-role]')) {
   b.onclick = () => choose(+b.dataset.role)
 }
 $('#menu').onclick = () => {
   persist()
   role = -1
+  if (flat && world) switchMap()
   hood = high = false
   preview = 3
   document.body.classList.remove('armed', 'hot')
   field.reset()
   motor(false)
-  $('#roam').firstChild.textContent = save.roam ? '继续自由驾驶　↗' : '自由驾驶　↗'
+  document.body.classList.add('title-screen')
+  title.reset()
   document.body.classList.remove('indoors')
   $('main').hidden = true
   $('section').hidden = false
@@ -776,6 +794,17 @@ dlg.addEventListener('close', () => {
   }
 })
 $('#close').onclick = () => dlg.close()
+$('#city').onclick = () => {
+  if (role < 0 || investigation || dlg.open) return
+  const actions = ['radio', 'hub', 'living', 'night', 'places', 'almanac', 'camera', 'bag', 'view', 'menu']
+    .filter((id) => !$('#' + id).hidden && (id !== 'camera' || !flat))
+    .map((id) => [
+      id === 'menu' ? '回到主菜单' : id === 'radio' ? '电台' : $('#' + id).textContent,
+      () => $('#' + id).click(),
+    ])
+  popup('街头菜单', dayTitle(g) + '　' + clock(g), actions, false)
+  dlg.classList.add('cityMenu')
+}
 function stop() {
   path = []
   goal = null
@@ -1527,7 +1556,8 @@ window.onkeydown = (e) => {
     if (e.key === 'ArrowRight') $('#next').click()
     return
   }
-  if (role < 0 || dlg.open) return
+  if (role < 0) return title.key(e)
+  if (dlg.open) return
   if (!investigation && !orbit && field.wheel.key(e)) return
   if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(e.key)) e.preventDefault()
   const k = e.key.toLowerCase()
@@ -1538,6 +1568,10 @@ window.onkeydown = (e) => {
   }
   if (!e.repeat)
     ({
+      escape: () => {
+        e.preventDefault()
+        $('#city').click()
+      },
       shift: () => g.arms?.drawn && field.operate('duck'),
       z: () => {
         quickDraw = null
@@ -2258,6 +2292,10 @@ let lastImpact = -10
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
+  if (role < 0 && !showcase.mode && !document.body.classList.contains('casting')) {
+    last = now
+    return
+  }
   const voice = showcase.clip
   if (voice) {
     const speaking = !voice.paused && !voice.ended
@@ -2625,14 +2663,34 @@ function skyEffects() {
     for (let j = 0; j < 3; j++) {
       const p = (time + 1.3 * j) % 4
       if (p > 1.55) continue
-      const x = w * (0.25 + 0.23 * j),
-        y = h * (0.27 + 0.11 * (j % 2))
+      const x = w * (0.21 + 0.28 * j),
+        y = h * (0.09 + 0.045 * (j % 2)),
+        size = Math.min(95, h * 0.106, w * 0.13)
+      const color = ['#ffe099', '#ff7251', '#8be2fe'][(j + (launch ? f.palette : 0)) % 3]
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, size)
+      glow.addColorStop(0, color)
+      glow.addColorStop(1, color + '00')
+      ctx.fillStyle = glow
+      ctx.globalAlpha = 0.34 * Math.exp(-p * 4)
+      ctx.fillRect(x - size, y - size, size * 2, size * 2)
+      ctx.strokeStyle = color
+      ctx.lineCap = 'round'
       for (let i = 0; i < 56; i++) {
-        const a = (6.283 * i) / 56,
-          r = (50 + (i % 3) * 21) * (1 - Math.exp(-p * 3))
-        ctx.fillStyle = ['#ffe099', '#fb6051', '#8be2fe'][(j + (launch ? f.palette : 0)) % 3]
-        ctx.globalAlpha = Math.max(0, 1 - p / 1.56)
-        ctx.fillRect(x + r * Math.cos(a), y + r * Math.sin(a) + 38 * p * p, 3, 3)
+        const a = i * 2.39996 + j,
+          r = size * (0.48 + 0.44 * Math.abs(Math.sin(i * 35.26))),
+          fall = size * 0.34,
+          tail = Math.max(0, p - 0.063 - (i % 3) * 0.024)
+        ctx.globalAlpha = Math.max(0, 1 - p / 1.56) * (0.77 + 0.22 * Math.sin(23 * p + i))
+        ctx.lineWidth = 1 + (i % 3) * 0.33
+        ctx.beginPath()
+        for (const age of [tail, p]) {
+          const dist = r * (1 - Math.exp(-age * 3.1))
+          ctx.lineTo(
+            x + dist * Math.cos(a) + age * age * size * 0.1,
+            y + dist * Math.sin(a) + fall * age * age,
+          )
+        }
+        ctx.stroke()
       }
     }
   }

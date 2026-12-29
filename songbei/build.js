@@ -23,6 +23,10 @@ for (const f of ['index.html', 'style.css', 'midnight.css', 'crossfire.css', 'ki
 cpSync('speech', 'dist/speech', { recursive: true })
 copyFileSync('skin.jpg', 'dist/skin.jpg')
 for (const f of [
+  'winter.webp',
+  'sign.woff',
+  'sign-OFL.txt',
+  'winter.css',
   'visitor-LICENSE.txt',
   'cast-LICENSE.txt',
   'visitor.bin',

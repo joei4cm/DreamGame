@@ -29,6 +29,10 @@ export function portraitLens(renderer, compact = false) {
         float d = clipRange.x * clipRange.y / mix(clipRange.y,clipRange.x,z);
         float coc = smoothstep(.26,1.64,d-plane);
         vec3 col = textureLod(film,st,coc*amount).rgb;
+        // Diffuse the highlights through the out-of-focus shop windows.
+        vec3 bulbs=textureLod(film,st,amount+.5).rgb;
+        col+=max(vec3(0.),bulbs-.14)*.22*coc;
+        col*=vec3(1.04,1.,.99);
         vec2 p = 2.*st-1.;
         float edge = smoothstep(.05,1.8,dot(p,p));
         col *= (1.-.42*edge)*(1.-.36*coc);

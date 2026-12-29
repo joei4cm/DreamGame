@@ -372,6 +372,27 @@ export function haircut(style, tucked = false, cut = '') {
       lock(cap ? path.slice(2) : path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, cap ? 6 : 12)
     }
   }
+  // Break up the straight cut above the ears with tapered temple locks.
+  // The tapered hairs stay out of the low-detail street mesh.
+  if (!long)
+    for (const side of [-1, 1])
+      for (let k = 0; k < 24; k++) {
+        const u = k / 24,
+          bend = sin(2.72 * k + side)
+        const z = 39 - 51 * u
+        lock(
+          [
+            [side * 72, 79, z + 9],
+            [side * (81 + 2 * bend), 53, z + 5],
+            [side * (82 + 2 * bend), 32, z],
+            [side * (77 + 3 * bend), 6 + 10 * u + 6 * bend, z - 4],
+          ],
+          1.35,
+          0.8,
+          0.99 + 0.22 * bend,
+          6,
+        )
+      }
   // The nape and sideburns stay visible in the chase camera. Clip the
   // officer's neckline, leave curls outside the mechanic's cap, and
   // feather the older conductor's silver temples.

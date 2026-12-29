@@ -16,7 +16,7 @@ export function expressionCode(time, v, role, blink, talk, tense, acting) {
   const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
   const flinch = acting?.flinch || 0
   const lids =
-    Math.round(31 * max(acting?.blink ?? 0, blink, muscle.blink, 0.56 * flinch)) +
+    Math.round(31 * (acting?.still ? 0 : max(acting?.blink ?? 0, blink, muscle.blink, 0.56 * flinch))) +
     32 * Math.round(7 * max(0, (acting?.brow ?? 0.43) - flinch * 0.29))
   const lips = Math.round(jaw * 100) + 64 * Math.round(3 * (acting?.round ?? 0))
   return muscle.extra * 16777216 + ((lids << 16) | (lips << 8) | flags)
@@ -244,6 +244,7 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     if (wrap) torso('shawl', 0, 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
     else torso('muffler', 0, 0.012, 0, 0.824, 1, 0.945, knit)
   }
+  if (taxi && !v && !fieldJacket) torso('shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
   if (fieldJacket) {
@@ -347,13 +348,24 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
       torso(s === 1 ? 'webbingR' : 'webbingL', 0, 0, 0, 1, 1, 1, leather)
     }
   }
-  if (vest)
+  if (vest) {
+    torso('strapL', 0, 0, 0, 1, 1, 1, 0x343c30)
+    torso('strapR', 0, 0, 0, 1, 1, 1, 0x343c30)
     for (const s of [-1, 1]) {
-      pad(0, 1.219, s * 0.164, 0.364, 0.322, 0.079, 0x324037)
-      for (const x of [-0.139, 0.139])
-        pad(x, 1.372, s * 0.139, 0.082, 0.188, 0.072, 0x37423c, 0, 0, -s * 0.31)
-      for (let j = 0; j < 3; j++) pad(0, 1.119 + j * 0.055, s * 0.204, 0.322, 0.021, 0.015, 0x47514a)
-      pad(0, 1.317, s * 0.205, 0.23, 0.057, 0.011, 0x19221e)
-      for (const x of [-0.096, 0.096]) pad(x, 1.317, s * 0.212, 0.016, 0.039, 0.01, 0x938976)
+      const panel = frame(torso, [0, 0, 0], [0, 0, 0], s > 0 ? 0 : Math.PI, 0, 0)
+      panel('armor', 0, 0, 0, 1, 1, 1, 0x465146)
+      for (const j of [-1, 1]) {
+        const flap = frame(panel, [0, 0, 0], [j * 0.087, 1.158, 0.201], j * 0.209, 0, 0)
+        flap('round', 0, 0, 0, 0.15, 0.132, 0.019, 0x374136)
+        flap('round', 0, 0.048, 0.013, 0.153, 0.047, 0.012, 0x495544)
+        flap('ball', 0, 0.038, 0.019, 0.014, 0.014, 0.005, 0x222421)
+      }
+      panel('round', 0, 1.29, 0.212, 0.153, 0.065, 0.008, 0x162126)
+      panel('star', 0, 1.29, 0.219, 0.044, 0.044, 0.003, gold)
+      for (const j of [-1, 1]) {
+        panel('round', j * 0.047, 1.29, 0.217, 0.035, 0.006, 0.003, 0xc9c8ac)
+        panel('round', j * 0.043, 1.28, 0.217, 0.026, 0.004, 0.003, 0xc9c8ac)
+      }
     }
+  }
 }

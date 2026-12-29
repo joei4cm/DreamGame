@@ -7,7 +7,13 @@ export function streetBudget(compact, software) {
     last = 0
   return {
     ratio(w, h, dpr) {
-      const limit = software ? 306000 : compact ? [680000, 485000, 340000][level] : Infinity
+      const limit = software
+        ? compact
+          ? 420000
+          : 593000
+        : compact
+          ? [680000, 485000, 340000][level]
+          : Infinity
       return Math.min(software ? 1 : compact ? 1.4 : 1.65, dpr, Math.sqrt(limit / (w * h)))
     },
     frame(now) {

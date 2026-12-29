@@ -134,7 +134,7 @@ export function street(canvas) {
   const drawRoom = interior(art)
   const road = pavement(scene)
   const showIndustrial = industrial(scene, art, road, lightMode || innerWidth < 760)
-  const nightFog = new T.Color('#375465'),
+  const nightFog = new T.Color('#314e60'),
     dayFog = new T.Color('#c3cbd2'),
     orange = new T.Color('#eda07f')
   const nightSun = new T.Color('#ffd1a7'),
@@ -165,7 +165,6 @@ export function street(canvas) {
   scene.add(snow)
   let lastStep = 0,
     previous = 0,
-    walking = 0,
     shoulder = 0,
     precision = 0,
     lastDraw = -1,
@@ -184,7 +183,7 @@ export function street(canvas) {
       twilight = 4 * day * (1 - day)
     const event = menu ? '' : effect(g)
     art.daylight.value = day
-    road.specular.setScalar(rain ? 0.39 : month === 0 ? 0.081 : 0.017)
+    road.specular.setScalar(rain ? 0.39 : month === 0 ? 0.134 : 0.017)
     sky.material.uniforms.day.value = day
     sky.material.uniforms.sunset.value = twilight
     scene.fog.color
@@ -208,9 +207,9 @@ export function street(canvas) {
       .copy(nightSun)
       .lerp(daySun, day)
       .lerp(orange, twilight * 0.65)
-    sun.intensity = 1.95 + day * 1.08
+    sun.intensity = 2.17 + day * 0.86
     rim.position.set(39, 24, -38)
-    rim.intensity = 1.23 + 0.58 * day
+    rim.intensity = 1.67 + 0.14 * day
     road.color
       .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
       .multiplyScalar((0.48 + day * 0.34) * (rain ? 0.7 : 1))
@@ -220,7 +219,7 @@ export function street(canvas) {
     land.color.set([0xffffff, 0x86b64c, 0x40813a, 0xda7534][month])
     snow.visible = skyNow === '雪' || (!rain && month % 2 === 1)
     snow.material.color.set([0xffffff, 0xffb1c4, 0xffffff, 0xffb246][month])
-    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.251 : 0.112) * (1 - day * 0.84)
+    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.352 : 0.112) * (1 - day * 0.84)
     art.materials.pool[1].opacity = 0.85 - 0.79 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
@@ -243,29 +242,38 @@ export function street(canvas) {
       ((aiming && moving.focus ? 1 : 0) - precision) *
       (effects && delta > 0 && delta < 0.4 ? 1 - Math.exp(-11 * delta) : 1)
     const stud = menu && showcase?.mode
+    const casting = menu && !stud
+    const narrow = camera.aspect <= 1
+    if (casting) {
+      const w = innerWidth,
+        h = innerHeight
+      camera.setViewOffset(w, h, narrow ? 0 : -w * 0.198, narrow ? h * 0.135 : 0, w, h)
+    } else if (camera.view?.enabled) camera.clearViewOffset()
     const [variant, costume] = stud === 1 ? portraits[showcase.index] : [0, null]
     const car = menu ? { x: portrait ? 2.12 : 2.64, z: portrait ? -1.72 : -1.33, angle: -1.09 } : g.car
     const chase =
       !menu && !high && g.drive && !hood ? rig(g, t, yaw, moving, portrait, zoom, entrances) : null
-    const fov = investigation?.raid
-      ? portrait
-        ? 60
-        : 48
-      : investigation?.photo
-        ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
-        : stud
-          ? stud === 1 && !showcase.full
-            ? 23
-            : 38
-          : hood
-            ? portrait
-              ? 77
-              : 69
-            : chase && effects
-              ? chase.fov
-              : effects
-                ? 48 - 5 * shoulder - 10 * precision + 3 * moving.run
-                : 48
+    const fov = casting
+      ? 32
+      : investigation?.raid
+        ? portrait
+          ? 60
+          : 48
+        : investigation?.photo
+          ? Math.min(48, (2 * Math.atan((portrait ? 1.63 : 1.22) / investigation.s.gap) * 180) / Math.PI)
+          : stud
+            ? stud === 1 && !showcase.full
+              ? 23
+              : 38
+            : hood
+              ? portrait
+                ? 77
+                : 69
+              : chase && effects
+                ? chase.fov
+                : effects
+                  ? 48 - 5 * shoulder - 10 * precision + 3 * moving.run
+                  : 48
     if (Math.abs(fov - camera.fov) > 0.06) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -275,6 +283,12 @@ export function street(canvas) {
       const pan = 0.18 * Math.sin(t * 0.25)
       camera.position.set(-1.51 + pan, 1.28, portrait ? Math.max(6.75, 3.68 / camera.aspect) : 4.05)
       camera.lookAt(portrait ? 0.98 : 0.13, portrait ? -0.14 : 1.12, 0)
+      if (casting) {
+        const angle = 0.14 + 0.065 * Math.sin(t * 0.29)
+        const d = narrow ? Math.max(1.82, 0.76 / camera.aspect) : 1.52
+        camera.position.set(d * Math.sin(angle), 1.51, d * Math.cos(angle))
+        camera.lookAt(0, narrow ? 1.432 : 1.382, 0)
+      }
       if (stud) {
         const face = stud === 1
         const a = showcase.yaw + pan * 0.45
@@ -315,8 +329,8 @@ export function street(canvas) {
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
-      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 5.95 : 4.45) * zoom
-      let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.19) * zoom
+      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 5.58 : 4.05) * zoom
+      let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.055) * zoom
       const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
       if (panorama) {
         distance = T.MathUtils.lerp(distance, 10.2 * zoom, panorama)
@@ -357,7 +371,7 @@ export function street(canvas) {
           ? 0.3
           : T.MathUtils.lerp(
               T.MathUtils.lerp(
-                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.27)) * (portrait ? 0.937 : 1),
+                Math.min(1.795, zoom * (g.drive ? 1.361 : 1.19)) * (portrait ? 0.937 : 1),
                 1.6,
                 shoulder,
               ),
@@ -490,7 +504,7 @@ export function street(canvas) {
       const d = Math.hypot(n.x - x, n.z - z)
       if (d > 33 || (menu && d < 6) || (lightMode && !visible(n.x, 1, n.z, 1.64))) continue
       // Pedestrians close to the player should never obscure the portrait or the car in the showroom.
-      if (stud && Math.hypot(camera.position.x - n.x, camera.position.z - n.z) < 6) continue
+      if ((casting || stud) && Math.hypot(camera.position.x - n.x, camera.position.z - n.z) < 6) continue
       const gait = pedestrianStride(n, g.time, statureOf(n.id + 1))
       let pose = n.pose || (n.moving ? 1 : 0)
       if (
@@ -601,9 +615,7 @@ export function street(canvas) {
       heading = menu ? -0.388 : g.arms?.drawn ? (g.arms.angle ?? g.angle) : (moving.heading ?? g.angle)
     if (menu || g.drive || Math.abs(g.walk - previous) > 2.03) {
       footprints = []
-      walking = 0
     } else if (previous !== g.walk) {
-      walking = 1
       if (!moving.height && moving.footsteps !== lastStep) {
         const side = moving.footsteps % 2 ? 0.131 : -0.131
         footprints.push({
@@ -613,7 +625,7 @@ export function street(canvas) {
           time: t,
         })
       }
-    } else walking *= 0.63
+    }
     const exercise = stud === 1 && showcase.full ? showcase.stride : 0
     const phase = menu ? (exercise ? t * (exercise === 1 ? 6.61 : 8.44) : 0) : moving.phase
     if (!menu && g.block.boat) skiff(put, g, t)
@@ -655,11 +667,12 @@ export function street(canvas) {
                   look: Math.round(2 * Math.sin(showcase.yaw + 0.39)),
                   turn: 0.09 * Math.sin(showcase.yaw + 0.39),
                   mood: 0,
+                  still: (software || t === 0) && !exercise && !showcase.expression,
                   ...showcase.expression,
                 },
               }
             : menu
-              ? walking
+              ? { run: 0, acting: { still: software || t === 0, look: 1 } }
               : pose
                 ? { run: moving.pace, gesture: pose.gesture }
                 : moving.pace,
@@ -780,7 +793,7 @@ export function street(canvas) {
         p('box', 0, 0.533 + s * 0.128, 2.388, 1.624, 0.047, 0.066, 0x888e92)
       }
     }
-    if (stud === 1) {
+    if (stud === 1 || casting) {
       sun.color.setHex(0xffead8)
       sun.position.set(-42, 24, 38).add(sun.target.position)
       sun.intensity = 1.92
@@ -911,13 +924,13 @@ export function street(canvas) {
     }
     flakes.attributes.position.needsUpdate = true
     sky.position.copy(camera.position)
-    if (portraitQuality !== (stud === 1) || (!menu && budget.frame(performance.now()))) {
-      portraitQuality = stud === 1
+    if (portraitQuality !== (casting || stud === 1) || (!menu && budget.frame(performance.now()))) {
+      portraitQuality = casting || stud === 1
       const scale = pixelRatio()
       if (scale !== r.getPixelRatio()) r.setPixelRatio(scale)
     }
     const focus =
-      stud === 1
+      casting || stud === 1
         ? Math.hypot(camera.position.x, camera.position.z)
         : closeup && investigation.file && !investigation.mode && investigation.place
           ? portrait

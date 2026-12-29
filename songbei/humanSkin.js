@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { unzlibSync } from 'three/addons/libs/fflate.module.js'
+import { actorTextures } from './actorTextures.js'
 import heads from './faceStreams.js'
 
 // Each character ships with an independent rest surface and expression
@@ -30,11 +31,9 @@ export const skinMaterial = new T.MeshPhongMaterial({
   specular: 0x1d1613,
   shininess: 21,
 })
-let pores, complexion, castMap
 skinMaterial.onBeforeCompile = (shader) => {
-  shader.uniforms.castMap = { value: (castMap ??= new T.TextureLoader().load('./cast.webp')) }
-  shader.uniforms.pores = { value: (pores ??= new T.TextureLoader().load('./skin.jpg')) }
-  shader.uniforms.complexion = { value: (complexion ??= new T.TextureLoader().load('./complexion.jpg')) }
+  const maps = actorTextures()
+  for (const name of ['castMap', 'pores', 'complexion']) shader.uniforms[name] = { value: maps[name] }
   const vars =
     'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery,accentUV;\n'
   shader.vertexShader =
@@ -133,7 +132,7 @@ skinMaterial.onBeforeCompile = (shader) => {
     vec3 sclera=mix(iris,white,smoothstep(.049,.057,d));
     sclera*=1.-.32*smoothstep(.065,.12,abs(eye.x));
     float shadow=1.-.73*smoothstep(-.039,.037,y);
-    return sclera*shadow+vec3(.52)*gauss((a-vec2(-.018,.013))/.008)+vec3(.09)*gauss((a+vec2(.023,.014))/.006);
+    return sclera*shadow+vec3(.72)*gauss((a-vec2(-.018,.013))/.008)+vec3(.09)*gauss((a+vec2(.023,.014))/.006);
   }
   // The open mouth reveals the inside of the cheek mesh. Do not project
   // the portrait over it. Preserve the vermilion at the edge of the lips.
@@ -231,6 +230,8 @@ skinMaterial.onBeforeCompile = (shader) => {
      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
      vec3 fill=diffuseColor.rgb*vec3(.97,.92,.93);
      outgoingLight=mix(outgoingLight,fill,.325)+fill*vec3(.15,.064,.036)*edge*edge;
+     vec3 wrap=mix(vec3(.036,.068,.10),vec3(.30,.082,.026),smoothstep(-.44,.62,normal.x));
+     outgoingLight+=wrap*edge*edge*smoothstep(-.86,.05,normal.y);
    }
    #include <opaque_fragment>
    `,

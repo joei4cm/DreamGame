@@ -1,5 +1,4 @@
-import { TextureLoader, RepeatWrapping } from 'three'
-let clothNormal
+import { actorTextures } from './actorTextures.js'
 // Woven yarn in rest space. Derivative cutoff prevents the thread pattern from
 // shimmering when seen from a moving car. Scale stays fixed at every zoom.
 export function tailor(material, shapes) {
@@ -16,11 +15,11 @@ export function tailor(material, shapes) {
           ? 1
           : key === 'shawl'
             ? 6
-            : key === 'furTrim' || key === 'furCap'
+            : key === 'furTrim' || key === 'furCap' || key === 'shearling'
               ? 2
               : key.endsWith('Hair')
                 ? 3
-                : key === 'overcoat' || key === 'parka'
+                : key === 'overcoat' || key === 'parka' || key === 'armor' || key.startsWith('strap')
                   ? 4
                   : key === 'sleeve' || key === 'trouser' || key.startsWith('denim')
                     ? 5
@@ -33,11 +32,7 @@ export function tailor(material, shapes) {
     }
   }
   material.onBeforeCompile = (s) => {
-    if (!clothNormal) {
-      clothNormal = new TextureLoader().load('./twill.png')
-      clothNormal.wrapS = clothNormal.wrapT = RepeatWrapping
-    }
-    s.uniforms.weave = { value: clothNormal }
+    s.uniforms.weave = { value: actorTextures().weave }
     const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
     s.vertexShader =
       vars +
@@ -71,7 +66,7 @@ export function tailor(material, shapes) {
    bool hair=abs(fabric-3.)<.4;
    bool coat=abs(fabric-4.)<.4;
    if(abs(fabric-5.)<.4)v*=vec3(.17,.45,.17);
-   if(fur)v*=vec3(.175,.10,.18);
+   if(fur && flow<7.)v*=vec3(.175,.10,.18);
    vec2 uv=vec2(v.x+.57*v.z,v.y+.18*v.z);
    float grain=(spun(floor(uv*650.))-.5)*clamp(1.27-length(fwidth(uv))*80.,0.,1.);
    float wash=thread(v.x*72.+v.y*113.)*thread(v.y*43.-v.z*65.);
@@ -157,6 +152,16 @@ export function tailor(material, shapes) {
           `
   // Broad reflected light on twill. Keep occluded folds from clipping to black.
   if(abs(fabric-5.)<.4)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.20);
+  // Cool bounce from snow and an amber shop-window reflection. The hide
+  // catches a broader highlight than the pile on the scarf or collar.
+  float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+  float upper=smoothstep(-.3,.9,normal.y);
+  vec3 ice=mix(vec3(.067,.135,.176),vec3(.24,.105,.036),smoothstep(-.4,.65,normal.x));
+  if(fabric>0.5) outgoingLight+=ice*sheen*(.21+.62*upper);
+  if ((abs(flow-11.)<.1&&abs(fabric-4.)<.1)||(abs(flow-21.)<.1&&abs(fabric-5.)<.1)){
+    float strip=1.-smoothstep(.0,.35,abs(normal.x+.46-normal.y*.28));
+    outgoingLight+=vec3(.048,.044,.037)*strip*(.2+.8*upper);
+  }
   #include <opaque_fragment>
   `,
         )
