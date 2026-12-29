@@ -120,6 +120,9 @@ export function batch(scene, materials, dynamic = false) {
         mesh = g.mesh = g.joints
           ? new T.InstancedMesh(jointGeometry(shapes[shape], cap, g.arm), g.arm ? sleeves : trousers, cap)
           : new T.InstancedMesh(shapes[shape], material, cap)
+        // Additive headlight pools used to paint over boots' contact shadows.
+        if (type === 'pool' || type === 'reflection') mesh.renderOrder = -2
+        if (type === 'shade') mesh.renderOrder = -1
         if (g.joints) mesh.customDepthMaterial = g.arm ? elbowDepth : kneeDepth
         if (material.isMeshLambertMaterial || material.isMeshPhongMaterial) {
           mesh.castShadow =
@@ -139,12 +142,15 @@ export function batch(scene, materials, dynamic = false) {
       const original = humanShapes[type]
       if (original && (mesh.material === skinMaterial || original.distant)) {
         let near = !camera
-        const range = mesh.material === skinMaterial ? 3.4 : 5.6
+        // Include both native pedestrian booms (3.58 and 5.01 m).
+        // Hysteresis keeps a face from flickering between meshes on a step.
+        const range = 5.6 + (g.close ? 0.65 : 0)
         for (let i = 0; i < g.count && !near; i++) {
           const x = g.matrices[i * 16 + 12] - camera.position.x,
             z = g.matrices[i * 16 + 14] - camera.position.z
           near = x * x + z * z < range * range
         }
+        g.close = near
         mesh.geometry = original.distant
           ? near
             ? original

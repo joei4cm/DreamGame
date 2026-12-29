@@ -182,8 +182,7 @@ function interior(p, body, style, occupied, steer, door) {
       p('round', s * 0.404, base + 0.092, seat - 0.054, 0.453, 0.379, 0.135, 0x372f2e, 0, 0, -0.163)
       p('round', s * 0.404, base + 0.36, seat - 0.052, 0.264, 0.173, 0.125, cushion, 0, 0, -0.177)
     }
-    if (s !== door?.side)
-      p('box', s * 0.781, base, (front + rear) * 0.5, 0.144, 0.102, front - rear, rubber)
+    if (s !== door?.side) p('box', s * 0.781, base, (front + rear) * 0.5, 0.144, 0.102, front - rear, rubber)
   }
   p('round', 0, roof - 0.096, (top + back) / 2, 1.43, 0.048, top - back, black)
   p('box', 0, roof - 0.058, top - 0.055, 0.033, 0.128, 0.027, black)
@@ -258,16 +257,7 @@ function lamps(p, s, body, style, brake, reverse, condition) {
   } else {
     p('glow', s * lens, tail, -2.258, width, height, 0.014, rearOn)
     const lampY = tail + height * 0.28
-    p(
-      'glow',
-      s * (edge ? lens : 0.709),
-      lampY,
-      -2.267,
-      edge ? width : 0.236,
-      height * 0.356,
-      0.01,
-      0xeb7119,
-    )
+    p('glow', s * (edge ? lens : 0.709), lampY, -2.267, edge ? width : 0.236, height * 0.356, 0.01, 0xeb7119)
     p(
       'glow',
       s * (edge ? lens : 0.478),
@@ -419,7 +409,15 @@ export function auto(
     doorCard(p, door, id, body, color)
   }
   if (far) {
-    // Keep silhouette, roof, lights, wheel positions and painted glass.
+    // Carry the illuminated grille and bumper into the traffic LOD.
+    p('box', 0, 0.594, 2.235, 0.744, 0.207, 0.05, black)
+    for (const y of [0.533, 0.59, 0.647]) p('box', 0, y, 2.265, 0.697, 0.012, 0.012, chrome)
+    p('box', 0, 0.39, 2.301, 1.68, 0.023, 0.015, chrome)
+    p('box', 0, 0.34, 2.306, 0.451, 0.109, 0.016, 0x989ca8)
+    for (const s of sides) {
+      p('box', s * 1.001, 1.012, 0.643, 0.15, 0.114, 0.202, black)
+      p('box', s * 0.814, 0.597, 2.22, 0.073, 0.156, 0.053, 0xda8533)
+    }
     // The camera can no longer resolve cabin hardware and individual spokes.
     p('box', 0, base + 0.039, (body.front + body.rear) * 0.5, 1.65, 0.054, body.front - body.rear, black)
     for (const s of sides) {
@@ -475,18 +473,7 @@ export function auto(
           0xf4dfbe,
         )
       sign(sideTrim, '出租', s * 0.927, 0.729, 0.344, 0.376, 0.121, '#186052', '#fff3be', s * half)
-      sign(
-        p,
-        'TAXI',
-        0,
-        1.611,
-        -0.264 + s * 0.124,
-        0.517,
-        0.146,
-        '#ffdf5b',
-        '#251c18',
-        s === 1 ? 0 : Math.PI,
-      )
+      sign(p, 'TAXI', 0, 1.611, -0.264 + s * 0.124, 0.517, 0.146, '#ffdf5b', '#251c18', s === 1 ? 0 : Math.PI)
     }
   }
   if (taxi) p('round', 0, 1.609, -0.264, 0.581, 0.197, 0.238, 0xffc619)

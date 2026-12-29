@@ -121,3 +121,17 @@ node --test scanBinding.test.js portrait.test.js humanPose.test.js
 31 段剧情台词按人物和语气分句合成，给“师傅”“带子”“清楚”等词标注轻声，分机号用“幺”。长停顿按对话场合剪短，剪辑与口型都按同一组 600 采样点的帧执行。重建时按照上面的 Kokoro 配置先运行不带参数的 `tools/dub.py`，再运行 `python3 tools/dialogue.py`。重听与暂停读取音轨播放时间。口音来自合成语音的口语读法、变调和节奏调整，未采用真人配音或演员逐句面捕。
 
 赵丹在居民档案中为 30 岁。她的独立面部网格按两位年轻女性的肖像分别校准眉眼和唇缝，在着色器中混合肤色，使用 Fabienne 的轮廓数据。帽下的短发在帽檐以上收拢，避免穿过针织物。
+
+## 街头视距下的发顶、耳廓和冬衣
+
+沿用各人物的独立体型和正面肖像，在三维表面上增加下列采样。原始三角面数和 4096 × 4096 贴图尺寸只描述来源。浏览器加载的是一张 1536 × 1536 的表面贴图和短发轮廓表，同一表面在转身、行走和对话中跟随模型。完整署名、许可和固定版本下载路径见 [cast-LICENSE.txt](cast-LICENSE.txt)。
+
+| 来源，均为 CC BY 4.0 | 原始三角面 | 取样范围 |
+| --- | ---: | --- |
+| [Ryan full body scan · FletchTech](https://sketchfab.com/3d-models/ryan-full-body-scan-d0b560123d06492aa7bf9e5361642811) | 282,992 | 发顶的径向起伏以及侧发的纹理。夏装、袜子、身份特征未移植 |
+| [Photogrammetry Headscan · tojek_vfx](https://sketchfab.com/3d-models/photogrammetry-headscan-jon-tojek-2022-90fead28cf694f85800a351ed26f4b03) | 43,788 | 以耳道为锚点，叠加耳廓、侧颊的明暗细节，避开眼、口与下颌动画 |
+| [Checkered Jacket · Artyom Tarakanov](https://sketchfab.com/3d-models/agisoftclotheschallenge-checkered-jacket-796531a764284083803f6f8d6030d249) | 200,000 | 取前后衣片的深度梯度与局部明暗，保留各角色的服装配色 |
+
+在本目录执行 `python3 tools/fieldScans.py /path/to/portrait.glb /path/to/ryan /path/to/jacket` 可离线重建 `combData.js` 与 `tailoring.webp`。依赖 NumPy、SciPy 和 Pillow。后两个目录分别放入对应的 scene.gltf、scene.bin 和 glTF 指定的纹理文件。脚本只读取上面固定版本中使用的网格格式。衣片深度随关节变化的部分另由 `legSkin.js` 控制，阴影和着色共用相同的弯曲计算。
+
+街景在水平视距 5.6 米内切换到细分脸部，超过 6.25 米才退回基础精度。两档网格共用一套表情权重。当前策略按实例批次选择精度，附近有同一脸型的路人时，整批会一起提升精度。

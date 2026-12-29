@@ -1,3 +1,4 @@
+import { streetWalk, slowWalk, streetRun, easyRun } from './weightData.js'
 import { regular, relaxed, pace, sprint } from './reachData.js'
 
 // Shoulder breadth, upper and lower arm, walk take mix, sprint take mix,
@@ -30,13 +31,23 @@ export function strideLayer(g, step, run, side, id) {
   const k = side > 0 ? 3 : 7
   const [, arm, forearm, walkMix, runMix, travel, rotation] = rigs[id % rigs.length]
   const read = (i) => walk(i) * (1 - run) + fast(i) * run
-  g.lean = read(0)
-  g.nod = read(1)
-  g.shoulder = read(k)
-  g.sway *= travel
-  g.pelvis *= rotation
-  g.twist *= rotation
-  g.bob = 0.68 * g.bob + 0.32 * read(2)
+  // Keep pelvis and ribcage on the same take as the arm tracks.
+  // Each actor moves between a relaxed and a brisk transfer of weight.
+  const w = track(streetWalk, t, true),
+    r = track(slowWalk, t, true),
+    j = track(streetRun, t, true),
+    e = track(easyRun, t, true)
+  const stroke = (i) =>
+    (w(i) * (1 - walkMix) + r(i) * walkMix) * (1 - run) + (j(i) * (1 - runMix) + e(i) * runMix) * run
+  const shoulder = side > 0 ? 7 : 14
+  g.lean = 0.4 * read(0) + 0.6 * stroke(5)
+  g.nod = 0.32 * read(1) + 0.42 * stroke(6)
+  g.shoulder = 0.27 * read(k) + 0.73 * stroke(shoulder)
+  g.sway = (0.38 * g.sway + 0.62 * stroke(0)) * travel
+  g.pelvis = (0.34 * g.pelvis + 0.66 * stroke(2)) * rotation
+  g.twist = (0.41 * g.twist + 0.77 * stroke(3)) * rotation
+  g.bank = 0.32 * g.bank + 0.68 * stroke(4)
+  g.bob = 0.31 * g.bob + 0.17 * read(2) + 0.52 * stroke(1)
   // Reconstruct each wrist from the recorded segment directions. All four
   // takes start on the same right footfall, including their elbow poles.
   const a = track(regular, t, true),
@@ -45,7 +56,9 @@ export function strideLayer(g, step, run, side, id) {
     d = track(sprint, t, true)
   function reach(axis) {
     const i = (side > 0 ? 0 : 6) + axis
-    return (a(i) * (1 - walkMix) + b(i) * walkMix) * (1 - run) + (c(i) * (1 - runMix) + d(i) * runMix) * run
+    const base =
+      (a(i) * (1 - walkMix) + b(i) * walkMix) * (1 - run) + (c(i) * (1 - runMix) + d(i) * runMix) * run
+    return 0.45 * base + 0.55 * stroke(shoulder + 1 + axis)
   }
   const y = arm * reach(1) + forearm * reach(4)
   const z = arm * reach(2) + forearm * reach(5)

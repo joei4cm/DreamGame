@@ -33,7 +33,8 @@ export const skinMaterial = new T.MeshPhongMaterial({
 })
 skinMaterial.onBeforeCompile = (shader) => {
   const maps = actorTextures()
-  for (const name of ['castMap', 'pores', 'complexion']) shader.uniforms[name] = { value: maps[name] }
+  for (const name of ['reliefMap', 'castMap', 'pores', 'complexion'])
+    shader.uniforms[name] = { value: maps[name] }
   const vars =
     'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery,accentUV;\n'
   shader.vertexShader =
@@ -109,7 +110,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader =
     vars +
     `
- uniform sampler2D pores,complexion,castMap;
+ uniform sampler2D pores,complexion,castMap,reliefMap;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  vec3 skin(){
@@ -180,6 +181,14 @@ skinMaterial.onBeforeCompile = (shader) => {
   float ear=smoothstep(.658,.771,x)*gauss((uvw.yz-vec2(-.19,-.57))/vec2(.34,.36));
   float bowl=gauss((uvw.yz-vec2(-.19,-.58))/vec2(.168,.122));
   tint*=vec3(1.+.04*ear,1.-.16*ear,1.-.2*ear)*(1.-.54*bowl*ear);
+  // Anchor the profile to the ear canal. Leave the eyes, mouth and
+  // animated jaw on their own portrait UVs.
+  vec2 profile=vec2(.466,.435)+vec2(-.346,.322)*(uvw.zy+vec2(.57,.19));
+  vec3 relief=texture2D(reliefMap,vec2(0.,.5)+.5*clamp(profile,.08,.92)).rgb-.5;
+  float mask=smoothstep(.39,.696,x)*smoothstep(-1.,-.64,y)*(1.-smoothstep(.25,.51,y))
+    *smoothstep(-1.35,-1.1,z)*(1.-smoothstep(-.17,.09,z));
+  mask*=step(2.,float(textureSize(reliefMap,0).x));
+  tint*=1.+mask*clamp((2.4*relief.r+.36*relief.b+.14*relief.g)*(.64+.68*ear),-.64,.38);
   tint *= 1. - .18*smoothstep(.47,.76,x)*smoothstep(-.72,.23,y);
   tint *= 1. - .31*smoothstep(.9,1.32,-y)*smoothstep(-.13,.02,-z);
   tint *= 1. - .15*gauss(vec2(eye.x/.16,(eye.y-.054)/.042));

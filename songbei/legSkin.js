@@ -26,6 +26,16 @@ function bend(shader, arm = false) {
  vec3 lower=vec3(position.x,.383+.883*position.y,position.z);
  vec3 upper=vec3(.786*position.x,-.388+.888*position.y,.742*position.z);`
  }
+ // The inside of a bent elbow/knee gathers, the outside stretches.
+ // Use the relative bone rotation in both the colour and shadow passes.
+ vec3 axis=normalize(${joint}[1].xyz);
+ float bendWeight=smoothstep(.026,.9,1.-axis.y);
+ float arcY=position.y+.089*position.x;
+ float inside=smoothstep(-.14,.45,position.z*${arm ? '1.' : '-1.'});
+ float pinch=inside*bendWeight*exp(-12.*arcY*arcY);
+ float folds=1.+pinch*(.119*sin(27.*arcY+1.4)-.064);
+ lower.xz*=folds;
+ upper.xz*=folds;
  float w=proximal;
  transformed=mix(lower,(${joint}*vec4(upper,1.)).xyz,w);
  `,

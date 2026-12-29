@@ -32,6 +32,7 @@ export function tailor(material, shapes) {
     }
   }
   material.onBeforeCompile = (s) => {
+    s.uniforms.reliefMap = { value: actorTextures().reliefMap }
     s.uniforms.weave = { value: actorTextures().weave }
     const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
     s.vertexShader =
@@ -51,7 +52,7 @@ export function tailor(material, shapes) {
     s.fragmentShader =
       vars +
       `
-  uniform sampler2D weave;
+  uniform sampler2D weave, reliefMap;
   float spun(vec2 p){
    vec3 q=fract(p.xyx*vec3(.103,.113,.097));
    q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
@@ -141,9 +142,39 @@ export function tailor(material, shapes) {
     vec2 n=textureGrad(weave,clothUV,u,v).xy*2.-1.;
     normal=normalize(normal+.58*(U*n.x+V*n.y)*inversesqrt(max(1e-12,max(dot(U,U),dot(V,V)))));
   }
+  // Scan relief uses the rest positions, so a dart stays attached
+  // to the same spot on the sleeve while a character reaches or turns.
+  bool sleeve=abs(fabric-5.)<.4;
+  bool chest=abs(fabric-4.)<.4;
+  bool locks=abs(fabric-3.)<.4;
+  vec2 panel=vec2(.5+garment.x*1.88,(garment.y-.81)*1.54);
+  float frontToBack=smoothstep(-.072,.072,garment.z);
+  if(sleeve){
+    panel=vec2(.37+.32*garment.x+.19*garment.z+.06*sin(flow),.5+.378*garment.y);
+    frontToBack=0.;
+  }
+  if(locks){
+    panel=vec2(.611-2.01*(garment.z+.013)+.35*garment.x,.47+2.07*(garment.y-1.6));
+    frontToBack=0.;
+  }
+  vec2 du=dFdx(panel),dv=dFdy(panel);
+  if((sleeve||chest||locks)&&textureSize(reliefMap,0).x>1){
+    vec2 at=.5*clamp(panel,vec2(.085,.11),vec2(.916,.862));
+    vec3 relief=texture2D(reliefMap,at+vec2(.5,locks?.5:0.)).rgb;
+    if(chest)relief=mix(relief,texture2D(reliefMap,at).rgb,frontToBack);
+    relief-=.5;
+    float w=locks?smoothstep(.03,.074,garment.x*sign(garment.x))*
+      smoothstep(.49,.573,panel.y)*(1.-smoothstep(.762,.856,panel.y)):1.;
+    if(chest) w*=smoothstep(.1,.2,panel.y)*(1.-smoothstep(.8,.9,panel.y));
+    diffuseColor.rgb*=1.+w*clamp(relief.r*(locks?2.6:sleeve?2.1:3.08),-.5,.52);
+    vec2 slope=vec2(dot(du,relief.gb),dot(dv,relief.gb));
+    vec3 a=cross(weft,normal),b=cross(normal,warp);
+    float scale=inversesqrt(max(1e-11,dot(a,a)*dot(du,du)+dot(b,b)*dot(dv,dv)));
+    normal=normalize(normal+w*(locks?.77:sleeve?1.39:2.23)*scale*(a*slope.x+b*slope.y));
+  }
   if(abs(fabric-3.)<.4){
     float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-    diffuseColor.rgb+=vec3(.034,.028,.023)*rim*(.7+.3*cos(flow*.72));
+    diffuseColor.rgb+=vec3(.016,.015,.015)*rim*(.7+.3*cos(flow*.72));
   }
   `,
         )
@@ -157,10 +188,16 @@ export function tailor(material, shapes) {
   float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
   float upper=smoothstep(-.3,.9,normal.y);
   vec3 ice=mix(vec3(.067,.135,.176),vec3(.24,.105,.036),smoothstep(-.4,.65,normal.x));
-  if(fabric>0.5) outgoingLight+=ice*sheen*(.21+.62*upper);
+  if(fabric>0.5) outgoingLight+=ice*sheen*(.38+1.06*upper);
+  if(abs(fabric-3.)<.4){
+    // Break the broad specular lobe of the underlying Phong material.
+    float fibreEnd=pow(max(0.,normal.y*.7+normal.z*.67),9.);
+    outgoingLight*=.62+.18*upper;
+    outgoingLight+=vec3(.017,.016,.014)*fibreEnd;
+  }
   if ((abs(flow-11.)<.1&&abs(fabric-4.)<.1)||(abs(flow-21.)<.1&&abs(fabric-5.)<.1)){
     float strip=1.-smoothstep(.0,.35,abs(normal.x+.46-normal.y*.28));
-    outgoingLight+=vec3(.048,.044,.037)*strip*(.2+.8*upper);
+    outgoingLight+=vec3(.093,.083,.067)*strip*(.2+.8*upper);
   }
   #include <opaque_fragment>
   `,
@@ -206,7 +243,7 @@ export function tailor(material, shapes) {
   if(abs(fabric-3.)<.4) {
     float glint=.5+.5*thread(flow*2.+sin(flow*.12));
     float lobe=pow(.5+.5*cos(garment.y*26.+garment.x*6.+garment.z*9.+.4*thread(flow*.048)),8.);
-    diffuseColor.rgb+=vec3(.016,.014,.014)*(.19+lobe)*(.45+glint);
+    diffuseColor.rgb+=vec3(.012,.011,.011)*(.14+lobe)*(.45+glint);
   }
   if(abs(fabric-6.)<.4){
     float line = flow * 18.;

@@ -169,7 +169,7 @@ export function person(
     door * (ride?.side || 0) * 0.054
   // Let the planted leg straighten as the pelvis passes over the boot.
   // Zero this arch at each heel strike and leave sprint flight to the clip.
-  const rise = 0.014 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
+  const rise = 0.019 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
   const transfer = legs * (1 - tuck) * (1 - crouch) * (1 - ready) * (ride || down || box || skate ? 0 : 1)
   const fire = aiming ? shotLayer(arms.kick || 0) : null
   const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
@@ -182,7 +182,7 @@ export function person(
         : breath +
           rise +
           legs * ((gait?.bob || 0) - 0.039) +
-          transfer * (0.03 - 0.035 * run) -
+          transfer * (0.04 - 0.033 * run) -
           0.138 * land -
           0.072 * tuck -
           0.133 * roll +
@@ -195,7 +195,7 @@ export function person(
     (down
       ? 0.28
       : 0.023 +
-        (0.032 + 0.145 * run + (gait?.lean || 0)) * walk +
+        (0.02 + 0.216 * run + (gait?.lean || 0)) * walk +
         (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +

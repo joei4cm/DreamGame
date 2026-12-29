@@ -101,18 +101,85 @@ export function pavement(scene) {
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.repeat.set(4, 5.2)
   map.offset.set(0.5, 0.3)
-  const asphalt = new T.MeshPhongMaterial({ map, specular: 0x273443, shininess: 13 })
+  // A second periodic surface independent of the 40 m street grid.
+  // Octaves run from a palm-sized patch of packed slush to aggregate.
+  const width = 512,
+    stones = new Uint8Array(width * width)
+  const salt = randomSequence(812)
+  const layers = [8, 16, 32, 64, 128, 256, 512].map((n) => {
+    const a = Float32Array.from({ length: n * n }, () => salt() - 0.5)
+    const val = (x, y) => a[(y % n) * n + (x % n)]
+    return (x, y) => {
+      const u = (x * n) / width,
+        v = (y * n) / width,
+        i = u | 0,
+        j = v | 0,
+        tx = u - i,
+        ty = v - j
+      return (
+        ((1 - tx) * val(i, j) + tx * val(i + 1, j)) * (1 - ty) +
+        ((1 - tx) * val(i, j + 1) + tx * val(i + 1, j + 1)) * ty
+      )
+    }
+  })
+  for (let y = 0; y < width; y++)
+    for (let x = 0; x < width; x++) {
+      let h = 0
+      for (const layer of layers) h += layer(x, y)
+      stones[y * width + x] = Math.min(255, Math.max(0, 128 + 54 * h))
+    }
+  const grit = new T.DataTexture(stones, width, width, T.RedFormat)
+  grit.wrapS = grit.wrapT = T.RepeatWrapping
+  grit.minFilter = T.LinearMipmapLinearFilter
+  grit.magFilter = T.LinearFilter
+  grit.generateMipmaps = true
+  grit.repeat.set(32, 41.6)
+  grit.needsUpdate = true
+  const asphalt = new T.MeshPhongMaterial({
+    map,
+    bumpMap: grit,
+    bumpScale: 0.012,
+    specular: 0x3a4751,
+    shininess: 22,
+  })
+  const winter = (asphalt.userData.frost = { value: 1 })
   asphalt.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <specularmap_fragment>',
-      `
+    shader.uniforms.frost = winter
+    shader.fragmentShader =
+      'uniform float frost;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      #include <map_fragment>
+      // Road-salt along kerbs, softer intermittent ridges between tyres.
+      vec2 distMetres=abs(fract(vMapUv)-.5)*40.;
+      float across=min(distMetres.x,distMetres.y),along=max(distMetres.x,distMetres.y);
+      vec2 direction=distMetres.x<distMetres.y?vBumpMapUv.xy:vBumpMapUv.yx;
+      float pebble=texture2D(bumpMap,vBumpMapUv).r;
+      float ridge=texture2D(bumpMap,direction*vec2(.54,.058)).r;
+      float variation=texture2D(bumpMap,vBumpMapUv*.137).r;
+      float shoulder=smoothstep(5.76,7.72,across+.82*(ridge-.4));
+      float lane=abs(across-3.53+.12*variation);
+      float rut=1.-smoothstep(.06,.38,abs(lane-.796));
+      float piled=shoulder+.39*(1.-smoothstep(.21,.95,across))+.24*(1.-rut);
+      float roadMask=1.-smoothstep(7.36,7.53,across);
+      float snowline=frost*roadMask*smoothstep(6.64,8.81,along)*
+        smoothstep(.76,1.31,piled+.66*(pebble-.48)+.41*variation+.33*ridge);
+      diffuseColor.rgb*=1.+.61*(pebble-.5)+roadMask*(.36*(variation-.5)-.13*rut);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.35,.42)*(.62+.8*pebble),snowline);
+      `,
+        )
+        .replace(
+          '#include <specularmap_fragment>',
+          `
       #include <specularmap_fragment>
       vec2 edge=abs(fract(vMapUv)-.5);
       float road=1.-smoothstep(.178,.194,min(edge.x,edge.y));
       float rough=texture2D(map,vMapUv*3.).r;
-      specularStrength *= road*(.4+1.3*rough);
+      specularStrength *= road*(.17+1.2*rough+1.3*variation*variation+.18*rut)*(1.-.89*snowline);
     `,
-    )
+        )
   }
   const street = new T.Mesh(new T.PlaneGeometry(160, 208), asphalt)
   street.position.z = 24
@@ -168,7 +235,7 @@ export function surfaces() {
   // Cylindrical reflection atlas. The body and glass see the same horizon as the camera orbits.
   const skyline = paint(1024, 256, (c, w, h) => {
     rect(c, gradient(c, h, '#607184', '#c3d8ed', '#f0f7ff', '#8ba5c7', '#343c43', '#101722'), 0, 0, w, h)
-    for (let x = 0; x < w; ) {
+    for (let x = 0; x < w;) {
       const y = 65 + rand() * 59,
         dx = 14 + Math.floor(rand() * 54)
       rect(c, rand() < 0.5 ? '#2a3847' : '#364450', x, y, dx, 166 - y)

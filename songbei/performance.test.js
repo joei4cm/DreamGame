@@ -29,7 +29,7 @@ test('八名角色实际提交独立的扫描版躯干、衣袖和裤腿，眼�
   assert.ok(heads.has('visageDan') && !heads.has('visageElder'))
   assert.equal(fits.size, 8)
   const licenses = readFileSync(new URL('./cast-LICENSE.txt', import.meta.url), 'utf8')
-  assert.equal(new Set(licenses.match(/\* source:.*/g)).size, 8)
+  assert.equal(new Set(licenses.match(/\* source:.*/g)).size, 11)
 })
 test('起身与坐下重心单调但不镜像，回正时枪口与肩膀不再偏移', () => {
   for (const enter of [false, true]) {
@@ -109,4 +109,26 @@ test('移动、举枪和换乘时衣袖与裤管各自保持一个连续网格�
     assert.ok(leg.geometry.attributes.thighJoint.array[15] > 0.99)
     assert.ok(leg.customDepthMaterial)
   }
+})
+
+test('桌面和竖屏默认跟随视距启用细分面部，临界处有回差，远处回收精度', async () => {
+  const { batch } = await import('./geometry.js')
+  const { Scene, PerspectiveCamera } = await import('three')
+  const scene = new Scene(),
+    camera = new PerspectiveCamera()
+  const { put, flush } = batch(scene, {}, true)
+  const base = humanShapes.visageM
+  const at = (z) => {
+    camera.position.z = z
+    put('visageM', 0, 0, 0, 1, 1, 1, 0)
+    flush(camera)
+    return scene.children[0].geometry
+  }
+  assert.equal(at(7), base)
+  const near = at(5.01)
+  assert.ok(near.index.count > base.index.count)
+  assert.equal(at(3.58), near)
+  assert.equal(at(5.9), near)
+  assert.equal(at(6.4), base)
+  assert.equal(at(5.9), base)
 })

@@ -1,6 +1,7 @@
 // A salon style is one opaque instanced mesh, including its silhouette wisps.
 // Control points are millimetres relative to the ear line. The B channel runs
 // across each lock so the fibre highlights bend with its path, even on the bun.
+import { comb } from './combData.js'
 import { scalp } from './bodyPanels.js'
 import * as T from 'three'
 const { PI, sin, cos, max, min, sqrt, exp } = Math
@@ -65,12 +66,17 @@ export function haircut(style, tucked = false, cut = '') {
     const crown = Math.min(21, Math.round(t * 21))
     const u = Math.round((a * 40) / tau) % 40
     const at = 2 * (40 * crown + u)
-    const relief = 1 + scalp[at] * 0.00052
+    // Scanned crown registered to the meridians of the skull. The lower
+    // curls, glued fringe and the brim of a cap have their own silhouette.
+    const row = Math.round(30 * t)
+    const column = (Math.round((112 * a) / tau) + (cut === 'driver' ? 0 : 6)) % 112
+    const roll = long || cap || tucked ? 0 : comb[row * 112 + column] * 0.001
+    const relief = 1 + scalp[at] * 0.00052 + roll
     const shape = relief * hairline * (1 + 0.01 * volume + 0.018 * sin(4 * a + 2 * t) - 0.039 * ridge) * r
     const volumeBack = bob ? 24 : 0
     return [
       (long ? 90 : 86) * h * shape + 5 * t * part,
-      level - ridge * 7 * sin(t * PI),
+      level + 73 * t * roll - ridge * 7 * sin(t * PI),
       -14 + f * (f > 0 ? 110 : long ? 114 : 110) * shape - back * volumeBack * (1 - t),
       (0.92 + scalp[at + 1] * 0.0013 + 0.081 * volume - 0.42 * ridge) * (0.56 + 0.44 * min(1, t * 7)),
       flow * 125,
@@ -219,12 +225,23 @@ export function haircut(style, tucked = false, cut = '') {
       const lift = short ? 9 : bun ? 10 : 13
       const points = [
         [-s * (31 + 6 * cos(d)), 105 + spread * 38, 73 - 81 * spread],
-        [-s * 8, 102 - fall + lift + spread * 41 + 2 * phase, 102 - 61 * spread],
+        [-s * 8, 102 - fall + lift + spread * 41 + 4.5 * phase, 102 - 61 * spread],
         [s * (38 + 16 * spread), 91 - fall + spread * 53 + phase * 4, 93 - 77 * spread],
         [s * (74 + 6 * spread), 69 - fall * 0.63 + spread * 47 + phase * 3, 54 - 74 * spread],
         [s * (78 - 10 * spread), 26 + spread * 49 + phase * 8, 8 - 75 * spread],
       ]
-      lock(points, 5.6 + 1.5 * cos(j * 6.93), 2.6, 1.03 + 0.23 * phase, 14)
+      lock(points, 5.3 + 1.1 * cos(j * 6.93), 1.52, 0.87 + 0.21 * phase, 14)
+      // Fine loose hairs break the parallel sheen on the swept part.
+      if (cut === 'driver' || short) {
+        for (let v = 0; v < 3; v++) {
+          const strand = points.map(([x, y, z], i) => [
+            x + s * (sin(5 * j + v * 1.3 + i) * 3 + 2),
+            y + 3.1 * sin(j * 1.4 + i + v * 2) + i * 0.7,
+            z + 4.4 * cos(i * 1.6 + j - v) + 1.8,
+          ])
+          lock(strand, 0.47 + 0.15 * phase, 0.37, 0.93 + 0.39 * cos(j + v), 10)
+        }
+      }
       if (j < 4) {
         const ends = points.map(([x, y, z], k) => [
           x + sin(j * 3 + k) * 3,
@@ -379,13 +396,13 @@ export function haircut(style, tucked = false, cut = '') {
       for (let k = 0; k < 24; k++) {
         const u = k / 24,
           bend = sin(2.72 * k + side)
-        const z = 39 - 51 * u
+        const z = 35 - 53 * u
         lock(
           [
             [side * 72, 79, z + 9],
             [side * (81 + 2 * bend), 53, z + 5],
-            [side * (82 + 2 * bend), 32, z],
-            [side * (77 + 3 * bend), 6 + 10 * u + 6 * bend, z - 4],
+            [side * (80 + 2 * bend), 32, z - 3],
+            [side * (77 + 3 * bend), 6 + 17 * u + 8 * bend, z - 4],
           ],
           1.35,
           0.8,

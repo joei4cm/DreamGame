@@ -15,9 +15,9 @@
 
 ## 在街景里看步态
 
-[同一路口前后对照，左旧右新](screenshots/winter-compare.mp4) · [司机过街录像](screenshots/driver-stride.mp4) · [民警巡街](screenshots/patrol-street.jpg) · [司机跑步](screenshots/driver-street.jpg) · [机修工竖屏](screenshots/garage-street.jpg) · [饺子馆内](screenshots/restaurant-street.jpg)
+[同一路口前后对照，左旧右新](screenshots/scan-compare.mp4) · [司机过街录像](screenshots/driver-stride.mp4) · [民警巡街](screenshots/patrol-street.jpg) · [司机跑步](screenshots/driver-street.jpg) · [机修工竖屏](screenshots/garage-street.jpg) · [饺子馆内](screenshots/restaurant-street.jpg)
 
-选「人物故事」里的「出租车司机」，停车后按 F 下车。按住 D 横穿路口，按 Shift 加速，松开方向键停下。能从侧面观察着地、抬膝、对侧摆臂和围巾回落。正常步行镜头遇到视线内的车辆会抬高并向人物收近，再逐渐复位。步行跟随镜头横屏默认距离从 4.45 米调整为 4.05 米，竖屏从 5.95 米调整为 5.58 米，站立时镜头高度从 2.19 米调整为 2.055 米。录像来自 Chromium 的游戏视角，固定每帧 50 毫秒，无声，未测量手机硬件帧率。
+选「人物故事」里的「出租车司机」，停车后按 F 下车。按住 D 横穿路口，按 Shift 加速，松开方向键停下。能从侧面观察着地、抬膝、对侧摆臂和围巾回落。正常步行镜头遇到视线内的车辆会抬高并向人物收近，再逐渐复位。步行跟随镜头默认距离为横屏 3.58 米、竖屏 5.01 米，正常站立时高 2.055 米。两个距离都启用精细面部网格。录像来自 Chromium 的游戏视角，固定每帧 50 毫秒，无声，未测量手机硬件帧率。
 
 ## 看人物与试听对白
 

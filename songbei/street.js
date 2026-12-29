@@ -134,7 +134,7 @@ export function street(canvas) {
   const drawRoom = interior(art)
   const road = pavement(scene)
   const showIndustrial = industrial(scene, art, road, lightMode || innerWidth < 760)
-  const nightFog = new T.Color('#314e60'),
+  const nightFog = new T.Color('#263e58'),
     dayFog = new T.Color('#c3cbd2'),
     orange = new T.Color('#eda07f')
   const nightSun = new T.Color('#ffd1a7'),
@@ -190,7 +190,7 @@ export function street(canvas) {
       .copy(nightFog)
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
-    scene.fog.density = skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.028 : 0.021 - day * 0.005
+    scene.fog.density = skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.024 : 0.021 - day * 0.005
     if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.set(
@@ -209,17 +209,18 @@ export function street(canvas) {
       .lerp(orange, twilight * 0.65)
     sun.intensity = 2.17 + day * 0.86
     rim.position.set(39, 24, -38)
-    rim.intensity = 1.67 + 0.14 * day
+    rim.intensity = 2.19 - 0.38 * day
     road.color
       .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
       .multiplyScalar((0.48 + day * 0.34) * (rain ? 0.7 : 1))
+    road.userData.frost.value = month === 0 ? (rain ? 0.24 : 1) : 0
     frost.visible = month === 0
     leaves.visible = month !== 0
     leaves.color.set([0, 0xf7b8ac, 0x67a144, 0xf1912c][month])
     land.color.set([0xffffff, 0x86b64c, 0x40813a, 0xda7534][month])
     snow.visible = skyNow === '雪' || (!rain && month % 2 === 1)
     snow.material.color.set([0xffffff, 0xffb1c4, 0xffffff, 0xffb246][month])
-    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.352 : 0.112) * (1 - day * 0.84)
+    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.49 : 0.112) * (1 - day * 0.84)
     art.materials.pool[1].opacity = 0.85 - 0.79 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
@@ -329,7 +330,7 @@ export function street(canvas) {
     } else {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw)
-      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 5.58 : 4.05) * zoom
+      let distance = (high ? 10 : g.drive ? (portrait ? 11.7 : 8.1) : portrait ? 5.01 : 3.58) * zoom
       let height = (high ? 21 : g.drive ? 3.344 : onSite(g) ? 5.76 : 2.055) * zoom
       const panorama = high || g.block.race ? 0 : T.MathUtils.smoothstep(z, 125, 132)
       if (panorama) {
@@ -349,7 +350,7 @@ export function street(canvas) {
         const rise = clearTraffic(g, t, boom.dx, boom.dz, height)
         // A flat vertical lift alone still leaves the roof between the
         // camera and the shoulders when traffic brushes past a pedestrian.
-        const tuck = 1 - 0.57 * T.MathUtils.smoothstep(rise, 0.65, 2.55)
+        const tuck = 1 - 0.79 * T.MathUtils.smoothstep(rise, 0.62, 2.55)
         boom.dx *= tuck
         boom.dz *= tuck
         height += rise
@@ -444,6 +445,29 @@ export function street(canvas) {
     headlight.intensity = light * 98
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
     tailLight.intensity = light * (moving.braking ? 5 : 1.15)
+    // While walking, let the nearest approaching headlights sweep the
+    // pedestrian. Reuse the driving lights instead of adding a lamp per car.
+    if (!g.drive && !menu && day < 1) {
+      let best = 0
+      for (const b of g.traffic) {
+        const dx = x - b.x,
+          dz = z - b.z,
+          ax = Math.sin(b.angle),
+          az = Math.cos(b.angle)
+        const ahead = dx * ax + dz * az,
+          lateral = Math.abs(dx * az - dz * ax)
+        if (ahead < 1.8 || ahead > 13 || lateral > 5) continue
+        const strength =
+          T.MathUtils.smoothstep(ahead, 1.8, 4.9) *
+          (1 - T.MathUtils.smoothstep(ahead, 5, 13)) *
+          (1 - T.MathUtils.smoothstep(lateral, 1, 4.2))
+        if (strength <= best) continue
+        best = strength
+        headlight.position.set(b.x + ax * 1.92, 0.71, b.z + az * 1.92)
+        headlight.target.position.set(b.x + ax * 9, 0.67, b.z + az * 9)
+      }
+      headlight.intensity = best * 28 * (1 - day)
+    }
     if (!menu && !g.heat && !investigation) {
       const mark = threadTarget(g) || echoTarget(g) || seriesTarget(g) || noirTarget(g)
       if (mark && !subject && Math.hypot(mark.x - x, mark.z - z) < 30) {
@@ -576,7 +600,7 @@ export function street(canvas) {
         false,
         null,
         t,
-        lightMode && d > 11 ? Math.max(17, d) : d,
+        d * (lightMode ? 1 : 0.77),
       )
     }
     if (!menu && g.patrol)
@@ -649,6 +673,22 @@ export function street(canvas) {
             -Math.PI / 2,
           )
         }
+      // Project away from the key light in world space, even when the
+      // walker turns in place. On GPU the sun already casts a full shadow.
+      if (!pose?.hide && !menu && !stud && (lightMode || headlight.intensity > 1)) {
+        const sx = sun.target.position.x - sun.position.x,
+          sz = sun.target.position.z - sun.position.z
+        const k = 1 / Math.hypot(sx, sz)
+        const hx = x - headlight.position.x,
+          hz = z - headlight.position.z
+        const taper = T.MathUtils.smoothstep(headlight.intensity, 0, 26)
+        const m = taper / Math.max(1, Math.hypot(hx, hz))
+        const dx = sx * k * (1 - taper) + hx * m,
+          dz = sz * k * (1 - taper) + hz * m
+        const a = Math.atan2(dx, dz)
+        put('shade', x + 0.32 * dx, 0.029, z + 0.32 * dz, 0.74, 1.34, 1, 0x101723, a, 0, -Math.PI / 2)
+        put('shade', x + 0.82 * dx, 0.027, z + 0.82 * dz, 0.67, 1.23, 1, 0x151e2c, a, 0, -Math.PI / 2)
+      }
       if (!pose?.hide)
         person(
           put,

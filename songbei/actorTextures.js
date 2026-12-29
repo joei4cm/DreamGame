@@ -11,6 +11,7 @@ export function actorTextures(ready) {
     textures = {
       weave,
       castMap: loader.load('./cast.webp'),
+      reliefMap: loader.load('./tailoring.webp'),
       pores: loader.load('./skin.jpg'),
       complexion: loader.load('./complexion.jpg'),
     }
