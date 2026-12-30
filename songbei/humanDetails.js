@@ -35,6 +35,7 @@ export function portrait(
   hero,
   focus = false,
   acting,
+  summer = false,
 ) {
   const hair =
     v && v % 11 === 0
@@ -81,15 +82,15 @@ export function portrait(
     f('incisors', 0, y + 0.003 - 0.0037 * parted, z, width, 1, 1, 0xe6d8c5)
     f('ball', 0, y - 0.004 - 0.017 * aperture, z - 0.004, 0.029 * width, 0.007, 0.009, 0x8f4b47)
   }
-  const furHat = (role === 1 && !hero) || (!female && v > 0 && v % 3 === 0)
+  const furHat = !summer && ((role === 1 && !hero) || (!female && v > 0 && v % 3 === 0))
   const driverHat = role === 2 || v === 11 || (!female && v % 4 === 1)
-  const watchCap = role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14
+  const watchCap = !summer && role !== 6 && v % 3 === 2 && v !== 8 && v !== 2 && v !== 14
   const underHat = !role || furHat || driverHat || watchCap
   const style = hero
     ? ['uniformHair', 'driverHair', 'garageHair'][role]
     : v === 11
       ? 'veteranHair'
-      : v === 5
+      : v === 5 && !summer
         ? 'tuckedHair'
         : underHat
           ? 'underHair'
@@ -219,23 +220,27 @@ export function glove(
   )
 }
 
-export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v) {
-  const padded = !wind && role > 2 && (v % 4 === 3 || v % 5 === 1)
+export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v, air) {
+  const summer = air?.summer
+  const padded = !summer && !wind && role > 2 && (v % 4 === 3 || v % 5 === 1)
   torso(detail ? (padded ? 'parka' : 'overcoat') : 'coat', 0, 0, 0, 1, 1, 1, coat)
   if (!detail) {
     torso('pole', 0, 1.475, -0.01, 0.114, 0.081, 0.124, 0xc78162)
-    torso('ball', 0, 1.457, 0.017, 0.311, 0.143, 0.29, scarf)
+    if (!summer) torso('ball', 0, 1.457, 0.017, 0.311, 0.143, 0.29, scarf)
     return
   }
   const police = role === 0
   const taxi = role === 1
   const repair = role === 2
   const fieldJacket = !police && (repair || wind || padded)
-  const wrap = !fieldJacket && !police && (v % 4 !== 0 || taxi)
+  const wrap = !summer && !fieldJacket && !police && (v % 4 !== 0 || taxi)
 
   const collar = police ? 0x2e4038 : taxi ? 0x916a4e : repair ? 0x293c58 : coat
   const brass = police ? 0xd3ae67 : taxi ? 0x9f7b54 : 0x818587
-  if (fieldJacket) {
+  if (summer) {
+    torso('innerShirt', 0, 0, 0, 1, 1, 1, police ? 0xb5c6a4 : 0xd8d0b6)
+    torso('collar', 0, -0.009, 0, 0.951, 0.999, 1.07, coat)
+  } else if (fieldJacket) {
     torso('collar', 0, 0, 0, 1.09, 1, 1.17, collar)
     torso('muffler', 0, 0.017, 0, 0.77, 1, 0.756, scarf)
   } else {
@@ -244,7 +249,7 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     if (wrap) torso('shawl', 0, 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
     else torso('muffler', 0, 0.012, 0, 0.824, 1, 0.945, knit)
   }
-  if (taxi && !v && !fieldJacket) torso('shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
+  if (!summer && taxi && !v && !fieldJacket) torso('shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
   if (fieldJacket) {
@@ -318,9 +323,9 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     torso('sling', 0, 0, 0, 1, 1, 1, leather)
     pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
   } else if (wrap && !bag && !vest && v % 5 !== 1) {
-    const breeze = run + 0.33 * tuck
+    const breeze = run + 0.33 * tuck + 0.27 * (air?.wind || 0)
     const angle = 0.045 + breeze * (0.55 + 0.154 * sin(step * 1.67)) + 0.024 * sin(time * 2.8)
-    const flick = 0.088 + 0.125 * sin(step - 0.5) * breeze
+    const flick = 0.088 + 0.27 * (air?.wind || 0) * sin(time * 1.77) + 0.125 * sin(step - 0.5) * breeze
     const tailColor = v === 2 ? 0x9e3930 : scarf
     const tail = frame(torso, [0, 0, 0.064], [-0.03, 1.468, -0.119], 0, flick, angle)
     tail('scarfTail', 0, 0, 0, 1, 1, 1, tailColor)

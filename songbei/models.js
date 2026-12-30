@@ -141,17 +141,22 @@ export function person(
   // Witnesses keep their colours in the street and in close-ups.
   const hat = variant === 11 ? 0x353f48 : variant === 2 ? 0x97322e : cap
   const scarf = variant === 5 ? 0xa42e2d : variant === 7 ? 0x376065 : variant === 11 ? 0x857162 : wool
+  const air = motion?.air
+  const summer = air?.summer
+  const umbrella = motion?.umbrella && !down && !aiming && !brawl && !ride && !vault
   const wind = outfit === 'wind'
   const coat = wind
     ? 0x207c7d
     : outfit === 'jacket'
       ? 0x623c2c
-      : variant
-        ? [
-            0x394e59, 0x74313e, 0x7c2835, 0x4c3644, 0x35504e, 0x41596b, 0x673330, 0x304657, 0x51433b,
-            0x986340, 0x75444c,
-          ][variant % 11]
-        : base
+      : summer && role === 1
+        ? 0x516575
+        : variant
+          ? [
+              0x394e59, 0x74313e, 0x7c2835, 0x4c3644, 0x35504e, 0x41596b, 0x673330, 0x304657, 0x51433b,
+              0x986340, 0x75444c,
+            ][variant % 11]
+          : base
   const skin = [0xe6ac82, 0xe3b18e, 0xe4b28e, 0xd59b73][(variant + role) % 4]
   const swing = sin(step - 0.34) * walk
   const breath = 0.005 * sin(time * 2.34 + variant)
@@ -192,6 +197,9 @@ export function person(
           (hurt ? 0.041 * walk * max(0, sin(step)) : 0)
   const lean =
     (motion?.acting?.lean || 0) +
+    (!aiming && !ride && !down && air && !umbrella
+      ? (0.042 * air.wet + 0.022 * air.snow) * (0.5 + air.breeze)
+      : 0) +
     (down
       ? 0.28
       : 0.023 +
@@ -248,7 +256,21 @@ export function person(
         : (motion?.acting?.speaking ? 0.28 : 1) * rest.glance * idle +
           twist * (walk ? -0.58 : 0.28) +
           0.021 * walk * sin(step - 0.78)
-  const acting = motion?.acting
+  // A gust tucks the chin. Shelter from the canopy and speaking both
+  // damp the reaction without overriding dialogue or weapon poses.
+  let acting = umbrella ? { ...motion.acting, umbrella: true } : motion?.acting
+  if (air && (air.snow || air.wet) && !down && !aiming && !box && !ride) {
+    const exposure = (umbrella ? 0.22 : 1) * (acting?.speaking ? 0.4 : 1)
+    const squint =
+      exposure * (air.wet + 0.72 * air.snow) * air.wind * (0.72 + 0.23 * sin(time * 2.06 + variant))
+    const reflex = (air.flash || 0) * (0.73 + 0.21 * cos(variant))
+    acting = {
+      ...acting,
+      blink: max(acting?.blink || 0, 0.32 * squint, reflex),
+      flinch: max(acting?.flinch || 0, squint * 0.49, reflex * 0.57),
+      nod: (acting?.nod || 0) + 0.117 * squint + 0.065 * reflex,
+    }
+  }
   const face = frame(
     p,
     [0, 1.485, 0.016],
@@ -362,7 +384,7 @@ export function person(
       acting,
       prop,
     )
-    const thickness = wind || female ? 0.124 : 0.135
+    const thickness = summer ? 0.116 : wind || female ? 0.124 : 0.135
     const type = detail ? 'sleeve' : 'limb'
     const cuff = wrist.map((v, i) => v + 0.02 * (elbow[i] - v))
     const end = wrist.map((v, i) => v + 0.09 * (elbow[i] - v))
@@ -408,7 +430,30 @@ export function person(
         tilt,
       )
     }
-    if (s === 1 && detail && acting?.object && !gesture && !aim) presentEvidence(p, wrist, acting, time, skin)
+    if (umbrella && s === -1) {
+      // Elbow and wrist are solved before the fork and ferrule. Both pivot
+      // with the grip instead of sliding along a fixed world-space pole.
+      const raincoat = [0x8b2027, 0x195059, 0xb17332, 0x313952][variant % 4]
+      const grip = frame(
+        p,
+        [0, 0, 0],
+        [wrist[0], wrist[1], wrist[2] + 0.055],
+        0,
+        -0.116 + 0.027 * sin(time * 2 + variant),
+        -0.18 + 0.04 * (air?.wind || 0),
+      )
+      p('fistR', ...wrist, 1, 1, 1, skin, 0, -0.06, -1.42)
+      grip('pole', 0, 0.447, 0, 0.017, 1.019, 0.017, 0x95979c)
+      grip('pole', 0, 0, 0, 0.039, 0.17, 0.039, 0x63371f)
+      grip('parasol', 0, 0.974, 0, 1, 1, 1, raincoat)
+      grip('pole', 0, 0.974, 0, 0.029, 0.121, 0.029, 0x372627)
+      if (detail)
+        for (let j = 0; j < 8; j++) {
+          const a = (j * Math.PI) / 4
+          grip('pole', 0.245 * sin(a), 0.816, 0.245 * cos(a), 0.009, 0.55, 0.009, 0x666363, a, 0, 1.77)
+        }
+    } else if (s === 1 && detail && acting?.object && !gesture && !aim)
+      presentEvidence(p, wrist, acting, time, skin)
     else if (aim && detail) {
       const palm = s > 0 ? aim.grip : aim.support
       palm.emit(s > 0 ? 'gripL' : 'fistR', 0, 0, 0, 1, 1, 1, variant ? skin : leather, 0, s * 0.09, -1.56)
@@ -421,12 +466,18 @@ export function person(
         gesture === 'wave' || gesture === 'fear',
         aiming,
         detail,
-        variant ? skin : leather,
+        variant || summer ? skin : leather,
         { vault, ride, brawl, relax: gesture ? 0 : idle, jogging: !gesture && run * walk > 0.48 },
       )
   }
   if (detail && !ride && !dining && !down) torso('denimSeat', 0, 0, 0, 1, 1, 1, pants)
-  winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant)
+  winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant, air)
+  if (motion?.apron) {
+    torso('apron', 0, 0, 0, 1, 1, 1, 0x206059)
+    for (const s of [-1, 1])
+      torso('round', s * 0.104, 1.384, 0.126, 0.024, 0.175, 0.023, 0x21483e, 0, -s * 0.21, -0.55)
+    torso('round', 0, 1.092, 0.202, 0.164, 0.087, 0.011, 0x33746a)
+  }
   portrait(
     face,
     role,
@@ -441,6 +492,7 @@ export function person(
     hero,
     aiming || !!brawl,
     fire ? { ...acting, flinch: Math.max(0, fire.lift) } : acting,
+    summer,
   )
   if (gesture) gestureProps(prop || p, gesture, time)
   if (aiming) {

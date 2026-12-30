@@ -1,3 +1,4 @@
+import { props } from './joinery.js'
 import { refine } from './surface.js'
 import { bindJoints, jointGeometry, kneeDepth, trousers, sleeves, elbowDepth } from './legSkin.js'
 import { vehicleShapes } from './coachwork.js'
@@ -42,6 +43,8 @@ for (let i = 0; i < 10; i++) {
 star.closePath()
 const box = new T.BoxGeometry()
 const shapes = {
+  ...props,
+  branches: branchFans(),
   ...profiles,
   ...vehicleShapes,
   ...humanShapes,
@@ -201,4 +204,26 @@ export function batch(scene, materials, dynamic = false) {
       for (const { mesh } of groups.values()) mesh.visible = visible
     },
   }
+}
+
+function branchFans() {
+  const mesh = new T.BufferGeometry(),
+    xyz = [],
+    uv = [],
+    indices = []
+  for (let j = 0; j < 3; j++) {
+    const a = (j * Math.PI) / 3
+    for (let y = 0; y <= 3; y++)
+      for (const x of [-0.5, 0.5]) {
+        xyz.push(x * Math.cos(a), y / 3 - 0.5, x * Math.sin(a))
+        uv.push(x + 0.5, y / 3)
+        const n = xyz.length / 3 - 1
+        if (y && n % 2) indices.push(n - 3, n - 2, n, n - 3, n, n - 1)
+      }
+  }
+  mesh.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  mesh.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  mesh.setIndex(indices)
+  mesh.computeVertexNormals()
+  return mesh
 }

@@ -19,7 +19,7 @@ const dark = 0x432824,
   red = 0xbb3120,
   blue = 0x315f66
 const goods = [red, 0x364d66, 0x628452, cream, 0xd57423, 0x633a2c]
-export function finishShop(put, art, b, objects, t, active, guest) {
+export function finishShop(put, art, b, objects, t, active, guest, staff) {
   const food = b.kind === '饭馆',
     retail = ['商店', '书店', '诊室', '电话局', '阅览室', '邮电所', '卫生所'].includes(b.kind)
   const works = ['车间', '钟表修理', '供热站'].includes(b.kind)
@@ -35,13 +35,7 @@ export function finishShop(put, art, b, objects, t, active, guest) {
     for (const y of [0.093, 1.23]) box(x, y, 0, 0.22, 0.097, 8, honey)
     for (const z of [-2.1, 1.7]) {
       box(x, 2.12, z, 0.17, 1.78, 2.84, dark)
-      box(x - s * 0.09, 2.12, z, 0.05, 1.58, 2.66, 0x46768d)
-      for (let j = 0; j < 13; j++) {
-        const zl = z - 1.17 + j * 0.193
-        const h = 0.26 + 0.054 * ((j * 7 + b.key) % 10)
-        box(x - s * 0.123, 1.33 + h * 0.5, zl, 0.018, h, 0.18, 0x253349)
-        if (j % 3) put('glow', x - s * 0.145, 1.32 + 0.75 * h, zl, 0.024, 0.085, 0.079, 0xffbc58)
-      }
+      put('paneWeather', x - s * 0.139, 2.12, z, 2.65, 1.59, 1, 0xffffff, (-s * Math.PI) / 2)
       for (let j = -2; j <= 2; j++) box(x - s * 0.16, 2.12, z + j * 0.656, 0.075, 1.72, 0.054, wood)
       box(x - s * 0.19, 2.38, z, 0.07, 0.058, 2.75, wood)
       box(x - s * 0.13, 1.29, z, 0.43, 0.085, 2.99, wood)
@@ -60,8 +54,11 @@ export function finishShop(put, art, b, objects, t, active, guest) {
       for (let k = 0; k < 10; k++) {
         const x = (i - 5.5) * 0.8,
           z = (k - 4.5) * 0.795
-        put('terrazzo', x, 0.004, z, 0.787, 0.009, 0.78, (i + k) % 2 ? 0xb68459 : 0xcba77a)
-        if ((i + k) % 2) box(x, 0.011, z, 0.235, 0.004, 0.235, theme, Math.PI / 4)
+        put('terrazzo', x, 0.004, z, 0.787, 0.009, 0.78, (i + k) % 2 ? 0xac916e : 0xc2ad89)
+        if (i === 0 || i === 11 || k === 0 || k === 9) {
+          box(x, 0.011, z, 0.327, 0.004, 0.327, theme, Math.PI / 4)
+          box(x, 0.014, z, 0.179, 0.004, 0.179, 0xdac69d, Math.PI / 4)
+        }
       }
   }
   // Twin suspended lanterns or enamel shades with brass fittings.
@@ -88,13 +85,13 @@ export function finishShop(put, art, b, objects, t, active, guest) {
         disk(0.78 * s, 1.184, 0.452, 0.116, 0.009, 0.116, 0x854435)
         for (let i = -2; i <= 2; i++)
           p(
-            'ball',
+            'jiaozi',
             s * 0.61 + 0.12 * Math.sin(i * 1.25),
-            1.107,
+            1.098,
             0.12 * Math.cos(i * 1.25),
-            0.14,
-            0.076,
-            0.078,
+            0.115,
+            0.099,
+            0.099,
             cream,
             i,
           )
@@ -105,13 +102,12 @@ export function finishShop(put, art, b, objects, t, active, guest) {
       disk(0.22, 1.128, -0.387, 0.119, 0.25, 0.119, dark)
       disk(0.22, 1.297, -0.387, 0.066, 0.115, 0.066, gold)
       if (o.x > 0) {
-        disk(-0.44, 1.14, 0.37, 0.087, 0.28, 0.087, 0xb84515)
-        disk(-0.44, 1.315, 0.37, 0.047, 0.123, 0.047, 0xa6371b)
-        disk(-0.44, 1.16, 0.37, 0.09, 0.09, 0.09, cream)
+        p('flask', -0.44, 1.002, 0.37, 1, 1, 1, 0xb84515)
+        disk(-0.44, 1.16, 0.37, 0.112, 0.09, 0.112, cream)
         disk(-0.44, 1.382, 0.37, 0.051, 0.018, 0.051, gold)
       }
       const side = Math.sign(o.x)
-      const talking = guest && guest.id.startsWith('shared') === (side < 0) ? guest : null
+      const talking = guest && guest.id.startsWith('shared') === side < 0 ? guest : null
       const sip = talking ? 0 : drink[Math.floor(t * 20 + (side > 0 ? 0 : 93)) % drink.length] * 0.001
       person(
         put,
@@ -124,6 +120,7 @@ export function finishShop(put, art, b, objects, t, active, guest) {
         true,
         {
           run: 0,
+          air: staff,
           gesture: 'dine',
           acting: { sip, nod: 0.16 - sip * 0.27, turn: 0.09 * Math.sin(t * 1.11 + side), ...talking },
         },

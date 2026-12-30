@@ -117,7 +117,19 @@ export function paintMarks(ctx, pins) {
     const { kind, label } = item
     let { x, y } = item
     if (y < 54 || y > innerHeight - 45) continue
-    const wide = innerWidth > 650 || item.distance < 2.2 || pins.length <= 4
+    const wide = item.distance < (innerWidth > 650 ? 2.7 : 2.2) || pins.length <= 4
+    if (!wide && item.distance > 3.6) {
+      ctx.beginPath()
+      ctx.arc(x, y, 5, 0, 2 * Math.PI)
+      ctx.fillStyle = '#1d302cdc'
+      ctx.fill()
+      ctx.lineWidth = 1.5
+      ctx.strokeStyle = '#ffdb8f'
+      ctx.stroke()
+      ctx.fillStyle = '#fff3c2'
+      ctx.fillRect(x - 1.5, y - 1.5, 3, 3)
+      continue
+    }
     const text = wide ? kind + '  ' + label : kind
     const w = ctx.measureText(text).width + 16
     x = clamp(x, w / 2 + 6, innerWidth - w / 2 - 6)

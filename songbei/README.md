@@ -13,6 +13,17 @@
 
 开场海报 `winter.webp` 用 OpenAI 图像生成工具制作。书法标题使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 的四字子集，见 [SIL OFL 1.1](sign-OFL.txt)。选角和街景用 Three.js 实时渲染。开场期间预载脸部、皮肤及织物贴图。软件渲染或减少动态效果时，静止的选角画面会保持睁眼。复测时可在浏览器中限制下载速度，打开人物近景，检查第一位角色的皮肤纹理在下载后能否自行刷新。
 
+## 从街口走进饺子馆
+
+[雷雨街口](screenshots/after-rain.jpg) · [松北站前](screenshots/station-rain.jpg) · [雪夜的饺子馆](screenshots/snow-dining.jpg) · [开江晨雾](screenshots/thaw.jpg)
+
+1. 新开「自由驾驶」，在饺子馆旁按 F 下车，按 E 选「进屋看看」。续玩时若已驶离这里，可从街区目录找饺子馆。手机用屏幕右下角的上下车和进屋按钮。
+2. 从门垫走到两张餐桌之间，拖动视角看侧窗。雪夜能看到窗霜和飘雪，雨天玻璃上有水痕。湿鞋会在头几步留下淡印。远处小圆点可以点，靠近后展开名称。按 C 切俯视，按 F 出门。
+3. 小暑午后回到街上，看路人撑伞、树叶摆动。开车经过松北站，加速后看后轮溅水。雷雨中先闪光，再传来雷声。进店或坐进车厢，雨声会减弱。开启系统减少动态效果会关闭闪光。
+4. 天气沿用镇历，每六个游戏小时换一档，交界前后各八分钟渐变。雨过后路面最多再用 92 个游戏分钟变干。任务、营业时间和车辆抓地仍按原有镇历判定。店窗用分层绘景表现街道，窗外车灯不指向可交互车辆。
+
+在游戏目录运行 `node --test climate.test.js` 检查全年 64 次交界、雷声时序、鞋印与换装。对照图取自本地测试存档，分别把游戏分钟设为 13800（小暑）、1230（除夕）和 6080（开江），使用正常跟随镜头。
+
 ## 在街景里看步态
 
 [同一路口前后对照，左旧右新](screenshots/scan-compare.mp4) · [司机过街录像](screenshots/driver-stride.mp4) · [民警巡街](screenshots/patrol-street.jpg) · [司机跑步](screenshots/driver-street.jpg) · [机修工竖屏](screenshots/garage-street.jpg) · [饺子馆内](screenshots/restaurant-street.jpg)

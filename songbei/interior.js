@@ -1,3 +1,5 @@
+import { shopGlass } from './shopGlass.js'
+import { conditions, doorstep } from './climate.js'
 import { roomFinishes } from './surfaces.js'
 import { liveFixtures } from './shopRoutine.js'
 import { visitor } from './visitor.js'
@@ -266,8 +268,8 @@ function furnish(put, sign, obj, b, t, on) {
         block(0, 0.476, 0, 2.26, 0.846, 1.266, jade)
       } else {
         for (const s of [-1, 1]) {
-          pipe(0.607 * s, 1.035, 0, 0.45, 0.069, 0.527, paper)
-          pipe(0.607 * s, 1.069, 0, 0.413, 0.009, 0.413, 0x964326)
+          p('dish', s * 0.607, 1.002, 0, 1, 1, 1, paper)
+          pipe(0.607 * s, 1.038, 0, 0.286, 0.006, 0.286, 0x964326)
           for (let i = 0; i < 2; i++) block(0.321 * s + 0.029 * i, 1.013, 0, 0.015, 0.025, 0.43, oak)
           for (const v of [-1, 1]) {
             const x = s * 0.737,
@@ -409,7 +411,12 @@ export function interior(art) {
   const lamp = new T.DirectionalLight('#ffe3b3', 2.37)
   lamp.position.set(-3, 8, 5)
   const fire = new T.PointLight(0xffac45, 11, 7)
-  scene.add(lamp, new T.HemisphereLight(0xffe4c9, 0xb78a9d, 1.683), fire)
+  const updateGlass = shopGlass(art),
+    soles = doorstep()
+  const skyFill = new T.DirectionalLight(0xb2d4ff)
+  skyFill.position.set(7, 3, -2)
+  const pendants = [new T.PointLight(0xffcc8a, 7, 5.8, 1.65), new T.PointLight(0xffcc8a, 7, 5.8, 1.65)]
+  scene.add(lamp, new T.HemisphereLight(0xffe4d1, 0x917986, 1.09), fire, skyFill, ...pendants)
   let pins = []
   function render(renderer, g, t) {
     roomFinishes(art.materials)
@@ -417,7 +424,12 @@ export function interior(art) {
     const h = Math.max(innerHeight < 490 ? 13.1 : 11.95, 11.84 / a)
     const sun = daylight(g)
     scene.background.setHex(0x121823)
-    lamp.intensity = 1.83 + 0.81 * sun
+    const air = conditions(g, t ? g.time + t : 0)
+    const attire = { summer: air.summer, wet: 0, snow: 0, wind: 0, breeze: 0 }
+    const staff = { ...attire, summer: true }
+    updateGlass(t, air, sun)
+    skyFill.intensity = 0.39 + sun * (1.57 - air.cloud * 0.68) + air.flash * 1.39
+    lamp.intensity = 1.16 + 0.35 * sun
     const camera = g.inside.overhead ? top : follow
     let rear = true,
       hide = false
@@ -505,7 +517,7 @@ export function interior(art) {
         box(0, 1.39, 3.989, 2.59, 2.78, 0.094, oak)
         for (const s of [-1, 1]) {
           box(s * 0.609, 1.42, 3.919, 1.14, 2.53, 0.063, 0xa76b43)
-          box(s * 0.609, 1.83, 3.878, 0.98, 1.34, 0.04, 0x739fa8)
+          put('paneWeather', s * 0.609, 1.83, 3.854, 0.98, 1.34, 1, 0xffffff, pi)
           box(s * 0.609, 1.88, 3.841, 1.012, 0.05, 0.054, oak)
           box(s * 0.098, 1.06, 3.747, 0.052, 0.383, 0.073, brass)
           box(s * 0.609, 0.56, 3.873, 0.959, 0.85, 0.059, oak)
@@ -572,7 +584,21 @@ export function interior(art) {
         voice?.id.startsWith('shared'))
         ? voice
         : null
-    if (!home) finishShop(put, art, b, objects, t, room.active, guestVoice)
+    if (!home) finishShop(put, art, b, objects, t, room.active, guestVoice, staff)
+    for (const [i, bulb] of pendants.entries()) {
+      const side = i ? 1 : -1
+      const table = objects.find((o) => o.kind === '餐桌' && Math.sign(o.x) === side)
+      const x = table?.x ?? side * 2.25,
+        z = table?.z ?? -0.24
+      bulb.position.set(x, 2.69, z)
+      bulb.intensity = (table ? 7 : 4.3) - 1.5 * sun
+      put('pole', x, 3.52, z, 0.018, 0.9, 0.018, 0x362728)
+      put('pole', x, 3.13, z, 0.093, 0.16, 0.093, 0xb6864a)
+      put('shadeLamp', x, 2.86, z, 1, 1, 1, home ? 0xb38043 : 0x23524c)
+      put('glow', x, 2.858, z, 0.542, 0.019, 0.542, 0xffedab)
+      put('glow', x, 2.804, z, 0.133, 0.14, 0.133, 0xfff4c7)
+      put('halo', x, 2.779, z, 1.03, 1.03, 1, 0xffb952)
+    }
     for (const obj of objects)
       furnish(put, art.sign, obj, b, b.gate && t ? Math.max(0, t - (room.started ?? 0)) : t, room.active)
     if (b.outer) {
@@ -583,7 +609,7 @@ export function interior(art) {
       fire.intensity = room.active ? 5.7 + Math.sin(t * 5) * 0.7 : 2.65
     } else {
       fire.color.set(0xffac45)
-      fire.intensity = 11
+      fire.intensity = 6.4
       fire.position.set(host.x > 0 ? 3.624 : -3.624, 1.35, -2.24)
     }
     const [localFace, coat] = proprietor(b)
@@ -602,6 +628,7 @@ export function interior(art) {
           t,
           true,
           {
+            air: attire,
             run: o.pace,
             stride: o.pace,
             gesture: face ? '' : o.work,
@@ -629,6 +656,8 @@ export function interior(art) {
         t,
         true,
         {
+          air: home ? attire : staff,
+          apron: !home && b.kind === '饭馆',
           run: clerk.pace || 0,
           stride: clerk.pace,
           gesture: speaking
@@ -640,7 +669,13 @@ export function interior(art) {
                 ? 'wave'
                 : b.gesture
               : clerk.work || '',
-          acting: speaking ?? { turn: 0.064 * Math.sin(t * 0.82), look: 1 },
+          acting: speaking ?? {
+            turn:
+              Math.sin(Math.atan2(room.x - clerk.x, room.z - clerk.z) - (clerk.angle || 0)) * 0.49 +
+              0.052 * Math.sin(t * 0.82),
+            nod: 0.041 * Math.sin(t * 2.3),
+            look: 1,
+          },
         },
         false,
         home ? room.guest + 1 : localFace,
@@ -676,12 +711,33 @@ export function interior(art) {
         (room.walk * Math.PI) / 0.94,
         t,
         true,
-        room.pace ?? (room.moving ? 1 : 0),
+        { run: room.pace ?? (room.moving ? 1 : 0), air: attire },
         g.hp < 70,
         0,
         g.gear?.wear?.coat,
         g.patrol?.loot > 0,
       )
+    for (const m of soles(room, air, t)) {
+      const k = Math.sqrt(m.scale)
+      for (const [offset, width] of [
+        [0.051, 0.24],
+        [-0.086, 0.169],
+      ]) {
+        put(
+          'shade',
+          m.x + offset * Math.sin(m.angle),
+          0.022,
+          m.z + offset * Math.cos(m.angle),
+          width * k,
+          0.29 * k,
+          1,
+          0x332027,
+          m.angle,
+          0,
+          -pi / 2,
+        )
+      }
+    }
     pins = home ? [] : roomLabels(camera, b, roomOf[b.key], room)
     flush(camera)
     renderer.render(scene, camera)

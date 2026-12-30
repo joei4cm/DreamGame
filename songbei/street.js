@@ -1,3 +1,7 @@
+import { groves } from './foliage.js'
+import { conditions } from './climate.js'
+import { makeSky, rainField } from './atmosphere.js'
+import { garmentWeather } from './humanFabric.js'
 import { streetPerformance } from './speech.js'
 import { portraitLens } from './portraitLens.js'
 import { portraits } from './cast.js'
@@ -16,7 +20,7 @@ import { buildBarriers } from './barrierArt.js'
 import { industrial } from './industrial.js'
 import { drawFire } from './standoffFx.js'
 import { getMotion, pedestrianStride } from './motion.js'
-import { season, weather, festival } from './seasons.js'
+import { season, festival } from './seasons.js'
 import { riverBank, onRiver, skiff } from './waterfront.js'
 import { cars } from './living.js'
 import { lanterns } from './lanterns.js'
@@ -60,31 +64,6 @@ export function street(canvas) {
     bounds.radius = radius
     return clip.intersectsSphere(bounds)
   }
-  const sky = new T.Mesh(
-    new T.SphereGeometry(119, 32, 16),
-    new T.ShaderMaterial({
-      uniforms: { day: { value: 0 }, sunset: { value: 0 } },
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader: `varying float elevation;
-    void main(){
-      elevation=position.y/119.;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-      fragmentShader: `varying float elevation;
-    uniform float day;
-    uniform float sunset;
-    void main(){
-      vec3 sky=mix(vec3(.04,.084,.12),vec3(.008,.026,.041),smoothstep(.0,.52,elevation));
-      sky=mix(sky,mix(vec3(.69,.77,.81),vec3(.09,.28,.52),smoothstep(.0,.56,elevation)),day);
-      sky=mix(sky,vec3(1.,.42,.19),sunset*(1.-smoothstep(-.1,.28,elevation)));
-      gl_FragColor=vec4(sky,1.);
-      #include <colorspace_fragment>
-    }`,
-    }),
-  )
-  sky.renderOrder = -1
-  scene.add(sky)
   scene.fog = new T.FogExp2('#62779c', 0.021)
   const sun = new T.DirectionalLight('#ffd1a7', 2.09),
     rim = new T.DirectionalLight('#a7d9ff', 1.75)
@@ -120,12 +99,10 @@ export function street(canvas) {
   const tailLight = new T.PointLight(0xff2414, 0, 4.8, 1.4)
   scene.add(headlight, headlight.target, tailLight)
   const art = surfaces()
-  const leaves = new T.MeshLambertMaterial(),
+  const sway = groves(art.materials),
     land = new T.MeshLambertMaterial(),
     frost = new T.MeshLambertMaterial()
   Object.assign(art.materials, {
-    leaf: ['rock', leaves],
-    treeTop: ['tip', land],
     bankRock: ['rock', land],
     frost: ['rock', frost],
     icicle: ['tip', frost],
@@ -133,6 +110,8 @@ export function street(canvas) {
   })
   const drawRoom = interior(art)
   const road = pavement(scene)
+  const sky = makeSky(scene, road.bumpMap),
+    shower = rainField(scene, lightMode)
   const showIndustrial = industrial(scene, art, road, lightMode || innerWidth < 760)
   const nightFog = new T.Color('#263e58'),
     dayFog = new T.Color('#c3cbd2'),
@@ -147,7 +126,7 @@ export function street(canvas) {
   const { put, flush } = batch(scene, art.materials, true)
   const rand = randomSequence(955),
     flakes = new T.BufferGeometry(),
-    coords = new Float32Array(lightMode ? 2280 : 4200)
+    coords = new Float32Array(lightMode ? 4914 : 8136)
   const seeds = coords.map(() => rand())
   flakes.setAttribute('position', new T.BufferAttribute(coords, 3))
   const snow = new T.Points(
@@ -172,25 +151,32 @@ export function street(canvas) {
     wheels = null,
     skid = []
   function draw(g, menu, t, yaw, high, zoom, preview, hood = false, showcase = null, investigation = null) {
-    if (!menu && g.inside) return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
+    if (!menu && g.inside) {
+      garmentWeather.set(0, 0)
+      return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
+    }
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
       portrait = camera.aspect < 0.86
-    const month = menu ? 0 : season(g),
-      skyNow = menu ? '雪' : weather(g)
-    const rain = skyNow.includes('雨')
-    const day = menu ? 0 : daylight(g) * (rain ? 0.56 : skyNow === '阴' ? 0.78 : 1),
-      twilight = 4 * day * (1 - day)
+    const month = menu ? 0 : season(g)
+    const air = conditions(menu ? { minutes: 1230 } : g, t)
+    const rain = air.wet > 0.25
+    garmentWeather.set(air.wet, air.snow)
+    const day = menu
+        ? 0
+        : daylight(g) * (1 - 0.29 * air.wet - 0.24 * air.storm - 0.26 * Math.max(0, air.cloud - 0.35)),
+      twilight = menu ? 0 : 4 * daylight(g) * (1 - daylight(g)) * (1 - 0.96 * air.cloud)
     const event = menu ? '' : effect(g)
     art.daylight.value = day
-    road.specular.setScalar(rain ? 0.39 : month === 0 ? 0.134 : 0.017)
-    sky.material.uniforms.day.value = day
-    sky.material.uniforms.sunset.value = twilight
+    road.specular.setScalar(month === 0 ? 0.134 : 0.017 + 0.36 * air.water)
+    road.userData.wet.value = air.water
+    shower(t, air)
     scene.fog.color
       .copy(nightFog)
       .lerp(dayFog, day)
       .lerp(orange, twilight * 0.68)
-    scene.fog.density = skyNow === '雾' ? 0.052 : skyNow === '雪' || rain ? 0.024 : 0.021 - day * 0.005
+    scene.fog.density =
+      0.02 - 0.005 * day + 0.035 * air.fog + 0.01 * air.wet + 0.005 * air.snow + 0.006 * air.storm
     if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.set(
@@ -207,25 +193,24 @@ export function street(canvas) {
       .copy(nightSun)
       .lerp(daySun, day)
       .lerp(orange, twilight * 0.65)
-    sun.intensity = 2.17 + day * 0.86
+    sun.intensity = 2.17 + day * 0.86 - 0.62 * air.storm + 1.57 * air.flash
     rim.position.set(39, 24, -38)
-    rim.intensity = 2.19 - 0.38 * day
+    rim.intensity = 2.19 - 0.38 * day + 2.1 * air.flash
     road.color
       .set([0xe2efff, 0xbca997, 0xaaa8a2, 0xc69b71][month])
-      .multiplyScalar((0.48 + day * 0.34) * (rain ? 0.7 : 1))
+      .multiplyScalar((0.48 + day * 0.34) * (1 - 0.33 * air.water))
     road.userData.frost.value = month === 0 ? (rain ? 0.24 : 1) : 0
     frost.visible = month === 0
-    leaves.visible = month !== 0
-    leaves.color.set([0, 0xf7b8ac, 0x67a144, 0xf1912c][month])
+    sway(t, air, month)
     land.color.set([0xffffff, 0x86b64c, 0x40813a, 0xda7534][month])
-    snow.visible = skyNow === '雪' || (!rain && month % 2 === 1)
+    snow.visible = air.snow > 0.002 || (air.wet < 0.68 && month % 2 === 1)
     snow.material.color.set([0xffffff, 0xffb1c4, 0xffffff, 0xffb246][month])
-    art.materials.reflection[1].opacity = (rain ? 0.83 : month === 0 ? 0.49 : 0.112) * (1 - day * 0.84)
+    art.materials.reflection[1].opacity = (month === 0 ? 0.49 : 0.112 + 0.71 * air.water) * (1 - day * 0.84)
     art.materials.pool[1].opacity = 0.85 - 0.79 * day
     art.materials.halo[1].opacity = 1 - 0.83 * day
     art.materials.warm[1].color.setScalar(event === 'dark' ? 0.13 : 1 - day * 0.45)
-    snow.material.opacity = !month ? 0.91 : 0.68
-    snow.material.size = !month ? 0.16 : 0.22
+    snow.material.opacity = !month ? 0.94 * air.snow : 0.68 - air.wet
+    snow.material.size = !month ? 0.115 : 0.18
     const moving = getMotion(g)
     const entry = !menu && t !== 0 && sampleBoarding(g)
     const suspension = entry
@@ -516,14 +501,19 @@ export function street(canvas) {
       )
         continue
       // Hide a bystander only if their body occludes the cinematic action.
-      if (entry || (!menu && g.spar)) {
+      if (entry || (!menu && (g.spar || (!g.drive && !high && !investigation)))) {
         const target = entry || g
         const ax = target.x - camera.position.x,
           az = target.z - camera.position.z
         const bx = n.x - camera.position.x,
           bz = n.z - camera.position.z
         const t = (ax * bx + az * bz) / Math.max(0.001, ax * ax + az * az)
-        if (t >= 0 && t < 1 && Math.hypot(bx - t * ax, bz - t * az) < 0.54 + 0.33 * t) continue
+        if (
+          t >= 0 &&
+          t < 1 &&
+          Math.hypot(bx - t * ax, bz - t * az) < (entry || g.spar ? 0.54 + 0.33 * t : 0.28 + 0.11 * t)
+        )
+          continue
       }
       const d = Math.hypot(n.x - x, n.z - z)
       if (d > 33 || (menu && d < 6) || (lightMode && !visible(n.x, 1, n.z, 1.64))) continue
@@ -561,14 +551,22 @@ export function street(canvas) {
         gait.phase,
         t,
         d < (lightMode ? 11.7 : 17.5),
-        { ...pose, run: gait.pace, stride: gait.pace, sprint: gait.run },
+        {
+          ...pose,
+          run: gait.pace,
+          stride: gait.pace,
+          sprint: gait.run,
+          air,
+          umbrella:
+            rain &&
+            d < 19 &&
+            !n.running &&
+            !(n.hurtUntil > g.minutes) &&
+            [undefined, '', 'wave', 'talk', 'shiver'].includes(pose.gesture),
+        },
         n.hurtUntil > g.minutes,
         n.id + 1,
       )
-      if (rain && d < 22) {
-        put('pole', n.x + 0.25, 1.86, n.z, 0.042, 0.98, 0.042, 0x432920)
-        put('tip', n.x, 2.19, n.z, 1.86, 0.56, 1.86, [0xa13221, 0x145761, 0xe99722][n.id % 3])
-      }
       if (n.hurtUntil > g.minutes) {
         for (const s of [0, 1])
           put(
@@ -656,9 +654,9 @@ export function street(canvas) {
     else if (entry) boardPerson(put, g, entry, t, person)
     else if ((!g.drive || menu) && stud !== 2) {
       footprints = footprints.filter((f) => t - f.time < 5).slice(-15)
-      if (!month)
+      if (!month || air.water > 0.16)
         for (const f of footprints) {
-          const fade = 1 - (t - f.time) / 5
+          const fade = (1 - (t - f.time) / 5) * (month ? air.water * 0.77 : 1)
           put(
             'shade',
             f.x,
@@ -714,8 +712,8 @@ export function street(canvas) {
             : menu
               ? { run: 0, acting: { still: software || t === 0, look: 1 } }
               : pose
-                ? { run: moving.pace, gesture: pose.gesture }
-                : moving.pace,
+                ? { run: moving.pace, gesture: pose.gesture, air }
+                : { run: moving.pace, air },
           !menu && g.hp < 70,
           variant,
           !menu && g.gear?.wear?.coat,
@@ -729,10 +727,10 @@ export function street(canvas) {
           const size = Math.sin(a * 4.54) * 0.373
           put(
             'mist',
-            x + Math.sin(heading) * (0.348 + a),
-            1.496 + a * 0.69,
+            x + Math.sin(heading) * (0.27 + a * 0.67) + a * air.wind,
+            1.54 + a * 0.41,
             z + Math.cos(heading) * (0.348 + a),
-            size * 1.6,
+            size * 1.32,
             size,
             1,
             0xffffff,
@@ -776,6 +774,34 @@ export function street(canvas) {
     if (!wheels || menu || !g.drive || Math.hypot(wheels.x - car.x, wheels.z - car.z) > 4 || t < wheels.t) {
       wheels = { x: car.x, z: car.z, t, v, spin: 0, angle: car.angle }
       skid = []
+    }
+    // A pair of short fans behind the driven wheels, reversed when backing up.
+    const spray = air.water * T.MathUtils.smoothstep(Math.abs(v), 2, 13)
+    if (t > 0 && spray > 0.05) {
+      const sa = Math.sin(car.angle),
+        ca = Math.cos(car.angle)
+      for (const side of [-1, 1])
+        for (let j = 0; j < (lightMode ? 11 : 23); j++) {
+          const age = (t * 2.83 + j * 0.618) % 1
+          const out = side * (0.824 + age * (0.74 + 0.16 * Math.cos(j)) * spray)
+          const back = -Math.sign(v) * (1.35 + age * Math.abs(v) * 0.26)
+          const px = car.x + ca * out + sa * back,
+            pz = car.z - sa * out + ca * back
+          const h = age * (1 - age) * spray
+          if (j % 3 === 0)
+            put('mist', px, 0.092 + h * 0.65, pz, 0.48 + 1.94 * h, 0.27 + 2 * h, 1, 0xd7dfec, yaw)
+          else
+            put(
+              'ball',
+              px,
+              0.048 + h * (1.16 + 0.63 * Math.sin(j)),
+              pz,
+              0.025 * spray,
+              0.028 * spray,
+              0.026 * spray,
+              0x9db6c1,
+            )
+        }
     }
     const dx = car.x - wheels.x,
       dz = car.z - wheels.z,
@@ -957,13 +983,20 @@ export function street(canvas) {
         }
     }
     flush(camera)
-    for (let i = 0; i < coords.length; i += 3) {
-      coords[i] = x + ((seeds[i] * 42 + t * 0.479) % 42) - 21 + Math.sin(t + i) * 0.21
-      coords[i + 1] = 19 - ((seeds[i + 1] * 19 + t * 1.57) % 19)
-      coords[i + 2] = z + seeds[i + 2] * 42 - 21
+    if (snow.visible) {
+      const wrap = (v) => v - 32 * Math.floor((v + 16) / 32)
+      for (let i = 0; i < coords.length; i += 3) {
+        const drift = t * (0.45 + seeds[i + 1] * 0.46) + 0.63 * Math.sin(t * 0.71) + 0.19 * Math.cos(t * 1.83)
+        const fall = (seeds[i + 1] * 13 + t * (0.81 + seeds[i] * 1.18)) % 13
+        coords[i] = x + wrap(seeds[i] * 32 + drift + 0.29 * Math.sin(t * 1.1 + i) - x)
+        coords[i + 1] = 13 - fall
+        coords[i + 2] = z + wrap(seeds[i + 2] * 32 + 0.37 * Math.sin(t * 0.6 + i) - z)
+        if ((coords[i] - camera.position.x) ** 2 + (coords[i + 2] - camera.position.z) ** 2 < 0.82)
+          coords[i + 1] = -3
+      }
+      flakes.attributes.position.needsUpdate = true
     }
-    flakes.attributes.position.needsUpdate = true
-    sky.position.copy(camera.position)
+    sky(camera, g, t, air, day, twilight)
     if (portraitQuality !== (casting || stud === 1) || (!menu && budget.frame(performance.now()))) {
       portraitQuality = casting || stud === 1
       const scale = pixelRatio()

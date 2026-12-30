@@ -376,6 +376,10 @@ export function armPose(
     ]
     pole = [0.73, -1, -0.43]
   }
+  if (acting?.umbrella && s === -1) {
+    wrist = [-0.221 - 0.014 * sin(t * 1.87), 1.216 + 0.014 * sin(step * 2) * walk, 0.251]
+    pole = [-0.51, -1, -0.26]
+  }
   const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
   // Do not let an early jump or a distant door handle stretch the upper arm.
   if (length > 0.618 && !gesture && !aim) wrist = blend(shoulder, wrist, 0.618 / length)

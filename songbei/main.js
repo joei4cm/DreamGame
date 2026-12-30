@@ -2645,10 +2645,10 @@ function skyEffects() {
     for (let i = 0; i < 60; i++)
       ctx.fillRect((734.17 * i + t * 13) % w, (234 * i + t * (30 + (i % 6))) % h, 2, 2)
   }
-  if (sky.includes('雨')) {
-    ctx.strokeStyle = flat ? '#d4f1ff47' : '#d4f1ff80'
+  if (flat && sky.includes('雨')) {
+    ctx.strokeStyle = '#d4f1ff47'
     ctx.beginPath()
-    for (let i = 0; i < (flat ? 48 : sky === '雷雨' ? 300 : 130); i++) {
+    for (let i = 0; i < 48; i++) {
       const x = (i * 734.17 - ((t * 110) % w) + w) % w,
         y = (i * 563.44 + t * (610 + (i % 6) * 42)) % h
       ctx.moveTo(x, y)

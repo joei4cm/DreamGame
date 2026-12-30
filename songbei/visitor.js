@@ -1,5 +1,5 @@
 // Adapted from "3d scan man 1" by rusttm88 (CC BY 4.0), see visitor-LICENSE.txt.
-// Load once on first visit. The rest pose is in metres, facing +Z.
+// Prepare once while the player is outside. The rest pose is in metres, facing +Z.
 import * as T from 'three'
 let assets
 function load() {
@@ -26,31 +26,26 @@ function load() {
 }
 export function visitor(scene) {
   let actor,
-    pending = false,
-    failed = false
+    currentVisit,
+    ready = false
   const clock = { value: 0 },
     stepPhase = { value: 0 },
     stride = { value: 0 },
     glance = { value: 0 },
     jaw = { value: 0 }
-  return (at, t, player, face) => {
-    if (actor) actor.visible = !!at
-    if (!at || failed) return false
-    if (!pending) {
-      pending = true
-      assets ??= load()
-      assets
-        .then(([geo, map]) => {
-          map.flipY = false
-          map.colorSpace = T.SRGBColorSpace
-          const mat = new T.MeshStandardMaterial({ map, roughness: 0.83 })
-          mat.onBeforeCompile = (s) => {
-            Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw })
-            s.vertexShader =
-              'uniform float clock,stepPhase,stride,glance,jaw;\n' +
-              s.vertexShader.replace(
-                '#include <begin_vertex>',
-                `
+  assets ??= load()
+  assets
+    .then(([geo, map]) => {
+      map.flipY = false
+      map.colorSpace = T.SRGBColorSpace
+      const mat = new T.MeshStandardMaterial({ map, roughness: 0.83 })
+      mat.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw })
+        s.vertexShader =
+          'uniform float clock,stepPhase,stride,glance,jaw;\n' +
+          s.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
         vec3 transformed=position;
         // Blend the neck, chin, arms, ribcage and pelvis separately.
         float h=position.y, side=sign(position.x);
@@ -74,17 +69,23 @@ export function visitor(scene) {
         transformed.x+=.026*sin(.87*clock)*smoothstep(.14,.95,h);
         transformed.y+=.005*sin(2.13*clock)*smoothstep(.97,1.5,h);
       `,
-              )
-          }
-          actor = new T.Mesh(geo, mat)
-          actor.visible = false
-          scene.add(actor)
-        })
-        .catch(() => {
-          failed = true
-        })
+          )
+      }
+      actor = new T.Mesh(geo, mat)
+      actor.visible = false
+      scene.add(actor)
+    })
+    .catch(() => {
+      // Offline or incomplete download: retain the local articulated guest.
+    })
+  // Keep the same model for the entire visit, even on a slow connection.
+  return (at, t, player, face) => {
+    if (currentVisit !== player) {
+      currentVisit = player
+      ready = !!actor
     }
-    if (!actor) return false
+    if (actor) actor.visible = !!at && ready
+    if (!at || !ready) return false
     clock.value = t
     stepPhase.value = ((at.walk || 0) * Math.PI) / 0.65
     stride.value = at.pace || 0

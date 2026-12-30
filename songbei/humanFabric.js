@@ -1,3 +1,5 @@
+import { Vector2 } from 'three'
+export const garmentWeather = new Vector2()
 import { actorTextures } from './actorTextures.js'
 // Woven yarn in rest space. Derivative cutoff prevents the thread pattern from
 // shimmering when seen from a moving car. Scale stays fixed at every zoom.
@@ -32,6 +34,7 @@ export function tailor(material, shapes) {
     }
   }
   material.onBeforeCompile = (s) => {
+    s.uniforms.garmentWeather = { value: garmentWeather }
     s.uniforms.reliefMap = { value: actorTextures().reliefMap }
     s.uniforms.weave = { value: actorTextures().weave }
     const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
@@ -53,6 +56,7 @@ export function tailor(material, shapes) {
       vars +
       `
   uniform sampler2D weave, reliefMap;
+  uniform vec2 garmentWeather;
   float spun(vec2 p){
    vec3 q=fract(p.xyx*vec3(.103,.113,.097));
    q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
@@ -198,6 +202,14 @@ export function tailor(material, shapes) {
   if ((abs(flow-11.)<.1&&abs(fabric-4.)<.1)||(abs(flow-21.)<.1&&abs(fabric-5.)<.1)){
     float strip=1.-smoothstep(.0,.35,abs(normal.x+.46-normal.y*.28));
     outgoingLight+=vec3(.093,.083,.067)*strip*(.2+.8*upper);
+  }
+  if(fabric>.5){
+    float up=smoothstep(.34,.93,normal.y);
+    float fleck=spun(floor(garment.xy*vec2(224.,239.) + garment.z*103.));
+    float dust=garmentWeather.y*up*up*smoothstep(.78,.98,fleck);
+    outgoingLight=mix(outgoingLight,vec3(.62,.74,.85),dust*.44);
+    outgoingLight*=1.-garmentWeather.x*.21;
+    outgoingLight+=vec3(.076,.122,.173)*garmentWeather.x*up*(sheen+.13+.33*fleck);
   }
   #include <opaque_fragment>
   `,

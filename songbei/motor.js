@@ -1,3 +1,4 @@
+import { conditions } from './climate.js'
 import { spec } from './vehicles.js'
 import { getMotion } from './motion.js'
 import { weather } from './seasons.js'
@@ -41,6 +42,9 @@ function engineGraph() {
   const intake = channel(ctx.createOscillator(), 'lowpass', -1)
   const rasp = channel(noise, 'bandpass', 1.5)
   const road = channel(noise, 'bandpass', 0.85)
+  const rainfall = channel(noise, 'bandpass', 0.59)
+  const gust = channel(noise, 'bandpass', 0.97)
+  const rumble = channel(noise, 'lowpass', 0.63)
   const wind = channel(noise, 'bandpass', 0.77)
   const tyres = channel(noise, 'bandpass', 3.4)
   const reverse = channel(ctx.createOscillator(), 'lowpass', -1)
@@ -61,6 +65,12 @@ function engineGraph() {
     if (pitch != null) smooth(part.src.frequency, pitch, t, 0.025)
   }
   function update(g, m, speed, gas, sky, yaw, t) {
+    const air = g ? conditions(g, g.time + (g.inside?.clock || 0)) : null
+    const attenuation = g?.inside?.key != null ? 0.19 : g?.drive ? 0.48 : 1
+    const level = air ? attenuation : 0
+    set(rainfall, t, level * (air?.wet || 0) * 0.071, 1260 + 2600 * attenuation)
+    set(gust, t, level * (air?.wind || 0) * 0.089, 154 + (air?.breeze || 0) * 245)
+    set(rumble, t, (air?.thunder || 0) * (0.37 + 0.26 * attenuation), 69 + 31 * (air?.thunder || 0))
     if (g && !g.inside && !g.block.boat) {
       const { gain, hz, pan: balance } = passBy(g, yaw, speed)
       if (gain) {

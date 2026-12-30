@@ -143,10 +143,12 @@ export function pavement(scene) {
     shininess: 22,
   })
   const winter = (asphalt.userData.frost = { value: 1 })
+  const wet = (asphalt.userData.wet = { value: 0 })
   asphalt.onBeforeCompile = (shader) => {
+    shader.uniforms.wet = wet
     shader.uniforms.frost = winter
     shader.fragmentShader =
-      'uniform float frost;\n' +
+      'uniform float frost,wet;\n' +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -167,6 +169,8 @@ export function pavement(scene) {
       float snowline=frost*roadMask*smoothstep(6.64,8.81,along)*
         smoothstep(.76,1.31,piled+.66*(pebble-.48)+.41*variation+.33*ridge);
       diffuseColor.rgb*=1.+.61*(pebble-.5)+roadMask*(.36*(variation-.5)-.13*rut);
+      float film=wet*roadMask*(1.-smoothstep(.37,.65,.45*variation+.41*ridge+.14*pebble));
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.59+vec3(.014,.022,.036),film);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.35,.42)*(.62+.8*pebble),snowline);
       `,
         )
@@ -177,7 +181,7 @@ export function pavement(scene) {
       vec2 edge=abs(fract(vMapUv)-.5);
       float road=1.-smoothstep(.178,.194,min(edge.x,edge.y));
       float rough=texture2D(map,vMapUv*3.).r;
-      specularStrength *= road*(.17+1.2*rough+1.3*variation*variation+.18*rut)*(1.-.89*snowline);
+      specularStrength *= road*(.17+1.2*rough+1.3*variation*variation+.18*rut)*(1.-.89*snowline)*(.86+film*1.7);
     `,
         )
   }
@@ -231,6 +235,12 @@ export function roomFinishes(materials) {
 export function surfaces() {
   const materials = {},
     rand = randomSequence(121)
+  materials.parasol = [
+    'parasol',
+    new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess: 39 }),
+  ]
+  const ceramicGlaze = new T.MeshPhongMaterial({ shininess: 68, specular: 0x615147 })
+  for (const key of ['dish', 'flask', 'shadeLamp']) materials[key] = [key, ceramicGlaze]
   const pane = (map, extra = {}) => ['pane', new T.MeshBasicMaterial({ map, ...extra })]
   // Cylindrical reflection atlas. The body and glass see the same horizon as the camera orbits.
   const skyline = paint(1024, 256, (c, w, h) => {

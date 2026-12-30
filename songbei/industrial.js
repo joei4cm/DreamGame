@@ -7,7 +7,6 @@ const iron = 0x253245,
   cream = 0xf0d4a1,
   amber = 0xffca69,
   red = 0x9f3428,
-  leaf = 0x255044,
   gray = 0x979294
 const pi = Math.PI
 function ground(scene, scale) {
@@ -231,16 +230,7 @@ export function industrial(scene, art, asphalt, compact) {
     p('pool', 0, 0.013, 6.12, 4.8, 5, 1, amber, 0, 0, -pi / 2)
     if (kind === '供热站') {
       for (let j = 0; j < 7; j++)
-        p(
-          'pole',
-          3.88,
-          1.15 + j * 2.27,
-          -2.07,
-          1.12 - j * 0.061,
-          2.29,
-          1.12 - j * 0.061,
-          j % 2 ? red : cream,
-        )
+        p('pole', 3.88, 1.15 + j * 2.27, -2.07, 1.12 - j * 0.061, 2.29, 1.12 - j * 0.061, j % 2 ? red : cream)
     } else if (kind === '卫生所') {
       for (const edge of [0.26, 1.22]) p('box', 4.34, 2.44, 4.77, edge, 1.48 - edge, 0.15, red)
     } else if (kind === '职工宿舍') {
@@ -266,11 +256,7 @@ export function industrial(scene, art, asphalt, compact) {
       }
     } else {
       p('pole', 0, h * 0.26, 0, 0.42, h * 0.53, 0.42, 0x453735)
-      for (let j = 0; j < 3; j++) {
-        const w = h * (0.56 - 0.11 * j)
-        p('tip', 0, h * (0.4 + j * 0.19), 0, w, h * 0.61, w, leaf)
-        p('treeTop', 0, h * (0.48 + j * 0.19), 0, w * 0.89, h * 0.55, w * 0.89, 0xe1effa)
-      }
+      p('treeTop', 0, h * 0.61, 0, h * 0.63, h * 1.06, h * 0.63, 0xe1effa, x + z)
     }
   }
   for (let i = 0; i < 62; i++) {
@@ -303,8 +289,7 @@ export function industrial(scene, art, asphalt, compact) {
   return (put, x, z, t, yaw) => {
     terrain.color.copy(asphalt.color)
     terrain.specular.copy(asphalt.specular)
-    for (const b of tiles.values())
-      b.block.show((x - b.x) ** 2 + (z - b.z) ** 2 < (compact ? 107 : 141) ** 2)
+    for (const b of tiles.values()) b.block.show((x - b.x) ** 2 + (z - b.z) ** 2 < (compact ? 107 : 141) ** 2)
     for (const e of entrances) {
       if (Math.hypot(x - e.x, z - e.z) > 26) continue
       const p = local(put, e.x, e.z, e.angle)
