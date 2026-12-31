@@ -6,6 +6,9 @@ export function streetBudget(compact, software) {
     fast = 0,
     last = 0
   return {
+    get lowPower() {
+      return level === 2
+    },
     ratio(w, h, dpr) {
       const limit = software
         ? compact

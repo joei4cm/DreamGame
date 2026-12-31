@@ -1,6 +1,16 @@
 import * as T from 'three'
 import { liveFixtures } from './shopRoutine.js'
 const clamp = T.MathUtils.clamp
+// A camera reference, never serialized in a saved room. Hold it for the
+// return move so dismissing a line doesn't jerk the view back to the aisle.
+const conversations = new WeakMap()
+export function roomSpeaker(room) {
+  return conversations.get(room)
+}
+export function frameSpeaker(room, target) {
+  if (!target.item) conversations.set(room, target)
+  else conversations.delete(room)
+}
 export function roomAxes(p, x, z, flat) {
   const a = flat || p.overhead ? 0 : p.orbit || 0
   return [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)]
@@ -9,10 +19,14 @@ export function followRoom(camera, p, room, aspect) {
   const yaw = p.orbit || 0,
     c = Math.cos(yaw),
     s = Math.sin(yaw)
-  const close = p.framing || 0
+  const other = conversations.get(p)
+  const close = other ? clamp(p.framing || 0, 0, 1) : 0
+  const blend = close * close * (3 - 2 * close)
+  const distance = other ? Math.hypot(p.x - other.x, p.z - other.z) : 0
+  const seated = other?.y < 1.7
   const range = (p.range || 1) * (aspect < 0.8 ? 3.98 - close * 0.82 : 3.03 - close * 1.04)
   const sh = aspect < 0.8 ? 0.31 + close * 0.52 : 0.35 + close * 0.71
-  let back = range
+  let back = range + (clamp(1.95 - distance, 0.26, 0.81) - range) * blend
   // Stop before the wall or high shelving behind the player. The entrance
   // folds away only while looking in from the doorway.
   const sx = clamp(p.x + sh * c, -4.54, 4.54),
@@ -35,17 +49,34 @@ export function followRoom(camera, p, room, aspect) {
   }
   back = Math.max(0.07, back)
   const high = clamp(1 - back / 1.75, 0, 1)
-  camera.fov = (aspect < 0.86 ? 68 : 56) + high * 10
+  const normalFov = (aspect < 0.86 ? 68 : 56) + high * 10
+  camera.fov =
+    normalFov +
+    (clamp((aspect < 0.86 ? 62 : 50) / Math.max(1.12, distance + back), 25, 42) - normalFov) * blend
   camera.aspect = aspect
   camera.position.set(sx + back * s, 1.97 - 0.217 * close + (p.pitch || 0) + 0.51 * high, sz + back * c)
-  camera.lookAt(
-    sx - 0.84 * s - 0.64 * close * c,
-    1.11 + 0.22 * high + 0.16 * close,
-    sz - 0.84 * c + 0.64 * close * s,
-  )
+  if (seated && blend > 0) {
+    // Stay on the open side of the bench even when a tap routes the
+    // visitor behind a chair. An orbit around the player can hit a wall.
+    const yawToVisitor = Math.atan2(p.x - other.x, p.z - other.z)
+    const angle = clamp(yawToVisitor * 0.52, -0.91, 0.91)
+    const span = clamp(distance + back, 1.58, 2.19)
+    camera.position.x += (clamp(other.x + Math.sin(angle) * span, -4.43, 4.43) - camera.position.x) * blend
+    camera.position.z += (other.z + Math.cos(angle) * span - camera.position.z) * blend
+  }
+  const speakerHeight = seated ? 1.21 : 1.59
+  const offset = aspect < 0.8 ? 0.112 : 0.155
+  camera.position.y += (speakerHeight + 0.079 - camera.position.y) * blend
+  const subject = new T.Vector3(sx - 0.84 * s, 1.11 + 0.22 * high, sz - 0.84 * c)
+  if (other) subject.lerp(new T.Vector3(other.x, speakerHeight - offset, other.z), blend)
+  camera.lookAt(subject)
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
-  return { rear, hide: back < 0.69 }
+  return {
+    rear,
+    hide: (back < 0.69 && close < 0.5) || (seated && close > 0.42),
+    focus: blend > 0.03 ? camera.position.distanceTo(subject) + 8 * (1 - blend) ** 2 : 0,
+  }
 }
 export function roomLabels(cam, b, room, player) {
   const pins = []

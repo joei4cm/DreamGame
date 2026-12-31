@@ -13,6 +13,18 @@
 
 开场海报 `winter.webp` 用 OpenAI 图像生成工具制作。书法标题使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 的四字子集，见 [SIL OFL 1.1](sign-OFL.txt)。选角和街景用 Three.js 实时渲染。开场期间预载脸部、皮肤及织物贴图。软件渲染或减少动态效果时，静止的选角画面会保持睁眼。复测时可在浏览器中限制下载速度，打开人物近景，检查第一位角色的皮肤纹理在下载后能否自行刷新。
 
+## 在饭桌边说话
+
+[雪夜进店](screenshots/aisle-winter.jpg) · [老食客](screenshots/aisle-diner.jpg) · [冰场姑娘](screenshots/aisle-skater.jpg) · [夜班司机竖屏](screenshots/aisle-driver.jpg) · [雷雨街口](screenshots/lantern-rain.jpg)
+
+1. 新开「自由驾驶」，按 F 下车，再按 E 选「进屋看看」。触屏可用右下角的下车和互动键。
+2. 在第三人称视角点左桌老食客或右桌冰场姑娘。角色会绕桌走近，食客停下夹菜喝茶的动作，镜头转到桌前。点对白右上角的 × 收起，或拖动视角、走开。按 C 可切换俯视查看布局。
+3. 在柜台旁点王大娘，再和夜班司机交谈，比较站姿和坐姿的取景。回街上沿店门走过路人，观察转头和招呼。雪花会受阵风影响，越靠近路面横向摆幅越大。
+
+实机画面来自 Chromium 的 WebGL 渲染。人物沿用现有模型，夜班司机使用 [rusttm88 的扫描](visitor-LICENSE.txt)，冬帽、衣料与颈部动作在游戏内生成。食客喝水采用 [CMU 动作数据](GAIT.md)，夹菜、转头用程序控制。木纹与砌墙贴图来自 [Godot 示例](finishes-LICENSE.txt)。接触阴影只使用当前画面的深度，屏幕外的物体不会参与。持续慢帧的触屏设备会降低渲染分辨率并跳过普通街景和室内的后处理。
+
+在本目录运行 `node --test socialMotion.test.js climate.test.js` 可复查动作时序、杯筷姿态、对话取景、画质调节和天气交界。
+
 ## 从街口走进饺子馆
 
 [雷雨街口](screenshots/after-rain.jpg) · [松北站前](screenshots/station-rain.jpg) · [雪夜的饺子馆](screenshots/snow-dining.jpg) · [开江晨雾](screenshots/thaw.jpg)

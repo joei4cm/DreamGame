@@ -293,13 +293,23 @@ export function armPose(
         break
       case 'wave':
         if (s === 1) {
-          wrist = [0.442 + 0.12 * sin(7 * t), 1.716 + 0.023 * cos(14 * t), 0.188]
+          const lift = acting?.wave ?? 1
+          const beat = acting?.beat ?? t
+          wrist = blend(wrist, [0.398 + 0.097 * sin(beat * 10), 1.679 + 0.024 * cos(beat * 10), 0.19], lift)
+          wrist[0] += 0.106 * Math.sin(PI * lift)
+          wrist[2] += 0.194 * Math.sin(PI * lift)
           pole = [0.5, -1, -0.3]
         }
         break
       case 'dine': {
-        const sip = s > 0 ? acting.sip : 0
-        wrist = [s * (0.168 - 0.072 * sip), 0.919 + 0.338 * sip, 0.415 - 0.212 * sip]
+        const { sip, reach = 0, lift = 0, mouth = [0, 1.21, 0.18] } = acting
+        if (s > 0) {
+          wrist = blend([0.163, 0.827, 0.424], [mouth[0] + 0.044, mouth[1] - 0.079, mouth[2] + 0.083], sip)
+          wrist[1] += 0.046 * sin(PI * sip)
+        } else {
+          wrist = blend([-0.22, 0.869, 0.339], [-0.127, 0.986, 0.479], reach)
+          wrist = blend(wrist, [mouth[0] - 0.157, mouth[1] - 0.047, mouth[2] + 0.214], lift)
+        }
         pole = [s * 0.57, -1, -0.1]
         break
       }
@@ -310,11 +320,20 @@ export function armPose(
         const channel = (j) =>
           mix(explain[i][k + j], explain[(i + 1) % explain.length][k + j], cursor - i) * 0.001
         const beat = acting?.emphasis ?? 0.28
-        wrist = [
-          s * (0.205 + 0.5 * Math.abs(channel(0))),
-          1.21 + 0.69 * channel(1) + beat * 0.052,
-          0.212 + 0.6 * Math.abs(channel(2)) + 0.047 * beat,
-        ]
+        const age = acting?.beat
+        const energy =
+          age == null || acting.speaking
+            ? 1
+            : ease(0, 0.39, age) * (1 - ease(2.27, 2.985, age)) * (0.67 + 0.23 * cos(age * 4.21 + s * 1.6))
+        wrist = blend(
+          wrist,
+          [
+            s * (0.205 + 0.5 * Math.abs(channel(0))),
+            1.21 + 0.69 * channel(1) + beat * 0.052,
+            0.212 + 0.6 * Math.abs(channel(2)) + 0.047 * beat,
+          ],
+          energy,
+        )
         break
       }
       case 'evidence': {

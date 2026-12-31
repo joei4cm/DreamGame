@@ -29,7 +29,7 @@ export function scare(g, n) {
 }
 
 function emote(g, n, gesture, text, duration = 3) {
-  n.emote = { gesture, text, until: g.time + duration }
+  n.emote = { gesture, text, start: g.time, until: g.time + duration }
 }
 function stopWalk(g, n) {
   delete g.block.stroll

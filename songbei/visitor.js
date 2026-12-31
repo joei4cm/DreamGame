@@ -1,3 +1,4 @@
+import { capForDriver } from './knit.js'
 // Adapted from "3d scan man 1" by rusttm88 (CC BY 4.0), see visitor-LICENSE.txt.
 // Prepare once while the player is outside. The rest pose is in metres, facing +Z.
 import * as T from 'three'
@@ -32,26 +33,31 @@ export function visitor(scene) {
     stepPhase = { value: 0 },
     stride = { value: 0 },
     glance = { value: 0 },
+    nod = { value: 0 },
+    winter = { value: 0 },
     jaw = { value: 0 }
+  let cap
   assets ??= load()
   assets
     .then(([geo, map]) => {
       map.flipY = false
       map.colorSpace = T.SRGBColorSpace
       const mat = new T.MeshStandardMaterial({ map, roughness: 0.83 })
-      mat.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw })
+      const { geo: hat, m } = capForDriver()
+      const animate = (s) => {
+        Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw, nod })
         s.vertexShader =
-          'uniform float clock,stepPhase,stride,glance,jaw;\n' +
+          'uniform float clock,stepPhase,stride,glance,jaw,nod; varying vec3 source;\n' +
           s.vertexShader.replace(
             '#include <begin_vertex>',
             `
-        vec3 transformed=position;
+        source=position;vec3 transformed=position;
         // Blend the neck, chin, arms, ribcage and pelvis separately.
         float h=position.y, side=sign(position.x);
         float neck=smoothstep(1.475,1.586,h);
         float arm=smoothstep(.166,.228,abs(position.x))*(1.-smoothstep(.91,1.39,h))*smoothstep(.64,.81,h);
         float yaw=neck*glance;
+        float pitch=neck*nod;
         float swing=side*cos(stepPhase)*stride;
         float swingLeg=side*sin(stepPhase);
         float leg=1.-smoothstep(.67,.94,h);
@@ -64,14 +70,56 @@ export function visitor(scene) {
         transformed.y=mix(transformed.y,h,leg*(1.-smoothstep(.13,.53,h)))+bend*.064*leg-.036*stride*cos(stepPhase)*cos(stepPhase)*smoothstep(.08,.88,h);
         float lips=exp(-dot((position-vec3(.005,1.587,.135))*vec3(19.,39.,16.),(position-vec3(.005,1.587,.135))*vec3(19.,39.,16.)));
         transformed.y-=lips*jaw*.021;
+        transformed.z-=.062;
+        transformed.y-=1.526;
+        transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*transformed.yz;
+        transformed.y+=1.526;
         transformed.xz=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*transformed.xz;
+        transformed.z+=.062;
         transformed.z+=arm*.04*sin(1.51*clock+side*.81)+.008*sin(2.13*clock)*smoothstep(1.,1.23,h)*(1.-neck);
         transformed.x+=.026*sin(.87*clock)*smoothstep(.14,.95,h);
         transformed.y+=.005*sin(2.13*clock)*smoothstep(.97,1.5,h);
       `,
           )
       }
+      const decorate = m.onBeforeCompile
+      m.onBeforeCompile = (s) => {
+        decorate(s)
+        animate(s)
+      }
+      mat.onBeforeCompile = (s) => {
+        animate(s)
+        s.uniforms.cold = winter
+        s.fragmentShader =
+          'uniform float cold; varying vec3 source;\n' +
+          s.fragmentShader.replace(
+            '#include <map_fragment>',
+            `
+           #include <map_fragment>
+           float h=source.y;
+           float arm=smoothstep(.18,.233,abs(source.x));
+           float neckLine=length((source.xz-vec2(.019,-.027))*vec2(.9,1.));
+           float neck=(1.-smoothstep(.082,.089,neckLine))*smoothstep(1.468,1.482,h);
+           float body=smoothstep(.823,.89,h)*(1.-smoothstep(1.510,1.521,h))*(1.-neck);
+           float sleeve=arm*smoothstep(.794,.822,h)*(1.-smoothstep(1.36,1.42,h));
+           float upper=clamp(max(sleeve,body)*cold,0.,1.);
+           float val=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+           vec3 navy=vec3(.042,.085,.118)*(.44+1.85*val);
+           float border=smoothstep(1.43,1.47,h)*(1.-smoothstep(.09,.106,neckLine));
+           navy*=1.-.39*border;
+           float seam=abs(h-1.316+.35*abs(source.x));
+           navy*=1.-.35*(1.-smoothstep(.001,.005,seam));
+           float rib=h*1140.+5.*sin(source.z*46.);
+           navy*=1.+.105*sin(rib)*(1.-smoothstep(.75,3.,fwidth(rib)));
+           diffuseColor.rgb=mix(diffuseColor.rgb,navy,upper);
+           float chin=smoothstep(1.5,1.57,h);
+           diffuseColor.rgb*=1.+.33*chin;
+         `,
+          )
+      }
       actor = new T.Mesh(geo, mat)
+      cap = new T.Mesh(hat, m)
+      actor.add(cap)
       actor.visible = false
       scene.add(actor)
     })
@@ -79,13 +127,17 @@ export function visitor(scene) {
       // Offline or incomplete download: retain the local articulated guest.
     })
   // Keep the same model for the entire visit, even on a slow connection.
-  return (at, t, player, face) => {
+  return (at, t, player, face, warm = false) => {
     if (currentVisit !== player) {
       currentVisit = player
       ready = !!actor
     }
     if (actor) actor.visible = !!at && ready
     if (!at || !ready) return false
+    cap.visible = !warm
+    winter.value = +!warm
+    nod.value =
+      0.014 * Math.sin(t * 2.65) + 0.018 * Math.sin(t * 1.17) + (face?.nod || 0) + 0.047 * (face?.jaw || 0)
     clock.value = t
     stepPhase.value = ((at.walk || 0) * Math.PI) / 0.65
     stride.value = at.pace || 0

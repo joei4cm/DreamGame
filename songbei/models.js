@@ -279,6 +279,7 @@ export function person(
     tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
     (gait?.nod || 0) * walk + lean * (walk ? -0.39 : 0.24) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
+  if (dining) acting = { ...acting, mouth: face.at(0, 1.546, 0.114) }
   const prop = gesture && detail ? heldProp(p, gesture, gait, step, walk, time) : null
   const aim = aiming ? holds(p, arms, ready, kick, crouch, bob, step, walk, fire) : null
   p('shade', 0, 0.025, 0, 1.24 - 0.33 * tuck, 1.04 - 0.27 * tuck, 1, 0x0a101a, 0, 0, -PI / 2)
@@ -413,6 +414,17 @@ export function person(
         }
       }
     }
+    if (dining && s === -1) {
+      const amount = acting.lift || 0
+      const tip = acting.mouth.map((v, k) => [-0.021, 0.877, 0.667][k] * (1 - amount) + v * amount)
+      const pinch = acting.food ? 0.012 : 0.021
+      for (const side of [-1, 1]) {
+        const end = [tip[0] + side * pinch, tip[1], tip[2]]
+        const stick = wrist.map((v, k) => v + 0.32 * (v - end[k]) + (k === 0 ? side * 0.01 : 0))
+        link(p, 'pole', stick, end, 0.009, 0.009, 0xa15625, 0)
+      }
+      if (acting.food) p('jiaozi', ...tip, 0.066, 0.048, 0.052, 0xffda99)
+    }
     if (s === 1 && dining) {
       const tilt = -0.52 * actor.dining
       p('pole', wrist[0] - 0.037, wrist[1] + 0.035, wrist[2], 0.098, 0.133, 0.098, 0xffe3bc, 0, 0, tilt)
@@ -452,6 +464,8 @@ export function person(
           const a = (j * Math.PI) / 4
           grip('pole', 0.245 * sin(a), 0.816, 0.245 * cos(a), 0.009, 0.55, 0.009, 0x666363, a, 0, 1.77)
         }
+    } else if (dining) {
+      p(s > 0 ? 'gripL' : 'fistR', ...wrist, 0.92, 0.92, 0.92, skin, 0, 0, -1.48)
     } else if (s === 1 && detail && acting?.object && !gesture && !aim)
       presentEvidence(p, wrist, acting, time, skin)
     else if (aim && detail) {
@@ -463,7 +477,7 @@ export function person(
         s,
         wrist,
         elbow,
-        gesture === 'wave' || gesture === 'fear',
+        (gesture === 'wave' && (acting?.wave ?? 1) > 0.58) || gesture === 'fear',
         aiming,
         detail,
         variant || summer ? skin : leather,

@@ -1,3 +1,4 @@
+import { attention, greeting } from './socialMotion.js'
 import { groves } from './foliage.js'
 import { conditions } from './climate.js'
 import { makeSky, rainField } from './atmosphere.js'
@@ -43,7 +44,6 @@ export function street(canvas) {
     Math.min(innerWidth, innerHeight) < 620 ||
     (matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) <= 1024)
   const r = new T.WebGLRenderer({ canvas, antialias: !compact, preserveDrawingBuffer: !compact })
-  const photograph = portraitLens(r, compact)
   let portraitQuality = false
   function pixelRatio() {
     if (!portraitQuality) return budget.ratio(innerWidth, innerHeight, devicePixelRatio)
@@ -54,6 +54,8 @@ export function street(canvas) {
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
 
+  const photograph = portraitLens(r, compact, software),
+    notice = attention()
   const budget = streetBudget(compact, software)
   const lightMode = compact || software
   const clip = new T.Frustum(),
@@ -108,7 +110,7 @@ export function street(canvas) {
     icicle: ['tip', frost],
     snowCap: ['box', frost],
   })
-  const drawRoom = interior(art)
+  const drawRoom = interior(art, photograph)
   const road = pavement(scene)
   const sky = makeSky(scene, road.bumpMap),
     shower = rainField(scene, lightMode)
@@ -147,13 +149,15 @@ export function street(canvas) {
     shoulder = 0,
     precision = 0,
     lastDraw = -1,
+    flurry = 0,
     footprints = [],
     wheels = null,
     skid = []
   function draw(g, menu, t, yaw, high, zoom, preview, hood = false, showcase = null, investigation = null) {
     if (!menu && g.inside) {
       garmentWeather.set(0, 0)
-      return drawRoom(r, g, t === 0 ? 0 : g.inside.clock)
+      if (budget.frame(performance.now())) r.setPixelRatio(pixelRatio())
+      return drawRoom(r, g, t === 0 ? 0 : g.inside.clock, budget.lowPower)
     }
     const x = menu ? 0 : g.x,
       z = menu ? 0 : g.z,
@@ -539,6 +543,10 @@ export function street(canvas) {
           acting: { turn, look: Math.round(turn * 5), mood: n.pose.gesture === 'wave' ? 6 : 0 },
         }
       }
+      if (pose.gesture === 'wave' || pose.gesture === 'talk') {
+        const age = n.emote?.until > g.time ? g.time - (n.emote.start ?? n.emote.until - 2.25) : g.time % 3
+        pose = { ...pose, acting: { ...pose.acting, beat: age, wave: greeting(age) } }
+      }
       const voice = streetPerformance(n)
       if (voice)
         pose = { ...(typeof pose === 'number' ? { run: pose } : pose), acting: { ...pose.acting, ...voice } }
@@ -713,7 +721,24 @@ export function street(canvas) {
               ? { run: 0, acting: { still: software || t === 0, look: 1 } }
               : pose
                 ? { run: moving.pace, gesture: pose.gesture, air }
-                : { run: moving.pace, air },
+                : {
+                    run: moving.pace,
+                    air,
+                    acting: notice(
+                      t,
+                      x,
+                      z,
+                      heading,
+                      moving.pace,
+                      g.people,
+                      !g.arms?.drawn &&
+                        !g.brawl &&
+                        !moving.vault &&
+                        !moving.height &&
+                        !moving.crouch &&
+                        !g.spar,
+                    ),
+                  },
           !menu && g.hp < 70,
           variant,
           !menu && g.gear?.wear?.coat,
@@ -984,13 +1009,18 @@ export function street(canvas) {
     }
     flush(camera)
     if (snow.visible) {
+      // Integrate gusts instead of scaling elapsed time: a weather change
+      // should accelerate snow smoothly, even late in a long session.
+      const gust = air.wind * (1.38 + 0.73 * Math.sin(t * 1.36) + 0.39 * Math.sin(t * 3.5))
+      flurry = (flurry + Math.min(0.15, Math.max(0, delta)) * gust) % 32
       const wrap = (v) => v - 32 * Math.floor((v + 16) / 32)
       for (let i = 0; i < coords.length; i += 3) {
-        const drift = t * (0.45 + seeds[i + 1] * 0.46) + 0.63 * Math.sin(t * 0.71) + 0.19 * Math.cos(t * 1.83)
+        const drift = flurry + t * (0.15 + seeds[i + 1] * 0.36) + 0.29 * Math.sin(t * 0.71)
         const fall = (seeds[i + 1] * 13 + t * (0.81 + seeds[i] * 1.18)) % 13
         coords[i] = x + wrap(seeds[i] * 32 + drift + 0.29 * Math.sin(t * 1.1 + i) - x)
-        coords[i + 1] = 13 - fall
-        coords[i + 2] = z + wrap(seeds[i + 2] * 32 + 0.37 * Math.sin(t * 0.6 + i) - z)
+        const eddy = Math.max(0, fall - 11) * 0.5
+        coords[i + 1] = 13 - fall + eddy * (13 - fall) * gust * Math.sin(t * 4.31 + i) * 0.53
+        coords[i + 2] = z + wrap(seeds[i + 2] * 32 + (0.37 + eddy * 0.24) * Math.sin(t * 0.6 + i) - z)
         if ((coords[i] - camera.position.x) ** 2 + (coords[i + 2] - camera.position.z) ** 2 < 0.82)
           coords[i + 1] = -3
       }
@@ -1010,7 +1040,7 @@ export function street(canvas) {
             ? 1.34
             : 1.17
           : 0
-    photograph(scene, camera, focus)
+    photograph(scene, camera, focus, false, budget.lowPower)
   }
   function project(p, h = 1.7) {
     const v = new T.Vector3(p.x, h, p.z).project(camera)

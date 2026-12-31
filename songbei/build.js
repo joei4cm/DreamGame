@@ -24,6 +24,10 @@ cpSync('speech', 'dist/speech', { recursive: true })
 copyFileSync('skin.jpg', 'dist/skin.jpg')
 for (const f of [
   'winter.webp',
+  'wood-grain.png',
+  'masonry.jpg',
+  'masonry-normal.jpg',
+  'finishes-LICENSE.txt',
   'sign.woff',
   'sign-OFL.txt',
   'winter.css',

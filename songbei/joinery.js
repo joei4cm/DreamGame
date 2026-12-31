@@ -60,6 +60,12 @@ function apron() {
   return g
 }
 export const props = {
+  silk: turned(
+    Array.from({ length: 25 }, (_, i) => {
+      const a = (i / 24 - 0.5) * 2.62
+      return [0.51 * Math.cos(a) ** 0.73, 0.49 * Math.sin(a)]
+    }),
+  ),
   apron: apron(),
   parasol: canopy(),
   jiaozi: dumpling(),

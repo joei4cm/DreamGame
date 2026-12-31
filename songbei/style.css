@@ -2264,3 +2264,30 @@ body.indoors:not(.flat) output {top:116px;bottom:auto;height:fit-content;pointer
     animation: none;
   }
 }
+
+/* Leave faces and shop gestures above the subtitles. */
+body.indoors:not(.flat) #stall {
+  border: 0;
+  border-left: 3px solid #dda758;
+  border-radius: 3px;
+  background: linear-gradient(100deg,#100f0eea,#191817ce);
+  box-shadow: 0 5px 26px #13090348;
+  text-shadow: 0 1px 3px #110b08;
+  width: min(560px,calc(100% - 30px));
+}
+body.indoors:not(.flat) #stall #stepAway { background: transparent; border:0 }
+body.indoors:not(.flat) #stall p { color:#fff5de }
+@media(min-width:900px) and (min-height:560px){
+  body.indoors:not(.flat) #stall { bottom:46px; width:min(550px,49vw) }
+}
+@media(max-width:650px) and (orientation:portrait){
+  body.indoors:not(.flat) #stall {bottom: min(21vh,167px);max-height:33vh;overflow:auto}
+}
+@media (max-height:510px) and (orientation:landscape) {
+  body.indoors:not(.flat) #stall {
+    max-height:32vh;
+    bottom:45px;
+    overflow:auto;
+    width:min(55%,410px);
+  }
+}

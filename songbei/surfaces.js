@@ -1,3 +1,4 @@
+import { stonework, varnish, silkLantern, blackboard } from './craft.js'
 import { shells } from './coachwork.js'
 import { localized } from '../languages/display.js'
 import * as T from 'three'
@@ -169,6 +170,15 @@ export function pavement(scene) {
       float snowline=frost*roadMask*smoothstep(6.64,8.81,along)*
         smoothstep(.76,1.31,piled+.66*(pebble-.48)+.41*variation+.33*ridge);
       diffuseColor.rgb*=1.+.61*(pebble-.5)+roadMask*(.36*(variation-.5)-.13*rut);
+      // Pavement slabs follow the street grid. Slight chips, dark joints
+      // and salt on the kerb, kept off the road paint.
+      vec2 slabUV=vMapUv*40./.78;
+      vec2 seam=abs(fract(slabUV+.012*(pebble-.5))-.5);
+      float joint=max(seam.x,seam.y);
+      float flag=fract(sin(dot(mod(floor(slabUV),64.),vec2(123.1,87.13)))*392.1);
+      float pavement=(1.-roadMask)*(1.-smoothstep(12.,14.,across));
+      float groove=smoothstep(.477,.50,joint)*(1.-smoothstep(.04,.24,length(fwidth(slabUV))));
+      diffuseColor.rgb*=1.+pavement*(.18*(flag-.5)-.51*groove-.12*wet);
       float film=wet*roadMask*(1.-smoothstep(.37,.65,.45*variation+.41*ridge+.14*pebble));
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.59+vec3(.014,.022,.036),film);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.35,.42)*(.62+.8*pebble),snowline);
@@ -197,6 +207,13 @@ export function pavement(scene) {
 export function roomFinishes(materials) {
   if (materials.ashwood) return
   const rnd = randomSequence(817)
+  const slate = paint(1152, 456, (ctx) =>
+    blackboard(
+      ctx,
+      ['今 日 供 应', '酸菜馅饺子　 3 元', '手擀面　　　2 元'].map((line) => localized(line)),
+    ),
+  )
+  materials.slate = ['pane', new T.MeshBasicMaterial({ map: slate })]
   for (const name of ['ashwood', 'terrazzo', 'plaster']) {
     const wood = name === 'ashwood'
     const map = paint(384, 256, (ctx, w, h) => {
@@ -231,10 +248,13 @@ export function roomFinishes(materials) {
       }),
     ]
   }
+  varnish(materials.ashwood[1])
 }
 export function surfaces() {
   const materials = {},
     rand = randomSequence(121)
+  stonework(materials)
+  materials.silk = silkLantern()
   materials.parasol = [
     'parasol',
     new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess: 39 }),
@@ -358,14 +378,20 @@ export function surfaces() {
     for (let i = 0; i < 9000; i++) rect(c, '#42281b16', rand() * 512, rand() * 512, rand() * 7, rand() * 4)
   })
   brick.wrapS = brick.wrapT = T.RepeatWrapping
-  const wall = new T.MeshLambertMaterial({ map: brick })
+  const wall = new T.MeshPhongMaterial({
+    map: brick,
+    bumpMap: brick,
+    bumpScale: 0.006,
+    specular: 0x0e0b09,
+    shininess: 6,
+  })
   // Project the brick courses in metres, independent of the building proportions.
   wall.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
     vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
-    vMapUv=vec2(p.x+p.z,p.y)/3.1;`,
+    vBumpMapUv=vMapUv=vec2(p.x+p.z,p.y)/2.75;`,
     )
   }
   materials.brick = ['box', wall]

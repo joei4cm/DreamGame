@@ -7,7 +7,7 @@ import { onFoot } from './stationHud.js'
 import { evidenceCards, deskView, followView, platformFrame, releasePlatform } from './platformView.js'
 import { caseArt } from './caseArt.js'
 import { threadBoard, threadTarget, threadNear } from './thread.js'
-import { roomAxes } from './shopLens.js'
+import { roomAxes, frameSpeaker } from './shopLens.js'
 import { liveFixtures } from './shopRoutine.js'
 import { lineText, shopOffer, nextLine, nearestFixture, shopAt } from './premises.js'
 import { shopGreeting, roomVoice, dailyVoice } from './everyday.js'
@@ -1141,6 +1141,9 @@ function showOffer(target, result) {
   dismissOffer()
   dirty = true
   inspecting = target
+  clearTimeout(notice)
+  $('output').textContent = ''
+  frameSpeaker(g.inside, target)
   if (!g.inside.overhead) {
     turnRoom = Math.atan2(g.inside.x - target.x, g.inside.z - target.z)
     g.inside.angle = turnRoom + Math.PI

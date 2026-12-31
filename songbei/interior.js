@@ -1,9 +1,10 @@
+import { attention } from './socialMotion.js'
 import { shopGlass } from './shopGlass.js'
 import { conditions, doorstep } from './climate.js'
 import { roomFinishes } from './surfaces.js'
 import { liveFixtures } from './shopRoutine.js'
 import { visitor } from './visitor.js'
-import { followRoom, pickMark, roomLabels, paintMarks } from './shopLens.js'
+import { roomSpeaker, followRoom, pickMark, roomLabels, paintMarks } from './shopLens.js'
 import { finishShop, furniture } from './shopfit.js'
 import { daylight } from './clock.js'
 import { roomPerformance } from './speech.js'
@@ -42,10 +43,19 @@ function furnish(put, sign, obj, b, t, on) {
     block(0, 0.936, 0, w, 0.128, d, 0xb16b39)
     block(0, 0.838, 0, w - 0.061, 0.09, d - 0.067, oak)
   }
-  function steam(x, y, z) {
+  function steam(x, y, z, scale = 1) {
     for (let i = 0; i < 4; i++) {
       const f = (t * 0.61 + i * 0.25) % 1
-      p('mist', x + 0.119 * Math.sin(t + f * 4), y + 0.938 * f, z, 0.47 + f * 0.45, 0.62, 1, paper)
+      p(
+        'mist',
+        x + 0.119 * Math.sin(t + f * 4),
+        y + 0.938 * f * scale,
+        z,
+        (0.47 + f * 0.45) * scale,
+        0.62 * scale,
+        1,
+        paper,
+      )
     }
   }
   function bottle(x, y, z, c) {
@@ -175,12 +185,21 @@ function furnish(put, sign, obj, b, t, on) {
           gap = cafe ? 0.475 : 0.745,
           top = cafe ? 2.77 : 2.736
         block(0, top - gap, 0, width, gap * 3 + 0.25, 0.22, oak)
+        if (cafe) {
+          p('slate', 0, top - gap, 0.116, width - 0.17, 1.486, 1, paper)
+          for (const x of [-1.745, 1.745]) {
+            pipe(x, 3.12, -0.016, 0.018, 0.35, 0.018, ink)
+            for (const y of [1.585, 3.007]) p('ball', x, y, 0.134, 0.039, 0.039, 0.02, brass)
+          }
+          block(0, 1.49, 0.154, width, 0.079, 0.16, oak)
+          block(-0.99, 1.564, 0.171, 0.226, 0.075, 0.086, ink)
+          block(-0.693, 1.542, 0.193, 0.123, 0.024, 0.025, paper, 0.23)
+          break
+        }
         const lines =
           type === '黑板'
             ? ['一 九 九 六　冬', '好好学习　天天向上', '值日生　小林　小燕']
-            : type === '菜牌'
-              ? ['今 日 供 应', '酸菜馅饺子　 3 元', '手擀面　　　2 元']
-              : ['松 北　发 车 表', '北岗  20:10　工农  20:40', '南站  21:20　末班  22:00']
+            : ['松 北　发 车 表', '北岗  20:10　工农  20:40', '南站  21:20　末班  22:00']
         lines.forEach((s, j) => label(s, 0, top - gap * j, 0.149, width - 0.25, gap - 0.053, '#173d36'))
       }
       break
@@ -284,7 +303,7 @@ function furnish(put, sign, obj, b, t, on) {
             p('shade', x, 0.034, z, 0.82, 0.89, 1, 0x301f1f, 0, 0, -pi / 2)
           }
         }
-        steam(0.57, 1.194, 0)
+        steam(-Math.sign(obj.x) * 0.57, 1.139, 0, 0.48)
       }
       break
     case '暖炉':
@@ -401,7 +420,7 @@ function furnish(put, sign, obj, b, t, on) {
   }
 }
 
-export function interior(art) {
+export function interior(art, photograph) {
   const scene = new T.Scene(),
     top = new T.OrthographicCamera(),
     follow = new T.PerspectiveCamera(56, 1, 0.05, 38),
@@ -412,13 +431,15 @@ export function interior(art) {
   lamp.position.set(-3, 8, 5)
   const fire = new T.PointLight(0xffac45, 11, 7)
   const updateGlass = shopGlass(art),
+    notice = attention(),
     soles = doorstep()
   const skyFill = new T.DirectionalLight(0xb2d4ff)
   skyFill.position.set(7, 3, -2)
   const pendants = [new T.PointLight(0xffcc8a, 7, 5.8, 1.65), new T.PointLight(0xffcc8a, 7, 5.8, 1.65)]
-  scene.add(lamp, new T.HemisphereLight(0xffe4d1, 0x917986, 1.09), fire, skyFill, ...pendants)
+  const bounce = new T.PointLight(0xffe6ce, 0, 4.3, 1.45)
+  scene.add(bounce, lamp, new T.HemisphereLight(0xffe4d1, 0x917986, 1.09), fire, skyFill, ...pendants)
   let pins = []
-  function render(renderer, g, t) {
+  function render(renderer, g, t, simple) {
     roomFinishes(art.materials)
     const a = innerWidth / innerHeight
     const h = Math.max(innerHeight < 490 ? 13.1 : 11.95, 11.84 / a)
@@ -431,7 +452,8 @@ export function interior(art) {
     skyFill.intensity = 0.39 + sun * (1.57 - air.cloud * 0.68) + air.flash * 1.39
     lamp.intensity = 1.16 + 0.35 * sun
     const camera = g.inside.overhead ? top : follow
-    let rear = true,
+    let focal = 0,
+      rear = true,
       hide = false
     if (camera === top) {
       camera.position.set(2.49, 11.6, 17)
@@ -439,7 +461,10 @@ export function interior(art) {
       Object.assign(camera, { left: (-h * a) / 2, right: (h * a) / 2, top: h / 2, bottom: -h / 2 })
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
-    } else ({ rear, hide } = followRoom(camera, g.inside, roomOf[g.inside.key], a))
+    } else ({ rear, hide, focus: focal } = followRoom(camera, g.inside, roomOf[g.inside.key], a))
+    bounce.position.copy(camera.position)
+    bounce.position.y += 0.32
+    bounce.intensity = camera === follow ? (g.inside.framing || 0) * 2.4 : 0
     const room = g.inside,
       b = buildings[room.key],
       { host, objects } = layout(g, roomOf[b.key])
@@ -584,7 +609,8 @@ export function interior(art) {
         voice?.id.startsWith('shared'))
         ? voice
         : null
-    if (!home) finishShop(put, art, b, objects, t, room.active, guestVoice, staff)
+    if (!home)
+      finishShop(put, art, b, objects, t, room.active, guestVoice, staff, g.inside, roomSpeaker(g.inside))
     for (const [i, bulb] of pendants.entries()) {
       const side = i ? 1 : -1
       const table = objects.find((o) => o.kind === '餐桌' && Math.sign(o.x) === side)
@@ -614,7 +640,7 @@ export function interior(art) {
     }
     const [localFace, coat] = proprietor(b)
     const speaking = driverVoice || guestVoice ? null : voice
-    const scanned = visit(targets.driver, t, room, driverVoice)
+    const scanned = visit(targets.driver, t, room, driverVoice, air.summer)
     if (shop) {
       const { driver, patron } = targets
       const guest = (o, face, id) =>
@@ -711,7 +737,16 @@ export function interior(art) {
         (room.walk * Math.PI) / 0.94,
         t,
         true,
-        { run: room.pace ?? (room.moving ? 1 : 0), air: attire },
+        {
+          run: room.pace ?? (room.moving ? 1 : 0),
+          air: attire,
+          acting: notice(t, room.x, room.z, room.angle, room.pace || 0, [
+            home ? null : clerk,
+            targets.driver,
+            targets.patron,
+            ...kin,
+          ]),
+        },
         g.hp < 70,
         0,
         g.gear?.wear?.coat,
@@ -740,7 +775,7 @@ export function interior(art) {
     }
     pins = home ? [] : roomLabels(camera, b, roomOf[b.key], room)
     flush(camera)
-    renderer.render(scene, camera)
+    photograph(scene, camera, focal, true, simple)
   }
   render.pick = (g, x, y) => pickMark(pins, x, y)
   render.marks = (ctx) => paintMarks(ctx, pins)

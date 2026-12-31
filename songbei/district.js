@@ -43,13 +43,22 @@ export function district(scene, { materials, sign }) {
     }
     const lantern = (u, y, v) => {
       box(u, y + 0.458, v, 0.033, 0.58, 0.033, iron)
-      p('ball', u, y, v, 0.758, 0.735, 0.758, 0xb70b0b)
-      for (let i = 0; i < 10; i++) {
-        const a = (i * pi) / 5
-        p('ball', u + 0.173 * Math.sin(a), y, v + 0.173 * Math.cos(a), 0.469, 0.669, 0.469, 0xff3014)
-      }
+      p('silk', u, y, v, 0.84, 0.74, 0.84, 0xffffff)
       for (const s of [-1, 1]) p('pole', u, y + 0.346 * s, v, 0.342, 0.106, 0.342, 0xffab1b)
-      p('pole', u, y - 0.528, v, 0.112, 0.283, 0.112, red)
+      p('pole', u, y - 0.397, v, 0.138, 0.076, 0.138, 0x712312)
+      for (let j = -3; j <= 3; j++)
+        p(
+          'pole',
+          u + j * 0.016,
+          y - 0.562,
+          v + 0.018 * Math.cos(j),
+          0.017,
+          0.26 + 0.02 * Math.cos(j),
+          0.017,
+          j % 2 ? red : 0xe44d1d,
+          0,
+          j * 0.039,
+        )
       p('halo', u, y, v + 0.421, 2.451, 2.451, 1, 0xff450e)
       p('pool', u, 0.011, v, 4, 5, 1, 0xf14a13, 0, 0, -pi / 2)
     }
@@ -77,12 +86,13 @@ export function district(scene, { materials, sign }) {
     const height = stories * 3.24 + 1.293
     const color =
       [
-        0xcc694b, 0x993830, 0x965b46, 0x7a7e83, 0xe8cc9c, 0xd3a773, 0xd7dfc2, 0x954535, 0xa44730,
-        0xc57851, 0xc39067, 0x8d5146, 0x9a8460, 0xbb6142, 0xad5142, 0xd18961, 0xcc8f53, 0x94abbd,
-        0x87b6b4, 0x3e86a4, 0xe7aa76, 0x728992,
+        0xcc694b, 0x993830, 0x965b46, 0x7a7e83, 0xe8cc9c, 0xd3a773, 0xd7dfc2, 0x954535, 0xa44730, 0xc57851,
+        0xc39067, 0x8d5146, 0x9a8460, 0xbb6142, 0xad5142, 0xd18961, 0xcc8f53, 0x94abbd, 0x87b6b4, 0x3e86a4,
+        0xe7aa76, 0x728992,
       ][id] ?? (rand() > 0.4 ? 0xb85a3c : 0xb88e73)
     p('brick', 0, height / 2, -d / 2, w, height, d, color)
-    box(0, 0.379, -d / 2, w + 0.052, 0.758, d + 0.052, 0x514958)
+    p('masonry', 0, 0.379, -d / 2, w + 0.052, 0.758, d + 0.052, 0xadb0bd)
+    box(0, 0.763, -d / 2, w + 0.123, 0.065, d + 0.123, 0x777479)
     roof(height, w + 0.482, d + 0.487, -d / 2, civic ? cream : iron)
     if (stories > 1) box(0, 4.041, -d / 2, w + 0.171, 0.205, d + 0.167, civic ? cream : stone)
     for (const side of [-1, 1]) {
@@ -104,21 +114,11 @@ export function district(scene, { materials, sign }) {
         sideWall('box', u, 1.696, 0.24, 0.376, 0.532, 0.021, 0x4b5659)
         for (const t of [-1, 1]) sideWall('pole', u + t * 0.082, 0.741, 0.051, 0.032, 1.41, 0.032, iron)
         for (const t of [-1, 1])
-          sideWall(
-            'pole',
-            u + 0.795 + t * 0.268,
-            1.23 + height / 2,
-            0.315,
-            0.048,
-            height - 1,
-            0.048,
-            iron,
-          )
+          sideWall('pole', u + 0.795 + t * 0.268, 1.23 + height / 2, 0.315, 0.048, height - 1, 0.048, iron)
         for (let j = 2.55; j < height + 0.711; j += 0.473)
           sideWall('box', u + 0.795, j, 0.315, 0.588, 0.037, 0.047, iron)
         for (let j = 2.4; j < height; j += 2.848)
-          for (const t of [-1, 1])
-            sideWall('box', u + 0.795 + t * 0.267, j, 0.157, 0.059, 0.044, 0.304, iron)
+          for (const t of [-1, 1]) sideWall('box', u + 0.795 + t * 0.267, j, 0.157, 0.059, 0.044, 0.304, iron)
       }
       p('pole', side * (w / 2 - 0.19), height / 2, 0.12, 0.135, height, 0.135, 0x633731)
       for (let j = 0; j < stories; j++)
@@ -187,12 +187,7 @@ export function district(scene, { materials, sign }) {
       }
     }
     if (id === 0 || id === 1 || id === 7) {
-      const wall = local(
-        p,
-        (id === 0 ? -1 : 1) * (w / 2 + 0.091),
-        -d * 0.487,
-        id === 0 ? -pi / 2 : pi / 2,
-      )
+      const wall = local(p, (id === 0 ? -1 : 1) * (w / 2 + 0.091), -d * 0.487, id === 0 ? -pi / 2 : pi / 2)
       const width = id === 7 ? 11 : 6.377
       sign(
         wall,
@@ -420,7 +415,7 @@ export function district(scene, { materials, sign }) {
     facade(block.put, b.x, b.z, yaw, 16, 7.94, b.id, [5, 3, 1, 2, 6, 1, 1, 1][b.id - 14])
     for (const s of [-1, 1]) {
       if (b.id === 14 || b.id === 18 || b.id === 20) {
-        p('ball', s * 2.35, 2.5, 0.65, 0.74, 0.78, 0.74, 0xe2210d)
+        p('silk', s * 2.35, 2.5, 0.65, 0.74, 0.78, 0.74, 0xffffff)
         p('pole', s * 2.35, 2.58, 0.65, 0.24, 1.14, 0.24, cream)
         p('halo', s * 2.35, 2.5, 1.04, 2.2, 2.2, 1, 0xff420c)
       }
@@ -436,16 +431,7 @@ export function district(scene, { materials, sign }) {
       p('box', 1.05, 13.72, -0.7, 2.1, 1.36, 0.1, red)
       p('star', 0.42, 13.98, -0.63, 0.46, 0.46, 0.04, cream)
       for (let k = 0; k < 4; k++)
-        p(
-          'star',
-          0.72 + 0.12 * Math.sin((k * pi) / 3),
-          14.25 - k * 0.17,
-          -0.63,
-          0.135,
-          0.135,
-          0.04,
-          cream,
-        )
+        p('star', 0.72 + 0.12 * Math.sin((k * pi) / 3), 14.25 - k * 0.17, -0.63, 0.135, 0.135, 0.04, cream)
     }
     block.flush()
   }
@@ -549,8 +535,7 @@ function furnishings(put, x, z, rand) {
     for (const b of [-1, 1]) {
       bike('wheel', b * 0.581, 0.352, 0, 0.704, 0.704, 0.683, iron)
       bike('wheel', b * 0.581, 0.352, 0, 0.641, 0.641, 0.272, stone)
-      for (let j = 0; j < 6; j++)
-        bike('box', b * 0.581, 0.352, 0, 0.61, 0.012, 0.012, stone, 0, (j * pi) / 6)
+      for (let j = 0; j < 6; j++) bike('box', b * 0.581, 0.352, 0, 0.61, 0.012, 0.012, stone, 0, (j * pi) / 6)
       bike('pole', b * 0.332, 0.583, 0, 0.053, 0.663, 0.055, iron, 0, b * 0.791)
       bike('pole', b * 0.154, 0.543, 0, 0.048, 0.59, 0.048, blue, 0, -b * 0.598)
     }
