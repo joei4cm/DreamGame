@@ -14,7 +14,7 @@ import { threadTarget } from './thread.js'
 import { echoTarget } from './echo.js'
 import { sampleBoarding, boardCamera, boardPerson } from './boarding.js'
 import { seriesTarget } from './series.js'
-import { cameraLimit, followRig, streetBoom, pedestrianLift } from './followCamera.js'
+import { cameraLimit, followRig, streetBoom, pedestrianLift, clearRoof } from './followCamera.js'
 import { entrances } from './outskirts.js'
 import { noirCar, noirTarget } from './noir.js'
 import { buildBarriers } from './barrierArt.js'
@@ -337,12 +337,7 @@ export function street(canvas) {
       if (boom) {
         height += boom.lift
         const rise = clearTraffic(g, t, boom.dx, boom.dz, height)
-        // A flat vertical lift alone still leaves the roof between the
-        // camera and the shoulders when traffic brushes past a pedestrian.
-        const tuck = 1 - 0.79 * T.MathUtils.smoothstep(rise, 0.62, 2.55)
-        boom.dx *= tuck
-        boom.dz *= tuck
-        height += rise
+        height = clearRoof(boom, height, rise)
       } else {
         const limit = cameraLimit(x + offset * cz, z - offset * sx, sx, cz, distance, entrances)
         height += Math.sqrt(distance * distance - limit * limit)
@@ -1040,7 +1035,7 @@ export function street(canvas) {
             ? 1.34
             : 1.17
           : 0
-    photograph(scene, camera, focus, false, budget.lowPower)
+    photograph(scene, camera, focus, false, budget.lowPower, air, t, menu ? null : headlight)
   }
   function project(p, h = 1.7) {
     const v = new T.Vector3(p.x, h, p.z).project(camera)

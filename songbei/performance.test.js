@@ -29,7 +29,9 @@ test('八名角色实际提交独立的扫描版躯干、衣袖和裤腿，眼�
   assert.ok(heads.has('visageDan') && !heads.has('visageElder'))
   assert.equal(fits.size, 8)
   const licenses = readFileSync(new URL('./cast-LICENSE.txt', import.meta.url), 'utf8')
-  assert.equal(new Set(licenses.match(/\* source:.*/g)).size, 11)
+  assert.equal(new Set(licenses.match(/\* source:.*/g)).size, 13)
+  assert.match(licenses, /agc-jacket-asset-982cb3a76be1453fbe929d6a00922403/)
+  assert.match(licenses, /leather-jacket-c9e54b0c51a8424e8f05b774d42c7f80/)
 })
 test('起身与坐下重心单调但不镜像，回正时枪口与肩膀不再偏移', () => {
   for (const enter of [false, true]) {

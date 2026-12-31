@@ -131,3 +131,17 @@ export function pedestrianLift() {
     return lift
   }
 }
+
+// The trace already computes the required sightline slope. Move the camera
+// along that line to preserve framing, instead of applying the full lift
+// again to a much shorter horizontal boom. Keep some clearance at the cap.
+export function clearRoof(boom, height, rise) {
+  if (rise <= 0) return height
+  const reach = Math.hypot(boom.dx, boom.dz)
+  const y = height - 1.19
+  const above = y + rise + Math.max(0, rise - 2.1) * 1.4
+  const scale = Math.hypot(reach, y) / Math.hypot(reach, above)
+  boom.dx *= scale
+  boom.dz *= scale
+  return 1.19 + above * scale
+}

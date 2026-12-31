@@ -220,10 +220,26 @@ export function glove(
   )
 }
 
-export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, run, tuck, step, time, v, air) {
+export function winterCoat(
+  torso,
+  detail,
+  role,
+  coat,
+  scarf,
+  wind,
+  vest,
+  bag,
+  run,
+  tuck,
+  step,
+  time,
+  v,
+  air,
+  dressed,
+) {
   const summer = air?.summer
   const padded = !summer && !wind && role > 2 && (v % 4 === 3 || v % 5 === 1)
-  torso(detail ? (padded ? 'parka' : 'overcoat') : 'coat', 0, 0, 0, 1, 1, 1, coat)
+  if (!dressed) torso(detail ? (padded ? 'parka' : 'overcoat') : 'coat', 0, 0, 0, 1, 1, 1, coat)
   if (!detail) {
     torso('pole', 0, 1.475, -0.01, 0.114, 0.081, 0.124, 0xc78162)
     if (!summer) torso('ball', 0, 1.457, 0.017, 0.311, 0.143, 0.29, scarf)
@@ -245,84 +261,90 @@ export function winterCoat(torso, detail, role, coat, scarf, wind, vest, bag, ru
     torso('muffler', 0, 0.017, 0, 0.77, 1, 0.756, scarf)
   } else {
     const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
-    torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
+    if (!dressed) torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
     if (wrap) torso('shawl', 0, 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
     else torso('muffler', 0, 0.012, 0, 0.824, 1, 0.945, knit)
   }
   if (!summer && taxi && !v && !fieldJacket) torso('shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
-  if (fieldJacket) {
-    for (const s of [-1, 1]) {
-      pad(s * 0.065, 1.394, 0.145, 0.036, 0.031, 0.007, collar, 0.34 * s, -0.23 * s)
-      stud(s * 0.065, 1.394, 0.152, 0.013, 0x8e846e)
-    }
-    torso('zipper', 0, 0, 0, 1, 1, padded ? 1.036 : 1, leather)
-    pad(0, 1.311, 0.178, 0.012, 0.036, 0.006, brass, 0, 0.18, 0.27)
-  } else {
-    torso('placket', 0.003, 0, 0, 1, 1, 1.02, coat)
-    for (const [y, z] of [
-      [1.0, 0.174],
-      [1.083, 0.176],
-      [1.165, 0.18],
-    ]) {
-      if (v === 2) {
-        for (const s of [-1, 1]) {
-          stud(s * 0.065, y, z - 0.013, 0.026, leather)
-          stud(s * 0.065, y, z - 0.009, 0.019, 0xb08a58)
-        }
-        continue
+  if (!dressed) {
+    if (fieldJacket) {
+      for (const s of [-1, 1]) {
+        pad(s * 0.065, 1.394, 0.145, 0.036, 0.031, 0.007, collar, 0.34 * s, -0.23 * s)
+        stud(s * 0.065, 1.394, 0.152, 0.013, 0x8e846e)
       }
-      stud(0, y, z, 0.023, leather)
-      stud(0, y, z + 0.003, 0.016, police ? gold : wrap ? 0x2c2322 : brass)
-    }
-  }
-  for (const s of [-1, 1]) {
-    if (!fieldJacket) torso(s === 1 ? 'lapelR' : 'lapelL', 0, 0, -0.002, 1, 1, 1, collar)
-    if (police || repair || wind) {
-      const flap = wind ? 0xebe5d2 : police ? 0x3b4d43 : 0x354968
-      pad(s * 0.111, 1.181, 0.143, 0.099, 0.101, 0.019, coat, s * 0.41)
-      pad(s * 0.111, 1.189, 0.152, 0.015, 0.089, 0.012, flap, s * 0.41)
-      pad(s * 0.111, 1.22, 0.161, 0.107, 0.028, 0.011, flap, s * 0.41)
-      stud(s * 0.111, 1.212, 0.169, 0.013, brass)
-      if (repair && s < 0) pad(s * 0.113, 1.255, 0.158, 0.019, 0.051, 0.015, 0xc5582f)
+      torso('zipper', 0, 0, 0, 1, 1, padded ? 1.036 : 1, leather)
+      pad(0, 1.311, 0.178, 0.012, 0.036, 0.006, brass, 0, 0.18, 0.27)
     } else {
-      pad(s * 0.131, 1.1, 0.134, 0.138, 0.019, 0.015, leather, 0.443 * s, 0.889 * s)
-      pad(s * 0.13, 1.088, 0.137, 0.14, 0.008, 0.017, coat, 0.443 * s, 0.889 * s)
-      stud(s * 0.174, 1.15, 0.111, 0.013, brass)
-      if (fieldJacket && s < 0) {
-        pad(s * 0.112, 1.265, 0.149, 0.093, 0.021, 0.011, leather, -0.385, 0.123)
-        stud(s * 0.142, 1.262, 0.145, 0.011, brass)
+      torso('placket', 0.003, 0, 0, 1, 1, 1.02, coat)
+      for (const [y, z] of [
+        [1.0, 0.174],
+        [1.083, 0.176],
+        [1.165, 0.18],
+      ]) {
+        if (v === 2) {
+          for (const s of [-1, 1]) {
+            stud(s * 0.065, y, z - 0.013, 0.026, leather)
+            stud(s * 0.065, y, z - 0.009, 0.019, 0xb08a58)
+          }
+          continue
+        }
+        stud(0, y, z, 0.023, leather)
+        stud(0, y, z + 0.003, 0.016, police ? gold : wrap ? 0x2c2322 : brass)
+      }
+    }
+    for (const s of [-1, 1]) {
+      if (!fieldJacket) torso(s === 1 ? 'lapelR' : 'lapelL', 0, 0, -0.002, 1, 1, 1, collar)
+      if (police || repair || wind) {
+        const flap = wind ? 0xebe5d2 : police ? 0x3b4d43 : 0x354968
+        pad(s * 0.111, 1.181, 0.143, 0.099, 0.101, 0.019, coat, s * 0.41)
+        pad(s * 0.111, 1.189, 0.152, 0.015, 0.089, 0.012, flap, s * 0.41)
+        pad(s * 0.111, 1.22, 0.161, 0.107, 0.028, 0.011, flap, s * 0.41)
+        stud(s * 0.111, 1.212, 0.169, 0.013, brass)
+        if (repair && s < 0) pad(s * 0.113, 1.255, 0.158, 0.019, 0.051, 0.015, 0xc5582f)
+      } else {
+        pad(s * 0.131, 1.1, 0.134, 0.138, 0.019, 0.015, leather, 0.443 * s, 0.889 * s)
+        pad(s * 0.13, 1.088, 0.137, 0.14, 0.008, 0.017, coat, 0.443 * s, 0.889 * s)
+        stud(s * 0.174, 1.15, 0.111, 0.013, brass)
+        if (fieldJacket && s < 0) {
+          pad(s * 0.112, 1.265, 0.149, 0.093, 0.021, 0.011, leather, -0.385, 0.123)
+          stud(s * 0.142, 1.262, 0.145, 0.011, brass)
+        }
+      }
+      if (police || repair) {
+        pad(s * 0.163, 1.424, -0.013, 0.121, 0.018, 0.056, police ? 0x203329 : coat, 0, -s * 0.323)
+        torso('ball', s * 0.125, 1.442, -0.017, 0.017, 0.009, 0.017, brass)
+        if (police) {
+          for (const pos of [0.16, 0.181])
+            pad(s * pos, 1.483 - pos * 0.32, -0.013, 0.01, 0.009, 0.058, gold, 0, -s * 0.323)
+          stud(s * 0.098, 1.383, 0.184, 0.015, gold)
+        }
       }
     }
     if (police || repair) {
-      pad(s * 0.163, 1.424, -0.013, 0.121, 0.018, 0.056, police ? 0x203329 : coat, 0, -s * 0.323)
-      torso('ball', s * 0.125, 1.442, -0.017, 0.017, 0.009, 0.017, brass)
-      if (police) {
-        for (const pos of [0.16, 0.181])
-          pad(s * pos, 1.483 - pos * 0.32, -0.013, 0.01, 0.009, 0.058, gold, 0, -s * 0.323)
-        stud(s * 0.098, 1.383, 0.184, 0.015, gold)
-      }
+      torso('beltBand', 0, 0, 0, 1, 1, 1, police ? leather : 0x2e2724)
+      pad(0, 0.965, 0.166, 0.078, 0.048, 0.016, brass)
+      pad(0, 0.965, 0.175, 0.061, 0.032, 0.009, police ? 0xb28949 : 0x251d19)
+      if (police) torso('star', 0, 0.965, 0.183, 0.029, 0.029, 0.003, 0xe9c46c)
+      for (const s of [-1, 1]) pad(s * 0.125, 0.969, 0.134, 0.032, 0.079, 0.025, leather, s * 0.53)
+    } else {
+      torso('beltBand', 0, -0.09, 0, 1.004, 1, 1.049, coat)
     }
-  }
-  if (police || repair) {
-    torso('beltBand', 0, 0, 0, 1, 1, 1, police ? leather : 0x2e2724)
-    pad(0, 0.965, 0.166, 0.078, 0.048, 0.016, brass)
-    pad(0, 0.965, 0.175, 0.061, 0.032, 0.009, police ? 0xb28949 : 0x251d19)
-    if (police) torso('star', 0, 0.965, 0.183, 0.029, 0.029, 0.003, 0xe9c46c)
-    for (const s of [-1, 1]) pad(s * 0.125, 0.969, 0.134, 0.032, 0.079, 0.025, leather, s * 0.53)
-  } else {
-    torso('beltBand', 0, -0.09, 0, 1.004, 1, 1.049, coat)
-  }
-  if (!role) {
-    pad(0.179, 0.948, -0.111, 0.117, 0.189, 0.103, black)
-    pad(0.183, 0.996, -0.137, 0.107, 0.056, 0.041, leather)
-    pad(0.124, 1.26, 0.163, 0.065, 0.023, 0.006, 0x152027, 0.451)
-    for (let i = 0; i < 6; i++)
-      pad(0.106 + 0.007 * i, 1.26, 0.177 - 0.0034 * i, 0.0037, i % 2 ? 0.01 : 0.013, 0.004, 0xa9aeab, 0.451)
+    if (!role) {
+      pad(0.179, 0.948, -0.111, 0.117, 0.189, 0.103, black)
+      pad(0.183, 0.996, -0.137, 0.107, 0.056, 0.041, leather)
+      pad(0.124, 1.26, 0.163, 0.065, 0.023, 0.006, 0x152027, 0.451)
+      for (let i = 0; i < 6; i++)
+        pad(0.106 + 0.007 * i, 1.26, 0.177 - 0.0034 * i, 0.0037, i % 2 ? 0.01 : 0.013, 0.004, 0xa9aeab, 0.451)
+      torso('sling', 0, 0, 0, 1, 1, 1, leather)
+      pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
+    }
+  } else if (police) {
     torso('sling', 0, 0, 0, 1, 1, 1, leather)
-    pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
-  } else if (wrap && !bag && !vest && v % 5 !== 1) {
+    pad(0.172, 0.95, -0.1, 0.1, 0.184, 0.097, black)
+  }
+  if (!police && wrap && !bag && !vest && v % 5 !== 1) {
     const breeze = run + 0.33 * tuck + 0.27 * (air?.wind || 0)
     const angle = 0.045 + breeze * (0.55 + 0.154 * sin(step * 1.67)) + 0.024 * sin(time * 2.8)
     const flick = 0.088 + 0.27 * (air?.wind || 0) * sin(time * 1.77) + 0.125 * sin(step - 0.5) * breeze

@@ -8,7 +8,7 @@ await build({
   outfile: 'dist/game.js',
   banner: {
     js: `/* ${readFileSync('node_modules/three/LICENSE', 'utf8')}
-Body surfaces from Renderpeople, Arion Digital, deep3dstudio, Thunk3D scanner. Registered relief from FletchTech, tojek_vfx and Artyom Tarakanov. CC BY 4.0, see ./cast-LICENSE.txt.
+Body surfaces from Renderpeople, Arion Digital, deep3dstudio, Thunk3D scanner. Jackets by Kristen Appleby and zacharykozak. Registered relief from FletchTech, tojek_vfx and Artyom Tarakanov. CC BY 4.0, see ./cast-LICENSE.txt.
 Adapted head scan, diffuse and normal maps by Lee Perry-Smith / Infinite-Realities (CC BY 3.0).
 https://www.ir-ltd.net/infinite-3d-head-scan-released/
 https://creativecommons.org/licenses/by/3.0/
@@ -20,6 +20,7 @@ https://github.com/mrdoob/three.js/pull/22514
 for (const f of ['index.html', 'style.css', 'midnight.css', 'crossfire.css', 'kit.css'])
   copyFileSync(f, 'dist/' + f)
 
+cpSync('wardrobe', 'dist/wardrobe', { recursive: true })
 cpSync('speech', 'dist/speech', { recursive: true })
 copyFileSync('skin.jpg', 'dist/skin.jpg')
 for (const f of [
@@ -35,6 +36,7 @@ for (const f of [
   'cast-LICENSE.txt',
   'visitor.bin',
   'visitor.webp',
+  'visitor-n.webp',
   'twill.png',
   'cast.webp',
   'tailoring.webp',

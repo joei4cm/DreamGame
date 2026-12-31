@@ -10,3 +10,6 @@ Model License:
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "3d scan man 1" (https://sketchfab.com/3d-models/3d-scan-man-1-ad42febfaeb64aa0992e804acc9e7ccd) by rusttm88 (https://sketchfab.com/rusttm88) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 Adaptations in Songbei: winter clothing and knit cap, neck and jaw animation, material adjustments.
+
+Source mirror: https://raw.githubusercontent.com/amBITionV2/Mentally_disturbed_Llamas-527C-AI-11/a3f6ff6bf27570962c1cedc130be202345727fcd/3d_scan_man_1/
+New derivative uses face-preserving mesh simplification, resized diffuse and normal maps and locomotion driven by motion data.

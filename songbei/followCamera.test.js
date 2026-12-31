@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chaseYaw, cameraLimit, followRig, streetBoom, pedestrianLift } from './followCamera.js'
+import { chaseYaw, cameraLimit, followRig, streetBoom, pedestrianLift, clearRoof } from './followCamera.js'
 test('camera follows through wrap and eases after manual rotation', () => {
   const g = { speed: 17, angle: Math.PI - 0.02 }
   const m = { slip: 0 }
@@ -45,4 +45,17 @@ test('步行镜头越过横穿视线的面包车，驶离后平稳复位，忽�
   van.x = 0
   van.z = -3
   assert.equal(at(4), 0)
+})
+
+test('面包车横穿时视野避开车顶，跟随距离不突变成头顶俯视', () => {
+  const f = pedestrianLift()
+  const van = { x: 0, z: 2.6, angle: Math.PI / 2, style: 'van' }
+  const g = { x: 0, z: 0, traffic: [van] }
+  for (const dz of [3.58, 5.01]) {
+    const boom = { dx: 0, dz }
+    const height = clearRoof(boom, 2.055, f(g, dz, 0, dz, 2.055))
+    assert.ok(Math.abs(Math.hypot(boom.dz, height - 1.19) - Math.hypot(dz, 2.055 - 1.19)) < 1e-6)
+    assert.ok(Math.atan2(height - 1.19, boom.dz) < Math.PI / 3)
+    assert.ok(1.19 + (height - 1.19) * (van.z - 1.18) / boom.dz >= 2.24 - 1e-6)
+  }
 })

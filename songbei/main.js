@@ -1,3 +1,4 @@
+import { prepareOutfit } from './wardrobe.js'
 import { actorTextures } from './actorTextures.js'
 import { opening } from './opening.js'
 import { witnessNames } from './cast.js'
@@ -632,6 +633,7 @@ const touch = matchMedia('(pointer: coarse)')
 const driveHint = () =>
   touch.matches ? '左手转向 · 右侧油门和脚刹' : 'W 加速 · Shift 刹车 · C 换视角 · F 下车'
 function choose(i, reset = false, free = false) {
+  prepareOutfit(i)
   if (showcase.mode) exhibit(0)
   persist()
   path = []

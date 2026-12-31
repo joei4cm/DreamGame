@@ -71,17 +71,17 @@
 
 ## 主角、街坊与进店后的近距离人物
 
-夜班司机使用 [3d scan man 1](https://sketchfab.com/3d-models/3d-scan-man-1-ad42febfaeb64aa0992e804acc9e7ccd)，作者 [rusttm88](https://sketchfab.com/rusttm88)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[原始署名](visitor-LICENSE.txt)随网页导出。输入文件取自[带许可证的 glTF 镜像](https://github.com/kobir1989/three-js-room-with-paintings/tree/HEAD/public/3d_scan_man_1)。
+夜班司机使用 [3d scan man 1](https://sketchfab.com/3d-models/3d-scan-man-1-ad42febfaeb64aa0992e804acc9e7ccd)，作者 [rusttm88](https://sketchfab.com/rusttm88)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[原始署名](visitor-LICENSE.txt)随网页导出。输入文件取自[带许可证的 glTF 镜像](https://github.com/amBITionV2/Mentally_disturbed_Llamas-527C-AI-11/tree/a3f6ff6bf27570962c1cedc130be202345727fcd/3d_scan_man_1)。
 
-- 用 meshoptimizer 0.24 和 ImageMagick 离线运行 `node tools/body.cjs /path/to/scene.gltf`，合并子网格、对齐地面、简化到 20,771 个三角面、量化坐标并压缩贴图。进入首次相关场景时加载一次。低速网络或加载失败时保留旧角色。呼吸、转向和下颌是局部程序形变。
+- 用 meshoptimizer 1.3.0 和 ImageMagick 离线运行 `node tools/body.cjs /path/to/scene.gltf`，合并子网格、对齐地面、简化到 53,500 个三角面，保留较密的头部细节、量化坐标并压缩贴图。进入首次相关场景时加载一次。低速网络或加载失败时保留旧角色。呼吸、转向和下颌是局部程序形变。
 - 在装有 NumPy 和 SciPy 的环境运行 `python3 tools/denim.py /path/to/scene.gltf > denim.js`。从扫描的裤腿提取环形截面，按人物自己的髋、膝、踝方向变形。主角和部分行人使用这些截面，沿用原人物的头部、外套和行走系统。
-- 用 NumPy、SciPy 和 Pillow 运行 `python3 tools/bodyPanels.py /path/to/scene.gltf > bodyPanels.js`。基于上面同一份 rusttm88 扫描，按胸腰、臂、头部截面采样半径差及明暗，去掉大范围投影，用在三名主角与近处街坊的外套、衣袖及头发轮廓。面部使用前述独立脸型、肖像纹理及 Lee Perry-Smith 皮肤扫描。仅夜班司机直接加载整身简化网格，其他人物保留可活动关节和角色服装。远景仍使用低细节模型。
+- 用 NumPy、SciPy 和 Pillow 运行 `python3 tools/bodyPanels.py /path/to/scene.gltf > bodyPanels.js`。基于上面同一份 rusttm88 扫描，按胸腰、臂、头部截面采样半径差及明暗，去掉大范围投影，用在三名主角与近处街坊的外套、衣袖及头发轮廓。面部使用前述独立脸型、肖像纹理及 Lee Perry-Smith 皮肤扫描。夜班司机使用含头部的整身简化网格，按 CMU 步态驱动脚掌、屈腿和摆臂。远景仍使用低细节模型。
 - 行人按实际走过的路程推进脚步，相邻采样帧之间平滑过渡，脚掌支撑阶段的前后位移按距离插值。夜班司机通过高度和横向距离近似划分肢体，屈膝、脚掌接触和手臂遮挡仍不及单独绑定的骨骼。
 - 店铺语音用上述本地合成工作流加 `--shop` 参数生成。输入是 `shopLines.json`，输出为逐句 MP3 和 `shopCues.json`。针对具体台词调整多音字、轻声、儿化和停顿。音频按句播放，表情根据当前播放位置读取对应帧。方言效果来自文本和发音编辑，未使用真人东北话录音。
 
 ## 三名主角与五名近景人物的独立体型
 
-[署名、发布者、原作与对应文件版本](cast-LICENSE.txt) 随游戏分发。八项均按 CC BY 4.0 改编。下表的来源指身体轮廓和衣料采样，游戏里的姓名、职业、剧情和声音均为虚构。
+[署名、发布者、原作与对应文件版本](cast-LICENSE.txt) 随游戏分发。八项均按 CC BY 4.0 改编。下表前四项也用于直接绑定，其余四项用于身体轮廓和衣料采样，游戏里的姓名、职业、剧情和声音均为虚构。
 
 | 角色 | 输入目录 | 全身素材 | 作者 |
 | --- | --- | --- | --- |
@@ -96,7 +96,16 @@
 
 小乔素材提供了几何、纹理和许可，未核实真人扫描工艺。其余七项采用扫描供应方的模型。原始姿态、服装、细分密度各不相同。卢师傅的输入有约 137 万顶点，无颜色贴图。赵丹使用成年人未被遮挡的部分，遮挡处保留冬装的基础裁片。
 
-### 从静态姿势到可动网格
+### 常服的骨骼绑定
+
+从上述前四个目录以及 [夹克来源记录](cast-LICENSE.txt) 中的 e4462、b1b77 目录读取 scene.gltf、缓冲区与纹理。在本目录使用 NumPy、Pillow 运行 `python3 tools/fullRig.py SOURCE_ROOT`。运行时只发布 wardrobe 中的量化网格、漫反射贴图和夹克法线贴图。
+
+- 民警使用 Eric 的躯干和四肢（9,042 面），宋晓梅使用 Sophia（7,302 面）。按剧情需要换用原游戏头部及手部。保留来源网格的纹理坐标与左右差异。
+- 出租车司机使用 Dennis 的裤装和鞋（37,532 面），分开原静态站姿中贴在一起的鞋，重建髋部权重，搭配 Kristen Appleby 的 AGC Jacket Asset（9,891 面）。机修工使用 Nathan（7,272 面）搭配 zacharykozak 的 Leather Jacket（4,428 面）。两件夹克单独设定肩肘、袖口和染色。
+- 每件衣装使用 11 根骨骼，每个顶点最多 4 个权重。用现有 [CMU 动捕](GAIT.md) 的步态和游戏内的关节目标驱动各段，重新定位落脚点和袖口。并未新增面部动捕。换风衣、倒地、资源未就绪或失败时回退到原服装，普通远景用简模。大幅度弯身和持械时仍可能穿插。
+- 用 `node --test wardrobe.test.js` 检查导出索引、权重和关节位置，覆盖站立、行走、冲刺时裤腿及衣袖的局部拉伸。贴图、材质和场景遮挡仍需在游戏中检查。
+
+### 备用服装与其他角色的可动网格
 
 1. `tools/scanTailor.py` 读取原始 GLTF 顶点与明度。在每条肩肘腕和髋膝踝骨链的局部坐标中展开衣料，过滤落到其他肢体的点。按各自的采样位置做 Delaunay 三角化，补上被遮挡的区域，合拢接缝。调整领口、腰带、关节和袖口以容纳冬装。扫描表面的起伏与衣料明暗保留在 `scanData.js` 中。
 2. 每人有独立的衣身、袖管、裤管和肘膝混合权重。同一角色的左右肢体复用自身裁片。手、鞋、帽子等配件仍在角色间复用。游戏用 `legSkin.js` 同步更新可见表面和投影。普通远景行人保留简化模型。

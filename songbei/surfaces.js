@@ -1,3 +1,4 @@
+import { transmittedLight } from './craft.js'
 import { stonework, varnish, silkLantern, blackboard } from './craft.js'
 import { shells } from './coachwork.js'
 import { localized } from '../languages/display.js'
@@ -248,6 +249,7 @@ export function roomFinishes(materials) {
       }),
     ]
   }
+  transmittedLight(materials.terrazzo[1])
   varnish(materials.ashwood[1])
 }
 export function surfaces() {

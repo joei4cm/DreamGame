@@ -1,3 +1,4 @@
+import { sampleGait } from './gait.js'
 import { capForDriver } from './knit.js'
 // Adapted from "3d scan man 1" by rusttm88 (CC BY 4.0), see visitor-LICENSE.txt.
 // Prepare once while the player is outside. The rest pose is in metres, facing +Z.
@@ -23,14 +24,19 @@ function load() {
       geo.computeVertexNormals()
       return geo
     })
-  return Promise.all([mesh, new T.TextureLoader().loadAsync('./visitor.webp')])
+  return Promise.all([
+    mesh,
+    new T.TextureLoader().loadAsync('./visitor.webp'),
+    new T.TextureLoader().loadAsync('./visitor-n.webp'),
+  ])
 }
 export function visitor(scene) {
   let actor,
     currentVisit,
     ready = false
   const clock = { value: 0 },
-    stepPhase = { value: 0 },
+    left = { value: new T.Vector4() },
+    right = { value: new T.Vector4() },
     stride = { value: 0 },
     glance = { value: 0 },
     nod = { value: 0 },
@@ -39,15 +45,21 @@ export function visitor(scene) {
   let cap
   assets ??= load()
   assets
-    .then(([geo, map]) => {
+    .then(([geo, map, normalMap]) => {
       map.flipY = false
       map.colorSpace = T.SRGBColorSpace
-      const mat = new T.MeshStandardMaterial({ map, roughness: 0.83 })
+      normalMap.flipY = false
+      const mat = new T.MeshStandardMaterial({
+        map,
+        normalMap,
+        normalScale: new T.Vector2(0.57, -0.57),
+        roughness: 0.83,
+      })
       const { geo: hat, m } = capForDriver()
       const animate = (s) => {
-        Object.assign(s.uniforms, { clock, stepPhase, stride, glance, jaw, nod })
+        Object.assign(s.uniforms, { clock, left, right, stride, glance, jaw, nod })
         s.vertexShader =
-          'uniform float clock,stepPhase,stride,glance,jaw,nod; varying vec3 source;\n' +
+          'uniform vec4 left,right;uniform float clock,stride,glance,jaw,nod; varying vec3 source;\n' +
           s.vertexShader.replace(
             '#include <begin_vertex>',
             `
@@ -58,16 +70,21 @@ export function visitor(scene) {
         float arm=smoothstep(.166,.228,abs(position.x))*(1.-smoothstep(.91,1.39,h))*smoothstep(.64,.81,h);
         float yaw=neck*glance;
         float pitch=neck*nod;
-        float swing=side*cos(stepPhase)*stride;
-        float swingLeg=side*sin(stepPhase);
-        float leg=1.-smoothstep(.67,.94,h);
-        float bend=stride*max(0.,swingLeg);
-        float rot=swing*.367*leg-swing*.29*arm;
-        float pivot=mix(.9,1.368,arm);
-        vec2 limb=transformed.yz-vec2(pivot,0.);
-        transformed.yz=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*limb+vec2(pivot,0.);
-        transformed.z-=bend*.117*(1.-smoothstep(.05,.45,h));
-        transformed.y=mix(transformed.y,h,leg*(1.-smoothstep(.13,.53,h)))+bend*.064*leg-.036*stride*cos(stepPhase)*cos(stepPhase)*smoothstep(.08,.88,h);
+        // CMU ankle height, fore/aft travel, heel roll and wrist displacement.
+        // Blend at the trouser inseam so opposing footfalls never split the hip.
+        vec4 take=mix(left,right,smoothstep(-.04,.04,position.x))*stride;
+        float leg=(1.-smoothstep(.65,.91,h))*(1.-arm);
+        float u=clamp((.91-h)/.81,0.,1.);
+        float lower=1.-smoothstep(.11,.25,h);
+        float knee=max(0.,take.x-.27*take.y*take.y);
+        float bend=sqrt(knee*.36)*4.*u*(1.-u);
+        vec2 shoe=position.yz-vec2(.1,0.);
+        float angle=take.z*.72;
+        vec2 rolled=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*shoe-shoe;
+        transformed.y+=leg*(take.x*u+lower*rolled.x);
+        transformed.z+=leg*(take.y*u+bend+lower*rolled.y);
+        transformed.z+=arm*take.w;
+        transformed.y+=arm*take.w*take.w*.85;
         float lips=exp(-dot((position-vec3(.005,1.587,.135))*vec3(19.,39.,16.),(position-vec3(.005,1.587,.135))*vec3(19.,39.,16.)));
         transformed.y-=lips*jaw*.021;
         transformed.z-=.062;
@@ -139,7 +156,12 @@ export function visitor(scene) {
     nod.value =
       0.014 * Math.sin(t * 2.65) + 0.018 * Math.sin(t * 1.17) + (face?.nod || 0) + 0.047 * (face?.jaw || 0)
     clock.value = t
-    stepPhase.value = ((at.walk || 0) * Math.PI) / 0.65
+    const phase = ((at.walk || 0) * Math.PI) / 0.65
+    for (const side of [-1, 1]) {
+      const take = sampleGait(phase, 0, side)
+      const target = side < 0 ? left : right
+      target.value.set(take.y * 0.88, take.z * 0.87, take.toe, take.armZ * 0.77)
+    }
     stride.value = at.pace || 0
     jaw.value = face?.jaw || 0
     const diff = Math.atan2(player.x - at.x, player.z - at.z) - at.angle

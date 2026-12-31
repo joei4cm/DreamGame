@@ -30,9 +30,23 @@ async function run() {
       for (const x of data(p.attributes.POSITION)) vertices.push(x)
       for (const x of data(p.attributes.TEXCOORD_0)) uv.push(x)
     }
-  const [faces] = S.simplify(new Uint32Array(index), new Float32Array(vertices), 3, 3 * 20500, 0.01)
+  // Preserve facial geometry and UV seams preferentially. Keep a u16 index buffer.
+  const protect = Uint8Array.from({ length: vertices.length / 3 }, (_, i) =>
+    Number(vertices[i * 3 + 1] > 0.726),
+  )
+  const [faces] = S.simplifyWithAttributes(
+    new Uint32Array(index),
+    new Float32Array(vertices),
+    3,
+    new Float32Array(uv),
+    2,
+    [0.06, 0.06],
+    protect,
+    3 * 53500,
+    0.04,
+  )
   const [map, n] = S.compactMesh(faces)
-  if (n >= 65535) throw Error('index overflow')
+  if (n >= 65535) throw Error('index overflow ' + n + ' ' + faces.length / 3)
   const out = new Int16Array(1 + n * 5 + faces.length)
   out[0] = n
   map.forEach((v, i) => {
@@ -50,10 +64,19 @@ async function run() {
   cp.execFileSync('convert', [
     path.join(dir, texture),
     '-resize',
-    '1024x1024',
+    '2048x2048',
     '-quality',
     '89',
     dest('visitor.webp'),
+  ])
+  const normal = src.images[src.textures[src.materials[0].normalTexture.index].source].uri
+  cp.execFileSync('convert', [
+    path.join(dir, normal),
+    '-resize',
+    '1024x1024',
+    '-quality',
+    '90',
+    dest('visitor-n.webp'),
   ])
   console.log(n, faces.length / 3)
 }

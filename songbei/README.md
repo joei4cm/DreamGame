@@ -2,6 +2,18 @@
 
 [进入松北](https://joei4cm.github.io/DreamGame/songbei/) · 1996 年东北工业小城的单人开放世界游戏。在街头开车、经营小铺、追捕逃犯，或者结识街坊、恋爱成家。松北的街景、人物、案件和厂名均为原创虚构内容。
 
+## 跟着角色看街景
+
+[机修工走跑短片](screenshots/street-stride.mp4) · [镜头避障对照，左旧右新](screenshots/street-roof.mp4)
+
+同一条路线从出租车前横穿，在面包车后方加速。跟随镜头按车顶高度调整视线，尽量保持人物在画面中的大小。短片从游戏的 WebGL 画布按模拟时间每秒取 10 帧，无界面与声音，不用于测量设备帧率。
+
+[机修工上街](screenshots/scan-mechanic.jpg) · [雨夜积水](screenshots/scan-rain.jpg) · [午后窗格光](screenshots/scan-window.jpg) · [雪夜店内](screenshots/scan-interior.jpg) · [柜台对话](screenshots/scan-counter.jpg)
+
+- 从职业选择进入，沿街走一段，按住 Shift 奔跑再松开，转动镜头看脚跟落地和两臂摆动。司机开局在车上，按 F 下车。三名主角和宋晓梅的常服直接使用扫描素材的网格与纹理，保留各自的剧情脸型、头发和手部。[人物素材及限制](HUMANS.md)
+- 自由驾驶开局在饺子馆门前。对比晴天与雨雪天的店内地砖、窗格光斑和街上的车灯。雨夜走过发亮的店招时，路面反射会随视角变动。倒影只取自屏幕内可见的物体，低性能设备可能自动关闭。
+- 上面是 Chromium 中实际游戏画面。为便于对照天气，测试存档设置了不同的日期和时刻。天气不会在每次开局时随机切换。
+
 ## 除夕夜进城
 
 [开场](screenshots/winter-home.jpg) · [实时选角](screenshots/winter-cast.jpg) · [桌面巡街](screenshots/winter-street.jpg) · [手机巡街](screenshots/winter-phone.jpg)
@@ -21,7 +33,7 @@
 2. 在第三人称视角点左桌老食客或右桌冰场姑娘。角色会绕桌走近，食客停下夹菜喝茶的动作，镜头转到桌前。点对白右上角的 × 收起，或拖动视角、走开。按 C 可切换俯视查看布局。
 3. 在柜台旁点王大娘，再和夜班司机交谈，比较站姿和坐姿的取景。回街上沿店门走过路人，观察转头和招呼。雪花会受阵风影响，越靠近路面横向摆幅越大。
 
-实机画面来自 Chromium 的 WebGL 渲染。人物沿用现有模型，夜班司机使用 [rusttm88 的扫描](visitor-LICENSE.txt)，冬帽、衣料与颈部动作在游戏内生成。食客喝水采用 [CMU 动作数据](GAIT.md)，夹菜、转头用程序控制。木纹与砌墙贴图来自 [Godot 示例](finishes-LICENSE.txt)。接触阴影只使用当前画面的深度，屏幕外的物体不会参与。持续慢帧的触屏设备会降低渲染分辨率并跳过普通街景和室内的后处理。
+实机画面来自 Chromium 的 WebGL 渲染。夜班司机使用 [rusttm88 的扫描](visitor-LICENSE.txt)，冬帽、衣料与颈部动作在游戏内生成。食客喝水采用 [CMU 动作数据](GAIT.md)，夹菜、转头用程序控制。木纹与砌墙贴图来自 [Godot 示例](finishes-LICENSE.txt)。接触阴影只使用当前画面的深度，屏幕外的物体不会参与。持续慢帧的触屏设备会降低渲染分辨率并跳过普通街景和室内的后处理。
 
 在本目录运行 `node --test socialMotion.test.js climate.test.js` 可复查动作时序、杯筷姿态、对话取景、画质调节和天气交界。
 

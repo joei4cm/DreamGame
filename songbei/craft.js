@@ -158,3 +158,45 @@ export function blackboard(ctx, strings) {
     ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 2, rand() * 2)
   }
 }
+
+// Project the two rows of side windows on the tiles. Distances are from
+// finishShop's glazing and muntins, expressed in unrotated room metres.
+export function transmittedLight(tile) {
+  const daylight = new T.Vector4()
+  tile.userData.window = daylight
+  tile.onBeforeCompile = (shader) => {
+    shader.uniforms.windowLight = { value: daylight }
+    shader.vertexShader =
+      'varying vec3 floorPos;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      floorPos=(instanceMatrix*vec4(position,1.)).xyz;
+    `,
+      )
+    shader.fragmentShader =
+      'varying vec3 floorPos;uniform vec4 windowLight;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      vec2 floorXZ=floorPos.xz;
+      float timeOfDay=windowLight.x;
+      float sun=windowLight.y;
+      float x=4.71-abs(floorXZ.x);
+      float height=x*(.62+.34*sun);
+      float vertical=smoothstep(1.19,1.45,height)*(1.-smoothstep(2.73,2.99,height));
+      vertical*=.27+.73*smoothstep(.015,.124,abs(height-2.38));
+      float lateral=floorXZ.y+.2+x*.25*sin(timeOfDay*6.283);
+      float span=abs(abs(lateral)-1.90);
+      float bar=abs(fract(span/.656+.5)-.5)*.656;
+      float frame=vertical*(1.-smoothstep(1.21,1.42,span))*(.16+.84*smoothstep(.014,.115,bar));
+      float east=smoothstep(.39,.61,timeOfDay);
+      float beam=windowLight.z*sun*mix(east,1.-east,step(0.,floorXZ.x));
+      float flare=windowLight.w;
+      outgoingLight+=frame*(vec3(.16,.28,.47)*(.075+.63*flare)+vec3(1.,.8,.56)*.34*beam);
+      #include <opaque_fragment>
+    `,
+      )
+  }
+}

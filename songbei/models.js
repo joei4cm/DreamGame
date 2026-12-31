@@ -233,6 +233,13 @@ export function person(
     (box?.hit || 0) * (box?.side || 0) * 0.182 +
     door * (ride?.side || 0) * 0.321
   const torso = frame(p, [0, 0.946, 0], [sway, 0.946 + bob, depth], twist, tilt, lean)
+  const dressed =
+    detail &&
+    pattern &&
+    !wind &&
+    !down &&
+    put.fit?.(pattern.id, x, lift, z, yaw, girth, stature, coat, air?.wet, air?.snow)
+  const sides = []
   const pivot = torso.at(0, 1.473, 0.023)
   const nod = aiming
     ? -(arms.pitch || 0) * 0.679 - 0.068 * kick + 0.226 * reload
@@ -334,14 +341,16 @@ export function person(
         )
     const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
 
-    link(p, detail ? 'denimCalf' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
-    link(p, detail ? 'denimThigh' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
+    if (!dressed) {
+      link(p, detail ? 'denimCalf' : 'limb', knee, hem, 0.147, 0.155, pants, 0.109)
+      link(p, detail ? 'denimThigh' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
+    }
     const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
-    shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
+    if (!dressed) shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
     if (detail) {
       if (fy < 0.14 && !lift && !ride) p('shade', fx, 0.024, fz, 0.42, 0.563, 1, 0x080a0e, 0, 0, -PI / 2)
       if (skate) shoe('round', 0, 0.003, 0.061, 0.014, 0.052, 0.363, chrome)
-      if (hero) {
+      if (hero && !dressed) {
         for (let k = 0; k < 3; k++)
           for (const side of [-1, 1])
             shoe(
@@ -389,10 +398,13 @@ export function person(
     const type = detail ? 'sleeve' : 'limb'
     const cuff = wrist.map((v, i) => v + 0.02 * (elbow[i] - v))
     const end = wrist.map((v, i) => v + 0.09 * (elbow[i] - v))
-    link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
-    link(p, detail && pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
+    if (dressed) sides.push({ hip, knee, foot, shoulder, elbow, wrist })
+    else {
+      link(p, type, elbow, detail ? end : wrist, thickness, 0.152, coat, 0.074)
+      link(p, detail && pattern ? 'upperArm' : type, shoulder, elbow, thickness + 0.018, 0.166, coat, 0.139)
+    }
     if (detail) {
-      link(p, 'knitCuff', end, cuff, 0.102, 0.11, wind ? 0xd9d1bd : pants, 0.021)
+      link(p, 'knitCuff', end, cuff, 0.102, 0.11, wind ? 0xd9d1bd : dressed ? 0x251e1d : pants, 0.021)
       if (!role || wind) {
         const badge = shoulder.map((v, i) => v + 0.33 * (elbow[i] - v))
         // Align the sewn badge to the upper sleeve, even with the arm raised.
@@ -405,7 +417,7 @@ export function person(
           -Math.asin(min(1, max(-1, side))),
           Math.atan2(shoulder[2] - elbow[2], shoulder[1] - elbow[1]),
         )
-        const inset = thickness * 0.5 + 0.007
+        const inset = dressed ? 0.054 : thickness * 0.5 + 0.007
         patch('ball', s * inset, 0, 0, 0.018, 0.088, 0.076, wind ? 0xe4feb7 : 0x28334b)
         if (!role) {
           patch('ball', s * (inset + 0.006), 0, 0, 0.009, 0.071, 0.06, 0xbf9754)
@@ -484,8 +496,25 @@ export function person(
         { vault, ride, brawl, relax: gesture ? 0 : idle, jogging: !gesture && run * walk > 0.48 },
       )
   }
-  if (detail && !ride && !dining && !down) torso('denimSeat', 0, 0, 0, 1, 1, 1, pants)
-  winterCoat(torso, detail, role, coat, scarf, wind, arms?.vest, bag, run, tuck, step, time, variant, air)
+  if (dressed) dressed({ sides, body: [sway, 0.946 + bob, depth], turn: twist, tilt, lean })
+  if (!dressed && detail && !ride && !dining && !down) torso('denimSeat', 0, 0, 0, 1, 1, 1, pants)
+  winterCoat(
+    torso,
+    detail,
+    role,
+    coat,
+    scarf,
+    wind,
+    arms?.vest,
+    bag,
+    run,
+    tuck,
+    step,
+    time,
+    variant,
+    air,
+    dressed,
+  )
   if (motion?.apron) {
     torso('apron', 0, 0, 0, 1, 1, 1, 0x206059)
     for (const s of [-1, 1])

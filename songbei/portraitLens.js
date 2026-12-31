@@ -19,6 +19,12 @@ export function portraitLens(renderer, compact = false, software = false) {
       projection: { value: new T.Vector2() },
       inside: { value: 0 },
       plane: { value: 1 },
+      up: { value: new T.Vector3() },
+      weather: { value: new T.Vector4() },
+      beamOrigin: { value: new T.Vector3() },
+      beamAxis: { value: new T.Vector3() },
+      cameraHeight: { value: 0 },
+      world: { value: new T.Matrix4() },
       amount: { value: 1 },
     },
     vertexShader: `varying vec2 st;
@@ -29,7 +35,10 @@ export function portraitLens(renderer, compact = false, software = false) {
       uniform float plane,amount;
       varying vec2 st;
       uniform vec2 pixel,projection;
-      uniform float inside;
+      uniform float inside,cameraHeight;
+      uniform vec3 up, beamOrigin, beamAxis;
+      uniform vec4 weather;
+      uniform mat4 world;
       float distanceAt(vec2 uv) {
         return clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,texture2D(depthMap,uv).r);
       }
@@ -58,6 +67,57 @@ export function portraitLens(renderer, compact = false, software = false) {
         }
         return 1.-min(.58,occ*1.23/float(count))*(1.-smoothstep(11.,22.,z));
       }
+      // Integrate the warm headlamp shaft in view space up to the first
+      // opaque depth. A near occluder must also cut off the mist behind it.
+      vec3 shaft(float depth) {
+        if(weather.w<.005)return vec3(0.);
+        vec3 ray=normalize(vec3((st*2.-1.)*projection,-1.));
+        float along=dot(ray,beamAxis);
+        float axisOrigin=dot(beamAxis,beamOrigin);
+        float hit=(dot(ray,beamOrigin)-along*axisOrigin)/max(.018,1.-along*along);
+        float limit=min(29.,-depth/ray.z);
+        hit=clamp(hit,.0,limit);
+        vec3 rel=ray*hit-beamOrigin;
+        float h=dot(rel,beamAxis);
+        float radius=.56+.235*clamp(h,.0,10.);
+        vec3 gap=rel-beamAxis*h;
+        float density=exp(-dot(gap,gap)/(radius*radius))*smoothstep(-.3,.39,h)*(1.-smoothstep(1.,11.,h));
+        return weather.w*density*(.023+.091*pow(max(.0,-along),5.))*vec3(1.,.735,.43);
+      }
+      // Mirror only road, pavement and glazed floor tiles, never faces or
+      // the bonnet. March the reflected ray against the visible depth buffer.
+      vec3 sheen(vec3 color, float depth) {
+        if(weather.x<.01 || depth>26.) return color;
+        vec3 eye=vec3((st*2.-1.)*projection,-1.)*depth;
+        float height=dot(eye,up)+cameraHeight;
+        if(abs(height)>.052+depth*.002)return color;
+        vec3 stepDir=reflect(normalize(eye),up);
+        vec3 pos=(world*vec4(eye,1.)).xyz;
+        float grazing=1.-abs(dot(stepDir,up));
+        float wobble=sin(pos.z*27.+pos.x*7.+weather.z*4.)*cos(pos.x*12.+weather.z*1.2);
+        float road=1.-inside;
+        float ripple=road*(.38+weather.y*.62)*wobble;
+        float dist=.035;
+        for(int i=0;i<${compact ? 8 : 14};i++) {
+          float dt=.083+dist*${compact ? '.6' : '.32'};
+          dist+=dt;
+          vec3 q=eye+stepDir*dist;
+          if(q.z>-.06)return color;
+          vec2 uv=.5-.5*q.xy/(q.z*projection);
+          uv+=vec2(.0031,.009)*ripple;
+          if(any(lessThan(uv,vec2(.002)))||any(greaterThan(uv,vec2(.998))))break;
+          float gap=-q.z-distanceAt(uv);
+          if(gap<0.)continue;
+          if(gap>dt*1.8+.19)break;
+          float edge=smoothstep(0.,.079,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+          float lod=1.22+min(2.1,dist*.26)+inside*1.21+abs(ripple);
+          vec3 mirrored=textureLod(film,uv,lod).rgb;
+          float bright=max(max(mirrored.r,mirrored.g),mirrored.b);
+          float alpha=weather.x*edge*(.11+.32*grazing*grazing)*(.88+.12*ripple);
+          return mix(color,mirrored,alpha)+mirrored*alpha*smoothstep(.23,.77,bright);
+        }
+        return color;
+      }
       void main() {
         float z = texture2D(depthMap,st).x;
         float d = clipRange.x * clipRange.y / mix(clipRange.y,clipRange.x,z);
@@ -67,8 +127,10 @@ export function portraitLens(renderer, compact = false, software = false) {
           vec3 glow=textureLod(film,st,3.3).rgb;
           vec3 broad=textureLod(film,st,4.9).rgb;
           vec3 c=base+.21*clamp(base-soft, -base*.34,vec3(.115));
+          c=sheen(c,d);
           float shadow=contact(d);
           c*=vec3(shadow,shadow,shadow*.94+.06);
+          c+=shaft(d);
           // Highlight spill, then taper saturation towards the shoulder.
           c+=max(glow-.29,vec3(0.))*.24+max(broad-.19,vec3(0.))*.115;
           float l=dot(c,vec3(.2126,.7152,.0722));
@@ -98,7 +160,7 @@ export function portraitLens(renderer, compact = false, software = false) {
   })
   stage.add(new T.Mesh(new T.PlaneGeometry(2, 2), pass))
   let target
-  return (scene, camera, focus = 0, room = false, simple = false) => {
+  return (scene, camera, focus = 0, room = false, simple = false, air, time = 0, light) => {
     renderer.getDrawingBufferSize(size)
     const { x: w, y: h } = size
     if (!w || !h) return
@@ -125,6 +187,23 @@ export function portraitLens(renderer, compact = false, software = false) {
     const m = camera.projectionMatrix.elements
     u.projection.value.set(1 / m[0], 1 / m[5])
     u.inside.value = room ? 1 : 0
+    u.world.value.copy(camera.matrixWorld)
+    u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse)
+    u.cameraHeight.value = camera.position.y
+    u.weather.value.set(
+      room ? 0.32 : Math.max(air?.water || 0, (air?.snow || 0) * 0.17),
+      air?.wet || 0,
+      time,
+      0,
+    )
+    if (light && light.intensity > 0 && air) {
+      u.beamOrigin.value.copy(light.position).applyMatrix4(camera.matrixWorldInverse)
+      u.beamAxis.value
+        .subVectors(light.target.position, light.position)
+        .transformDirection(camera.matrixWorldInverse)
+      u.weather.value.w =
+        Math.min(1, light.intensity / 25) * (0.16 + 0.66 * air.wet + 0.53 * air.snow + air.fog)
+    }
     u.plane.value = focus
     u.amount.value = Math.max(2.8, Math.log2(Math.min(w, h) * 0.021))
     u.clipRange.value.set(camera.near, camera.far)

@@ -1,3 +1,4 @@
+import { wardrobe } from './wardrobe.js'
 import { props } from './joinery.js'
 import { refine } from './surface.js'
 import { bindJoints, jointGeometry, kneeDepth, trousers, sleeves, elbowDepth } from './legSkin.js'
@@ -105,7 +106,10 @@ export function batch(scene, materials, dynamic = false) {
     color.toArray(group.colors, group.count * 3)
     group.count++
   }
+  const actors = dynamic ? wardrobe(scene) : null
+  if (actors) put.fit = actors.fit
   function flush(camera) {
+    actors?.flush()
     for (const [type, g] of groups) {
       let mesh = g.mesh
       if (!mesh || mesh.instanceMatrix.count < g.count) {

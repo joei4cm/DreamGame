@@ -449,6 +449,7 @@ export function interior(art, photograph) {
     const attire = { summer: air.summer, wet: 0, snow: 0, wind: 0, breeze: 0 }
     const staff = { ...attire, summer: true }
     updateGlass(t, air, sun)
+    art.materials.terrazzo[1].userData.window.set((g.minutes % 1440) / 1440, sun, 1 - air.cloud, air.flash)
     skyFill.intensity = 0.39 + sun * (1.57 - air.cloud * 0.68) + air.flash * 1.39
     lamp.intensity = 1.16 + 0.35 * sun
     const camera = g.inside.overhead ? top : follow
@@ -775,7 +776,7 @@ export function interior(art, photograph) {
     }
     pins = home ? [] : roomLabels(camera, b, roomOf[b.key], room)
     flush(camera)
-    photograph(scene, camera, focal, true, simple)
+    photograph(scene, camera, focal, true, simple, air, t)
   }
   render.pick = (g, x, y) => pickMark(pins, x, y)
   render.marks = (ctx) => paintMarks(ctx, pins)
