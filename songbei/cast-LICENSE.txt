@@ -144,3 +144,31 @@ Model License:
 
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "#AgisoftClothesChallenge Checkered Jacket" (https://sketchfab.com/3d-models/agisoftclotheschallenge-checkered-jacket-796531a764284083803f6f8d6030d249) by Artyom Tarakanov (https://sketchfab.com/artyomtarakanov) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+e4462  https://raw.githubusercontent.com/brahim77777/Clothing/16ff00f0b9e8b9ed8e860a2af9b2aa5cf1186391/public/cloth/
+Model Information:
+* title:	AGC Jacket Asset
+* source:	https://sketchfab.com/3d-models/agc-jacket-asset-982cb3a76be1453fbe929d6a00922403
+* author:	Kristen Appleby (https://sketchfab.com/BirdFreak)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "AGC Jacket Asset" (https://sketchfab.com/3d-models/agc-jacket-asset-982cb3a76be1453fbe929d6a00922403) by Kristen Appleby (https://sketchfab.com/BirdFreak) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+b1b77  https://raw.githubusercontent.com/Devansh05-code/Myntra-Virtual-Show/f8c2704e93678c4d011df05f5e6ec1f6568c3850/Virtual-Store/models/wearables/leather_jacket/
+Model Information:
+* title:	Leather Jacket
+* source:	https://sketchfab.com/3d-models/leather-jacket-c9e54b0c51a8424e8f05b774d42c7f80
+* author:	zacharykozak (https://sketchfab.com/zacharykozak)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Leather Jacket" (https://sketchfab.com/3d-models/leather-jacket-c9e54b0c51a8424e8f05b774d42c7f80) by zacharykozak (https://sketchfab.com/zacharykozak) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Songbei wardrobe adaptations: recut and refitted body and garment meshes, new skin weights, rescaled textures, jacket normal maps, winter recolouring, and motion retargeting.
