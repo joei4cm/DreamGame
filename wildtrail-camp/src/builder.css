@@ -1,0 +1,146 @@
+#campTools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#campTools button {
+  min-width: 40px;
+  min-height: 38px;
+  justify-content: center;
+}
+#buildDock,
+.placing #hudRoot,
+.placing #touchControls,
+.placing #petBubble3D {
+  display: none !important;
+}
+.placing #buildDock {
+  display: block !important;
+}
+.placing #gameCanvas {
+  cursor: crosshair;
+}
+#buildDock .build-title,
+#buildDock .build-tools {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+#buildDock .build-title {
+  top: calc(12px + env(safe-area-inset-top));
+  padding: 5px 6px 5px 15px;
+  max-width: 96vw;
+  width: max-content;
+}
+#buildDock button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  min-height: 42px;
+  border: 1px solid #ffdda43c;
+  border-radius: 13px;
+  background: #ffe5b811;
+  padding: 6px;
+  touch-action: manipulation;
+}
+#buildDock [data-act='exit'] {
+  width: 42px;
+  flex: none;
+  border-radius: 50%;
+}
+#buildDock [data-plan] {
+  display: grid;
+  gap: 3px;
+  font-size: 20px;
+  place-content: center;
+}
+#buildDock [data-plan] b {
+  font-size: 12px;
+  line-height: 1.2;
+}
+#buildDock button:is([aria-pressed='true'], [data-act='place']) {
+  background: #ffda88;
+  color: #4a2e14;
+  font-weight: 700;
+}
+#buildDock button:is(:hover, :focus-visible) {
+  border-color: #fffbe7;
+}
+#buildDock button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+#buildDock .build-tools {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  flex-direction: column;
+  width: min(94vw, 500px);
+  padding: 11px;
+}
+.build-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 6px;
+}
+.build-note {
+  text-align: center;
+  font-weight: 600;
+  color: #ffe8b0;
+  line-height: 1.3;
+}
+.build-action {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  font-size: 14px;
+}
+.build-action button {
+  flex: 1;
+}
+#woodStock {
+  color: #ffd480;
+  white-space: nowrap;
+}
+#buildDock [data-act='remove'] {
+  color: #ffb8a2;
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #buildDock .build-tools {
+    width: 28vw;
+    right: 7px;
+    bottom: 50%;
+    transform: translateY(50%);
+    left: auto;
+  }
+  #buildDock .build-title {
+    top: 10px;
+    left: 7px;
+    max-width: 25vw;
+    flex-wrap: wrap;
+    transform: none;
+    border-radius: 20px;
+    padding: 8px;
+  }
+  #buildDock .build-picker {
+    grid-template-columns: 1fr 1fr;
+  }
+  #buildDock [data-plan] {
+    font-size: 14px;
+  }
+  #buildDock .build-action,
+  #buildDock .build-note {
+    font-size: 11px;
+  }
+}
+@media (max-width: 390px) {
+  #buildDock .build-title,
+  .build-note {
+    font-size: 12px;
+  }
+}

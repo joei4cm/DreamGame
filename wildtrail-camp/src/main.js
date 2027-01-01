@@ -5,6 +5,12 @@ import { takePhoto, photoURL } from './postcard.js';
 import * as THREE from 'three';
 import { makeValleyWeather } from './valleySky.js';
 import './style.css';
+import './builder.css';
+import { createParty } from './party.js';
+import { invitation } from './circle.js';
+import { roomPanel, visitors } from './caravan.js';
+import './party.css';
+import { createBuilder, applyBuild, validLayout } from './builder.js';
 import {
   WORLD_HALF, PET_TYPES, ITEMS, RECIPES, BIOMES, CAMPSITES, LANDMARKS, WEATHERS, ACCESSORIES,
 } from './data.js';
@@ -49,7 +55,10 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff1cc, 1.85);
 sunLight.position.set(28, 38, 22);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+// Keep the same texel density around a traveller on smaller displays.
+const compactShadows = Math.min(innerWidth,innerHeight) <= 540 || matchMedia('(pointer:coarse)').matches;
+const shadowSize = compactShadows ? 1024 : 2048;
+sunLight.shadow.mapSize.set(shadowSize,shadowSize);
 sunLight.shadow.camera.near = 5;
 sunLight.shadow.camera.far = 110;
 const sc = 36;
@@ -236,8 +245,23 @@ let activePrompt = null;
 let lastCampId = 'base_camp';
 let fishing = { active: false, phase: 'idle', timer: 0, biteWindow: 0 };
 let stickState = null;
+const builder = createBuilder({
+  scene, camera, canvas, collectibles, sfx, read: () => state, save: saveGame, toast: showToast,
+  companions: () => party.members.filter(m => m.slot !== party.slot),
+  canEdit: () => state.started && (!party.active || ['host','guest'].includes(party.role)) && !currentModal && !fishing.active && !dig,
+});
 const drawTrail = makeTrail(scene, explorer);
 let dig = null;
+const party = createParty({
+  state:()=>state, apply:applyBuild, validLayout,
+  toast:showToast, change:()=>room.update(),
+});
+const room = roomPanel({
+  party, clearSpot:builder.clearSpot, get:()=>state, open:openModal, close:closeModal, toast:showToast,
+  visible:()=>currentModal, locked:()=>!!(builder.focus || dig || fishing.active),
+});
+builder.setNetwork(()=>party.active,party.submit);
+const drawFriends = visitors(scene,explorer,party);
 const trackButton = document.getElementById('btnTrack');
 
 function toggleTrack() {
@@ -296,7 +320,8 @@ function advanceDig(dt) {
 }
 
 function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {
+  const progress = party.forSave();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch {
     // Keep the oldest prints first. Never mutate the full in-memory album.
     try {
       const photos = {...state.photos};
@@ -304,7 +329,7 @@ function saveGame() {
       for (;;) {
         if (!keys.length) throw new Error('No space for progress');
         delete photos[keys.pop()];
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify({...state,photos})); break; }
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify({...progress,photos})); break; }
         catch { /* retry without another print */ }
       }
     }
@@ -491,9 +516,11 @@ function throwStick() {
 }
 
 function findInteractable() {
-  if (dig) return null;
+  if (dig || builder.focus) return null;
   if (state.trail?.step===2 && closeToClue(state)) return { kind:'cache',label:'🐾 一起挖宝' };
   const pl = state.player;
+  const facility = builder.prompt();
+  if (facility && facility.dist < 1.35) return facility;
   for (const c of collectibles) {
     if (c.picked) continue;
     if (Math.hypot(pl.x - c.x, pl.z - c.z) < 2.6) {
@@ -509,6 +536,7 @@ function findInteractable() {
   if (Math.hypot(pl.x - DOCK.x, pl.z - DOCK.z) < 3.2) {
     return { kind: 'fish', obj: DOCK, label: '🎣 在松林瀑布湖垂钓' };
   }
+  if (facility) return facility;
   for (const cp of campObjects) {
     if (Math.hypot(pl.x - cp.x, pl.z - cp.z) < 4.5) {
       return { kind: 'camp', obj: cp, label: `⛺ 进入「${cp.name}」` };
@@ -522,6 +550,7 @@ function triggerInteract() {
   if (fishing.active) { pullFishingRod(); return; }
   activePrompt = findInteractable();
   if (!activePrompt) return;
+  if (activePrompt.kind === 'facility') { builder.use(activePrompt.obj); return; }
   if (activePrompt.kind === 'cache') { startDig(); return; }
   if (activePrompt.kind === 'collect') {
     const c = activePrompt.obj;
@@ -649,6 +678,7 @@ function openCampModal(camp) {
 }
 
 window.restAtCamp = (targetTime) => {
+  if (party.remote) { closeModal(); showToast('由房主调整营地时间');return; }
   if (targetTime <= state.time) state.day += 1;
   state.time = targetTime;
   state.pet.energy = 100;
@@ -799,12 +829,20 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if(e.target instanceof HTMLInputElement && k!=='escape')return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   keys[k] = true;
   if (!state.started) return;
   if (k === 'escape' && currentModal) { closeModal(); return; }
   if (currentModal) return;
-  if ((k === ' ' || k === 'r') && !e.repeat) triggerInteract();
+  if (builder.focus) {
+    if (!e.repeat) builder.key(k);
+    if (k === 'enter') e.preventDefault();
+    return;
+  }
+  if (k === 'n' && !e.repeat) document.getElementById('btnParty').click();
+  else if (k === 'b' && !e.repeat) builder.toggle();
+  else if ((k === ' ' || k === 'r') && !e.repeat) triggerInteract();
   else if (k === 't' && !e.repeat) toggleTrack();
   else if (k === 'p') petCompanion();
   else if (k === 'f') feedBestItem();
@@ -874,6 +912,7 @@ function enterGame() {
   document.getElementById('hudRoot').classList.remove('hidden');
   document.getElementById('touchControls').classList.remove('hidden');
   showCampBanner('BASE CAMP', '休整、烹饪并陪伴你的伙伴');
+  room.enter();
   updateHUD();
   sfx.discover();
 }
@@ -889,6 +928,12 @@ document.getElementById('btnStartNew').addEventListener('click', () => {
 });
 
 const saved = loadGame();
+if (invitation(location.href)) {
+  document.querySelector('.title-sub').textContent='朋友邀请你一起建设营地';
+  const start=document.getElementById('btnStartNew');
+  if(saved?.pet)start.classList.add('hidden');
+  document.getElementById(saved?.pet?'btnContinue':'btnStartNew').textContent='加入朋友的营地';
+}
 if (saved && saved.pet) {
   const cb = document.getElementById('btnContinue');
   cb.classList.remove('hidden');
@@ -926,7 +971,7 @@ function animate(now) {
   }
 
   // Time & Lighting cycle
-  if (state.started && !currentModal) {
+  if (state.started && !currentModal && !party.remote) {
     state.time += dt * 1.5;
     if (state.time >= 1440) { state.time -= 1440; state.day += 1; }
   }
@@ -955,7 +1000,7 @@ function animate(now) {
     sunLight.intensity = 0.35 + t * 1.5;
     hemiLight.intensity = 0.34 + t * 0.51;
   }
-  const wet = valleyWeather(state, state.started && !currentModal ? dt : 0, elapsed, nightAmt, tmpSky);
+  const wet = valleyWeather(state, state.started && !currentModal && !party.remote ? dt : 0, elapsed, nightAmt, tmpSky);
   scene.background.copy(tmpSky);
   scene.fog.color.copy(tmpSky);
   fireflyMat.opacity = Math.max(0, nightAmt * 0.9) * (1 - wet);
@@ -967,11 +1012,16 @@ function animate(now) {
   }
   fireflyGeo.attributes.position.needsUpdate = true;
 
+  // The campfires are far apart. Keep all flame animations, but only
+  // evaluate the nearest local light per pixel on compact displays.
+  const localFire = compactShadows ? campObjects.reduce((a,b) =>
+    a.group.position.distanceToSquared(camTarget) < b.group.position.distanceToSquared(camTarget) ? a : b) : null;
   // Animate campfires
   for (const cp of campObjects) {
     const f = Math.sin(elapsed * 11 + cp.x) * 0.14;
     cp.flameOuter.scale.set(1 + f * 0.6, 1 + f, 1 + f * 0.6);
     cp.flameInner.scale.set(1 - f * 0.4, 1 + f * 1.2, 1 - f * 0.4);
+    cp.fireLight.visible = !localFire || cp === localFire;
     cp.fireLight.intensity = 3.8 + nightAmt * 4.5 + Math.sin(elapsed * 14) * 0.6;
   }
 
@@ -1016,7 +1066,7 @@ function animate(now) {
   // Player Movement (camera-relative so 45° controls feel intuitive!)
   const pl = state.player;
   let ix = 0, iz = 0;
-  if (state.started && !currentModal && !fishing.active && !dig) {
+  if (state.started && !currentModal && !fishing.active && !dig && !builder.focus) {
     if (keys['w'] || keys['arrowup'] || touchDirs.up) iz -= 1;
     if (keys['s'] || keys['arrowdown'] || touchDirs.down) iz += 1;
     if (keys['a'] || keys['arrowleft'] || touchDirs.left) ix -= 1;
@@ -1168,12 +1218,12 @@ function animate(now) {
     camTarget.set(-16, 0.9, 13.5);
   } else {
     // Reframe the whole party while unearthing a cache, even in portrait.
-    const focus = dig?.point ?? pl;
+    const focus = builder.focus ?? dig?.point ?? pl;
     camTarget.lerp(new THREE.Vector3(focus.x, getTerrainHeight(focus.x, focus.z) + 0.9, focus.z), Math.min(1, dt * 6));
   }
   const reveal = dig ? THREE.MathUtils.smoothstep(dig.age,0,.8) *
     (1-THREE.MathUtils.smoothstep(dig.age,2.6,3.4)) : 0;
-  const frame = THREE.MathUtils.lerp(camDist, Math.max(11, 3.1 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360))), reveal);
+  const frame = builder.focus ? Math.max(23, 18 / camera.aspect) : THREE.MathUtils.lerp(camDist, Math.max(11, 3.1 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360))), reveal);
   const hDist = Math.cos(CAM_PITCH) * frame;
   const vDist = Math.sin(CAM_PITCH) * frame;
   camera.position.set(
@@ -1186,6 +1236,16 @@ function animate(now) {
   // Follow sun shadow frustum smoothly
   sunLight.position.set(camTarget.x + 24, camTarget.y + 34, camTarget.z + 20);
   sunLight.target.position.copy(camTarget);
+  if (compactShadows) {
+    // Expand only when zoomed out, especially for the portrait building view.
+    const span = Math.min(36,Math.max(18,Math.ceil(frame*Math.max(.85,camera.aspect*.54))));
+    const frustum=sunLight.shadow.camera;
+    if(frustum.right!==span){
+      Object.assign(frustum,{left:-span,bottom:-span,right:span,top:span});
+      frustum.updateProjectionMatrix();
+      sunLight.shadow.bias = -.0006 * span/18;
+    }
+  }
 
   // Project 3D pet speech bubble to screen
   const bubbleEl = document.getElementById('petBubble3D');
@@ -1206,6 +1266,8 @@ function animate(now) {
     updateHUD();
   }
 
+  builder.sync(dt, elapsed, nightAmt);
+  drawFriends(dt,elapsed);
   renderer.render(scene, camera);
 }
 

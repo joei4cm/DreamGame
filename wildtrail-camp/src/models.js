@@ -7,13 +7,13 @@ function shadow(mesh, receive = false) {
   return mesh;
 }
 
-export function createExplorer() {
+export function createExplorer(jacket = 0x3b7660) {
   const root = new THREE.Group();
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d6b5, roughness: 0.72 });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x3b7660, roughness: 0.78 });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: jacket, roughness: 0.78 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4b4036, roughness: 0.85 });
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x613e25, roughness: 0.82 });
   const hatMat = new THREE.MeshStandardMaterial({ color: 0xe6b65c, roughness: 0.75 });
@@ -106,7 +106,7 @@ export function createExplorer() {
 
   return {
     root,
-    parts: { bodyPivot, leftLeg, rightLeg, leftArm, rightArm },
+    parts: { bodyPivot, leftLeg, rightLeg, leftArm, rightArm, jacketMat },
   };
 }
 
