@@ -1,0 +1,1049 @@
+import * as THREE from 'three';
+import './style.css';
+import {
+  WORLD_HALF, PET_TYPES, ITEMS, RECIPES, BIOMES, CAMPSITES, LANDMARKS, WEATHERS, ACCESSORIES,
+} from './data.js';
+import { SoundEngine } from './audio.js';
+import {
+  buildTerrainMesh, buildWaterAndStructures, getTerrainHeight, isInWater, distToRiver, LAKE, DOCK,
+} from './world.js';
+import {
+  createExplorer, createPetModel, createCampSite, createTree, createCollectibleMesh, createLandmarkPedestal,
+} from './models.js';
+
+const SAVE_KEY = 'wildtrail_3d_save_v1';
+const sfx = new SoundEngine();
+
+// =========================================================================
+//  Renderer & Scene Setup
+// =========================================================================
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x90ccf0);
+scene.fog = new THREE.FogExp2(0x9ed2f2, 0.0115);
+
+// 45° Elevated Camera (classic 3D diorama / 3/4 isometric adventure view)
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 220);
+let camYaw = Math.PI * 0.25;   // 45° diagonal angle
+let camDist = 20;              // zoom distance
+const CAM_PITCH = Math.PI / 4; // true 45° downward pitch
+const camTarget = new THREE.Vector3(-16, 0.8, 12);
+
+// Lights
+const hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x567d46, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff1cc, 1.85);
+sunLight.position.set(28, 38, 22);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 110;
+const sc = 36;
+sunLight.shadow.camera.left = -sc;
+sunLight.shadow.camera.right = sc;
+sunLight.shadow.camera.top = sc;
+sunLight.shadow.camera.bottom = -sc;
+sunLight.shadow.bias = -0.0006;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+// =========================================================================
+//  World Building
+// =========================================================================
+scene.add(buildTerrainMesh());
+const { group: waterGroup, water } = buildWaterAndStructures();
+scene.add(waterGroup);
+
+// Populate Trees (deterministic pretty layout)
+let seed = 7331;
+const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+const trees = [];
+for (let i = 0; i < 115; i++) {
+  const x = (rand() - 0.5) * (WORLD_HALF * 1.85);
+  const z = (rand() - 0.5) * (WORLD_HALF * 1.85);
+  if (isInWater(x, z) || distToRiver(x, z) < 3.6) continue;
+  if (CAMPSITES.some(c => Math.hypot(x - c.x, z - c.z) < 7.2)) continue;
+  if (LANDMARKS.some(l => Math.hypot(x - l.x, z - l.z) < 3.6)) continue;
+  if (Math.abs(z - 10) < 2.8 && x > -18 && x < 14) continue;
+  if (Math.abs(x + 8) < 2.8 && z > -18 && z < 12) continue;
+  if (Math.abs(z + 16) < 2.8 && x > -6 && x < 22) continue;
+  if (Math.hypot(x - DOCK.x, z - DOCK.z) < 4.5) continue;
+
+  const type = z < -5 && x < 8 ? 'oak' : (x > 9 || z < -8 ? 'pine' : 'birch');
+  const scale = 0.85 + rand() * 0.55;
+  const t = createTree(type, scale);
+  t.position.set(x, getTerrainHeight(x, z) - 0.08, z);
+  t.rotation.y = rand() * Math.PI * 2;
+  scene.add(t);
+  trees.push({ x, z, r: 0.72 * scale });
+}
+
+// Boulders
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x878b86, roughness: 0.92, flatShading: true });
+for (let i = 0; i < 28; i++) {
+  const x = (rand() - 0.5) * (WORLD_HALF * 1.8);
+  const z = (rand() - 0.5) * (WORLD_HALF * 1.8);
+  if (isInWater(x, z) || CAMPSITES.some(c => Math.hypot(x - c.x, z - c.z) < 7)) continue;
+  const r = 0.48 + rand() * 0.6;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
+  rock.castShadow = true; rock.receiveShadow = true;
+  rock.position.set(x, getTerrainHeight(x, z) + r * 0.3, z);
+  rock.scale.set(1.2, 0.75, 1.0);
+  scene.add(rock);
+}
+
+// Campsites
+const campObjects = CAMPSITES.map(c => {
+  const obj = createCampSite(c);
+  obj.group.position.set(c.x, getTerrainHeight(c.x, c.z), c.z);
+  scene.add(obj.group);
+  return { ...c, ...obj };
+});
+
+// Landmarks
+const landmarkObjects = LANDMARKS.map(l => {
+  const obj = createLandmarkPedestal();
+  obj.group.position.set(l.x, getTerrainHeight(l.x, l.z), l.z);
+  scene.add(obj.group);
+  return { ...l, ...obj };
+});
+
+// Collectibles
+const collectibles = [];
+function spawnCollectibleBatch(type, cx, cz, spread, count) {
+  let added = 0, tries = 0;
+  while (added < count && tries < 60) {
+    tries++;
+    const a = rand() * Math.PI * 2;
+    const dist = 2.6 + rand() * spread;
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    if (Math.abs(x) > WORLD_HALF - 5 || Math.abs(z) > WORLD_HALF - 5) continue;
+    if (isInWater(x, z)) continue;
+    if (collectibles.some(c => Math.hypot(c.x - x, c.z - z) < 2.2)) continue;
+    const mesh = createCollectibleMesh(type);
+    const y = getTerrainHeight(x, z);
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    collectibles.push({ type, x, z, y, mesh, picked: false, respawn: 0, phase: rand() * 6.28 });
+    added++;
+  }
+}
+spawnCollectibleBatch('berry', -15, 12, 8.5, 6);
+spawnCollectibleBatch('wood', -17, 13, 9, 5);
+spawnCollectibleBatch('mushroom', 2, 18, 9, 6);
+spawnCollectibleBatch('herb', -4, -16, 9, 6);
+spawnCollectibleBatch('berry', -3, -15, 7, 3);
+spawnCollectibleBatch('mushroom', 16, 6, 8, 4);
+spawnCollectibleBatch('starberry', 22, -18, 7, 4);
+
+// Fireflies (night/dusk ambiance)
+const fireflyGeo = new THREE.BufferGeometry();
+const ffCount = 48;
+const ffPos = new Float32Array(ffCount * 3);
+const ffSeeds = [];
+for (let i = 0; i < ffCount; i++) {
+  const x = (rand() - 0.5) * 62;
+  const z = (rand() - 0.5) * 62;
+  ffPos[i * 3] = x;
+  ffPos[i * 3 + 1] = getTerrainHeight(x, z) + 1.2 + rand() * 1.8;
+  ffPos[i * 3 + 2] = z;
+  ffSeeds.push({ baseY: ffPos[i * 3 + 1], phase: rand() * 6.28, sp: 1 + rand() * 1.4 });
+}
+fireflyGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+const fireflyMat = new THREE.PointsMaterial({ color: 0xffe97a, size: 0.32, transparent: true, opacity: 0 });
+const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+scene.add(fireflies);
+
+// Fishing Bobber & Stick mesh
+const bobber = new THREE.Mesh(
+  new THREE.SphereGeometry(0.22, 10, 8),
+  new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x550810, emissiveIntensity: 0.3 })
+);
+bobber.visible = false;
+scene.add(bobber);
+
+const stickMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.06, 0.07, 0.95, 6),
+  new THREE.MeshStandardMaterial({ color: 0x7c4e2a, roughness: 0.9 })
+);
+stickMesh.rotation.z = Math.PI / 2;
+stickMesh.visible = false;
+scene.add(stickMesh);
+
+// =========================================================================
+//  Player & Pet State
+// =========================================================================
+function createDefaultState(petType = 'fox', petName = '橘宝') {
+  return {
+    started: false,
+    day: 1,
+    time: 8.6 * 60, // minutes
+    weatherIdx: 0,
+    weatherTimer: 90,
+    player: { x: -16, z: 16.5, rotY: Math.PI, walkCycle: 0, moving: false },
+    pet: {
+      type: petType,
+      name: petName || PET_TYPES[petType].name,
+      x: -17.6, z: 16.2, rotY: Math.PI, walkCycle: 0,
+      lv: 1, xp: 0, xpNext: 60,
+      hunger: 86, energy: 92, bond: 30,
+      bubble: '', bubbleTimer: 0, jump: 0, sleeping: false,
+    },
+    inv: { berry: 2, mushroom: 1, wood: 2, herb: 1, fish: 0, starberry: 0, roastBerry: 0, shroomSoup: 0, grilledFish: 0, starPicnic: 0 },
+    discovered: [],
+    stats: { gathered: 0, cooked: 0, fished: 0, petted: 0 },
+  };
+}
+
+let state = createDefaultState();
+let activePetChoice = 'fox';
+let explorer = createExplorer();
+scene.add(explorer.root);
+
+let petModel = createPetModel(state.pet.type);
+scene.add(petModel.root);
+
+function rebuildPetModel(type) {
+  scene.remove(petModel.root);
+  petModel = createPetModel(type);
+  scene.add(petModel.root);
+}
+
+// =========================================================================
+//  Input, UI, & Helpers
+// =========================================================================
+const keys = {};
+const touchDirs = { up: false, down: false, left: false, right: false };
+let currentModal = null;
+let activePrompt = null;
+let lastCampId = 'base_camp';
+let fishing = { active: false, phase: 'idle', timer: 0, biteWindow: 0 };
+let stickState = null;
+
+function saveGame() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function showToast(text, color = '#fff7e0') {
+  const layer = document.getElementById('toastLayer');
+  const el = document.createElement('div');
+  el.className = 'toast-item glass-pill';
+  el.style.color = color;
+  el.textContent = text;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 2350);
+}
+
+function showCampBanner(title, sub) {
+  const b = document.getElementById('campBanner');
+  document.getElementById('campBannerTitle').textContent = title;
+  document.getElementById('campBannerSub').textContent = sub;
+  b.classList.remove('hidden');
+  b.style.animation = 'none';
+  void b.offsetWidth;
+  b.style.animation = '';
+  setTimeout(() => b.classList.add('hidden'), 3400);
+}
+
+function setPetBubble(msg, dur = 2.6) {
+  state.pet.bubble = msg;
+  state.pet.bubbleTimer = dur;
+}
+
+function addXP(amount) {
+  const p = state.pet;
+  p.xp += amount;
+  while (p.xp >= p.xpNext) {
+    p.xp -= p.xpNext;
+    p.lv += 1;
+    p.xpNext = Math.round(p.xpNext * 1.45);
+    p.bond = Math.min(100, p.bond + 10);
+    p.energy = Math.min(100, p.energy + 20);
+    sfx.levelUp();
+    const acc = ACCESSORIES.find(a => a.lv === p.lv);
+    showToast(`🎉 ${p.name} 升到 Lv.${p.lv}！` + (acc ? ` 解锁 3D 配饰「${acc.name}」` : ''), '#ffe28a');
+    setPetBubble(acc ? `新配饰: ${acc.name}!` : '变强啦! ★', 3.4);
+  }
+  saveGame();
+}
+
+function formatClock(mins) {
+  const m = Math.floor(mins) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor((m % 60) / 5) * 5).padStart(2, '0')}`;
+}
+
+function getBiomeName() {
+  let best = BIOMES[0], bd = Infinity;
+  for (const b of BIOMES) {
+    const d = Math.hypot(state.player.x - b.x, state.player.z - b.z);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best.name;
+}
+
+function getObjectiveText() {
+  if (state.stats.petted < 1) return '按 P 或点击伙伴，和它打个招呼';
+  if (state.stats.gathered < 2) return `在附近采集 2 份物资（${state.stats.gathered}/2）`;
+  if (state.discovered.length < 3) return `跟随指南针打卡风景地标（${state.discovered.length}/5）`;
+  if (state.stats.cooked < 1) return '靠近篝火按 Space 烹饪露营美食';
+  if (state.stats.fished < 1) return '前往「松林瀑布湖」木栈道钓鱼';
+  if (state.discovered.length < 5) return `收集全部 5 处旅途明信片（${state.discovered.length}/5）`;
+  return '自由露营中！陪伴伙伴解锁全部 3D 配饰 ✨';
+}
+
+function updateHUD() {
+  const p = state.pet;
+  const pt = PET_TYPES[p.type];
+  document.getElementById('biomeName').textContent = getBiomeName();
+  document.getElementById('objectiveText').textContent = getObjectiveText();
+  document.getElementById('clockText').textContent = formatClock(state.time);
+  document.getElementById('dayText').textContent = `D${state.day}`;
+  const isNight = state.time < 340 || state.time > 1200;
+  const weather = WEATHERS[state.weatherIdx];
+  document.getElementById('weatherIcon').textContent = isNight && weather.id !== 'rain' ? '🌙' : weather.icon;
+  document.getElementById('weatherText').textContent = isNight ? '星空' : weather.name;
+  document.getElementById('photoBadge').textContent = `${state.discovered.length}/${LANDMARKS.length}`;
+
+  document.getElementById('petAvatar').textContent = pt.emoji;
+  document.getElementById('petNameHud').textContent = p.name;
+  document.getElementById('petLvHud').textContent = `Lv.${p.lv}`;
+  document.getElementById('petMoodHud').textContent = p.sleeping ? '💤 正在打盹' : p.hunger < 28 ? '🥺 肚子饿了' : p.energy < 25 ? '😪 有点累了' : p.bond >= 70 ? '🥰 超级粘你' : '😊 心情愉快';
+  document.getElementById('barHunger').style.width = `${Math.round(p.hunger)}%`;
+  document.getElementById('valHunger').textContent = Math.round(p.hunger);
+  document.getElementById('barEnergy').style.width = `${Math.round(p.energy)}%`;
+  document.getElementById('valEnergy').textContent = Math.round(p.energy);
+  document.getElementById('barBond').style.width = `${Math.round(p.bond)}%`;
+  document.getElementById('valBond').textContent = Math.round(p.bond);
+  document.getElementById('barXp').style.width = `${Math.min(100, Math.round((p.xp / p.xpNext) * 100))}%`;
+  document.getElementById('petAccHint').textContent = `EXP ${p.xp}/${p.xpNext}`;
+
+  // Compass bearing relative to current camera yaw
+  const target = LANDMARKS.find(l => !state.discovered.includes(l.id)) || LANDMARKS[4];
+  const dx = target.x - state.player.x;
+  const dz = target.z - state.player.z;
+  const meters = Math.round(Math.hypot(dx, dz) * 1.4);
+  const worldAngle = Math.atan2(dx, -dz);
+  const relDeg = ((worldAngle + camYaw) * 180) / Math.PI;
+  document.getElementById('compassArrow').style.transform = `rotate(${relDeg}deg)`;
+  document.getElementById('compassLabel').textContent = `${target.name} · ${meters}m`;
+
+  const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const cIdx = Math.round((((-camYaw * 180) / Math.PI) % 360 + 360) % 360 / 45) % 8;
+  document.getElementById('compassCardinal').textContent = cardinals[cIdx];
+
+  const banner = document.getElementById('interactBanner');
+  if (activePrompt && !currentModal && !fishing.active) {
+    banner.classList.remove('hidden');
+    document.getElementById('interactText').textContent = activePrompt.label;
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+// =========================================================================
+//  Actions: Pet / Feed / Fetch / Gather / Fish / Camp
+// =========================================================================
+function petCompanion() {
+  const p = state.pet;
+  sfx.petSound(p.type);
+  p.sleeping = false;
+  p.jump = 1;
+  p.bond = Math.min(100, p.bond + 8);
+  state.stats.petted += 1;
+  const lines = ['好舒服~ ♥', '最喜欢 3D 露营啦！', '蹭蹭你的裤脚~', '继续去山顶探险吧！'];
+  setPetBubble(lines[Math.floor(Math.random() * lines.length)], 2.4);
+  addXP(10);
+  showToast(`抚摸了 ${p.name} · 亲密度 +8`, '#ffb8c2');
+  updateHUD();
+}
+
+function feedBestItem(specificKey = null) {
+  const order = specificKey ? [specificKey] : ['grilledFish', 'shroomSoup', 'roastBerry', 'starPicnic', 'starberry', 'fish', 'berry', 'mushroom', 'herb'];
+  const key = order.find(k => (state.inv[k] || 0) > 0 && ITEMS[k].hunger > 0);
+  if (!key) { showToast('背包里没有食物啦，去采集或钓鱼吧！', '#ffd18a'); return false; }
+  const item = ITEMS[key];
+  state.inv[key] -= 1;
+  const p = state.pet;
+  p.sleeping = false;
+  p.hunger = Math.min(100, p.hunger + item.hunger);
+  p.energy = Math.min(100, p.energy + item.energy);
+  p.bond = Math.min(100, p.bond + item.bond);
+  p.jump = 1;
+  sfx.eat();
+  setPetBubble(`好吃！${item.icon}`, 2.5);
+  addXP(item.cooked ? 22 : 12);
+  showToast(`喂了 ${item.name}：饱食+${item.hunger} 亲密+${item.bond}`, '#ffe399');
+  saveGame(); updateHUD();
+  return true;
+}
+
+function throwStick() {
+  const pl = state.player;
+  const tx = Math.max(-WORLD_HALF + 6, Math.min(WORLD_HALF - 6, pl.x + Math.sin(pl.rotY) * 6.5));
+  const tz = Math.max(-WORLD_HALF + 6, Math.min(WORLD_HALF - 6, pl.z + Math.cos(pl.rotY) * 6.5));
+  if (isInWater(tx, tz)) { showToast('前面是水边，换个方向丢树枝吧~', '#bfe9ff'); return; }
+  stickState = { sx: pl.x, sz: pl.z, tx, tz, x: pl.x, z: pl.z, t: 0, fetched: false };
+  stickMesh.visible = true;
+  state.pet.sleeping = false;
+  setPetBubble('我去捡回来！', 2.2);
+  sfx.gather();
+}
+
+function findInteractable() {
+  const pl = state.player;
+  for (const c of collectibles) {
+    if (c.picked) continue;
+    if (Math.hypot(pl.x - c.x, pl.z - c.z) < 2.6) {
+      return { kind: 'collect', obj: c, label: `采集 ${ITEMS[c.type].icon} ${ITEMS[c.type].name}` };
+    }
+  }
+  for (const l of landmarkObjects) {
+    if (state.discovered.includes(l.id)) continue;
+    if (Math.hypot(pl.x - l.x, pl.z - l.z) < 3.4) {
+      return { kind: 'landmark', obj: l, label: `📸 拍照打卡「${l.name}」` };
+    }
+  }
+  if (Math.hypot(pl.x - DOCK.x, pl.z - DOCK.z) < 3.2) {
+    return { kind: 'fish', obj: DOCK, label: '🎣 在松林瀑布湖垂钓' };
+  }
+  for (const cp of campObjects) {
+    if (Math.hypot(pl.x - cp.x, pl.z - cp.z) < 4.5) {
+      return { kind: 'camp', obj: cp, label: `⛺ 进入「${cp.name}」` };
+    }
+  }
+  return null;
+}
+
+function triggerInteract() {
+  if (fishing.active) { pullFishingRod(); return; }
+  if (!activePrompt) return;
+  if (activePrompt.kind === 'collect') {
+    const c = activePrompt.obj;
+    c.picked = true; c.mesh.visible = false; c.respawn = 45;
+    const extra = Math.random() < PET_TYPES[state.pet.type].gatherBonus ? 1 : 0;
+    const total = 1 + extra;
+    state.inv[c.type] = (state.inv[c.type] || 0) + total;
+    state.stats.gathered += 1;
+    state.pet.energy = Math.max(10, state.pet.energy - 1.5);
+    sfx.gather();
+    showToast(`获得 ${ITEMS[c.type].icon} ${ITEMS[c.type].name} ×${total}` + (extra ? '（伙伴嗅到啦！）' : ''), '#e9ffba');
+    if (extra) setPetBubble('找到双份啦！', 2.0);
+    addXP(8);
+  } else if (activePrompt.kind === 'landmark') {
+    const l = activePrompt.obj;
+    state.discovered.push(l.id);
+    sfx.discover();
+    setPetBubble('咔嚓！风景超赞！', 3.0);
+    addXP(38);
+    openPostcardModal(l);
+  } else if (activePrompt.kind === 'fish') {
+    startFishing();
+  } else if (activePrompt.kind === 'camp') {
+    openCampModal(activePrompt.obj);
+  }
+  saveGame(); updateHUD();
+}
+
+function startFishing() {
+  fishing = {
+    active: true,
+    phase: 'waiting',
+    timer: Math.max(1.2, (2.2 + Math.random() * 2.2) * (1 - PET_TYPES[state.pet.type].fishBonus * 0.4)),
+    biteWindow: 0,
+  };
+  bobber.visible = true;
+  bobber.position.set(DOCK.x + 3.4, -0.25, DOCK.z);
+  document.getElementById('fishingPanel').classList.remove('hidden');
+  document.getElementById('fishIcon').textContent = '🎣';
+  document.getElementById('fishStatus').textContent = '等待鱼儿上钩…';
+  setPetBubble('静静等鱼来~', 2.2);
+}
+
+function pullFishingRod() {
+  if (!fishing.active) return;
+  if (fishing.phase === 'bite') {
+    sfx.splash();
+    const lucky = Math.random() < PET_TYPES[state.pet.type].fishBonus;
+    const count = lucky ? 2 : 1;
+    state.inv.fish = (state.inv.fish || 0) + count;
+    state.stats.fished += 1;
+    showToast(`🐟 钓到溪流鲜鱼 ×${count}` + (lucky ? '（云朵猫好运！）' : ''), '#b8f2ff');
+    setPetBubble('有烤鱼吃啦！', 2.6);
+    addXP(26);
+    saveGame();
+  } else {
+    showToast('太早拉竿啦，鱼儿游走了~', '#d7e3fc');
+  }
+  fishing.active = false; fishing.phase = 'idle'; bobber.visible = false;
+  document.getElementById('fishingPanel').classList.add('hidden');
+}
+
+// =========================================================================
+//  Modals
+// =========================================================================
+function openModal(title, html) {
+  currentModal = title;
+  document.getElementById('modalTitle').innerHTML = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalOverlay').classList.remove('hidden');
+}
+function closeModal() {
+  currentModal = null;
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+
+function openCampModal(camp) {
+  const html = `
+    <div class="modal-tile highlight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div>
+        <div style="font-weight:700;font-size:15px;">${camp.name} · ${camp.en}</div>
+        <div style="font-size:12px;opacity:.8;margin-top:3px;">在篝火旁休整恢复活力、切换昼夜，或烹饪美食喂给 ${state.pet.name}。</div>
+      </div>
+      <span style="font-size:30px;">🔥</span>
+    </div>
+    <div class="modal-grid-2">
+      <button type="button" class="btn-soft modal-tile" onclick="window.restAtCamp(6.5*60)">
+        <div style="font-weight:700;">🌅 睡到清晨 (06:30)</div>
+        <div style="font-size:11px;opacity:.72;margin-top:3px;">恢复 100% 活力，开启新的一天</div>
+      </button>
+      <button type="button" class="btn-soft modal-tile" onclick="window.restAtCamp(17.5*60)">
+        <div style="font-weight:700;">🌇 休整到晚霞 (17:30)</div>
+        <div style="font-size:11px;opacity:.72;margin-top:3px;">最适合看山谷日落的黄金时刻</div>
+      </button>
+      <button type="button" class="btn-soft modal-tile" onclick="window.restAtCamp(21*60)">
+        <div style="font-weight:700;">🌌 守候星空 (21:00)</div>
+        <div style="font-size:11px;opacity:.72;margin-top:3px;">萤火虫与暖黄营火最迷人</div>
+      </button>
+      <button type="button" class="btn-warm modal-tile" onclick="window.openBagModal()">
+        <div style="font-weight:700;">🍲 篝火烹饪与背包</div>
+        <div style="font-size:11px;opacity:.9;margin-top:3px;">做一道热腾腾的露营料理</div>
+      </button>
+    </div>
+    <div style="font-size:12px;color:#ffe399;font-weight:700;">快速移步其他营地</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      ${CAMPSITES.map(c => `<button type="button" class="btn-soft btn-sm" onclick="window.travelToCamp('${c.id}')">⛺ ${c.name}</button>`).join('')}
+    </div>
+  `;
+  openModal(`⛺ ${camp.name}`, html);
+}
+
+window.restAtCamp = (targetTime) => {
+  if (targetTime <= state.time) state.day += 1;
+  state.time = targetTime;
+  state.pet.energy = 100;
+  state.pet.bond = Math.min(100, state.pet.bond + 6);
+  state.pet.sleeping = false;
+  state.weatherIdx = Math.floor(Math.random() * WEATHERS.length);
+  sfx.cook();
+  setPetBubble('睡得真香！活力满满~', 2.8);
+  addXP(15);
+  showToast(`⛺ 休息好了！现在是第 ${state.day} 天 ${formatClock(state.time)}`, '#ffe8a3');
+  saveGame(); closeModal(); updateHUD();
+};
+
+window.travelToCamp = (id) => {
+  const c = CAMPSITES.find(x => x.id === id);
+  if (!c) return;
+  state.player.x = c.x; state.player.z = c.z + 4.2;
+  state.pet.x = c.x - 1.6; state.pet.z = c.z + 4.2;
+  showCampBanner(c.en, c.name);
+  sfx.gather(); closeModal(); saveGame();
+};
+
+window.openBagModal = () => {
+  const invKeys = Object.keys(ITEMS).filter(k => (state.inv[k] || 0) > 0);
+  const html = `
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#ffe399;">
+      <span>点击食物直接喂给 ${state.pet.name}</span>
+      <span>EXP ${state.pet.xp}/${state.pet.xpNext}</span>
+    </div>
+    <div class="modal-grid-3">
+      ${invKeys.length ? invKeys.map(k => {
+        const it = ITEMS[k];
+        return `<button type="button" class="btn-soft modal-tile" ${it.hunger > 0 ? `onclick="window.feedFromBag('${k}')"` : ''}>
+          <div style="display:flex;justify-content:space-between;font-size:18px;"><span>${it.icon}</span><strong style="font-size:12px;color:#ffd166;">×${state.inv[k]}</strong></div>
+          <div style="font-size:12px;font-weight:700;margin-top:4px;">${it.name}</div>
+          <div style="font-size:10px;opacity:.72;">${it.hunger > 0 ? `饱食+${it.hunger} 亲密+${it.bond}` : '露营材料'}</div>
+        </button>`;
+      }).join('') : '<div style="opacity:.7;font-size:12px;">背包空空的，快去采集吧！</div>'}
+    </div>
+    <div style="font-size:12px;color:#ffe399;font-weight:700;margin-top:4px;">🍲 篝火料理食谱</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${RECIPES.map(r => {
+        const out = ITEMS[r.id];
+        const ok = Object.entries(r.need).every(([k, n]) => (state.inv[k] || 0) >= n);
+        const req = Object.entries(r.need).map(([k, n]) => {
+          const have = state.inv[k] || 0;
+          return `<span class="${have >= n ? 'ok-txt' : 'bad-txt'}">${ITEMS[k].icon}${ITEMS[k].name} ${have}/${n}</span>`;
+        }).join(' · ');
+        return `<div class="recipe-row">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${out.icon} ${out.name} <span style="font-size:10px;color:#ffd166;">+${r.xp}XP</span></div>
+            <div style="font-size:11px;opacity:.82;margin-top:2px;">${req}</div>
+          </div>
+          <button type="button" class="${ok ? 'btn-warm' : 'btn-soft'} btn-sm" onclick="window.cookRecipe('${r.id}')">烹饪</button>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  openModal('🎒 营包与篝火烹饪', html);
+};
+
+window.feedFromBag = (k) => { if (feedBestItem(k)) window.openBagModal(); };
+window.cookRecipe = (id) => {
+  const r = RECIPES.find(x => x.id === id);
+  if (!r || !Object.entries(r.need).every(([k, n]) => (state.inv[k] || 0) >= n)) {
+    showToast('材料还不够哦！', '#ffd1a3'); return;
+  }
+  Object.entries(r.need).forEach(([k, n]) => { state.inv[k] -= n; });
+  state.inv[id] = (state.inv[id] || 0) + 1;
+  state.stats.cooked += 1;
+  sfx.cook(); addXP(r.xp);
+  showToast(`🍲 做好了 ${ITEMS[id].icon} ${ITEMS[id].name}！`, '#ffe88a');
+  setPetBubble('好香啊！流口水~', 2.6);
+  saveGame(); window.openBagModal(); updateHUD();
+};
+
+window.openJournalModal = () => {
+  const p = state.pet, pt = PET_TYPES[p.type];
+  const unlocked = ACCESSORIES.filter(a => p.lv >= a.lv).map(a => a.name).join('、') || '暂无（Lv.2 解锁红丝巾）';
+  const html = `
+    <div class="modal-tile highlight" style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:36px;">${pt.emoji}</span>
+      <div>
+        <div style="font-weight:700;font-size:15px;">${p.name} · ${pt.name} (Lv.${p.lv})</div>
+        <div style="font-size:12px;opacity:.82;margin-top:2px;">${pt.trait}</div>
+        <div style="font-size:11px;color:#ffe399;margin-top:2px;">3D 配饰：${unlocked}</div>
+      </div>
+    </div>
+    <div class="modal-grid-4">
+      <div class="modal-tile"><div style="font-size:18px;font-weight:800;color:#ffe399;">${state.stats.gathered}</div><div style="font-size:10px;opacity:.72;">采集</div></div>
+      <div class="modal-tile"><div style="font-size:18px;font-weight:800;color:#ffe399;">${state.stats.cooked}</div><div style="font-size:10px;opacity:.72;">烹饪</div></div>
+      <div class="modal-tile"><div style="font-size:18px;font-weight:800;color:#ffe399;">${state.stats.fished}</div><div style="font-size:10px;opacity:.72;">垂钓</div></div>
+      <div class="modal-tile"><div style="font-size:18px;font-weight:800;color:#ffe399;">${state.day}</div><div style="font-size:10px;opacity:.72;">天数</div></div>
+    </div>
+    <div style="font-size:12px;color:#ffe399;font-weight:700;">📸 旅途明信片 (${state.discovered.length}/${LANDMARKS.length})</div>
+    <div class="modal-grid-2">
+      ${LANDMARKS.map(l => {
+        const found = state.discovered.includes(l.id);
+        return `<div class="modal-tile ${found ? 'highlight' : ''}">
+          <div style="display:flex;justify-content:space-between;"><span>${found ? l.emoji : '🔒'}</span><span style="font-size:10px;opacity:.7;">${l.biome}</span></div>
+          <div style="font-weight:700;font-size:13px;margin-top:4px;">${found ? l.name : '未探索地标'}</div>
+          <div style="font-size:11px;opacity:.78;margin-top:2px;">${found ? l.desc : '跟随顶部指南针去打卡拍照'}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  openModal('📖 山野旅途手账', html);
+};
+
+function openPostcardModal(l) {
+  openModal('📸 拍到新明信片！', `
+    <div class="modal-tile highlight" style="text-align:center;padding:24px;">
+      <div style="font-size:48px;">${l.emoji}</div>
+      <div style="font-size:11px;letter-spacing:.14em;opacity:.8;margin-top:6px;">POSTCARD · DAY ${state.day}</div>
+      <div style="font-size:20px;font-weight:800;margin-top:4px;">${l.name}</div>
+      <div style="font-size:13px;opacity:.88;margin-top:8px;">${l.desc}</div>
+      <div style="font-size:12px;color:#ffe399;margin-top:12px;">与 ${state.pet.name} 合影纪念 · EXP +38</div>
+    </div>
+    <button type="button" class="btn-warm btn-lg" onclick="document.getElementById('btnModalClose').click()">收入旅途手账 ✨</button>
+  `);
+}
+
+// =========================================================================
+//  Event Listeners
+// =========================================================================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if (!state.started) return;
+  if (k === 'escape' && currentModal) { closeModal(); return; }
+  if (currentModal) return;
+  if (k === ' ' || k === 'r') triggerInteract();
+  else if (k === 'p') petCompanion();
+  else if (k === 'f') feedBestItem();
+  else if (k === 'c') window.openBagModal();
+  else if (k === 'm') window.openJournalModal();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Right-drag / middle-drag camera orbit & wheel zoom
+let dragging = false, lastMX = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  if (e.button === 2 || e.button === 1) { dragging = true; lastMX = e.clientX; }
+});
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  camYaw -= (e.clientX - lastMX) * 0.008;
+  lastMX = e.clientX;
+});
+window.addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('wheel', e => {
+  camDist = Math.max(11, Math.min(32, camDist + e.deltaY * 0.015));
+}, { passive: true });
+
+// Touch D-Pad
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const set = v => { touchDirs[dir] = v; btn.classList.toggle('active', v); };
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); set(true); });
+  btn.addEventListener('pointerup', () => set(false));
+  btn.addEventListener('pointercancel', () => set(false));
+  btn.addEventListener('pointerleave', () => set(false));
+});
+document.getElementById('touchAction').addEventListener('click', triggerInteract);
+document.getElementById('touchPet').addEventListener('click', petCompanion);
+document.getElementById('touchFeed').addEventListener('click', () => feedBestItem());
+
+// UI buttons
+document.getElementById('btnInteractPrompt').addEventListener('click', triggerInteract);
+document.getElementById('btnPetQuick').addEventListener('click', petCompanion);
+document.getElementById('btnFeedQuick').addEventListener('click', () => feedBestItem());
+document.getElementById('btnPlayQuick').addEventListener('click', throwStick);
+document.getElementById('petCard').addEventListener('click', petCompanion);
+document.getElementById('btnBag').addEventListener('click', window.openBagModal);
+document.getElementById('btnJournal').addEventListener('click', window.openJournalModal);
+document.getElementById('btnModalClose').addEventListener('click', closeModal);
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') closeModal(); });
+document.getElementById('btnFishPull').addEventListener('click', pullFishingRod);
+document.getElementById('btnCamReset').addEventListener('click', () => { camYaw = Math.PI * 0.25; camDist = 20; });
+document.getElementById('btnAudio').addEventListener('click', () => {
+  sfx.muted = !sfx.muted;
+  document.getElementById('btnAudio').textContent = sfx.muted ? '🔇' : '🔊';
+});
+
+// Title screen picker
+document.querySelectorAll('.pet-choice').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activePetChoice = btn.dataset.pet;
+    document.querySelectorAll('.pet-choice').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    const defaults = { fox: '橘宝', shiba: '豆豆', cat: '雪团' };
+    document.getElementById('petNameInput').value = defaults[activePetChoice];
+    rebuildPetModel(activePetChoice);
+    sfx.petSound(activePetChoice);
+  });
+});
+
+function enterGame() {
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('hudRoot').classList.remove('hidden');
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 780) {
+    document.getElementById('touchControls').classList.remove('hidden');
+  }
+  showCampBanner('BASE CAMP', '休整、烹饪并陪伴你的伙伴');
+  updateHUD();
+  sfx.discover();
+}
+
+document.getElementById('btnStartNew').addEventListener('click', () => {
+  const name = document.getElementById('petNameInput').value.trim();
+  state = createDefaultState(activePetChoice, name);
+  state.started = true;
+  rebuildPetModel(state.pet.type);
+  saveGame();
+  enterGame();
+});
+
+const saved = loadGame();
+if (saved && saved.pet) {
+  const cb = document.getElementById('btnContinue');
+  cb.classList.remove('hidden');
+  cb.addEventListener('click', () => {
+    state = saved; state.started = true;
+    rebuildPetModel(state.pet.type);
+    enterGame();
+  });
+}
+
+// =========================================================================
+//  Main Animation Loop
+// =========================================================================
+const skyDay = new THREE.Color(0x90ccf0);
+const skySunset = new THREE.Color(0xf29f6d);
+const skyNight = new THREE.Color(0x16223b);
+const tmpSky = new THREE.Color();
+const bubbleVec = new THREE.Vector3();
+
+let prevTime = performance.now();
+let elapsed = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  prevTime = now;
+  elapsed += dt;
+
+  // Camera orbit with Q/E
+  if (state.started && !currentModal) {
+    if (keys['q']) camYaw += dt * 1.45;
+    if (keys['e']) camYaw -= dt * 1.45;
+  }
+
+  // Time & Lighting cycle
+  if (state.started && !currentModal) {
+    state.time += dt * 1.5;
+    if (state.time >= 1440) { state.time -= 1440; state.day += 1; }
+  }
+  const h = state.time / 60;
+  let nightAmt = 0;
+  if (h >= 6 && h < 16.5) {
+    tmpSky.copy(skyDay);
+    sunLight.intensity = 1.85;
+    hemiLight.intensity = 0.85;
+  } else if (h >= 16.5 && h < 19.5) {
+    const t = (h - 16.5) / 3;
+    tmpSky.copy(skyDay).lerp(skySunset, Math.sin(t * Math.PI));
+    if (t > 0.5) tmpSky.lerp(skyNight, (t - 0.5) * 1.6);
+    nightAmt = t * 0.7;
+    sunLight.intensity = 1.85 - t * 1.3;
+    hemiLight.intensity = 0.85 - t * 0.45;
+  } else if (h >= 19.5 || h < 5.2) {
+    tmpSky.copy(skyNight);
+    nightAmt = 1;
+    sunLight.intensity = 0.35;
+    hemiLight.intensity = 0.34;
+  } else {
+    const t = (h - 5.2) / 0.8;
+    tmpSky.copy(skyNight).lerp(skyDay, t);
+    nightAmt = 1 - t;
+    sunLight.intensity = 0.4 + t * 1.4;
+    hemiLight.intensity = 0.35 + t * 0.5;
+  }
+  scene.background.copy(tmpSky);
+  scene.fog.color.copy(tmpSky);
+  fireflyMat.opacity = Math.max(0, nightAmt * 0.9);
+
+  // Animate fireflies
+  const fArr = fireflyGeo.attributes.position.array;
+  for (let i = 0; i < ffCount; i++) {
+    fArr[i * 3 + 1] = ffSeeds[i].baseY + Math.sin(elapsed * ffSeeds[i].sp + ffSeeds[i].phase) * 0.45;
+  }
+  fireflyGeo.attributes.position.needsUpdate = true;
+
+  // Animate campfires
+  for (const cp of campObjects) {
+    const f = Math.sin(elapsed * 11 + cp.x) * 0.14;
+    cp.flameOuter.scale.set(1 + f * 0.6, 1 + f, 1 + f * 0.6);
+    cp.flameInner.scale.set(1 - f * 0.4, 1 + f * 1.2, 1 - f * 0.4);
+    cp.fireLight.intensity = 3.8 + nightAmt * 4.5 + Math.sin(elapsed * 14) * 0.6;
+  }
+
+  // Animate landmark orbs & collectibles
+  for (const l of landmarkObjects) {
+    l.orb.rotation.y += dt * 1.2;
+    l.orb.position.y = 1.9 + Math.sin(elapsed * 2.4 + l.x) * 0.18;
+  }
+  for (const c of collectibles) {
+    if (c.picked) {
+      c.respawn -= dt;
+      if (c.respawn <= 0) { c.picked = false; c.mesh.visible = true; }
+    } else {
+      c.mesh.rotation.y += dt * 0.7;
+      c.mesh.position.y = c.y + Math.sin(elapsed * 2.6 + c.phase) * 0.08;
+    }
+  }
+
+  // Water shimmer
+  water.position.y = -0.38 + Math.sin(elapsed * 1.6) * 0.03;
+
+  // Fishing logic
+  if (fishing.active) {
+    if (fishing.phase === 'waiting') {
+      fishing.timer -= dt;
+      bobber.position.y = -0.25 + Math.sin(elapsed * 4) * 0.05;
+      if (fishing.timer <= 0) {
+        fishing.phase = 'bite'; fishing.biteWindow = 2.6; sfx.splash();
+        document.getElementById('fishIcon').textContent = '❗';
+        document.getElementById('fishStatus').textContent = '鱼儿咬钩了！快收竿！';
+        setPetBubble('上钩啦！！', 1.5);
+      }
+    } else if (fishing.phase === 'bite') {
+      bobber.position.y = -0.25 + Math.sin(elapsed * 18) * 0.16;
+      fishing.biteWindow -= dt;
+      if (fishing.biteWindow <= 0) {
+        fishing.active = false; fishing.phase = 'idle'; bobber.visible = false;
+        document.getElementById('fishingPanel').classList.add('hidden');
+        showToast('慢了一拍，鱼儿挣脱了~', '#ffd7ba');
+      }
+    }
+  }
+
+  // Player Movement (camera-relative so 45° controls feel intuitive!)
+  const pl = state.player;
+  let ix = 0, iz = 0;
+  if (state.started && !currentModal && !fishing.active) {
+    if (keys['w'] || keys['arrowup'] || touchDirs.up) iz -= 1;
+    if (keys['s'] || keys['arrowdown'] || touchDirs.down) iz += 1;
+    if (keys['a'] || keys['arrowleft'] || touchDirs.left) ix -= 1;
+    if (keys['d'] || keys['arrowright'] || touchDirs.right) ix += 1;
+  }
+  const moving = ix !== 0 || iz !== 0;
+  pl.moving = moving;
+  if (moving) {
+    const len = Math.hypot(ix, iz);
+    ix /= len; iz /= len;
+    const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
+    const wx = ix * cosY + iz * sinY;
+    const wz = -ix * sinY + iz * cosY;
+    const speed = 7.4 * PET_TYPES[state.pet.type].speedBonus;
+    const nx = Math.max(-WORLD_HALF + 3, Math.min(WORLD_HALF - 3, pl.x + wx * speed * dt));
+    const nz = Math.max(-WORLD_HALF + 3, Math.min(WORLD_HALF - 3, pl.z + wz * speed * dt));
+    if (!isInWater(nx, pl.z)) pl.x = nx;
+    if (!isInWater(pl.x, nz)) pl.z = nz;
+    pl.rotY = Math.atan2(wx, wz);
+    pl.walkCycle += dt * 11;
+    sfx.stepTimer -= dt;
+    if (sfx.stepTimer <= 0) { sfx.step(); sfx.stepTimer = 0.28; }
+  }
+
+  // Update Explorer 3D transform & limb swing
+  explorer.root.position.set(pl.x, getTerrainHeight(pl.x, pl.z), pl.z);
+  explorer.root.rotation.y = pl.rotY;
+  const sw = moving ? Math.sin(pl.walkCycle) * 0.55 : 0;
+  explorer.parts.leftLeg.rotation.x = sw;
+  explorer.parts.rightLeg.rotation.x = -sw;
+  explorer.parts.leftArm.rotation.x = -sw * 0.7;
+  explorer.parts.rightArm.rotation.x = sw * 0.7;
+  explorer.parts.bodyPivot.position.y = moving ? Math.abs(Math.sin(pl.walkCycle)) * 0.08 : Math.sin(elapsed * 2.5) * 0.02;
+
+  // Pet AI & Stick Fetch
+  const p = state.pet;
+  if (state.started && !currentModal) {
+    p.hunger = Math.max(0, p.hunger - dt * 0.14);
+    p.energy = Math.max(0, p.energy - dt * (moving ? 0.12 : 0.025));
+  }
+  if (p.bubbleTimer > 0) p.bubbleTimer -= dt;
+  if (p.jump > 0) p.jump = Math.max(0, p.jump - dt * 2.6);
+
+  let targetX = pl.x - Math.sin(pl.rotY) * 2.0 + Math.cos(pl.rotY) * 0.6;
+  let targetZ = pl.z - Math.cos(pl.rotY) * 2.0 - Math.sin(pl.rotY) * 0.6;
+  if (stickState) {
+    if (stickState.t < 1) {
+      stickState.t = Math.min(1, stickState.t + dt * 2.2);
+      stickState.x = stickState.sx + (stickState.tx - stickState.sx) * stickState.t;
+      stickState.z = stickState.sz + (stickState.tz - stickState.sz) * stickState.t;
+      stickMesh.position.set(stickState.x, getTerrainHeight(stickState.x, stickState.z) + 0.18 + Math.sin(stickState.t * Math.PI) * 1.4, stickState.z);
+    }
+    if (!stickState.fetched) {
+      targetX = stickState.x; targetZ = stickState.z;
+      if (Math.hypot(p.x - stickState.x, p.z - stickState.z) < 0.9 && stickState.t >= 1) {
+        stickState.fetched = true; p.jump = 1; setPetBubble('捡到啦！', 1.8);
+      }
+    } else {
+      stickMesh.position.set(p.x + Math.sin(p.rotY) * 0.55, getTerrainHeight(p.x, p.z) + 0.65, p.z + Math.cos(p.rotY) * 0.55);
+      if (Math.hypot(p.x - pl.x, p.z - pl.z) < 2.2) {
+        stickState = null; stickMesh.visible = false;
+        p.bond = Math.min(100, p.bond + 6);
+        sfx.petSound(p.type); addXP(12);
+        showToast(`🪵 和 ${p.name} 玩了丢树枝！亲密 +6`, '#ffe399');
+      }
+    }
+  }
+
+  const pdx = targetX - p.x, pdz = targetZ - p.z;
+  const pd = Math.hypot(pdx, pdz);
+  const petMoving = pd > 0.7;
+  if (petMoving) {
+    p.sleeping = false;
+    const sp = Math.min(9.5, Math.max(3.8, pd * 2.4)) * PET_TYPES[p.type].speedBonus;
+    p.x += (pdx / pd) * sp * dt;
+    p.z += (pdz / pd) * sp * dt;
+    p.rotY = Math.atan2(pdx, pdz);
+    p.walkCycle += dt * 13;
+  } else if (nightAmt > 0.7 && CAMPSITES.some(c => Math.hypot(p.x - c.x, p.z - c.z) < 6) && !moving) {
+    p.sleeping = true;
+  }
+
+  const pScale = 0.92 + Math.min(0.32, (p.lv - 1) * 0.09);
+  petModel.root.position.set(p.x, getTerrainHeight(p.x, p.z) + Math.sin(p.jump * Math.PI) * 0.85, p.z);
+  petModel.root.rotation.y = p.rotY;
+  petModel.root.scale.setScalar(pScale);
+  petModel.parts.tailPivot.rotation.y = Math.sin(elapsed * 8.5) * 0.35;
+  petModel.parts.legs.forEach((leg, i) => {
+    leg.rotation.x = petMoving ? Math.sin(p.walkCycle + (i % 2 === 0 ? 0 : Math.PI)) * 0.5 : 0;
+  });
+  petModel.parts.bodyPivot.position.y = p.sleeping ? -0.14 : (petMoving ? Math.abs(Math.sin(p.walkCycle)) * 0.06 : 0);
+  // Unlockable 3D accessories visibility
+  petModel.parts.scarf.visible = p.lv >= 2;
+  petModel.parts.hat.visible = p.lv >= 3;
+  petModel.parts.starBadge.visible = p.lv >= 4;
+  if (p.lv >= 4) petModel.parts.starBadge.rotation.y += dt * 2.2;
+
+  // Camp welcome banner trigger
+  const nearCamp = CAMPSITES.find(c => Math.hypot(pl.x - c.x, pl.z - c.z) < 6.5);
+  if (state.started && nearCamp && nearCamp.id !== lastCampId) {
+    lastCampId = nearCamp.id;
+    showCampBanner(nearCamp.en, nearCamp.name);
+  } else if (!nearCamp) {
+    lastCampId = null;
+  }
+
+  // Smooth 45° Camera Follow (gentle diorama orbit on Title Screen)
+  if (!state.started) {
+    camYaw = Math.PI * 0.25 + Math.sin(elapsed * 0.22) * 0.25;
+    camTarget.set(-16, 0.9, 13.5);
+  } else {
+    camTarget.lerp(new THREE.Vector3(pl.x, getTerrainHeight(pl.x, pl.z) + 0.9, pl.z), Math.min(1, dt * 6));
+  }
+  const hDist = Math.cos(CAM_PITCH) * camDist;
+  const vDist = Math.sin(CAM_PITCH) * camDist;
+  camera.position.set(
+    camTarget.x + Math.sin(camYaw) * hDist,
+    camTarget.y + vDist,
+    camTarget.z + Math.cos(camYaw) * hDist
+  );
+  camera.lookAt(camTarget);
+
+  // Follow sun shadow frustum smoothly
+  sunLight.position.set(camTarget.x + 24, camTarget.y + 34, camTarget.z + 20);
+  sunLight.target.position.copy(camTarget);
+
+  // Project 3D pet speech bubble to screen
+  const bubbleEl = document.getElementById('petBubble3D');
+  if (state.started && p.bubbleTimer > 0 && p.bubble) {
+    bubbleVec.set(p.x, getTerrainHeight(p.x, p.z) + 1.85, p.z).project(camera);
+    const sx = (bubbleVec.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-bubbleVec.y * 0.5 + 0.5) * window.innerHeight;
+    bubbleEl.style.left = `${sx}px`;
+    bubbleEl.style.top = `${sy}px`;
+    bubbleEl.textContent = p.bubble;
+    bubbleEl.classList.remove('hidden');
+  } else {
+    bubbleEl.classList.add('hidden');
+  }
+
+  if (state.started) {
+    activePrompt = findInteractable();
+    updateHUD();
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);

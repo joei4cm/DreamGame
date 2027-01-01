@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>山野拾光 3D · WildTrail Camp</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛺</text></svg>" />
+  <meta name="description" content="3D 45度角旅游露营探险游戏，和你的专属动物伙伴一起露营、采集、垂钓与探索山谷。" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Floating Toasts Layer -->
+  <div id="toastLayer"></div>
+
+  <!-- Title Screen Overlay (floats over the live 3D camp diorama!) -->
+  <div id="titleScreen" class="overlay-screen">
+    <div class="glass-card title-card">
+      <div class="title-badge">⛺ 3D 45° COZY CAMPING ADVENTURE</div>
+      <h1 class="title-main">山野拾光 3D</h1>
+      <p class="title-sub">带着你的专属动物伙伴，在 3D 山谷中露营、探索、垂钓与看星空</p>
+
+      <div class="picker-section">
+        <div class="picker-label">选择你的旅途伙伴</div>
+        <div class="pet-grid" id="petPicker">
+          <button type="button" class="pet-choice selected" data-pet="fox">
+            <span class="pet-emoji">🦊</span>
+            <span class="pet-name">赤耳狐</span>
+            <span class="pet-perk">嗅觉敏锐 · 采集+1</span>
+          </button>
+          <button type="button" class="pet-choice" data-pet="shiba">
+            <span class="pet-emoji">🐕</span>
+            <span class="pet-name">暖阳柴</span>
+            <span class="pet-perk">活力满满 · 移速+18%</span>
+          </button>
+          <button type="button" class="pet-choice" data-pet="cat">
+            <span class="pet-emoji">🐱</span>
+            <span class="pet-name">云朵猫</span>
+            <span class="pet-perk">治愈达人 · 垂钓加成</span>
+          </button>
+        </div>
+        <div class="name-row">
+          <label for="petNameInput">伙伴昵称</label>
+          <input id="petNameInput" type="text" maxlength="8" value="橘宝" />
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btnStartNew" type="button" class="btn-warm btn-lg">出发露营 🎒</button>
+        <button id="btnContinue" type="button" class="btn-soft btn-lg hidden">继续旅程</button>
+      </div>
+
+      <div class="title-hint">
+        WASD / 方向键移动 · Q/E 旋转视角 · 滚轮缩放 · 空格/R 交互 · P 抚摸 · F 喂食 · C 烹饪 · M 手账
+      </div>
+    </div>
+  </div>
+
+  <!-- Active HUD (inspired by clean open-world camp demos) -->
+  <div id="hudRoot" class="hidden">
+    <!-- Top Row -->
+    <div class="hud-top">
+      <!-- Top-Left: Location & Objective -->
+      <div class="hud-objective glass-panel">
+        <div class="location-line">
+          <span class="loc-dot"></span>
+          <span id="biomeName">向阳主营地</span>
+        </div>
+        <div class="obj-kicker">OBJECTIVE</div>
+        <div id="objectiveText" class="obj-text">靠近并抚摸你的伙伴，开始今天的露营</div>
+      </div>
+
+      <!-- Top-Center: Compass Bar -->
+      <div class="hud-compass glass-pill" id="compassBar">
+        <span class="compass-tag" id="compassCardinal">N</span>
+        <span class="compass-sep">|</span>
+        <span id="compassArrow" class="compass-arrow">▲</span>
+        <span id="compassLabel">星辉观景台 · 38m</span>
+      </div>
+
+      <!-- Top-Right: Time / Weather + Utility Icons -->
+      <div class="hud-right">
+        <div class="glass-pill clock-pill">
+          <span id="weatherIcon">☀️</span>
+          <span id="clockText">08:40</span>
+          <span id="weatherText" class="hide-sm">晴朗</span>
+          <span class="clock-day" id="dayText">D1</span>
+        </div>
+        <div class="util-row">
+          <button id="btnAudio" type="button" class="glass-pill icon-btn" title="开关音效">🔊</button>
+          <button id="btnCamReset" type="button" class="glass-pill icon-btn" title="重置45°视角">🧭</button>
+          <button id="btnJournal" type="button" class="glass-pill util-btn" title="旅途手账 (M)">
+            <span>📖</span><span class="hide-sm">手账</span>
+            <strong id="photoBadge">0/5</strong>
+          </button>
+          <button id="btnBag" type="button" class="glass-pill util-btn" title="背包与烹饪 (C)">
+            <span>🎒</span><span class="hide-sm">营包</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left-Middle: Companion Status Card -->
+    <div id="petCard" class="hud-pet glass-panel" title="点击抚摸伙伴">
+      <div class="pet-head">
+        <div id="petAvatar" class="pet-avatar">🦊</div>
+        <div class="pet-meta">
+          <div class="pet-title-row">
+            <span id="petNameHud" class="pet-hud-name">橘宝</span>
+            <span id="petLvHud" class="pet-lv">Lv.1</span>
+          </div>
+          <div id="petMoodHud" class="pet-mood">😊 心情愉快</div>
+        </div>
+      </div>
+      <div class="pet-bars">
+        <div class="stat-line">
+          <span>饱食</span>
+          <div class="bar-track"><div id="barHunger" class="bar-fill fill-amber" style="width:86%"></div></div>
+          <em id="valHunger">86</em>
+        </div>
+        <div class="stat-line">
+          <span>活力</span>
+          <div class="bar-track"><div id="barEnergy" class="bar-fill fill-green" style="width:92%"></div></div>
+          <em id="valEnergy">92</em>
+        </div>
+        <div class="stat-line">
+          <span>亲密</span>
+          <div class="bar-track"><div id="barBond" class="bar-fill fill-rose" style="width:30%"></div></div>
+          <em id="valBond">30</em>
+        </div>
+      </div>
+      <div class="pet-xp-wrap">
+        <div class="bar-track xp-track"><div id="barXp" class="bar-fill fill-gold" style="width:0%"></div></div>
+        <span id="petAccHint" class="xp-text">EXP 0/60</span>
+      </div>
+    </div>
+
+    <!-- Center Camp Welcome Banner (fades softly when entering a camp) -->
+    <div id="campBanner" class="camp-banner hidden">
+      <div id="campBannerTitle" class="camp-banner-title">BASE CAMP</div>
+      <div id="campBannerSub" class="camp-banner-sub">休整、烹饪并陪伴你的伙伴</div>
+    </div>
+
+    <!-- Bottom Row -->
+    <div class="hud-bottom">
+      <!-- Bottom-Left: Subtle controls legend -->
+      <div class="glass-pill controls-hint hide-sm">
+        <span>Q/E</span> 旋转视角 · <span>滚轮</span> 缩放 · <span>Space</span> 交互
+      </div>
+
+      <!-- Bottom-Center: Context Interact Prompt -->
+      <div id="interactBanner" class="interact-wrap hidden">
+        <button id="btnInteractPrompt" type="button" class="btn-warm interact-btn">
+          <span class="keycap">Space</span>
+          <span id="interactText">交互</span>
+        </button>
+      </div>
+
+      <!-- Bottom-Right: Quick Action Buttons -->
+      <div class="quick-actions">
+        <button id="btnPetQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🤗</span>
+          <span class="act-label">抚摸 [P]</span>
+        </button>
+        <button id="btnFeedQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🍓</span>
+          <span class="act-label">喂食 [F]</span>
+        </button>
+        <button id="btnPlayQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🪵</span>
+          <span class="act-label">丢树枝</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touchControls" class="hidden">
+    <div class="dpad">
+      <div></div>
+      <button type="button" class="dpad-btn" data-dir="up">▲</button>
+      <div></div>
+      <button type="button" class="dpad-btn" data-dir="left">◀</button>
+      <button type="button" class="dpad-btn" data-dir="down">▼</button>
+      <button type="button" class="dpad-btn" data-dir="right">▶</button>
+    </div>
+    <div class="touch-right">
+      <div class="touch-mini-row">
+        <button id="touchPet" type="button" class="glass-panel touch-circle">🤗</button>
+        <button id="touchFeed" type="button" class="glass-panel touch-circle">🍓</button>
+      </div>
+      <button id="touchAction" type="button" class="btn-warm touch-main">交互</button>
+    </div>
+  </div>
+
+  <!-- Fishing Overlay -->
+  <div id="fishingPanel" class="fishing-wrap hidden">
+    <div class="glass-card fishing-card">
+      <span id="fishIcon" class="fish-icon">🎣</span>
+      <div>
+        <div id="fishStatus" class="fish-title">等待鱼儿上钩…</div>
+        <div class="fish-sub">出现感叹号时立即按 Space 或点击收竿！</div>
+      </div>
+      <button id="btnFishPull" type="button" class="btn-warm btn-sm">收竿</button>
+    </div>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modalOverlay" class="overlay-screen hidden">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">⛺ 营地休整</h2>
+        <button id="btnModalClose" type="button" class="btn-soft modal-close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Floating 3D Pet Speech Bubble projected into screen space -->
+  <div id="petBubble3D" class="pet-bubble hidden"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
