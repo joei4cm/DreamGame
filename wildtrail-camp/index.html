@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html data-game="wildtrail-camp" lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>山野拾光 3D · WildTrail Camp</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛺</text></svg>" />
+  <meta name="description" content="3D 45度角旅游露营探险游戏，和你的专属动物伙伴一起露营、采集、垂钓与探索山谷。" />
+  <script type="module" crossorigin src="./assets/index-CEjGBMul.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CsoXP6HP.css">
+</head>
+<body><script defer src="../stats.js"></script><style>html:is(:lang(en), :lang(pt), :lang(es)) :is(button, h1, h2, h3, .tags, .hint, .label, .tips, .log) {
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html:lang(en) .desk #commissions > b::after {
+  content: 'Destinations';
+}
+html:lang(ja) .desk #commissions > b::after {
+  content: '目的地';
+}
+html:lang(pt) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(es) .desk #commissions > b::after {
+  content: 'Destinos';
+}
+html:lang(en) .spread #neighbours::before {
+  content: 'Direct routes';
+}
+html:lang(ja) .spread #neighbours::before {
+  content: '直行便';
+}
+html:lang(pt) .spread #neighbours::before {
+  content: 'Rotas diretas';
+}
+html:lang(es) .spread #neighbours::before {
+  content: 'Rutas directas';
+}
+html:is(:lang(en), :lang(es), :lang(pt)) .living h2::after {
+  content: 'Songbei';
+}
+html[data-game='pilgrims']:not(:lang(zh)) #title h1 {
+  white-space: normal;
+  line-height: 1.08;
+  font-size: clamp(19px, min(5.9vw, 3.8vh), 32px);
+  text-wrap: balance;
+}
+@media (max-width: 660px) {
+  html[data-game='number-rummy']:not(:lang(zh)) .home header {
+    padding: 6px 4px;
+    gap: 3px;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header > div {
+    gap: 3px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  html[data-game='number-rummy']:not(:lang(zh)) .home header :is(a, button) {
+    font-size: 11px;
+    padding: 5px;
+    white-space: normal;
+  }
+}
+html[data-game='kishon'] {
+  --language-y: 76%;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #play {
+  white-space: normal;
+  line-height: 1.1;
+  font-size: 12px;
+  min-width: 66px;
+  padding: 4px;
+}
+html[data-game='carcassonne']:not(:lang(zh)) #tools button {
+  font-size: 11px;
+  line-height: 1.1;
+  min-width: 45px;
+  width: auto;
+  white-space: normal;
+  overflow-wrap: normal;
+  padding: 4px;
+}
+html[data-game='burgundy']:not(:lang(zh)) button[data-id='end'] {
+  padding-inline: 3px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.1;
+}
+html[data-game='fado']:not(:lang(zh)) .playing main > nav > button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+html[data-game='kishon']:not(:lang(zh)) #notice span {
+  margin-inline-start: 0.4em;
+}
+html[data-game='kishon']:not(:lang(zh)) #craft small {
+  letter-spacing: 0;
+  font: 11px system-ui;
+}
+@media (max-width: 640px) {
+  html[data-game='kishon']:not(:lang(zh))
+    :is(#commands button, #units button, aside button, #resource button, header button) {
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.1;
+    padding-inline: 3px;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #clock {
+    font-size: 10px;
+    max-width: 25%;
+    white-space: normal;
+  }
+  html[data-game='kishon']:not(:lang(zh)) #objective {
+    font-size: 10px;
+  }
+  html[data-game='carcassonne']:not(:lang(zh)) #tools {
+    width: max-content;
+    max-width: 98vw;
+  }
+}
+@media (max-width: 640px) {
+  html[data-game='pilgrims']:not(:lang(zh)) header {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) header :is(button, a) {
+    font-size: 11px;
+    white-space: normal;
+    padding: 4px;
+    min-width: 0;
+  }
+  html[data-game='pilgrims']:not(:lang(zh)) #fit {
+    white-space: normal;
+    width: auto;
+    font-size: 11px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header {
+    gap: 3px;
+  }
+  html[data-game='songbei']:not(:lang(zh)) header :is(button, a, b) {
+    font-size: 10px;
+    white-space: normal;
+    padding-inline: 4px;
+  }
+}
+</style><script>(function startLanguage(book) {
+  const root = document.documentElement
+  const key = 'dreamgame.gameLanguage'
+  const languages = { zh: '中文', en: 'English', ja: '日本語', pt: 'Português', es: 'Español' }
+  const query = new URL(location.href)
+  const supported = (code) => book.languages.includes(code)
+  let locale = query.searchParams.get('lang')
+  if (!supported(locale))
+    try {
+      locale = localStorage.getItem(key) || localStorage.getItem('dreamgame.lobbyLanguage')
+    } catch {}
+  if (!supported(locale)) locale = 'zh'
+  const originals = new WeakMap()
+  const ignored = 'script,style,textarea,code,[translate=no],[contenteditable=true]'
+  const attrs = [
+    'title',
+    'placeholder',
+    'aria-label',
+    'alt',
+    'data-tip',
+    'aria-description',
+    'aria-valuetext',
+  ]
+  function rewrite(node, attr) {
+    const raw = attr ? node.getAttribute(attr) : node.data
+    if (!raw) return
+    let store = originals.get(node)
+    const saved = store?.[attr]
+    const source = saved?.output === raw ? saved.source : raw
+    if (!/[\u3400-\u9fff]/.test(source)) return
+    const output = book.t(source)
+    if (!store) {
+      store = {}
+      originals.set(node, store)
+    }
+    store[attr] = { source, output }
+    if (output === raw) return
+    if (attr) node.setAttribute(attr, output)
+    else node.data = output
+  }
+  function paint(el) {
+    if (el.nodeType === 3) {
+      if (!el.parentElement?.closest(ignored)) rewrite(el, '')
+      return
+    }
+    if (el.nodeType !== 1 || el.matches(ignored)) return
+    if (el.hasAttributes()) for (const a of attrs) if (el.hasAttribute(a)) rewrite(el, a)
+    for (const node of el.childNodes) paint(node)
+  }
+  const observer = new MutationObserver((records) => {
+    if (locale === 'zh') return
+    for (const r of records) {
+      if (!r.target.isConnected) continue
+      if (r.type === 'childList') {
+        for (const node of r.addedNodes) if (node.isConnected) paint(node)
+      } else if (r.type === 'attributes') {
+        if (!r.target.closest(ignored)) rewrite(r.target, r.attributeName)
+      } else paint(r.target)
+    }
+  })
+  function select(code) {
+    locale = code
+    observer.disconnect()
+    root.lang = code === 'zh' ? 'zh-CN' : code
+    book.select(code)
+    paint(root)
+    if (code !== 'zh')
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: attrs,
+      })
+  }
+  window.dreamLanguage = book
+  select(locale)
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      // A native picker in its own shadow tree keeps game-wide button rules and delegated clicks out.
+      const host = document.createElement('dg-language')
+      const shadow = host.attachShadow({ mode: 'open' })
+      shadow.innerHTML = `<style>
+    :host {position:fixed;right:env(safe-area-inset-right,0px);top:var(--language-y,35%);z-index:10000;display:block;pointer-events:auto;line-height:1}
+    label{display:flex;align-items:center;gap:5px;background:#112c32ec;color:#fff0ca;padding:8px 7px;border-radius:10px 0 0 10px;border:1px solid #dec28b99;border-right:0;box-shadow:0 2px 8px #0004;font:600 12px system-ui;cursor:pointer}
+    label:focus-within,label:hover{background:#204e58;outline:2px solid #ffd584}
+    select{inset:0;position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;font:16px system-ui}
+    @media(max-width:650px),(max-height:500px){label{flex-direction:column;padding:6px 5px;font-size:10px;gap:1px}}
+    </style><label><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="4" ry="8.5"/><path d="M2 10H18"/></svg><span></span><select aria-label="Language · 语言"></select></label>`
+      const picker = shadow.querySelector('select')
+      for (const [code, name] of Object.entries(languages)) picker.add(new Option(name, code))
+      function show() {
+        picker.value = locale
+        shadow.querySelector('span').textContent = locale.toUpperCase()
+        host.title = languages[locale]
+        host.lang = root.lang
+      }
+      show()
+      picker.onchange = () => {
+        if (!supported(picker.value)) return
+        select(picker.value)
+        try {
+          localStorage.setItem(key, locale)
+        } catch {}
+        if (query.searchParams.has('lang')) {
+          const url = new URL(location.href)
+          url.searchParams.set('lang', locale)
+          history.replaceState(history.state, '', url)
+        }
+        show()
+        window.dispatchEvent(new Event('dream-language'))
+        window.dispatchEvent(new Event('resize'))
+      }
+      for (const event of [
+        'pointerdown',
+        'pointerup',
+        'click',
+        'keydown',
+        'keyup',
+        'touchstart',
+        'touchend',
+      ])
+        host.addEventListener(event, (e) => e.stopPropagation())
+      document.body.append(host)
+    },
+    { once: true },
+  )
+})((function phrasebook(rows) {
+  const languages = ['zh', 'en', 'ja', 'pt', 'es']
+  const punctuation = {
+    '，': ', ',
+    '。': '. ',
+    '、': ', ',
+    '！': '! ',
+    '？': '? ',
+    '：': ': ',
+    '；': '; ',
+    '（': ' (',
+    '）': ') ',
+    '「': '“',
+    '」': '”',
+    '《': '“',
+    '》': '”',
+    '　': ' ',
+  }
+  const han = /[\u3400-\u9fff]/
+  const patterns = [],
+    words = new Map(),
+    cache = new Map()
+  let names = [],
+    lang = 0
+  function add(row) {
+    const key = row[0]
+    if (key.includes('{0}')) {
+      const regex = key
+        .split(/(\{\d+\})/)
+        .map((s) =>
+          /^\{\d+\}$/.test(s)
+            ? '(\\d+)'
+            : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*'),
+        )
+        .join('')
+      patterns.push({ row, re: new RegExp(regex, 'y') })
+    } else {
+      if (!words.has(key[0])) words.set(key[0], [])
+      words.get(key[0]).push(row)
+    }
+  }
+  rows.forEach(add)
+  for (const entries of words.values()) entries.sort((a, b) => b[0].length - a[0].length)
+  const byLength = (a, b) => b.length - a.length
+  function t(source) {
+    if (!lang || typeof source !== 'string' || !han.test(source)) return source
+    if (cache.has(source)) return cache.get(source)
+    const west = lang !== 2
+    let result = '',
+      prior = false
+    for (let i = 0; i < source.length; ) {
+      const ch = source[i]
+      let replacement,
+        span = 1
+      const protectedName = names.find((n) => source.startsWith(n, i))
+      if (protectedName) {
+        replacement = protectedName
+        span = protectedName.length
+      } else {
+        const row = words.get(ch)?.find((r) => source.startsWith(r[0], i))
+        if (row) {
+          span = row[0].length
+          replacement = row[lang]
+        }
+        for (const p of patterns) {
+          if (p.row[0][0] !== ch && p.row[0][0] !== '{') continue
+          p.re.lastIndex = i
+          const match = p.re.exec(source)
+          if (match && match[0].length > span) {
+            span = match[0].length
+            replacement = p.row[lang].replace(/\{(\d+)\}/g, (_, k) => match[Number(k) + 1])
+          }
+        }
+      }
+      const translated = replacement != null
+      const part = replacement ?? (west ? punctuation[ch] : undefined) ?? ch
+      if (
+        west &&
+        (prior || translated) &&
+        /[\p{L}\p{N}”.!?:)]$/u.test(result) &&
+        /^[\p{L}\p{N}“¿¡«]/u.test(part)
+      )
+        result += ' '
+      result += part
+      prior = translated
+      i += span
+    }
+    if (west)
+      result = result
+        .replace(/ +([,.:!?;)])/g, '$1')
+        .replace(/ {2,}/g, ' ')
+        .replace(/ +$/, '')
+    if (cache.size > 3000) cache.clear()
+    cache.set(source, result)
+    return result
+  }
+  function select(code) {
+    lang = Math.max(0, languages.indexOf(code))
+    cache.clear()
+  }
+  function protect(seats) {
+    if (!Array.isArray(seats)) return
+    const next = seats
+      .filter(
+        (s) =>
+          s &&
+          !s.ai &&
+          typeof s.name === 'string' &&
+          han.test(s.name) &&
+          !/^(玩家|海商|旅人|领主|牌友|旅行家|店主|领队)\s*\d+$/.test(s.name),
+      )
+      .map((s) => s.name)
+      .filter(Boolean)
+      .sort(byLength)
+    if (JSON.stringify(next) !== JSON.stringify(names)) {
+      names = next
+      cache.clear()
+    }
+  }
+  return { select, protect, t, languages }
+})([["山野拾光 3D · WildTrail Camp","WildTrail Camp 3D","WildTrail Camp 3D","WildTrail Camp 3D","WildTrail Camp 3D"],["山野拾光 3D","WildTrail Camp 3D","WildTrail Camp 3D","WildTrail Camp 3D","WildTrail Camp 3D"],["山野拾光","WildTrail Camp","WildTrail Camp","WildTrail Camp","WildTrail Camp"],["3D 45度角旅游露营探险游戏，和你的专属动物伙伴一起露营、采集、垂钓与探索山谷。","A cozy 3D 45° camping adventure where you camp, forage, fish and explore a valley with your animal companion.","3D 45°見下ろし視点のキャンプ冒険。相棒の動物と一緒にキャンプ・採集・釣り・谷の探索を楽しもう。","Uma aventura aconchegante de acampamento 3D em 45° para acampar, coletar, pescar e explorar o vale com seu companheiro.","Una acogedora aventura de campamento 3D en 45° para acampar, recolectar, pescar y explorar el valle con tu compañero."],["带着你的专属动物伙伴，在 3D 山谷中露营、探索、垂钓与看星空","Camp, explore, fish and stargaze across a 3D valley with your animal companion","相棒の動物と一緒に、3Dの谷でキャンプ・探検・釣り・星空観察","Acampe, explore, pesque e observe as estrelas por um vale 3D com seu companheiro","Acampa, explora, pesca y contempla las estrellas por un valle 3D con tu compañero"],["选择你的旅途伙伴","Choose your travel companion","旅の相棒を選ぼう","Escolha seu companheiro de viagem","Elige a tu compañero de viaje"],["赤耳狐","Red-Ear Fox","アカミミギツネ","Raposa-da-Orelha","Zorro de Oreja Roja"],["嗅觉敏锐 · 采集+1","Keen Nose · Forage +1","嗅覚鋭敏・採集+1","Faro apurado · Coleta +1","Olfato agudo · Recolección +1"],["嗅觉敏锐：采集时 45% 概率额外获得 1 份","Keen Nose: 45% chance for +1 extra item when foraging","嗅覚鋭敏：採集時に45%の確率で追加1個入手","Faro apurado: 45% de chance de +1 item ao coletar","Olfato agudo: 45% de probabilidad de +1 objeto al recolectar"],["暖阳柴","Sunny Shiba","ヒナタシバ","Shiba do Sol","Shiba del Sol"],["活力满满 · 移速+18%","High Energy · Speed +18%","元気いっぱい・移動+18%","Cheio de energia · Velocidade +18%","Lleno de energía · Velocidad +18%"],["活力满满：主角与伙伴移动速度 +18%","High Energy: +18% movement speed for you and your companion","元気いっぱい：主人公と相棒の移動速度+18%","Cheio de energia: +18% de velocidade para você e seu companheiro","Lleno de energía: +18% de velocidad para ti y tu compañero"],["云朵猫","Cloud Cat","クモネコ","Gato-Nuvem","Gato Nube"],["治愈达人 · 垂钓加成","Cozy Angler · Fishing Bonus","癒やしの達人・釣りボーナス","Mestre relax · Bônus de pesca","Maestro zen · Bono de pesca"],["治愈达人：垂钓更易上钩且更容易钓到双份","Cozy Angler: Faster bites and higher chance of double catches","癒やしの達人：魚がかかりやすく2匹釣れる確率アップ","Mestre relax: Fisgadas mais rápidas e maior chance de pesca dupla","Maestro zen: Picadas más rápidas y mayor probabilidad de pesca doble"],["伙伴昵称","Companion name","相棒の名前","Nome do companheiro","Nombre del compañero"],["橘宝","Marmalade","ミカン","Tangerina","Naranjita"],["豆豆","Mochi","マメ","Feijão","Frijol"],["雪团","Snowball","ユキ","Floco","Copito"],["出发露营","Start Camping","キャンプに出発","Começar a acampar","Empezar a acampar"],["继续旅程","Continue Journey","旅を続ける","Continuar jornada","Continuar viaje"],["WASD / 方向键移动 · Q/E 旋转视角 · 滚轮缩放 · 空格/R 交互 · P 抚摸 · F 喂食 · C 烹饪 · M 手账","WASD / Arrows move · Q/E orbit · Scroll zoom · Space/R interact · P pet · F feed · C cook · M journal","WASD / 矢印 移動 · Q/E 視点回転 · ホイール ズーム · Space/R 調べる · P なでる · F エサ · C 料理 · M 手帳","WASD / Setas mover · Q/E girar · Roda zoom · Espaço/R interagir · P carinho · F alimentar · C cozinhar · M diário","WASD / Flechas mover · Q/E girar · Rueda zoom · Espacio/R interactuar · P acariciar · F alimentar · C cocinar · M diario"],["向阳主营地","Sunny Base Camp","ひだまり主キャンプ","Acampamento do Sol","Campamento del Sol"],["溪畔白桦林","Birch Brook Grove","渓流のシラカバ林","Bosque de Bétulas","Bosque de Abedules"],["风鸣花谷","Windchime Meadow","風鳴りの花谷","Vale das Flores","Valle de las Flores"],["松林瀑布湖","Pinefall Lake","松林の滝湖","Lago da Cachoeira","Lago de la Cascada"],["星辉观景台","Starlight Overlook","星輝の展望台","Mirante Estrelar","Mirador Estelar"],["花谷小帐篷","Meadow Camp","花谷のミニテント","Barraca do Vale","Tienda del Valle"],["星辉露营点","Starlight Camp","星輝のキャンプ地","Acampamento Estelar","Campamento Estelar"],["晨光篝火","Dawn Campfire","朝光の焚き火","Fogueira da Aurora","Hoguera del Alba"],["白桦木桥","Birch Wood Bridge","シラカバの木橋","Ponte de Bétula","Puente de Abedul"],["风鸣石灯笼","Windchime Lantern","風鳴りの石灯籠","Lanterna do Vento","Linterna del Viento"],["松林观水台","Pinefall Viewing Deck","松林の水辺デッキ","Mirante do Lago","Mirador del Lago"],["旅程的起点，松香和暖火的味道。","Where the journey begins, scented with pine and warm embers.","旅の始まり。松の香りと暖かな焚き火の匂い。","Onde a jornada começa, com aroma de pinho e brasas quentes.","Donde empieza el viaje, con aroma a pino y brasas cálidas."],["清澈的小溪穿过白桦林，流水叮咚。","A clear brook winds gently through the white birch grove.","澄んだ小川がシラカバ林を抜け、せせらぎが響く。","Um riacho cristalino serpenteia pelo bosque de bétulas.","Un arroyo cristalino serpentea entre los abedules."],["风吹过花海时，能听见远方的风铃声。","When wind sweeps the meadow, distant chimes seem to ring.","花畑を風が抜けると、遠くで風鈴が鳴るよう。","Quando o vento cruza as flores, parecem soar sinos distantes.","Cuando el viento cruza las flores, suenan campanas lejanas."],["瀑布激起水雾，湖面映出云影与星光。","Mist rises by the falls while clouds and stars reflect on the lake.","滝が水霧を立て、湖面に雲と星が映り込む。","A névoa sobe da cascata enquanto nuvens e estrelas brilham no lago.","La bruma sube de la cascada mientras nubes y estrellas brillan en el lago."],["站在最高处，整个山谷和银河都尽收眼底。","From the summit, the entire valley and Milky Way unfold below.","一番高い場所から、谷全体と天の川が一望できる。","Do alto, todo o vale e a Via Láctea se revelam abaixo.","Desde lo alto, todo el valle y la Vía Láctea se despliegan abajo."],["山野浆果","Wild Berry","山野ベリー","Fruta Silvestre","Baya Silvestre"],["松林蘑菇","Pine Mushroom","松林キノコ","Cogumelo do Pinhal","Seta del Pinar"],["干燥柴火","Dry Firewood","乾いた薪","Lenha Seca","Leña Seca"],["风铃草药","Windbell Herb","風鈴ハーブ","Erva do Vento","Hierba Campanilla"],["溪流鲜鱼","Brook Fish","渓流の鮮魚","Peixe do Riacho","Pez de Arroyo"],["星光果实","Starberry","星光の実","Fruta Estelar","Baya Estelar"],["蜜烤浆果串","Honey Berry Skewer","蜂蜜ベリー串","Espeto de Frutas","Brocheta de Bayas"],["营地蘑菇汤","Camp Mushroom Soup","キャンプキノコスープ","Sopa de Cogumelos","Sopa de Setas"],["炭烤松湖鱼","Charcoal Lake Fish","炭焼き湖魚","Peixe Grelhado","Pescado a la Brasa"],["星光野餐盒","Starlight Picnic Box","星光ピクニック箱","Piquenique Estelar","Pícnic Estelar"],["晴朗","Sunny","晴れ","Ensolarado","Soleado"],["微风","Breezy","そよ風","Brisa","Brisa"],["小雨","Light Rain","小雨","Chuva Leve","Llovizna"],["晴空","Clear","快晴","Céu Limpo","Despejado"],["星空","Starry","星空","Estrelado","Estrellado"],["探险红丝巾","Red Explorer Scarf","探検の赤いスカーフ","Cachecol Vermelho","Bufanda Roja"],["编织小草帽","Woven Straw Hat","編み麦わら帽子","Chapéu de Palha","Sombrero de Paja"],["星光徽章","Starlight Badge","星光バッジ","Distintivo Estelar","Insignia Estelar"],["靠近并抚摸你的伙伴，开始今天的露营","Walk up and pet your companion to begin camping","相棒に近づいてなでて、今日のキャンプを始めよう","Aproxime-se e faça carinho no seu companheiro para começar","Acércate y acaricia a tu compañero para empezar"],["按 P 或点击伙伴，和它打个招呼","Press P or tap your companion to say hello","Pキーかカードをクリックして相棒にあいさつしよう","Pressione P ou toque no companheiro para dizer oi","Pulsa P o toca a tu compañero para saludarlo"],["在附近采集 2 份物资（{0}/2）","Forage 2 supplies nearby ({0}/2)","近くで素材を2つ採集しよう（{0}/2）","Colete 2 recursos por perto ({0}/2)","Recolecta 2 recursos cerca ({0}/2)"],["跟随指南针打卡风景地标（{0}/5）","Follow the compass to scenic landmarks ({0}/5)","コンパスに従って名所を撮ろう（{0}/5）","Siga a bússola até os mirantes ({0}/5)","Sigue la brújula a los miradores ({0}/5)"],["靠近篝火按 Space 烹饪露营美食","Cook a meal by a campfire with Space","焚き火の近くでSpaceを押して料理しよう","Cozinhe perto da fogueira com Espaço","Cocina junto a la hoguera con Espacio"],["前往「松林瀑布湖」木栈道钓鱼","Fish from the dock at Pinefall Lake","「松林の滝湖」の桟橋で釣りをしよう","Pesque no píer do Lago da Cachoeira","Pesca en el muelle del Lago de la Cascada"],["收集全部 5 处旅途明信片（{0}/5）","Collect all 5 travel postcards ({0}/5)","5枚の旅ポストカードをすべて集めよう（{0}/5）","Colete todos os 5 cartões-postais ({0}/5)","Reúne las 5 postales del viaje ({0}/5)"],["自由露营中！陪伴伙伴解锁全部 3D 配饰","Free camping! Unlock all 3D accessories with your companion","自由キャンプ中！相棒と3Dアクセサリーを全部集めよう","Acampamento livre! Desbloqueie todos os acessórios 3D","¡Acampada libre! Desbloquea todos los accesorios 3D"],["开关音效","Toggle audio","サウンド切替","Alternar som","Alternar sonido"],["重置45°视角","Reset 45° camera","45°視点をリセット","Redefinir câmera 45°","Restablecer cámara 45°"],["旅途手账","Travel Journal","旅の手帳","Diário de Viagem","Diario de Viaje"],["手账","Journal","手帳","Diário","Diario"],["背包与烹饪","Bag & Cooking","バッグと料理","Mochila e Cozinha","Mochila y Cocina"],["营包","Bag","バッグ","Mochila","Mochila"],["点击抚摸伙伴","Click to pet companion","クリックしてなでる","Clique para fazer carinho","Clic para acariciar"],["正在打盹","Napping","うたた寝中","Cochilando","Echando la siesta"],["肚子饿了","Hungry","おなかすいた","Com fome","Con hambre"],["有点累了","Tired","ちょっと疲れた","Cansado","Cansado"],["超级粘你","Affectionate","べったり","Super apegado","Muy cariñoso"],["心情愉快","Happy","ごきげん","Feliz","Contento"],["饱食","Full","満腹","Fome","Hambre"],["活力","Stamina","元気","Energia","Energía"],["亲密","Bond","なかよし","Vínculo","Vínculo"],["休整、烹饪并陪伴你的伙伴","Rest, cook and spend time with your companion","休んで、料理して、相棒と過ごそう","Descanse, cozinhe e curta com seu companheiro","Descansa, cocina y disfruta con tu compañero"],["旋转视角","Orbit","視点回転","Girar câmera","Girar cámara"],["滚轮","Scroll","ホイール","Roda","Rueda"],["缩放","Zoom","ズーム","Zoom","Zoom"],["交互","Interact","調べる","Interagir","Interactuar"],["抚摸 [P]","Pet [P]","なでる [P]","Carinho [P]","Acariciar [P]"],["喂食 [F]","Feed [F]","エサ [F]","Comer [F]","Comer [F]"],["丢树枝","Throw Stick","枝を投げる","Jogar galho","Lanzar palo"],["等待鱼儿上钩…","Waiting for a bite…","魚のかかり待ち…","Esperando um peixe…","Esperando una picada…"],["出现感叹号时立即按 Space 或点击收竿！","Press Space or click Reel when the ! appears!","！が出たらすぐにSpaceかクリックで引こう！","Pressione Espaço ou clique em Puxar ao ver o !","¡Pulsa Espacio o haz clic en Recoger cuando salga !"],["鱼儿咬钩了！快收竿！","It’s biting! Reel it in!","かかった！引こう！","Mordeu! Puxe agora!","¡Ha picado! ¡Recoge ahora!"],["收竿","Reel In","引く","Puxar","Recoger"],["营地休整","Camp Rest","キャンプ休憩","Descanso no acampamento","Descanso en campamento"],["暂无（Lv.2 解锁红丝巾）","None yet (Red Scarf at Lv.2)","なし（Lv.2で赤いスカーフ解放）","Nenhum ainda (Cachecol no Nv.2)","Ninguno aún (Bufanda en Nv.2)"],["解锁 3D 配饰","Unlocked 3D accessory","3Dアクセサリー解放","Acessório 3D desbloqueado","Accesorio 3D desbloqueado"],["新配饰","New accessory","新アクセ","Novo acessório","Nuevo accesorio"],["变强啦","Stronger now","強くなったよ","Mais forte","Más fuerte"],["升到 Lv.{0}","reached Lv.{0}","Lv.{0}に上がった","chegou ao Nv.{0}","subió al Nv.{0}"],["好舒服~","So cozy~","気持ちいい~","Que gostoso~","Qué a gusto~"],["最喜欢 3D 露营啦！","I love 3D camping!","3Dキャンプ大好き！","Amo acampar em 3D!","¡Me encanta acampar en 3D!"],["蹭蹭你的裤脚~","Nuzzling your boots~","すりすり~","Esfregando na sua bota~","Restregándose en tus botas~"],["继续去山顶探险吧！","Let’s explore the summit!","山頂まで探検しよう！","Vamos explorar o topo!","¡Exploremos la cima!"],["抚摸了","Petted","なでた","Fez carinho em","Acariciaste a"],["亲密度 +{0}","Bond +{0}","なかよし+{0}","Vínculo +{0}","Vínculo +{0}"],["亲密+{0}","Bond +{0}","なかよし+{0}","Vínculo +{0}","Vínculo +{0}"],["亲密 +{0}","Bond +{0}","なかよし+{0}","Vínculo +{0}","Vínculo +{0}"],["背包里没有食物啦，去采集或钓鱼吧！","No food in your bag—go forage or fish!","バッグに食べ物がないよ。採集か釣りに行こう！","Sem comida na mochila—vá coletar ou pescar!","No hay comida en la mochila—¡ve a recolectar o pescar!"],["好吃！","Yummy!","おいしい！","Delícia!","¡Qué rico!"],["喂了","Fed","あげた","Alimentou com","Alimentaste con"],["饱食+{0}","Full +{0}","満腹+{0}","Fome +{0}","Hambre +{0}"],["前面是水边，换个方向丢树枝吧~","Too close to the water—aim another way!","水辺だから別の方向に投げよう~","Perto da água—jogue para outro lado!","Demasiado cerca del agua—¡lanza hacia otro lado!"],["我去捡回来！","I’ll fetch it!","取ってくるね！","Vou buscar!","¡Lo traigo!"],["采集","Forage","採集","Coletar","Recolectar"],["拍照打卡","Photograph","記念撮影","Fotografar","Fotografiar"],["在松林瀑布湖垂钓","Fish at Pinefall Lake","松林の滝湖で釣る","Pescar no Lago da Cachoeira","Pescar en el Lago de la Cascada"],["进入","Enter","入る","Entrar","Entrar"],["获得","Got","入手","Obteve","Obtuviste"],["伙伴嗅到啦！","Companion bonus!","相棒が見つけた！","Bônus do companheiro!","¡Bono del compañero!"],["找到双份啦！","Double find!","2つ見つけた！","Achado duplo!","¡Hallazgo doble!"],["咔嚓！风景超赞！","Snap! Gorgeous view!","パシャッ！最高の景色！","Click! Vista linda!","¡Clic! ¡Vaya vista!"],["静静等鱼来~","Waiting quietly~","静かに待とう~","Esperando quietinho~","Esperando tranquilo~"],["钓到溪流鲜鱼","Caught Brook Fish","渓流の鮮魚を釣った","Pescou Peixe do Riacho","Pescaste Pez de Arroyo"],["云朵猫好运！","Cloud Cat luck!","クモネコ幸運！","Sorte do Gato-Nuvem!","¡Suerte del Gato Nube!"],["有烤鱼吃啦！","Grilled fish soon!","焼き魚が食べられる！","Logo tem peixe assado!","¡Pronto habrá pescado asado!"],["太早拉竿啦，鱼儿游走了~","Pulled too early—the fish swam away!","早すぎたよ、魚が逃げちゃった~","Puxou cedo demais—o peixe fugiu!","Tiraste muy pronto—¡el pez huyó!"],["慢了一拍，鱼儿挣脱了~","Too slow—the fish got away!","遅かったよ、魚が逃げちゃった~","Devagar demais—o peixe escapou!","Muy lento—¡el pez se escapó!"],["上钩啦！！","Bite!!","かかった！！","Fisgou!!","¡Picó!!"],["捡到啦！","Got it!","拾ったよ！","Peguei!","¡Lo atrapé!"],["玩了丢树枝！","played fetch!","枝遊びをした！","brincou de buscar!","¡jugó a buscar el palo!"],["在篝火旁休整恢复活力、切换昼夜，或烹饪美食喂给","Rest by the fire, change time of day, or cook for","焚き火で休んで時間帯を変えたり、料理を作ろう：","Descanse na fogueira, mude a hora ou cozinhe para","Descansa junto al fuego, cambia la hora o cocina para"],["睡到清晨 (06:30)","Sleep to morning (06:30)","朝まで休む (06:30)","Dormir até manhã (06:30)","Dormir hasta la mañana (06:30)"],["恢复 100% 活力，开启新的一天","Restore 100% stamina and start a new day","元気を100%回復して新しい一日へ","Recupera 100% de energia para um novo dia","Recupera 100% de energía para un nuevo día"],["休整到晚霞 (17:30)","Rest until sunset (17:30)","夕方まで休む (17:30)","Descansar até o pôr do sol (17:30)","Descansar hasta el atardecer (17:30)"],["最适合看山谷日落的黄金时刻","Golden hour for valley sunset views","谷の夕日がいちばん綺麗な時間","Hora dourada para ver o pôr do sol","Hora dorada para ver el atardecer"],["守候星空 (21:00)","Wait for night (21:00)","星空を待つ (21:00)","Esperar a noite (21:00)","Esperar la noche (21:00)"],["萤火虫与暖黄营火最迷人","Fireflies and warm campfires glow brightly","ホタルと暖かな焚き火がいちばん綺麗","Vaga-lumes e fogueiras brilham mais","Luciérnagas y hogueras brillan más"],["篝火烹饪与背包","Campfire Cooking & Bag","焚き火料理とバッグ","Cozinha e Mochila","Cocina y Mochila"],["做一道热腾腾的露营料理","Cook a warm camping dish","あたたかいキャンプ料理を作ろう","Faça um prato quente de acampamento","Prepara un plato caliente de campamento"],["快速移步其他营地","Fast travel to other camps","他のキャンプ地へ移動","Viajar para outros acampamentos","Viajar a otros campamentos"],["睡得真香！活力满满~","Slept great! Ready to go!","ぐっすり！元気いっぱい~","Dormi super bem! Cheio de energia!","¡Dormí genial! ¡Con energía!"],["休息好了！现在是第 {0} 天","Rested! It is now Day {0}","休憩完了！{0}日目","Descansado! Agora é o Dia {0}","¡Descansado! Ahora es el Día {0}"],["点击食物直接喂给","Click food to feed","食べ物をクリックしてあげる：","Clique na comida para alimentar","Haz clic en la comida para dar a"],["露营材料","Camping material","キャンプ素材","Material de acampamento","Material de campamento"],["背包空空的，快去采集吧！","Your bag is empty—go forage!","バッグが空だよ。採集に行こう！","A mochila está vazia—vá coletar!","La mochila está vacía—¡ve a recolectar!"],["篝火料理食谱","Campfire Recipes","焚き火レシピ","Receitas da Fogueira","Recetas de Hoguera"],["烹饪","Cook","料理","Cozinhar","Cocinar"],["营包与篝火烹饪","Bag & Campfire Cooking","バッグと焚き火料理","Mochila e Cozinha na Fogueira","Mochila y Cocina en Hoguera"],["材料还不够哦！","Not enough ingredients!","素材がまだ足りないよ！","Ingredientes insuficientes!","¡Faltan ingredientes!"],["做好了","Cooked","できたよ：","Preparou","Preparaste"],["好香啊！流口水~","Smells amazing!","いい香り！よだれが出る~","Que cheiro bom!","¡Huele increíble!"],["3D 配饰","3D accessories","3Dアクセ","Acessórios 3D","Accesorios 3D"],["垂钓","Fishing","釣り","Pesca","Pesca"],["天数","Days","日数","Dias","Días"],["旅途明信片","Travel Postcards","旅のポストカード","Cartões-postais","Postales del Viaje"],["未探索地标","Undiscovered landmark","未発見の名所","Mirante não descoberto","Mirador sin descubrir"],["跟随顶部指南针去打卡拍照","Follow the top compass to photograph it","上のコンパスに従って撮影しよう","Siga a bússola superior para fotografar","Sigue la brújula superior para fotografiar"],["山野旅途手账","WildTrail Travel Journal","WildTrail 旅の手帳","Diário de Viagem WildTrail","Diario de Viaje WildTrail"],["拍到新明信片！","New postcard snapped!","新しいポストカード！","Novo cartão-postal!","¡Nueva postal!"],["合影纪念","Souvenir photo","記念撮影","Foto de lembrança","Foto de recuerdo"],["收入旅途手账","Save to Travel Journal","手帳にしまう","Salvar no diário","Guardar en el diario"],["和","with","と","com","con"]]))</script>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Floating Toasts Layer -->
+  <div id="toastLayer"></div>
+
+  <!-- Title Screen Overlay (floats over the live 3D camp diorama!) -->
+  <div id="titleScreen" class="overlay-screen">
+    <div class="glass-card title-card">
+      <div class="title-badge">⛺ 3D 45° COZY CAMPING ADVENTURE</div>
+      <h1 class="title-main">山野拾光 3D</h1>
+      <p class="title-sub">带着你的专属动物伙伴，在 3D 山谷中露营、探索、垂钓与看星空</p>
+
+      <div class="picker-section">
+        <div class="picker-label">选择你的旅途伙伴</div>
+        <div class="pet-grid" id="petPicker">
+          <button type="button" class="pet-choice selected" data-pet="fox">
+            <span class="pet-emoji">🦊</span>
+            <span class="pet-name">赤耳狐</span>
+            <span class="pet-perk">嗅觉敏锐 · 采集+1</span>
+          </button>
+          <button type="button" class="pet-choice" data-pet="shiba">
+            <span class="pet-emoji">🐕</span>
+            <span class="pet-name">暖阳柴</span>
+            <span class="pet-perk">活力满满 · 移速+18%</span>
+          </button>
+          <button type="button" class="pet-choice" data-pet="cat">
+            <span class="pet-emoji">🐱</span>
+            <span class="pet-name">云朵猫</span>
+            <span class="pet-perk">治愈达人 · 垂钓加成</span>
+          </button>
+        </div>
+        <div class="name-row">
+          <label for="petNameInput">伙伴昵称</label>
+          <input id="petNameInput" type="text" maxlength="8" value="橘宝" />
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btnStartNew" type="button" class="btn-warm btn-lg">出发露营 🎒</button>
+        <button id="btnContinue" type="button" class="btn-soft btn-lg hidden">继续旅程</button>
+      </div>
+
+      <div class="title-hint">
+        WASD / 方向键移动 · Q/E 旋转视角 · 滚轮缩放 · 空格/R 交互 · P 抚摸 · F 喂食 · C 烹饪 · M 手账
+      </div>
+    </div>
+  </div>
+
+  <!-- Active HUD (inspired by clean open-world camp demos) -->
+  <div id="hudRoot" class="hidden">
+    <!-- Top Row -->
+    <div class="hud-top">
+      <!-- Top-Left: Location & Objective -->
+      <div class="hud-objective glass-panel">
+        <div class="location-line">
+          <span class="loc-dot"></span>
+          <span id="biomeName">向阳主营地</span>
+        </div>
+        <div class="obj-kicker">OBJECTIVE</div>
+        <div id="objectiveText" class="obj-text">靠近并抚摸你的伙伴，开始今天的露营</div>
+      </div>
+
+      <!-- Top-Center: Compass Bar -->
+      <div class="hud-compass glass-pill" id="compassBar">
+        <span class="compass-tag" id="compassCardinal">N</span>
+        <span class="compass-sep">|</span>
+        <span id="compassArrow" class="compass-arrow">▲</span>
+        <span id="compassLabel">星辉观景台 · 38m</span>
+      </div>
+
+      <!-- Top-Right: Time / Weather + Utility Icons -->
+      <div class="hud-right">
+        <div class="glass-pill clock-pill">
+          <span id="weatherIcon">☀️</span>
+          <span id="clockText">08:40</span>
+          <span id="weatherText" class="hide-sm">晴朗</span>
+          <span class="clock-day" id="dayText">D1</span>
+        </div>
+        <div class="util-row">
+          <button id="btnAudio" type="button" class="glass-pill icon-btn" title="开关音效">🔊</button>
+          <button id="btnCamReset" type="button" class="glass-pill icon-btn" title="重置45°视角">🧭</button>
+          <button id="btnJournal" type="button" class="glass-pill util-btn" title="旅途手账 (M)">
+            <span>📖</span><span class="hide-sm">手账</span>
+            <strong id="photoBadge">0/5</strong>
+          </button>
+          <button id="btnBag" type="button" class="glass-pill util-btn" title="背包与烹饪 (C)">
+            <span>🎒</span><span class="hide-sm">营包</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left-Middle: Companion Status Card -->
+    <div id="petCard" class="hud-pet glass-panel" title="点击抚摸伙伴">
+      <div class="pet-head">
+        <div id="petAvatar" class="pet-avatar">🦊</div>
+        <div class="pet-meta">
+          <div class="pet-title-row">
+            <span id="petNameHud" class="pet-hud-name">橘宝</span>
+            <span id="petLvHud" class="pet-lv">Lv.1</span>
+          </div>
+          <div id="petMoodHud" class="pet-mood">😊 心情愉快</div>
+        </div>
+      </div>
+      <div class="pet-bars">
+        <div class="stat-line">
+          <span>饱食</span>
+          <div class="bar-track"><div id="barHunger" class="bar-fill fill-amber" style="width:86%"></div></div>
+          <em id="valHunger">86</em>
+        </div>
+        <div class="stat-line">
+          <span>活力</span>
+          <div class="bar-track"><div id="barEnergy" class="bar-fill fill-green" style="width:92%"></div></div>
+          <em id="valEnergy">92</em>
+        </div>
+        <div class="stat-line">
+          <span>亲密</span>
+          <div class="bar-track"><div id="barBond" class="bar-fill fill-rose" style="width:30%"></div></div>
+          <em id="valBond">30</em>
+        </div>
+      </div>
+      <div class="pet-xp-wrap">
+        <div class="bar-track xp-track"><div id="barXp" class="bar-fill fill-gold" style="width:0%"></div></div>
+        <span id="petAccHint" class="xp-text">EXP 0/60</span>
+      </div>
+    </div>
+
+    <!-- Center Camp Welcome Banner (fades softly when entering a camp) -->
+    <div id="campBanner" class="camp-banner hidden">
+      <div id="campBannerTitle" class="camp-banner-title">BASE CAMP</div>
+      <div id="campBannerSub" class="camp-banner-sub">休整、烹饪并陪伴你的伙伴</div>
+    </div>
+
+    <!-- Bottom Row -->
+    <div class="hud-bottom">
+      <!-- Bottom-Left: Subtle controls legend -->
+      <div class="glass-pill controls-hint hide-sm">
+        <span>Q/E</span> 旋转视角 · <span>滚轮</span> 缩放 · <span>Space</span> 交互
+      </div>
+
+      <!-- Bottom-Center: Context Interact Prompt -->
+      <div id="interactBanner" class="interact-wrap hidden">
+        <button id="btnInteractPrompt" type="button" class="btn-warm interact-btn">
+          <span class="keycap">Space</span>
+          <span id="interactText">交互</span>
+        </button>
+      </div>
+
+      <!-- Bottom-Right: Quick Action Buttons -->
+      <div class="quick-actions">
+        <button id="btnPetQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🤗</span>
+          <span class="act-label">抚摸 [P]</span>
+        </button>
+        <button id="btnFeedQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🍓</span>
+          <span class="act-label">喂食 [F]</span>
+        </button>
+        <button id="btnPlayQuick" type="button" class="glass-panel action-btn">
+          <span class="act-icon">🪵</span>
+          <span class="act-label">丢树枝</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touchControls" class="hidden">
+    <div class="dpad">
+      <div></div>
+      <button type="button" class="dpad-btn" data-dir="up">▲</button>
+      <div></div>
+      <button type="button" class="dpad-btn" data-dir="left">◀</button>
+      <button type="button" class="dpad-btn" data-dir="down">▼</button>
+      <button type="button" class="dpad-btn" data-dir="right">▶</button>
+    </div>
+    <div class="touch-right">
+      <div class="touch-mini-row">
+        <button id="touchPet" type="button" class="glass-panel touch-circle">🤗</button>
+        <button id="touchFeed" type="button" class="glass-panel touch-circle">🍓</button>
+      </div>
+      <button id="touchAction" type="button" class="btn-warm touch-main">交互</button>
+    </div>
+  </div>
+
+  <!-- Fishing Overlay -->
+  <div id="fishingPanel" class="fishing-wrap hidden">
+    <div class="glass-card fishing-card">
+      <span id="fishIcon" class="fish-icon">🎣</span>
+      <div>
+        <div id="fishStatus" class="fish-title">等待鱼儿上钩…</div>
+        <div class="fish-sub">出现感叹号时立即按 Space 或点击收竿！</div>
+      </div>
+      <button id="btnFishPull" type="button" class="btn-warm btn-sm">收竿</button>
+    </div>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modalOverlay" class="overlay-screen hidden">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">⛺ 营地休整</h2>
+        <button id="btnModalClose" type="button" class="btn-soft modal-close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Floating 3D Pet Speech Bubble projected into screen space -->
+  <div id="petBubble3D" class="pet-bubble hidden"></div>
+
+</body>
+</html>
