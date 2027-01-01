@@ -378,16 +378,26 @@ function incisors() {
 }
 // A turned sheepskin edge. Keep the roll continuous around the back
 // and taper both ends into the lapels by the scarf knot.
-function fleece() {
-  const left = [
-    [-0.065, 1.307, 0.178],
-    [-0.116, 1.37, 0.145],
-    [-0.145, 1.422, 0.06],
-    [-0.13, 1.44, -0.051],
-    [-0.074, 1.445, -0.111],
-  ]
+function fleece(fitted = false) {
+  // The scanned driver's coat is cut considerably flatter in front than
+  // the padded emergency mesh. Trace its own lapel, shoulder and nape.
+  const left = fitted
+    ? [
+        [-0.061, 1.294, 0.125],
+        [-0.103, 1.339, 0.095],
+        [-0.125, 1.394, 0.043],
+        [-0.121, 1.422, -0.043],
+        [-0.069, 1.441, -0.092],
+      ]
+    : [
+        [-0.065, 1.307, 0.178],
+        [-0.116, 1.37, 0.145],
+        [-0.145, 1.422, 0.06],
+        [-0.13, 1.44, -0.051],
+        [-0.074, 1.445, -0.111],
+      ]
   const line = new T.CatmullRomCurve3(
-    [...left, [0, 1.447, -0.125], ...left.reverse().map(([x, y, z]) => [-x, y, z])].map(
+    [...left, [0, 1.447, fitted ? -0.099 : -0.125], ...left.reverse().map(([x, y, z]) => [-x, y, z])].map(
       (v) => new T.Vector3(...v),
     ),
   )
@@ -477,6 +487,7 @@ export const humanShapes = {
   scarfTail: knit(),
   collar: collar(),
   shearling: fleece(),
+  shearlingScan: fleece(true),
   innerShirt: shirt(),
   placket: placket(false),
   zipper: placket(true),
@@ -545,6 +556,34 @@ export const humanShapes = {
       [0.177, 0.119, 0.145, -0.012],
     ],
     0.76,
+  ),
+  // Elasticated lower binding covers the junction between the separate
+  // hide and trouser scans while the pelvis and chest turn independently.
+  driverRib: section(
+    [
+      [0.877, 0.348, 0.275, 0.002, 0.36],
+      [0.882, 0.38, 0.31, 0.004, 0.5],
+      [0.886, 0.39, 0.316, 0.005, 1],
+      [0.89, 0.389, 0.316, 0.005, 0.57],
+      [0.917, 0.402, 0.332, 0.009, 0.81],
+      [0.931, 0.404, 0.336, 0.009, 0.59],
+      [0.936, 0.387, 0.32, 0.009, 0.45],
+    ],
+    0.86,
+    32,
+  ),
+  shoeGuard: section(
+    [
+      [0.006, 0.107, 0.119, -0.031, 0.27],
+      [0.017, 0.118, 0.124, -0.031, 0.47],
+      [0.032, 0.119, 0.126, -0.03, 0.52],
+      [0.036, 0.122, 0.125, -0.03, 0.89],
+      [0.042, 0.114, 0.122, -0.029, 0.72],
+      [0.082, 0.11, 0.117, -0.026, 0.93],
+      [0.097, 0.098, 0.107, -0.023, 0.68],
+    ],
+    0.77,
+    16,
   ),
   beltBand: section(
     [

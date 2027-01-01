@@ -517,6 +517,10 @@ export function haircut(style, tucked = false, cut = '') {
     } else if (cut === 'driver') {
       const brow = max(0, min(1, z * 17)) * max(0, min(1, (0.144 - y) * 16))
       p[i + 1] += 0.014 * brow * (0.44 + sin(x * 29) ** 2)
+      // Break up the straight neckline visible from the rear street camera.
+      const nape = neck * min(1, max(0, (-z - 0.017) * 24))
+      p[i + 1] -= nape * (0.021 + 0.004 * sin(168 * x) + 0.003 * sin(407 * x + 32 * z))
+      p[i + 2] += nape * 0.008
       p[i] += 0.005 * sin(z * 27) * neck
       c[i] *= 1.19 + 0.13 * sin(c[i + 2] * 2)
     } else if (bob && y < 0.012) {

@@ -1,3 +1,4 @@
+import { mediaURL } from './media.js'
 // Meshes use original UV islands and rest joints. Each performer owns their
 // skeleton; the immutable source geometry and textures are shared between rooms.
 import * as T from 'three'
@@ -38,7 +39,7 @@ export function unpack(buffer) {
 async function fetchSource(key) {
   const name = './wardrobe/' + key
   const load = (url) =>
-    new T.TextureLoader().loadAsync(url).then((tex) => {
+    new T.TextureLoader().loadAsync(mediaURL(url)).then((tex) => {
       tex.flipY = false
       tex.anisotropy = 4
       tex.wrapS = tex.wrapT = T.RepeatWrapping
@@ -46,7 +47,7 @@ async function fetchSource(key) {
     })
   const jacket = key === 'hide' || key === 'work'
   const [model, map, normalMap] = await Promise.all([
-    fetch(name + '.bin')
+    fetch(mediaURL(name + '.bin'))
       .then((r) => {
         if (!r.ok) throw Error(name)
         return r.arrayBuffer()
@@ -168,7 +169,14 @@ function makePart(data) {
       }`
       }
       float grit=fract(52.982*fract(dot(floor(cloth.xy*381.+cloth.z*184.),vec2(.06711,.00584))));
-      float dust=smoothstep(.39,.97,sky)*smoothstep(.61,.96,grit);
+      // Subpixel flecks converge to a soft snow cover. Keep the coat's
+      // creases and stitched shoulder line readable from the chase camera.
+      float detail=1.-smoothstep(.0015,.006,length(fwidth(cloth)));
+      float drift=.82+.18*sin(86.*cloth.x+34.*cloth.z+11.*y);
+      float dust=smoothstep(.39,.97,sky)*mix(.18,smoothstep(.61,.96,grit),detail)*drift;
+      float boot=1.-smoothstep(.095,.2,y);
+      diffuseColor.rgb*=1.-.21*boot*(.6+.4*climate.x);
+      diffuseColor.rgb*=1.-.24*smoothstep(1.29,1.44,y)*(1.-smoothstep(.07,.17,abs(cloth.x)));
       diffuseColor.rgb*=1.-.31*climate.x*(.3+.7*sky);
       diffuseColor.rgb+=climate.y*dust*vec3(.38,.43,.48);
     `,

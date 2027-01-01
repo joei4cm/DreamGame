@@ -1,4 +1,7 @@
+import { orbit } from './orbit.js';
+import { takePhoto, photoURL } from './postcard.js';
 import * as THREE from 'three';
+import { makeValleyWeather } from './valleySky.js';
 import './style.css';
 import {
   WORLD_HALF, PET_TYPES, ITEMS, RECIPES, BIOMES, CAMPSITES, LANDMARKS, WEATHERS, ACCESSORIES,
@@ -202,6 +205,7 @@ function createDefaultState(petType = 'fox', petName = '橘宝') {
     },
     inv: { berry: 2, mushroom: 1, wood: 2, herb: 1, fish: 0, starberry: 0, roastBerry: 0, shroomSoup: 0, grilledFish: 0, starPicnic: 0 },
     discovered: [],
+    photos: {},
     stats: { gathered: 0, cooked: 0, fished: 0, petted: 0 },
   };
 }
@@ -232,7 +236,21 @@ let fishing = { active: false, phase: 'idle', timer: 0, biteWindow: 0 };
 let stickState = null;
 
 function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {
+    // Keep the oldest prints first. Never mutate the full in-memory album.
+    try {
+      const photos = {...state.photos};
+      const keys = Object.keys(photos);
+      for (;;) {
+        if (!keys.length) throw new Error('No space for progress');
+        delete photos[keys.pop()];
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify({...state,photos})); break; }
+        catch { /* retry without another print */ }
+      }
+    }
+    catch { showToast('无法保存进度'); return; }
+    showToast('照片仅本次可用，请下载留存');
+  }
 }
 function loadGame() {
   try {
@@ -312,13 +330,14 @@ function updateHUD() {
   const p = state.pet;
   const pt = PET_TYPES[p.type];
   document.getElementById('biomeName').textContent = getBiomeName();
-  document.getElementById('objectiveText').textContent = getObjectiveText();
+  document.getElementById('objectiveText').textContent =
+    state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText();
   document.getElementById('clockText').textContent = formatClock(state.time);
   document.getElementById('dayText').textContent = `D${state.day}`;
   const isNight = state.time < 340 || state.time > 1200;
   const weather = WEATHERS[state.weatherIdx];
   document.getElementById('weatherIcon').textContent = isNight && weather.id !== 'rain' ? '🌙' : weather.icon;
-  document.getElementById('weatherText').textContent = isNight ? '星空' : weather.name;
+  document.getElementById('weatherText').textContent = isNight && weather.id !== 'rain' ? '星空' : weather.name;
   document.getElementById('photoBadge').textContent = `${state.discovered.length}/${LANDMARKS.length}`;
 
   document.getElementById('petAvatar').textContent = pt.emoji;
@@ -415,7 +434,7 @@ function findInteractable() {
     }
   }
   for (const l of landmarkObjects) {
-    if (state.discovered.includes(l.id)) continue;
+    if (state.discovered.includes(l.id) && state.photos?.[l.id]) continue;
     if (Math.hypot(pl.x - l.x, pl.z - l.z) < 3.4) {
       return { kind: 'landmark', obj: l, label: `📸 拍照打卡「${l.name}」` };
     }
@@ -432,7 +451,9 @@ function findInteractable() {
 }
 
 function triggerInteract() {
+  if (currentModal) return;
   if (fishing.active) { pullFishingRod(); return; }
+  activePrompt = findInteractable();
   if (!activePrompt) return;
   if (activePrompt.kind === 'collect') {
     const c = activePrompt.obj;
@@ -448,11 +469,15 @@ function triggerInteract() {
     addXP(8);
   } else if (activePrompt.kind === 'landmark') {
     const l = activePrompt.obj;
-    state.discovered.push(l.id);
+    const first = !state.discovered.includes(l.id);
+    if (first) state.discovered.push(l.id);
+    state.photos ??= {};
+    try { state.photos[l.id] = takePhoto(renderer, scene, explorer, petModel, landmarkObjects, l, state); }
+    catch (error) { console.warn('Postcard capture failed', error); }
     sfx.discover();
     setPetBubble('咔嚓！风景超赞！', 3.0);
-    addXP(38);
-    openPostcardModal(l);
+    if (first) addXP(38);
+    openPostcardModal(l, first);
   } else if (activePrompt.kind === 'fish') {
     startFishing();
   } else if (activePrompt.kind === 'camp') {
@@ -498,8 +523,15 @@ function pullFishingRod() {
 // =========================================================================
 //  Modals
 // =========================================================================
+function safeName(name) {
+  const node=document.createElement('span');
+  node.textContent=name;
+  return node.innerHTML;
+}
+
 function openModal(title, html) {
   currentModal = title;
+  document.getElementById('modalBody').scrollTop = 0;
   document.getElementById('modalTitle').innerHTML = title;
   document.getElementById('modalBody').innerHTML = html;
   document.getElementById('modalOverlay').classList.remove('hidden');
@@ -514,7 +546,7 @@ function openCampModal(camp) {
     <div class="modal-tile highlight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
       <div>
         <div style="font-weight:700;font-size:15px;">${camp.name} · ${camp.en}</div>
-        <div style="font-size:12px;opacity:.8;margin-top:3px;">在篝火旁休整恢复活力、切换昼夜，或烹饪美食喂给 ${state.pet.name}。</div>
+        <div style="font-size:12px;opacity:.8;margin-top:3px;">在篝火旁休整恢复活力、切换昼夜，或烹饪美食喂给 ${safeName(state.pet.name)}。</div>
       </div>
       <span style="font-size:30px;">🔥</span>
     </div>
@@ -551,6 +583,7 @@ window.restAtCamp = (targetTime) => {
   state.pet.bond = Math.min(100, state.pet.bond + 6);
   state.pet.sleeping = false;
   state.weatherIdx = Math.floor(Math.random() * WEATHERS.length);
+  state.weatherTimer = 90;
   sfx.cook();
   setPetBubble('睡得真香！活力满满~', 2.8);
   addXP(15);
@@ -571,7 +604,7 @@ window.openBagModal = () => {
   const invKeys = Object.keys(ITEMS).filter(k => (state.inv[k] || 0) > 0);
   const html = `
     <div style="display:flex;justify-content:space-between;font-size:12px;color:#ffe399;">
-      <span>点击食物直接喂给 ${state.pet.name}</span>
+      <span>点击食物直接喂给 ${safeName(state.pet.name)}</span>
       <span>EXP ${state.pet.xp}/${state.pet.xpNext}</span>
     </div>
     <div class="modal-grid-3">
@@ -628,7 +661,7 @@ window.openJournalModal = () => {
     <div class="modal-tile highlight" style="display:flex;align-items:center;gap:12px;">
       <span style="font-size:36px;">${pt.emoji}</span>
       <div>
-        <div style="font-weight:700;font-size:15px;">${p.name} · ${pt.name} (Lv.${p.lv})</div>
+        <div style="font-weight:700;font-size:15px;">${safeName(p.name)} · ${pt.name} (Lv.${p.lv})</div>
         <div style="font-size:12px;opacity:.82;margin-top:2px;">${pt.trait}</div>
         <div style="font-size:11px;color:#ffe399;margin-top:2px;">3D 配饰：${unlocked}</div>
       </div>
@@ -643,7 +676,9 @@ window.openJournalModal = () => {
     <div class="modal-grid-2">
       ${LANDMARKS.map(l => {
         const found = state.discovered.includes(l.id);
+        const image=photoURL(state.photos?.[l.id]);
         return `<div class="modal-tile ${found ? 'highlight' : ''}">
+          ${image ? `<button class="photo-thumb" data-shot="${l.id}"><img src="${image}" alt="${l.name}"></button>` : ''}
           <div style="display:flex;justify-content:space-between;"><span>${found ? l.emoji : '🔒'}</span><span style="font-size:10px;opacity:.7;">${l.biome}</span></div>
           <div style="font-weight:700;font-size:13px;margin-top:4px;">${found ? l.name : '未探索地标'}</div>
           <div style="font-size:11px;opacity:.78;margin-top:2px;">${found ? l.desc : '跟随顶部指南针去打卡拍照'}</div>
@@ -654,22 +689,30 @@ window.openJournalModal = () => {
   openModal('📖 山野旅途手账', html);
 };
 
-function openPostcardModal(l) {
-  openModal('📸 拍到新明信片！', `
-    <div class="modal-tile highlight" style="text-align:center;padding:24px;">
-      <div style="font-size:48px;">${l.emoji}</div>
-      <div style="font-size:11px;letter-spacing:.14em;opacity:.8;margin-top:6px;">POSTCARD · DAY ${state.day}</div>
-      <div style="font-size:20px;font-weight:800;margin-top:4px;">${l.name}</div>
-      <div style="font-size:13px;opacity:.88;margin-top:8px;">${l.desc}</div>
-      <div style="font-size:12px;color:#ffe399;margin-top:12px;">与 ${state.pet.name} 合影纪念 · EXP +38</div>
+document.getElementById('modalBody').addEventListener('click', (e) => {
+  const id=e.target.closest('[data-shot]')?.dataset.shot;
+  if (!id) return;
+  const l=LANDMARKS.find(s=>s.id===id);
+  if (l && photoURL(state.photos?.[id])) openPostcardModal(l,false,true);
+});
+
+function openPostcardModal(l, first = false, journal = false) {
+  const image=photoURL(state.photos?.[l.id]);
+  openModal(journal ? '📖 山野旅途手账' : '📸 拍到新明信片！', `
+    ${image ? `<img class="souvenir" src="${image}" alt="${l.name}">` : ''}
+    <div class="caption"><strong>${l.name}</strong>${first?' · EXP +38':''}<br>${l.desc}</div>
+    <div class="photo-actions">
+      ${image ? `<a class="btn-soft" href="${image}" download="WildTrail-${l.id}.jpg">保存合影</a>` : ''}
+      <button type="button" class="btn-warm btn-lg" id="keepCard">${journal?'返回手账':'收入旅途手账 ✨'}</button>
     </div>
-    <button type="button" class="btn-warm btn-lg" onclick="document.getElementById('btnModalClose').click()">收入旅途手账 ✨</button>
   `);
+  document.getElementById('keepCard').onclick = journal ? window.openJournalModal : closeModal;
 }
 
 // =========================================================================
 //  Event Listeners
 // =========================================================================
+window.addEventListener('pagehide', () => { if(state.started) saveGame(); });
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -692,17 +735,14 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
 // Right-drag / middle-drag camera orbit & wheel zoom
-let dragging = false, lastMX = 0;
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => {
-  if (e.button === 2 || e.button === 1) { dragging = true; lastMX = e.clientX; }
+orbit(canvas, angle => { camYaw += angle; }, factor => {
+  camDist = Math.max(11, Math.min(32,camDist*factor));
 });
-window.addEventListener('pointermove', e => {
-  if (!dragging) return;
-  camYaw -= (e.clientX - lastMX) * 0.008;
-  lastMX = e.clientX;
+window.addEventListener('blur', () => {
+  for (const key of Object.keys(keys)) keys[key] = false;
+  for (const dir of Object.keys(touchDirs)) touchDirs[dir] = false;
+  document.querySelectorAll('.dpad-btn').forEach(btn=>btn.classList.remove('active'));
 });
-window.addEventListener('pointerup', () => { dragging = false; });
 canvas.addEventListener('wheel', e => {
   camDist = Math.max(11, Math.min(32, camDist + e.deltaY * 0.015));
 }, { passive: true });
@@ -716,7 +756,7 @@ document.querySelectorAll('.dpad-btn').forEach(btn => {
   btn.addEventListener('pointercancel', () => set(false));
   btn.addEventListener('pointerleave', () => set(false));
 });
-document.getElementById('touchAction').addEventListener('click', triggerInteract);
+document.getElementById('touchPlay').addEventListener('click', throwStick);
 document.getElementById('touchPet').addEventListener('click', petCompanion);
 document.getElementById('touchFeed').addEventListener('click', () => feedBestItem());
 
@@ -753,9 +793,7 @@ document.querySelectorAll('.pet-choice').forEach(btn => {
 function enterGame() {
   document.getElementById('titleScreen').classList.add('hidden');
   document.getElementById('hudRoot').classList.remove('hidden');
-  if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 780) {
-    document.getElementById('touchControls').classList.remove('hidden');
-  }
+  document.getElementById('touchControls').classList.remove('hidden');
   showCampBanner('BASE CAMP', '休整、烹饪并陪伴你的伙伴');
   updateHUD();
   sfx.discover();
@@ -793,6 +831,8 @@ const bubbleVec = new THREE.Vector3();
 let prevTime = performance.now();
 let elapsed = 0;
 
+const valleyWeather = makeValleyWeather(scene, water, sunLight, hemiLight);
+
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - prevTime) / 1000);
@@ -819,10 +859,10 @@ function animate(now) {
   } else if (h >= 16.5 && h < 19.5) {
     const t = (h - 16.5) / 3;
     tmpSky.copy(skyDay).lerp(skySunset, Math.sin(t * Math.PI));
-    if (t > 0.5) tmpSky.lerp(skyNight, (t - 0.5) * 1.6);
-    nightAmt = t * 0.7;
-    sunLight.intensity = 1.85 - t * 1.3;
-    hemiLight.intensity = 0.85 - t * 0.45;
+    nightAmt = THREE.MathUtils.smoothstep(t, 0.30, 1);
+    tmpSky.lerp(skyNight, nightAmt);
+    sunLight.intensity = 1.85 - t * 1.5;
+    hemiLight.intensity = 0.85 - t * 0.51;
   } else if (h >= 19.5 || h < 5.2) {
     tmpSky.copy(skyNight);
     nightAmt = 1;
@@ -832,12 +872,13 @@ function animate(now) {
     const t = (h - 5.2) / 0.8;
     tmpSky.copy(skyNight).lerp(skyDay, t);
     nightAmt = 1 - t;
-    sunLight.intensity = 0.4 + t * 1.4;
-    hemiLight.intensity = 0.35 + t * 0.5;
+    sunLight.intensity = 0.35 + t * 1.5;
+    hemiLight.intensity = 0.34 + t * 0.51;
   }
+  const wet = valleyWeather(state, state.started && !currentModal ? dt : 0, elapsed, nightAmt, tmpSky);
   scene.background.copy(tmpSky);
   scene.fog.color.copy(tmpSky);
-  fireflyMat.opacity = Math.max(0, nightAmt * 0.9);
+  fireflyMat.opacity = Math.max(0, nightAmt * 0.9) * (1 - wet);
 
   // Animate fireflies
   const fArr = fireflyGeo.attributes.position.array;
@@ -868,9 +909,6 @@ function animate(now) {
       c.mesh.position.y = c.y + Math.sin(elapsed * 2.6 + c.phase) * 0.08;
     }
   }
-
-  // Water shimmer
-  water.position.y = -0.38 + Math.sin(elapsed * 1.6) * 0.03;
 
   // Fishing logic
   if (fishing.active) {

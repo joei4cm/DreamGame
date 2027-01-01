@@ -1,10 +1,11 @@
+import { decodeBytes } from './bytes.js'
 import * as T from 'three'
 import { palms } from './actingMesh.js'
 
 // Four poses share topology. Mirror the whole surface, winding included,
 // so backface culling and the normal orientation stay correct for both hands.
 function hands() {
-  const data = new DataView(Uint8Array.from(atob(palms), (c) => c.charCodeAt(0)).buffer)
+  const data = new DataView(decodeBytes(palms).buffer)
   const n = data.getUint16(0, true)
   const offset = 2 + n * 24
   const out = {}

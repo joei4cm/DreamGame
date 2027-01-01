@@ -1,3 +1,4 @@
+import { decodeBytes } from './bytes.js'
 import * as T from 'three'
 import scans from './scanData.js'
 import { portraits } from './cast.js'
@@ -14,7 +15,7 @@ export function costume(v, role) {
 // Scan patches already contain their own triangle lists and joint weights.
 // No template deformation or network request is needed to enter a street.
 function decode([count, encoded], source, panel) {
-  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
+  const bytes = decodeBytes(encoded)
   const xyz = new Int16Array(bytes.buffer, 0, count * 3)
   const tint = new Float32Array(count * 3),
     bind = new Float32Array(count)

@@ -1,3 +1,5 @@
+import { layoutShelf, stockBay } from './stockroom.js'
+import { kitchenAir } from './kitchen.js'
 import { designFor, dressRoom } from './roomDesign.js'
 import { attention } from './socialMotion.js'
 import { shopGlass } from './shopGlass.js'
@@ -48,19 +50,7 @@ function furnish(put, sign, obj, b, t, on, minutes) {
     block(0, 0.838, 0, w - 0.061, 0.09, d - 0.067, oak)
   }
   function steam(x, y, z, scale = 1) {
-    for (let i = 0; i < 4; i++) {
-      const f = (t * 0.61 + i * 0.25) % 1
-      p(
-        'mist',
-        x + 0.119 * Math.sin(t + f * 4),
-        y + 0.938 * f * scale,
-        z,
-        (0.47 + f * 0.45) * scale,
-        0.62 * scale,
-        1,
-        paper,
-      )
-    }
+    p('brothSteam', x, y + 0.521 * scale, z, 0.72 * scale, 1.042 * scale, 1, paper)
   }
   function bottle(x, y, z, c) {
     pipe(x, y + 0.212, z, 0.156, 0.414, 0.156, c)
@@ -290,7 +280,8 @@ function furnish(put, sign, obj, b, t, on, minutes) {
       const w = obj.w * 1.92,
         h = obj.w > 2 ? 3.12 : 1.944,
         n = Math.floor(w / 0.331),
-        levels = h > 2 ? 4 : 2
+        levels = h > 2 ? 4 : 2,
+        plan = layoutShelf(type, 5 * b.key + Math.sign(obj.x), n, levels)
       block(0, h / 2, -0.23, w, h, 0.291, 0x583021)
       for (const s of [-1, 1]) block((w / 2) * s, h / 2, 0, 0.083, h, 0.811, oak)
       for (let j = 0; j <= levels; j++) {
@@ -300,24 +291,8 @@ function furnish(put, sign, obj, b, t, on, minutes) {
         for (let i = 0; i < n; i++) {
           const x = w * ((i + 0.5) / n - 0.5),
             c = inventory[(i * 5 + j + b.key) % 6]
-          if (type === '药柜' || type === '档案柜') {
-            block(x, y + 0.349, 0, 0.31, 0.579, 0.547, type === '药柜' ? 0x996340 : jade)
-            block(x, y + 0.361, 0.299, 0.176, 0.085, 0.06, paper)
-          } else if (type === '货架') {
-            if ((i >> 2) % 3 === j % 3 || (obj.w < 2 && j === 0)) bottle(x, y + 0.043, 0.173, c)
-            else if (((i >> 2) + j) % 2) {
-              for (let a = 0; a < 2; a++) {
-                const cy = y + 0.166 + a * 0.241
-                pipe(x, cy, 0.168, 0.244, 0.237, 0.244, i % 2 ? red : jade)
-                pipe(x, cy + 0.112, 0.168, 0.248, 0.019, 0.248, brass)
-                pipe(x, cy, 0.168, 0.247, 0.077, 0.247, paper)
-              }
-            } else {
-              const tall = 0.31 + (i % 3) * 0.067
-              block(x, y + 0.043 + tall / 2, 0.128, 0.276, tall, 0.401, c)
-              block(x, y + 0.15, 0.331, 0.249, 0.065, 0.012, cream)
-              block(x, y + 0.23, 0.337, 0.068, 0.068, 0.012, brass, 0, pi / 4)
-            }
+          if (plan) {
+            stockBay(p, plan[j * n + i], x, y + 0.043, w / n, c, i + j + b.key, type === '药柜')
           } else if (type === '工具墙') {
             const size = (i % 4) * 0.046
             if (j === 0 || i > 11) {
@@ -336,9 +311,6 @@ function furnish(put, sign, obj, b, t, on, minutes) {
               p('wheel', x + 0.139, y + 0.365, 0.112, 0.514, 0.514, 0.32, ink)
               p('wheel', x + 0.139, y + 0.365, 0.172, 0.422, 0.421, 0.283, oak)
             }
-          } else {
-            block(x, y + 0.295, 0.097, 0.296, 0.48 + (i % 3) * 0.081, 0.519, c)
-            block(x, y + 0.184, 0.362, 0.209, 0.055, 0.026, cream)
           }
         }
       }
@@ -492,6 +464,7 @@ function furnish(put, sign, obj, b, t, on, minutes) {
     default:
       desk()
       if (b.gate && type === b.stamp) machine(p, type, on, t)
+      else if (type === '灶台' && b.key === 39) break
       else if (type === '机床') {
         // Belt-driven lathe with a chuck, tailstock, tool post and handwheel.
         block(0, 1.12, 0, 2, 0.24, 0.76, jade)
@@ -516,7 +489,7 @@ function furnish(put, sign, obj, b, t, on, minutes) {
       } else if (type === '灶台' || type === '水管') {
         pipe(0, 1.199, 0, 0.901, 0.423, 0.901, ink)
         pipe(0, 1.41, 0, 0.826, 0.067, 0.826, steel)
-        if (on) steam(0, 1.421, 0)
+        if (on && type === '水管') steam(0, 1.421, 0)
       } else if (type === '汽水' || type === '书堆') {
         for (let i = 0; i < 6; i++)
           if (type === '汽水') bottle(-0.831 + i * 0.298, 1, 0, inventory[i])
@@ -590,6 +563,7 @@ export function interior(art, photograph) {
   let pins = []
   function render(renderer, g, t, simple) {
     roomFinishes(art.materials)
+    kitchenAir(art.materials, t, g.inside.active, simple)
     const a = innerWidth / innerHeight
     const h = Math.max(innerHeight < 490 ? 13.1 : 11.95, 11.84 / a)
     const sun = daylight(g)
@@ -762,7 +736,19 @@ export function interior(art, photograph) {
         ? voice
         : null
     if (!home)
-      finishShop(put, art, b, objects, t, room.active, guestVoice, staff, g.inside, roomSpeaker(g.inside))
+      finishShop(
+        put,
+        art,
+        b,
+        objects,
+        t,
+        room.active,
+        guestVoice,
+        staff,
+        g.inside,
+        roomSpeaker(g.inside),
+        simple,
+      )
     for (const [i, bulb] of pendants.entries()) {
       const side = i ? 1 : -1
       const table = objects.find((o) => o.kind === '餐桌' && Math.sign(o.x) === side)

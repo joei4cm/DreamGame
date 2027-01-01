@@ -1,3 +1,4 @@
+import { decodeBytes } from './bytes.js'
 import * as T from 'three'
 import { unzlibSync } from 'three/addons/libs/fflate.module.js'
 import { actorTextures } from './actorTextures.js'
@@ -7,7 +8,7 @@ import heads from './faceStreams.js'
 // channels. Only the names and the units of the animation channels agree.
 export function visage(name) {
   const [count, n, channels, data] = heads[name]
-  const bytes = unzlibSync(Uint8Array.from(atob(data), (s) => s.charCodeAt(0)))
+  const bytes = unzlibSync(decodeBytes(data))
   const words = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2)
   const g = new T.BufferGeometry()
   g.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer, bytes.byteOffset, n), 1))

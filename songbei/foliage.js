@@ -68,6 +68,17 @@ function spray(conifer, snow = false) {
   return tex
 }
 export function groves(materials) {
+  const bark = new T.MeshLambertMaterial({ color: 0xffffff })
+  const frost = { value: 0 }
+  bark.onBeforeCompile = (s) => {
+    s.uniforms.snowOnBark = frost
+    s.fragmentShader = 'uniform float snowOnBark;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float top = dot(normalize(vNormal), vec3(viewMatrix[1]));
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.65,.73,.84),snowOnBark*smoothstep(.36,.85,top));
+    `)
+  }
+  materials.poplar = ['poplar', bark]
   const movement = { value: new T.Vector2() }
   const foliage = (map) => {
     const m = new T.MeshLambertMaterial({ map, alphaTest: 0.36, side: T.DoubleSide })
@@ -94,6 +105,7 @@ export function groves(materials) {
   materials.leaf = ['branches', leaves]
   materials.treeTop = ['branches', evergreen]
   return (time, air, month) => {
+    frost.value = month === 0 ? 0.74 + 0.26*air.snow : 0
     movement.value.set(time, air.wind)
     leaves.visible = month !== 0
     leaves.color.set([0, 0xffdbbe, 0x87bd53, 0xffa634][month])

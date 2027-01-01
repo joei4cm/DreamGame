@@ -61,7 +61,7 @@ export function createExplorer() {
   head.position.y = 1.5;
   bodyPivot.add(head);
 
-  const hair = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat));
+  const hair = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.435), hairMat));
   hair.position.set(0, 1.52, -0.02);
   bodyPivot.add(hair);
 
@@ -70,6 +70,22 @@ export function createExplorer() {
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat); eyeL.position.set(-0.11, 1.5, 0.29);
   const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat); eyeR.position.set(0.11, 1.5, 0.29);
   bodyPivot.add(eyeL, eyeR);
+
+  // Fine face details read best when the journal camera comes close.
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(.059,.009,5,14,Math.PI*.73),eyeMat);
+  smile.rotation.z=1.135*Math.PI;
+  smile.position.set(0,1.435,.315);
+  bodyPivot.add(smile);
+  const blush=new THREE.MeshStandardMaterial({color:0xed9476});
+  for (const sign of [-1,1]){
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(.041,8,6),blush);
+    cheek.scale.set(1,.55,.46);
+    cheek.position.set(.184*sign,1.444,.267);
+    bodyPivot.add(cheek);
+    const glint=new THREE.Mesh(new THREE.SphereGeometry(.013,6,4),new THREE.MeshBasicMaterial({color:0xfff5db}));
+    glint.position.set(.11*sign-.009,1.512,.326);
+    bodyPivot.add(glint);
+  }
 
   // Safari Hat
   const brim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.06, 16), hatMat));
@@ -155,6 +171,12 @@ export function createPetModel(type) {
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), eyeMat); eyeL.position.set(-0.12, 0.05, 0.25);
   const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), eyeMat); eyeR.position.set(0.12, 0.05, 0.25);
   head.add(eyeL, eyeR);
+
+  for(const eye of [eyeL,eyeR]){
+    const glint=new THREE.Mesh(new THREE.SphereGeometry(.012,6,4),new THREE.MeshBasicMaterial({color:0xfff6e8}));
+    glint.position.set(-.01,.014,.039);
+    eye.add(glint);
+  }
 
   // Ears
   const earGeo = type === 'fox'

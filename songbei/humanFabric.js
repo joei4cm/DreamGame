@@ -17,7 +17,7 @@ export function tailor(material, shapes) {
           ? 1
           : key === 'shawl'
             ? 6
-            : key === 'furTrim' || key === 'furCap' || key === 'shearling'
+            : key === 'furTrim' || key === 'furCap' || key.startsWith('shearling')
               ? 2
               : key.endsWith('Hair')
                 ? 3
@@ -190,7 +190,8 @@ export function tailor(material, shapes) {
   // Cool bounce from snow and an amber shop-window reflection. The hide
   // catches a broader highlight than the pile on the scarf or collar.
   float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-  float upper=smoothstep(-.3,.9,normal.y);
+  float skyward=dot(normal,viewMatrix[1].xyz);
+  float upper=smoothstep(-.3,.9,skyward);
   vec3 ice=mix(vec3(.067,.135,.176),vec3(.24,.105,.036),smoothstep(-.4,.65,normal.x));
   if(fabric>0.5) outgoingLight+=ice*sheen*(.38+1.06*upper);
   if(abs(fabric-3.)<.4){
@@ -208,9 +209,10 @@ export function tailor(material, shapes) {
     outgoingLight+=vec3(.093,.083,.067)*strip*(.2+.8*upper);
   }
   if(fabric>.5){
-    float up=smoothstep(.34,.93,normal.y);
+    float up=smoothstep(.34,.93,skyward);
     float fleck=spun(floor(garment.xy*vec2(224.,239.) + garment.z*103.));
-    float dust=garmentWeather.y*up*up*smoothstep(.78,.98,fleck);
+    float snowDetail=1.-smoothstep(.0018,.007,length(fwidth(garment)));
+    float dust=garmentWeather.y*up*up*mix(.12,smoothstep(.78,.98,fleck),snowDetail);
     outgoingLight=mix(outgoingLight,vec3(.62,.74,.85),dust*.44);
     outgoingLight*=1.-garmentWeather.x*.21;
     outgoingLight+=vec3(.076,.122,.173)*garmentWeather.x*up*(sheen+.13+.33*fleck);

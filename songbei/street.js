@@ -1,4 +1,6 @@
 import { attention, greeting } from './socialMotion.js'
+import { nightShow, scatter } from './winterShow.js'
+import { curbside } from './curbside.js'
 import { groves } from './foliage.js'
 import { conditions, solarPath } from './climate.js'
 import { makeSky, rainField } from './atmosphere.js'
@@ -96,6 +98,8 @@ export function street(canvas) {
     sun.shadow.normalBias = 0.038
     sun.shadow.bias = -0.0003
   }
+  const curb = curbside(scene)
+  const celebrate = nightShow(scene, lightMode)
   const rig = followRig()
   const clearTraffic = pedestrianLift()
   const headlight = new T.SpotLight(0xffe1ac, 0, 28, 0.49, 0.75, 1.4)
@@ -405,6 +409,9 @@ export function street(canvas) {
       clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     const closeup = investigation?.reading && !investigation.raid
+    const freight = curb(g, menu || !!closeup || !!investigation?.raid, yaw)
+    celebrate(g, effects && !investigation, t, yaw, air)
+    if(effects)scatter(put, freight, t, air, yaw)
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
     const resetSight = menu || high || closeup || investigation?.raid
@@ -579,6 +586,17 @@ export function street(canvas) {
         const age = n.emote?.until > g.time ? g.time - (n.emote.start ?? n.emote.until - 2.25) : g.time % 3
         pose = { ...pose, acting: { ...pose.acting, beat: age, wave: greeting(age) } }
       }
+      if(effects && freight && t>=freight.time && t-freight.time<2 && !n.running && !n.hurtUntil){
+        const dx=freight.x-n.x, dz=freight.z-n.z
+        const dist=Math.hypot(dx,dz)
+        const age=t-freight.time-.06-dist*.027
+        if(dist<8 && age>0 && age<1.6){
+          const a=Math.atan2(dx,dz)-n.angle
+          const turn=T.MathUtils.clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.82,.82)
+          const weight=T.MathUtils.smoothstep(age,0,.17)*(1-T.MathUtils.smoothstep(age,.8,1.6))
+          pose={...pose,acting:{turn:turn*weight,look:Math.round(turn*weight*5),mood:3}}
+        }
+      }
       const voice = streetPerformance(n)
       if (voice)
         pose = { ...(typeof pose === 'number' ? { run: pose } : pose), acting: { ...pose.acting, ...voice } }
@@ -595,6 +613,7 @@ export function street(canvas) {
           ...pose,
           run: gait.pace,
           stride: gait.pace,
+          strideScale: statureOf(n.id + 1),
           sprint: gait.run,
           air,
           umbrella:

@@ -12,7 +12,8 @@ import { roomAxes, frameSpeaker } from './shopLens.js'
 import { liveFixtures } from './shopRoutine.js'
 import { lineText, shopOffer, nextLine, nearestFixture, shopAt } from './premises.js'
 import { shopGreeting, roomVoice, dailyVoice } from './everyday.js'
-import { roomSound } from './motor.js'
+import { recordStreet, tapeMeter, stopCapture } from './cassette.js'
+import { roomSound, playFieldTape } from './motor.js'
 import takes from './voices.json' with { type: 'json' }
 import { hearStreet, speak, silence, initSpeech, performanceAt } from './speech.js'
 import { echoBoard, echoActive, echoNear, echoTarget } from './echo.js'
@@ -354,6 +355,7 @@ function streetJobs() {
   if (noirActive(g)) return nightShift()
   if (g.inside || g.heat || g.block.boat || g.circuit || chasing(g)) return
   streetBoard(g, {
+    play: playFieldTape,
     popup: (...args) => {
       popup(...args)
       dlg.classList.add('pager')
@@ -815,6 +817,7 @@ function stop() {
   resetStick()
 }
 function refreshRoom() {
+  stopCapture(g)
   dismissOffer()
   document.body.classList.toggle('indoors', role >= 0 && !!g.inside)
   $('#view').textContent = !world
@@ -1484,6 +1487,7 @@ $('#book').onclick = () => {
     ],
   )
 }
+const recordingAfter = new WeakMap()
 $('#car').onclick = () => {
   if (g.block.boat) return year().land()
   if (g.inside) return leaveDoor()
@@ -1497,7 +1501,13 @@ $('#car').onclick = () => {
     )
   path = []
   goal = null
-  if (!flat && !reduce.matches) doorSounds(g, beginBoarding(g, before))
+  stopCapture(g)
+  recordingAfter.delete(g)
+  if (!flat && !reduce.matches) {
+    const timing = beginBoarding(g, before)
+    doorSounds(g, timing)
+    if (!g.drive) recordingAfter.set(g, g.time + timing.close)
+  }
   g.speed = 0
   hood = false
   released = 1
@@ -1772,6 +1782,7 @@ function draw() {
   if (investigation) return investigation.draw(world)
   if (!flat && !g.inside) radar(ctx, g, { yaw, goal, path, destination: destination() })
   driverHUD()
+  tapeMeter(ctx, g, innerWidth, innerHeight, reduce.matches)
   field.draw(ctx, g, flat, world, yaw, keys.has('shift'))
   if (!g.drive && !g.inside && !g.block.boat) {
     const action = vaultHint(g) || '跳跃'
@@ -2436,7 +2447,21 @@ function frame(now) {
         if (investigation && !investigation.file && !threadTarget(g)) investigation.key('escape')
       }
       const wasRescuing = g.noir?.phase === 'ambulance' && noirActive(g)
-      const tip = seriesTick(g, step) || noirTick(g, step) || streetTick(g, step)
+      const tip =
+        seriesTick(g, step) ||
+        noirTick(g, step) ||
+        streetTick(g, step) ||
+        (g.tape?.armed &&
+          recordStreet(
+            g,
+            step,
+            investigation ||
+              jump ||
+              getMotion(g).height ||
+              g.time < (recordingAfter.get(g) || 0) ||
+              Math.hypot(g.x - beforeX, g.z - beforeZ) > step * 0.08,
+            playFieldTape,
+          ))
       if (wasRescuing && g.noir?.end === 1) nightShift()
       if (tip) {
         message(tip)
@@ -2663,7 +2688,7 @@ function skyEffects() {
   }
   const f = g.block.fireworks
   const launch = f && t - f.at >= 0 && t - f.at < 8
-  if (!investigation && (launch || (!flat && festival(g) && g.minutes % 1440 > 1080))) {
+  if (flat && !investigation && launch) {
     const time = launch ? t - f.at : t
     for (let j = 0; j < 3; j++) {
       const p = (time + 1.3 * j) % 4

@@ -1,4 +1,5 @@
 // A separate board for physical errands. Only keys, outcomes and timers enter a save.
+import { cassetteMenu, tapeTitle } from './cassette.js'
 import { pins } from './addresses.js'
 import { landmarks } from './outskirts.js'
 import { getMotion } from './motion.js'
@@ -130,7 +131,7 @@ function complete(g, which) {
   news(g, memory)
   return { memory, reward }
 }
-export function streetBoard(g, { popup, message, navigate, stop }) {
+export function streetBoard(g, { popup, message, navigate, stop, play = () => {} }) {
   if (!available(g)) return message('先结束竞速或警情再接活。')
   stop()
   const log = (g.streetJobs ??= { endings: {} })
@@ -150,10 +151,8 @@ export function streetBoard(g, { popup, message, navigate, stop }) {
   function show() {
     const m = active(g)
     if (!m)
-      return popup(
-        '传呼台 · 城外来信',
-        '传呼机响了。挑一条留言，按任务条带路，到地方按互动。',
-        dispatch.map((d, id) => {
+      return popup('传呼台 · 城外来信', '传呼机响了。挑一条留言，按任务条带路，到地方按互动。', [
+        ...dispatch.map((d, id) => {
           const end = log.endings[id]
           return [
             (end != null ? '✓ ' : '') + d.title + ' · ' + residents[d.who].name,
@@ -173,7 +172,13 @@ export function streetBoard(g, { popup, message, navigate, stop }) {
             },
           ]
         }),
-      )
+        [
+          (g.tape?.ending != null ? '✓ ' : '') +
+            tapeTitle +
+            (g.tape ? ' · ' + g.tape.clips.length + '/3' : ''),
+          () => cassetteMenu(g, { popup, message, navigate, play }, show),
+        ],
+      ])
     if (streetNearby(g)) return visit()
     popup(dispatch[m.id].title, streetTarget(g).name + '\n' + dispatch[m.id].intro, [
       ['继续带路', travel],

@@ -1,3 +1,4 @@
+import { mediaURL } from './media.js'
 import shop from './shopLines.json' with { type: 'json' }
 import shopCues from './shopCues.json' with { type: 'json' }
 import calls from './calls.json' with { type: 'json' }
@@ -112,7 +113,7 @@ export function speak(dlg, id) {
   silence()
   const heading = dlg.querySelector('h2')
   heading.querySelectorAll('.listen,.voiceLevel').forEach((b) => b.remove())
-  const clip = new Audio('./speech/' + id + '.mp3')
+  const clip = new Audio(mediaURL('./speech/' + id + '.mp3'))
   clip.dataset.line = id
   if (shop[id]) {
     clip.preservesPitch = true
@@ -429,7 +430,7 @@ export function hearStreet(g, enabled) {
     const call = callMap.get(e.text === '到啦！人缘 +1' ? '到啦！' : e.text)
     const take = call ? call + ([0, 3].includes(daily['street' + n.id]?.[0]) ? 'f' : 'm') : 'family' + n.id
     if (!call && daily[take]?.[1] !== e.text) continue
-    const clip = new Audio('./speech/' + take + '.mp3')
+    const clip = new Audio(mediaURL('./speech/' + take + '.mp3'))
     clip.dataset.line = take
     nearbyActor = n
     nearbyClip = clip

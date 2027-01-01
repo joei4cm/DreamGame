@@ -43,7 +43,26 @@ for (let i = 0; i < 10; i++) {
 }
 star.closePath()
 const box = new T.BoxGeometry()
+// Quantised EZ Tree wood, shared by every street section. No textures
+// fetched from the generator and no tree growth work in the render loop.
+function poplarGeometry() {
+  if (typeof __POPLAR__ === 'undefined') return null
+  const [v, i] = __POPLAR__.map(decodeBytes)
+  const mesh = new T.BufferGeometry()
+  mesh.setAttribute(
+    'position',
+    new T.BufferAttribute(
+      Float32Array.from(new Int16Array(v.buffer), (n) => n / 2000),
+      3,
+    ),
+  )
+  mesh.setIndex(new T.BufferAttribute(new Uint16Array(i.buffer), 1))
+  mesh.computeVertexNormals()
+  return mesh
+}
+import { decodeBytes } from './bytes.js'
 const shapes = {
+  poplar: poplarGeometry(),
   ...props,
   branches: branchFans(),
   ...profiles,

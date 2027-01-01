@@ -1,3 +1,4 @@
+import { mediaURL } from './media.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
 
@@ -28,12 +29,12 @@ export function stonework(materials) {
    `,
     )
   }
-  loader.load('./masonry.jpg', (t) => {
+  loader.load(mediaURL('./masonry.jpg'), (t) => {
     t.colorSpace = T.SRGBColorSpace
     base.map = tiled(t)
     base.needsUpdate = true
   })
-  loader.load('./masonry-normal.jpg', (t) => {
+  loader.load(mediaURL('./masonry-normal.jpg'), (t) => {
     base.normalMap = tiled(t)
     base.normalScale.set(0.43, 0.43)
     base.needsUpdate = true
@@ -42,7 +43,7 @@ export function stonework(materials) {
 
 export function varnish(material) {
   const loader = new T.TextureLoader()
-  loader.load('./wood-grain.png', (t) => {
+  loader.load(mediaURL('./wood-grain.png'), (t) => {
     t.wrapS = t.wrapT = T.MirroredRepeatWrapping
     t.anisotropy = 4
     // Luma comes from the scan, pigment from the individual furnishing.

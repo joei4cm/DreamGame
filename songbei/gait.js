@@ -24,10 +24,11 @@ export function sampleGait(step, run, side) {
       b = data[j][k]
     return a * f + b * (1 - f) + h * (u * (b - data[prev][k]) - t * (data[next][k] - a))
   }
+  const contact = (sample + (side < 0 ? walk.length / 2 : 0)) % walk.length
   function read(k) {
     const fixed = k === base + 2
-    const a = fixed ? walk[i][k] * u + walk[j][k] * t : curve(walk, k)
-    const b = fixed ? sprint[i][k] * u + sprint[j][k] * t : curve(sprint, k)
+    const a = fixed && contact < 18 ? walk[i][k] * u + walk[j][k] * t : curve(walk, k)
+    const b = fixed && contact < 8 ? sprint[i][k] * u + sprint[j][k] * t : curve(sprint, k)
     return (a + (b - a) * mix) * 0.001
   }
   const track = (k) => {

@@ -1,7 +1,9 @@
 import { localize } from '../languages/build.mjs'
 import { build } from 'esbuild'
 import { cpSync, copyFileSync, readFileSync } from 'node:fs'
+import { poplar } from './tools/poplar.mjs'
 await build({
+  define: { __POPLAR__: JSON.stringify(await poplar()) },
   entryPoints: ['main.js'],
   bundle: true,
   minify: true,
@@ -29,6 +31,7 @@ for (const f of [
   'masonry.jpg',
   'masonry-normal.jpg',
   'finishes-LICENSE.txt',
+  'engine-LICENSE.txt',
   'sign.woff',
   'sign-OFL.txt',
   'winter.css',

@@ -164,7 +164,9 @@ function listenForDoors(g) {
     sound(2441, 0.083, 0.061, 0.066)
   }
 }
+let audibleStreet = false
 export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
+  audibleStreet = !!g
   if (!ctx) return
   const t = ctx.currentTime
   const motion = g && getMotion(g)
@@ -298,4 +300,85 @@ export function roomSound(room, kind, action = 'step') {
     }
   }
   roomState = { room, step, pulse }
+}
+
+// Recreate each location's sound from its saved cue and weather, in the
+// order discovered. Share the engine graph's noise buffer and audio clock.
+let lastTape
+export function playFieldTape(clips) {
+  if (!ctx || ctx.state !== 'running') return
+  lastTape?.disconnect()
+  const bus = ctx.createGain()
+  lastTape = bus
+  bus.gain.value = 0.44
+  bus.connect(ctx.destination)
+  const cue = (t, hz, duration, volume, kind) => {
+    const envelope = ctx.createGain()
+    const node = kind ? ctx.createOscillator() : ctx.createBufferSource()
+    if (kind) {
+      node.type = kind
+      node.frequency.value = hz
+      node.connect(envelope)
+    } else {
+      node.buffer = air
+      const band = ctx.createBiquadFilter()
+      band.type = 'bandpass'
+      band.frequency.value = hz
+      node.connect(band).connect(envelope)
+    }
+    envelope.gain.setValueAtTime(0, t)
+    envelope.gain.linearRampToValueAtTime(volume, t + Math.min(0.012, duration * 0.2))
+    envelope.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    envelope.connect(bus)
+    node.start(t)
+    node.stop(t + duration)
+  }
+  clips.forEach(({ id, sky }, i) => {
+    const start = ctx.currentTime + 0.03 + i * 2
+    cue(start, 1120, 0.078, 0.22)
+    cue(start + 0.05, sky.includes('雨') ? 3400 : sky === '雪' ? 370 : 690, 1.95, 0.085)
+    if (id === 0) {
+      for (const offset of [0.14, 0.33, 0.52, 0.94, 1.09, 1.27]) {
+        cue(start + offset, 172, 0.13, 0.26, 'triangle')
+        cue(start + offset, 2240, 0.082, 0.31)
+      }
+      cue(start + 1.53, 1550, 0.4, 0.22)
+    } else if (id === 1) {
+      for (const offset of [0.1, 0.88])
+        for (let j = 0; j < 7; j++) {
+          const at = start + offset + j * 0.058
+          cue(at, j % 2 ? 1417 : 1680, 0.183, 0.086, 'sine')
+          cue(at, j % 2 ? 2584 : 3086, 0.134, 0.036, 'sine')
+        }
+    } else {
+      cue(start + 0.09, 720, 1.8, 0.32)
+      for (const f of [237, 294, 351]) cue(start + 0.27, f, 1.56, 0.117, 'triangle')
+      for (const offset of [0.93, 1.14, 1.61, 1.82]) cue(start + offset, 325, 0.146, 0.34)
+    }
+  })
+}
+
+// The same impact can involve several rigid bodies. One spatial cue per
+// audible contact group keeps the glass ringing distinct from the wooden knock.
+export function freightSound(kind, volume, pan) {
+  if (!audibleStreet || !ctx || ctx.state !== 'running') return
+  const glass = kind === 'bottle'
+  const hz = glass ? 1510 : kind === 'barrel' ? 268 : 121
+  const output = ctx.createStereoPanner()
+  output.pan.value = pan
+  output.connect(ctx.destination)
+  sound(glass ? 3590 : 742, volume * 0.15, 0.089)
+  for (const ratio of [1, glass ? 1.72 : 2.41]) {
+    const oscillator = ctx.createOscillator(),
+      envelope = ctx.createGain()
+    const at = ctx.currentTime,
+      length = kind === 'crate' ? 0.15 : 0.35
+    oscillator.frequency.value = hz * ratio * (0.98 + Math.random() * 0.04)
+    oscillator.connect(envelope).connect(output)
+    envelope.gain.setValueAtTime(0.0001, at)
+    envelope.gain.linearRampToValueAtTime((volume * (glass ? 0.06 : 0.15)) / ratio, at + 0.004)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, at + length)
+    oscillator.start(at)
+    oscillator.stop(at + length)
+  }
 }

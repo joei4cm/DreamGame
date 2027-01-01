@@ -1,3 +1,4 @@
+import { dumplingPot } from './kitchen.js'
 import { designFor } from './roomDesign.js'
 // Shop joinery is placed outside the centre aisle. Stock and patrons live
 // inside the same furniture footprints as the collision and plan view.
@@ -20,7 +21,7 @@ const dark = 0x432824,
   red = 0xbb3120,
   blue = 0x315f66
 const goods = [red, 0x364d66, 0x628452, cream, 0xd57423, 0x633a2c]
-export function finishShop(put, art, b, objects, t, active, guest, staff, player, subject) {
+export function finishShop(put, art, b, objects, t, active, guest, staff, player, subject, simple) {
   const food = b.kind === '饭馆',
     retail = ['商店', '书店', '诊室', '电话局', '阅览室', '邮电所', '卫生所'].includes(b.kind)
   const works = ['车间', '钟表修理', '供热站'].includes(b.kind)
@@ -175,10 +176,8 @@ export function finishShop(put, art, b, objects, t, active, guest, staff, player
       for (const s of [-1, 1]) {
         block(s * 0.525, 0.487, 0.54, 1.013, 0.78, 0.054, 0x58756a)
         block(s * 0.145, 0.67, 0.573, 0.165, 0.04, 0.052, gold)
-        block(s * 0.468, 1.322, 0, 0.164, 0.065, 0.127, dark)
+        if (b.key !== 39) block(s * 0.468, 1.322, 0, 0.164, 0.065, 0.127, dark)
       }
-      disk(0, 1.471, 0, 0.109, 0.063, 0.109, dark)
-      disk(0, 1.505, 0, 0.163, 0.026, 0.163, dark)
       // Seasoning shelf, tins and a row of blue-rimmed rice bowls.
       for (const y of [1.73, 2.23]) {
         block(0, y, -0.64, 1.84, 0.047, 0.29, wood)
@@ -198,16 +197,18 @@ export function finishShop(put, art, b, objects, t, active, guest, staff, player
       }
       for (const s of [-1, 1]) block(0.895 * s, 1.632, -0.667, 0.061, 1.311, 0.072, dark)
 
+      if (b.key === 39) {
+        dumplingPot(p, t, player, simple)
+        continue
+      }
+      disk(0, 1.471, 0, 0.109, 0.063, 0.109, dark)
+      disk(0, 1.505, 0, 0.163, 0.026, 0.163, dark)
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++)
           disk(0.729 * s, 1.052 + i * 0.082, 0.085, 0.432, 0.114, 0.432, i % 2 ? cream : 0xf2d5a1)
         disk(0.729 * s, 1.377, 0.085, 0.458, 0.079, 0.458, wood)
       }
-      const c = active ? 0.19 : 0.058
-      for (let i = 0; i < 5; i++) {
-        const f = (i * 0.2 + t * 0.38) % 1
-        p('mist', 0.22 * Math.sin(5 * f + t), 1.51 + f * 1.229, 0, c + f * 0.66, c + f * 0.78, 1, cream)
-      }
+      p('brothSteam', 0, 2.052, 0.343, 0.87, 1.24, 1, cream)
     }
     if (o.kind === '货架' || o.kind === '书架') {
       const w = o.w * 1.92

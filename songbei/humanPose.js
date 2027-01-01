@@ -24,7 +24,7 @@ export function frame(put, origin, pivot, yaw, roll, pitch) {
   return emit
 }
 
-export function joint(a, b, dir, len) {
+export function joint(a, b, dir, len, knee = false) {
   const vx = b[0] - a[0],
     vy = b[1] - a[1],
     vz = b[2] - a[2]
@@ -33,7 +33,18 @@ export function joint(a, b, dir, len) {
   const x = dir[0] - u * vx,
     y = dir[1] - u * vy,
     z = dir[2] - u * vz
-  const bend = Math.sqrt(max(0.00016, len ** 2 - length ** 2 * 0.25)) / max(0.0001, hypot(x, y, z))
+  // A hard clamp at full extension amplifies millimetres of ankle travel
+  // into a visible knee snap. Join the straight and bent solutions with
+  // a quadratic tangent on both sides. Preserve exact elbow IK.
+  const offset = len ** 2 - length ** 2 * 0.25
+  const zone = 0.005
+  const span =
+    knee && abs(offset) < zone
+      ? 0.00016 + (offset + zone) ** 2 / (4 * zone)
+      : knee
+        ? 0.00016 + max(0, offset)
+        : max(0.00016, offset)
+  const bend = Math.sqrt(span) / max(0.0001, hypot(x, y, z))
   return [a[0] + vx * 0.5 + x * bend, a[1] + vy * 0.5 + y * bend, a[2] + vz * 0.5 + z * bend]
 }
 export function link(p, part, a, b, w, d, c, pad = 0.083) {
@@ -157,6 +168,15 @@ export function footPose(
   let y = (gait?.y ?? 0) * motion
   let toe = (gait?.toe ?? 0) * motion
   let yaw = s * 0.086
+  if (motion && !skate && !vault && !ride && !down && !box && !strafe) {
+    // Begin rolling off the ball before the rear ankle reaches maximum
+    // extension. Match the shorter stance time of the running take.
+    const clock = step / (2 * PI) - s * 0.25
+    const cycle = clock - Math.floor(clock)
+    const rise = ease(0.29 - 0.167 * run, 0.477 - 0.172 * run, cycle)
+    const fall = 1 - ease(0.48 - 0.162 * run, 0.652 - 0.139 * run, cycle)
+    toe += motion * (1 - ready) * (1 - tuck) * (1 - crouch) * (0.336 - 0.168 * run) * rise * fall
+  }
   if (skate) {
     dx = s * (0.121 + 0.334 * motion * (0.5 + 0.5 * sin(step + (s < 0 ? PI : 0))))
     y *= 0.44

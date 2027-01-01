@@ -1,3 +1,4 @@
+import { dedications } from './cassette.js'
 import { business } from './clock.js'
 import { buildings } from './addresses.js'
 import { local } from './geometry.js'
@@ -5,6 +6,7 @@ import { person } from './models.js'
 import { landmarks } from './outskirts.js'
 import { streetTarget } from './streetStories.js'
 
+const kiosk = buildings.find((b) => b.id === 10)
 const kitchen = buildings.find((b) => b.id === 8),
   hall = buildings.find((b) => b.id === 0)
 const brass = 0xe0ac53,
@@ -244,6 +246,24 @@ function bike(p) {
 }
 function corners(g, put, sign, t) {
   const near = (x, z) => Math.hypot(g.x - x, g.z - z) < 29
+  // Listener requests hang from string under the newsstand's awning.
+  if (dedications(g) && near(kiosk.x, kiosk.z)) {
+    const p = local(put, kiosk.x, kiosk.z - 1.19, Math.PI)
+    for (const side of [-1, 1]) {
+      const offset = side * 2.27
+      p('box', offset, 2.22, 0, 2.71, 0.025, 0.025, dark)
+      for (let i = -3; i <= 3; i++) {
+        const x = offset + i * 0.36
+        const tilt = Math.sin(t * 1.7 + side + i * 0.71) * 0.092
+        const y = 2.038 - 0.039 * Math.cos(i + side)
+        p('box', x, y, 0, 0.312, 0.414, 0.019, [0xf5deb4, 0xf2ad85, 0xd1d7b8][(i + 4 + side) % 3], 0, tilt)
+        p('box', x, 2.22, 0.017, 0.048, 0.118, 0.046, brass)
+        for (let j = 0; j < 3; j++)
+          p('box', x, y + 0.042 - j * 0.068, 0.013, j === 2 ? 0.146 : 0.218, 0.013, 0.009, dark, 0, tilt)
+      }
+    }
+    sign(p, '松北点播台', 0, 2.28, 0.02, 1.7, 0.39, '#752f24', '#fff0b8')
+  }
   if (near(12.8, 10.86)) supper(local(put, 12.8, 10.86, Math.PI), sign, t, business(g, kitchen).open)
   if (near(12.8, -10.86)) radioTable(local(put, 12.8, -10.86), t, business(g, hall).open)
   if (near(12.8, -29.14)) bike(local(put, 12.8, -29.14, Math.PI))

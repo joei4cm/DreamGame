@@ -678,3 +678,55 @@ html, body {
 @media (min-width: 900px) and (pointer: fine) {
   #touchControls { display: none !important; }
 }
+
+.photo-thumb { width:100%; display:block; margin-bottom:8px; padding:0; background:none; border:none; cursor:zoom-in; }
+.photo-thumb img,.souvenir { width:100%; display:block; height:auto; border-radius:3px; box-shadow:0 6px 16px #091a2940; }
+.souvenir { flex:none; max-height:48dvh; object-fit:contain; }
+.caption { line-height:1.65; font-size:14px; color:#eee4cb; }
+.caption strong { font-size:17px; color:#ffd88c; }
+.photo-actions { display:flex; align-items:center; gap:12px; }
+.photo-actions a { padding:12px; text-decoration:none; white-space:nowrap; }
+.photo-actions button { flex:1; }
+@media (prefers-reduced-motion:no-preference) {
+ .souvenir { animation: develop .64s ease-out; }
+ @keyframes develop { from { transform:scale(.93) rotate(-4deg); filter:brightness(2.1) saturate(.3) } }
+}
+
+.phone-hint {display:none}
+#gameCanvas,.dpad-btn {touch-action:none}
+@media (pointer:coarse), (max-width:899px) {
+  .phone-hint {display:block}
+  .desktop-hint,.quick-actions,.controls-hint,.interact-btn .keycap {display:none}
+  .interact-wrap {left:auto;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));transform:none;max-width:calc(100vw - 196px);z-index:30}
+  .interact-btn {min-height:48px;padding:9px 16px;max-width:100%;line-height:1.25}
+  .touch-right {gap:8px;flex-direction:row;margin-bottom:60px}
+  #touchControls {bottom:calc(14px + env(safe-area-inset-bottom))}
+  .hud-pet,.hud-pet:hover {width:166px;left:14px;top:auto;bottom:calc(136px + env(safe-area-inset-bottom));transform:none;padding:8px}
+  .hud-top {gap:6px}
+  .hud-objective {padding:8px 10px}
+  .hud-compass {display:flex;position:fixed;top:calc(119px + env(safe-area-inset-top));left:14px;gap:4px;font-size:11px;padding:5px 10px}
+  .camp-banner {width:90%;top:28%}
+  .camp-banner-title {font-size:24px}
+  .pet-xp-wrap {display:none}
+  .pet-bars {margin-top:5px}
+}
+@media (max-width:360px) {
+  .hud-top {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .hud-right {grid-column:2;grid-row:1/3}
+  .util-row {display:grid;grid-template-columns:repeat(2,1fr)}
+  .util-row button {width:100%;justify-content:center;padding:0 6px}
+  .hud-objective .obj-kicker {display:none}
+  .hud-objective {overflow-wrap:anywhere}
+  .hud-compass {position:static;grid-column:1;align-self:start;justify-self:start}
+  .interact-btn {padding:8px;justify-content:center;text-wrap:balance}
+  #interactText {overflow-wrap:anywhere}
+  .touch-circle {width:37px;height:39px}
+  .touch-right,.touch-mini-row {gap:4px}
+}
+@media (max-height:630px) and (orientation:landscape) {
+  .hud-pet .pet-bars,.hud-pet .pet-xp-wrap,.hud-objective .obj-kicker {display:none}
+  .hud-compass {top:14px;left:50%;transform:translateX(-50%)}
+  .hud-pet,.hud-pet:hover {bottom:126px}
+  .modal-card,.title-card {max-height:95dvh;overflow-y:auto}
+  .title-card {touch-action:pan-y}
+}

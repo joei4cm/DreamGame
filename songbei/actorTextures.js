@@ -1,3 +1,4 @@
+import { mediaURL } from './media.js'
 import { LoadingManager, TextureLoader, RepeatWrapping } from 'three'
 
 let textures
@@ -6,14 +7,14 @@ let textures
 export function actorTextures(ready) {
   if (!textures) {
     const loader = new TextureLoader(new LoadingManager(ready))
-    const weave = loader.load('./twill.png')
+    const weave = loader.load(mediaURL('./twill.png'))
     weave.wrapS = weave.wrapT = RepeatWrapping
     textures = {
       weave,
-      castMap: loader.load('./cast.webp'),
-      reliefMap: loader.load('./tailoring.webp'),
-      pores: loader.load('./skin.jpg'),
-      complexion: loader.load('./complexion.jpg'),
+      castMap: loader.load(mediaURL('./cast.webp')),
+      reliefMap: loader.load(mediaURL('./tailoring.webp')),
+      pores: loader.load(mediaURL('./skin.jpg')),
+      complexion: loader.load(mediaURL('./complexion.jpg')),
     }
   }
   return textures

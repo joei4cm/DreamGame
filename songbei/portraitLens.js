@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { BloomEffect } from 'postprocessing'
 
 // Focus on the actor in view space. The street is rendered only once. A mip
 // pyramid provides the wider footprint of distant lights without a large
@@ -13,6 +14,8 @@ export function portraitLens(renderer, compact = false, software = false) {
     depthTest: false,
     uniforms: {
       film: { value: null },
+      bloomMap: { value: null },
+      spill: { value: 0 },
       depthMap: { value: null },
       clipRange: { value: new T.Vector2() },
       pixel: { value: new T.Vector2() },
@@ -30,7 +33,8 @@ export function portraitLens(renderer, compact = false, software = false) {
     vertexShader: `varying vec2 st;
       void main() {st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `
-      uniform sampler2D film, depthMap;
+      uniform sampler2D film, depthMap, bloomMap;
+      uniform float spill;
       uniform vec2 clipRange;
       uniform float plane,amount;
       varying vec2 st;
@@ -132,7 +136,12 @@ export function portraitLens(renderer, compact = false, software = false) {
           c*=vec3(shadow,shadow,shadow*.94+.06);
           c+=shaft(d);
           // Highlight spill, then taper saturation towards the shoulder.
-          c+=max(glow-.29,vec3(0.))*.24+max(broad-.19,vec3(0.))*.115;
+          if (spill > 0.) {
+            vec3 bloom = texture2D(bloomMap,st).rgb;
+            c += bloom * spill * (1.0 - min(c,vec3(.95)));
+          } else {
+            c+=max(glow-.29,vec3(0.))*.24+max(broad-.19,vec3(0.))*.115;
+          }
           float l=dot(c,vec3(.2126,.7152,.0722));
           vec3 tone=mix(vec3(1.01,1.045,1.095),vec3(1.079,1.023,.941),smoothstep(.05,.55,l));
           c*=mix(tone,vec3(.99,1.03,1.075),inside);
@@ -159,12 +168,15 @@ export function portraitLens(renderer, compact = false, software = false) {
       }`,
   })
   stage.add(new T.Mesh(new T.PlaneGeometry(2, 2), pass))
-  let target
+  // Use the existing colour/depth buffer. Never render the city a second time.
+  let target, bloom, bloomWidth, bloomHeight
   return (scene, camera, focus = 0, room = false, simple = false, air, time = 0, light) => {
     renderer.getDrawingBufferSize(size)
     const { x: w, y: h } = size
     if (!w || !h) return
     if (camera.isOrthographicCamera || (!focus && (simple || w * h > 4800000))) {
+      bloom?.dispose()
+      bloom = null
       target?.dispose()
       target = null
       renderer.render(scene, camera)
@@ -209,6 +221,30 @@ export function portraitLens(renderer, compact = false, software = false) {
     u.clipRange.value.set(camera.near, camera.far)
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
+    u.spill.value = 0
+    u.bloomMap.value = null
+    if (!focus && !compact && w * h >= 280000) {
+      const width = Math.min(720, Math.ceil(w / 2))
+      const height = Math.round((width * h) / w)
+      if (!bloom) {
+        bloom = new BloomEffect({
+          luminanceThreshold: 0.39,
+          luminanceSmoothing: 0.34,
+          radius: 0.71,
+          levels: 4,
+        })
+        bloom.initialize(renderer, false, T.UnsignedByteType)
+        bloomWidth = 0
+      }
+      if (width !== bloomWidth || height !== bloomHeight) {
+        bloom.setSize(width, height)
+        bloomWidth = width
+        bloomHeight = height
+      }
+      bloom.update(renderer, target, 0)
+      u.bloomMap.value = bloom.texture
+      u.spill.value = room ? 0.16 : 0.26 + 0.085 * (air?.fog || 0)
+    }
     renderer.setRenderTarget(null)
     renderer.render(stage, ortho)
   }

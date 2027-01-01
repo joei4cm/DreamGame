@@ -264,10 +264,12 @@ export function winterCoat(
   } else {
     const knit = police ? 0xc7bd9e : taxi ? 0x462526 : v % 2 ? 0x4c3331 : 0x2f3841
     if (!dressed) torso('innerShirt', 0, 0, 0, 1, 1, 1, knit)
-    if (wrap) torso('shawl', 0, 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
+    if (wrap) torso('shawl', 0, dressed && taxi ? 0.027 : 0.013, 0, 1, 1, 1, v === 2 ? 0x9e3930 : scarf)
     else torso('muffler', 0, 0.012, 0, 0.824, 1, 0.945, knit)
   }
-  if (!summer && taxi && !v && !fieldJacket) torso('shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
+  if (!summer && taxi && !v && !fieldJacket)
+    torso(dressed ? 'shearlingScan' : 'shearling', 0, 0, 0, 1, 1, 1, 0xcaa478)
+  if (dressed && taxi && !v) torso('driverRib', 0, 0, 0, 1, 1, 1, 0x3a261e)
   const pad = (...args) => torso('round', ...args)
   const stud = (x, y, z, w, c) => torso('ball', x, y, z, w, w, 0.008, c)
   if (!dressed) {
@@ -343,8 +345,15 @@ export function winterCoat(
       pad(0.174, 1.16, -0.141, 0.013, 0.191, 0.018, black)
     }
   } else if (police) {
-    torso('sling', 0, 0, 0, 1, 1, 1, leather)
-    pad(0.172, 0.95, -0.1, 0.1, 0.184, 0.097, black)
+    torso('sling', 0, 0, 0, 0.927, 1, 0.72, leather)
+    pad(0.16, 0.95, -0.085, 0.1, 0.184, 0.097, black)
+    // The brass number plate and shoulder tabs sit on the smaller fitted tunic.
+    pad(0.089, 1.296, 0.121, 0.065, 0.021, 0.007, 0x182329, 0.31)
+    pad(0.089, 1.296, 0.125, 0.046, 0.006, 0.003, 0xc7b682, 0.31)
+    for (const side of [-1, 1]) {
+      pad(0.151 * side, 1.437, -0.015, 0.105, 0.016, 0.064, 0x22372e, 0, -side * 0.3)
+      stud(0.111 * side, 1.456, -0.014, 0.013, brass)
+    }
   }
   if (!police && wrap && !bag && !vest && v % 5 !== 1) {
     const breeze = run + 0.33 * tuck + 0.27 * (air?.wind || 0)

@@ -1,3 +1,4 @@
+import { mediaURL } from './media.js'
 import { sampleGait } from './gait.js'
 import { capForDriver } from './knit.js'
 // Adapted from "3d scan man 1" by rusttm88 (CC BY 4.0), see visitor-LICENSE.txt.
@@ -5,7 +6,7 @@ import { capForDriver } from './knit.js'
 import * as T from 'three'
 let assets
 function load() {
-  const mesh = fetch('./visitor.bin')
+  const mesh = fetch(mediaURL('./visitor.bin'))
     .then((r) => {
       if (!r.ok) throw Error('visitor')
       return r.arrayBuffer()
@@ -26,8 +27,8 @@ function load() {
     })
   return Promise.all([
     mesh,
-    new T.TextureLoader().loadAsync('./visitor.webp'),
-    new T.TextureLoader().loadAsync('./visitor-n.webp'),
+    new T.TextureLoader().loadAsync(mediaURL('./visitor.webp')),
+    new T.TextureLoader().loadAsync(mediaURL('./visitor-n.webp')),
   ])
 }
 export function visitor(scene) {

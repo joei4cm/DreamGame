@@ -490,44 +490,12 @@ function furnishings(put, x, z, rand) {
     }
     // Snow caught on the forks of a bare poplar.
     p('shade', 7, 0.016, -0.48, 3.61, 2.629, 1, 0x171937, 0, 0, -pi / 2)
-    p('pole', 7, 1.831, -0.48, 0.236, 3.681, 0.236, 0x35272d)
+    const angle = x * 0.83 + z * 0.51 + i * 2.4
+    const height = 0.81 + Math.sin(angle) * 0.064
+    p('poplar', 7, 0, -0.48, 1.05, height, 1.05, 0x594941, angle)
     for (let k = 0; k < 7; k++) {
-      const angle = k * 2.4
-      const branch = local(p, 7, -0.48, angle)
-      const y = 2.548 + k * 0.34
-      branch('pole', 0.571, y, 0, 0.108, 2.298, 0.108, 0x483039, 0, -0.536)
-      branch('pole', 1.518, y + 0.943, 0, 0.059, 1.662, 0.059, 0x483039, 0, -0.983)
-      branch('pole', 1.237, y + 1.539, 0, 0.069, 1.547, 0.069, 0x483039, 0, -0.196)
-      for (const tip of [-1, 1]) {
-        branch(
-          'pole',
-          1.969 + tip * 0.153,
-          y + 1.735,
-          tip * 0.168,
-          0.031,
-          1.287,
-          0.031,
-          0x3e3331,
-          0,
-          -0.37 * tip,
-          0.29 * tip,
-        )
-        branch(
-          'pole',
-          1.417 + tip * 0.124,
-          y + 2.467,
-          tip * 0.121,
-          0.027,
-          0.769,
-          0.027,
-          0x382b29,
-          0,
-          -0.406 * tip,
-          0.25 * tip,
-        )
-      }
-      branch('leaf', 1.33, y + 1.28, 0, 2.82, 2.87, 2.62, k % 2 ? 0xffffff : 0xddd9c6)
-      branch('frost', 1.533, y + 1.068, 0, 0.88, 0.143, 0.196, white, 0, 0.562)
+      const branch = local(p, 7, -0.48, angle + k * 2.4)
+      branch('leaf', 1.06, (4.6 + 0.58*k)*height, 0, 2.49, 3.3, 2.54, k % 2 ? 0xffffff : 0xddd9c6)
     }
     if (i !== 0 || (x === 60 && z === -20)) continue
     // Roadster bicycle with a rear rack.

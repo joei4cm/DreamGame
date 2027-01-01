@@ -261,7 +261,7 @@ export function person(
       : ride
         ? (ride.phase < 0.34 ? -0.24 : 0.261) * ride.side * ride.reach
         : (motion?.acting?.speaking ? 0.28 : 1) * rest.glance * idle +
-          twist * (walk ? -0.58 : 0.28) +
+          twist * (0.28 - 0.86 * walk) +
           0.021 * walk * sin(step - 0.78)
   // A gust tucks the chin. Shelter from the canopy and speaking both
   // damp the reaction without overriding dialogue or weapon poses.
@@ -284,7 +284,7 @@ export function person(
     pivot,
     glance + (acting?.turn || 0),
     tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
-    (gait?.nod || 0) * walk + lean * (walk ? -0.39 : 0.24) + nod + (acting?.nod || 0) + idle * rest.drop,
+    (gait?.nod || 0) * walk + lean * (0.24 - 0.63 * walk) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
   if (dining) acting = { ...acting, mouth: face.at(0, 1.546, 0.114) }
   const prop = gesture && detail ? heldProp(p, gesture, gait, step, walk, time) : null
@@ -311,7 +311,9 @@ export function person(
     )
     // World scale must not alter the distance covered while the boot is flat.
     if (legs && !skate && !vault && !ride) {
-      foot.heel[2] /= girth
+      // The street NPC clock divides travel by stature. Restore that
+      // scale on the floor axis so shorter walkers do not slide backwards.
+      foot.heel[2] *= (motion?.strideScale ?? 1) / girth
       foot.ankle[2] = foot.heel[2] + 0.102 * sin(foot.toe)
       foot.ankle[1] = foot.heel[1] + 0.102 * cos(foot.toe)
       foot.ankle[0] = foot.heel[0] /= girth
@@ -338,6 +340,7 @@ export function person(
           foot.ankle,
           [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
           0.409,
+          true,
         )
     const hem = detail ? foot.ankle.map((n, i) => n + 0.097 * (knee[i] - n)) : foot.ankle
 
@@ -346,6 +349,7 @@ export function person(
       link(p, detail ? 'denimThigh' : 'limb', hip, knee, 0.187, 0.209, pants, 0.119)
     }
     const shoe = frame(p, [0, 0, 0], foot.heel, foot.yaw, 0, foot.toe)
+    if (dressed && hero && role === 1) shoe('shoeGuard', 0, 0, 0, 1, 1, 1, 0x32251f)
     if (!dressed) shoe(detail ? 'boot' : 'shoe', 0, 0, 0, 1, 1, 1, role === 1 ? 0x392821 : black)
     if (detail) {
       if (fy < 0.14 && !lift && !ride) p('shade', fx, 0.024, fz, 0.42, 0.563, 1, 0x080a0e, 0, 0, -PI / 2)
