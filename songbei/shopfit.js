@@ -1,3 +1,4 @@
+import { designFor } from './roomDesign.js'
 // Shop joinery is placed outside the centre aisle. Stock and patrons live
 // inside the same furniture footprints as the collision and plan view.
 import { supper } from './socialMotion.js'
@@ -26,7 +27,7 @@ export function finishShop(put, art, b, objects, t, active, guest, staff, player
   const publicHall = ['剧场', '影厅', '学校', '候车室', '值班室'].includes(b.kind)
   if (!(food || retail || works || publicHall)) return
   const box = (...v) => put(v[6] === wood ? 'ashwood' : 'box', ...v)
-  const theme = food ? 0x913328 : works ? 0x3d5451 : retail ? 0x215356 : 0x5a3131
+  const theme = designFor(b).trim
   // Stained wainscot, recessed glazing with individual lights beyond.
   for (const s of [-1, 1]) {
     if (food || retail) windowLife(put, s, food)
@@ -110,7 +111,7 @@ export function finishShop(put, art, b, objects, t, active, guest, staff, player
         disk(-0.44, 1.16, 0.37, 0.112, 0.09, 0.112, cream)
         disk(-0.44, 1.382, 0.37, 0.051, 0.018, 0.051, gold)
       }
-      const talking = guest && guest.id.startsWith('shared') === (side < 0) ? guest : null
+      const talking = guest && guest.id.startsWith('shared') === side < 0 ? guest : null
       const facing = subject?.request === (side < 0 ? 'shared' : 'skater') ? player?.framing || 0 : 0
       const acting = supper(t, side, talking || (facing > 0.04 ? { jaw: 0 } : null))
       const x = o.x + side * 0.737,

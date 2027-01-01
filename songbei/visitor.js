@@ -41,7 +41,8 @@ export function visitor(scene) {
     glance = { value: 0 },
     nod = { value: 0 },
     winter = { value: 0 },
-    jaw = { value: 0 }
+    jaw = { value: 0 },
+    articulation = { value: new T.Vector3() }
   let cap
   assets ??= load()
   assets
@@ -57,9 +58,9 @@ export function visitor(scene) {
       })
       const { geo: hat, m } = capForDriver()
       const animate = (s) => {
-        Object.assign(s.uniforms, { clock, left, right, stride, glance, jaw, nod })
+        Object.assign(s.uniforms, { clock, left, right, stride, glance, jaw, nod, articulation })
         s.vertexShader =
-          'uniform vec4 left,right;uniform float clock,stride,glance,jaw,nod; varying vec3 source;\n' +
+          'uniform vec3 articulation;uniform vec4 left,right;uniform float clock,stride,glance,jaw,nod; varying vec3 source;\n' +
           s.vertexShader.replace(
             '#include <begin_vertex>',
             `
@@ -85,8 +86,16 @@ export function visitor(scene) {
         transformed.z+=leg*(take.y*u+bend+lower*rolled.y);
         transformed.z+=arm*take.w;
         transformed.y+=arm*take.w*take.w*.85;
-        float lips=exp(-dot((position-vec3(.005,1.587,.135))*vec3(19.,39.,16.),(position-vec3(.005,1.587,.135))*vec3(19.,39.,16.)));
-        transformed.y-=lips*jaw*.021;
+        // The uncut scan has fused lips. Keep the upper lip anchored to
+        // the nose and take the chin along with the lower one.
+        vec3 muzzle=(position-vec3(.011,1.583,.149))*vec3(23.,42.,23.);
+        float lips=exp(-dot(muzzle,muzzle));
+        float chinMask=(1.-smoothstep(1.576,1.592,h))*smoothstep(1.505,1.551,h)*smoothstep(.064,.137,position.z);
+        transformed.y-=chinMask*jaw*.018;
+        transformed.z+=lips*articulation.y*.005-chinMask*jaw*.003;
+        transformed.x+=lips*muzzle.x*articulation.x*.006;
+        vec2 brow=vec2((abs(position.x-.005)-.034)*36.,(h-1.66)*62.);
+        transformed.y+=exp(-dot(brow,brow))*articulation.z*.005*smoothstep(.06,.125,position.z);
         transformed.z-=.062;
         transformed.y-=1.526;
         transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*transformed.yz;
@@ -164,6 +173,7 @@ export function visitor(scene) {
     }
     stride.value = at.pace || 0
     jaw.value = face?.jaw || 0
+    articulation.value.set(face?.spread || 0, face?.protrude || 0, (face?.brow ?? 0.43) - 0.43)
     const diff = Math.atan2(player.x - at.x, player.z - at.z) - at.angle
     const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
     const attention =

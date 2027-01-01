@@ -6,7 +6,8 @@ const clamp = (v, lo = -1, hi = 1) => Math.max(lo, Math.min(v, hi))
 const nibble = (x) => Math.round(clamp(x) * 7) + 8
 const mix = (a, b, t) => a + (b - a) * t
 export function facePerformance(t, v, acting, focus) {
-  const f = (Math.max(0, t) * (23 + (v % 5)) + v * 61) % (frames.length - 14)
+  const clock = acting?.captureTime ?? t
+  const f = (Math.max(0, clock) * (23 + (v % 5)) + v * 61) % (frames.length - 14)
   const n = Math.floor(f),
     a = f - n
   const at = (k) => {
@@ -18,12 +19,12 @@ export function facePerformance(t, v, acting, focus) {
   const intensity = acting?.emphasis ?? 0
   // Shift attention on a short saccade, then fixate. Dialogue uses
   // the scene partner as its target instead of sweeping the street.
-  const attention = (t + v * 1.73) % 6.7
+  const attention = (clock + v * 1.73) % 6.7
   const hold = (beat, span) =>
     0.5 * (Math.tanh((attention - beat) * 24) - Math.tanh((attention - beat - span) * 16))
   const glance = hold(1.45, 0.91) - hold(4.28, 0.46)
   const gaze = focus ? 0 : clamp(((at(2) + 8) / 29 + 0.41 * glance) * (acting?.speaking ? 0.36 : 1))
-  const pitch = focus ? 0 : clamp((at(4) + 42) / 22 - 0.2)
+  const pitch = focus ? 0 : clamp((at(4) + 42) / 22 - 0.2) * (acting?.speaking ? 0.34 : 1)
   // A wrinkled nose lifts the upper cheek. Keep the capture's unilateral
   // squint out of the full-blink channel, or the other eye closes with it.
   const wrinkle = clamp((at(11) - 11) / 30)
@@ -32,9 +33,9 @@ export function facePerformance(t, v, acting, focus) {
     (at(5) - 10) / 37 + 0.21 * wrinkle + 0.22 * intensity + (lift ? 0.18 : stress ? 0.08 : 0),
   )
   const raised = clamp((0.48 * at(6)) / 73 + intensity * 0.16 + (lift ? 0.44 : stress ? -0.19 : 0.06))
-  const chin = clamp(at(7) * 0.004 + (acting?.jaw || 0) * 0.35 + Math.sin(0.7 * t + v) * 0.16)
+  const chin = clamp(at(7) * 0.004 + (acting?.jaw || 0) * 0.35 + Math.sin(0.7 * clock + v) * 0.16)
   const seal = clamp((at(9) - 5) / 27 + (stress ? 0.23 : 0))
-  const asym = clamp((at(8) - 1) * 0.18 + 0.23 * Math.sin(v + 1.41 * t))
+  const asym = clamp((at(8) - 1) * 0.18 + 0.23 * Math.sin(v + 1.41 * clock))
   return {
     blink: clamp((at(0) - 19) / 24, 0, 1),
     // Each of the three colour floats has spare precision for two 4-bit channels.

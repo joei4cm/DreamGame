@@ -456,6 +456,49 @@ export function haircut(style, tucked = false, cut = '') {
       )
     }
   }
+  // Broken hairline and independent tapered sideburns. Keep the shorter
+  // temple hairs beneath the caps and let a few strands clear the ear.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 32; i++) {
+      const f = i / 32,
+        j = sin(i * 45 + side),
+        h = cap ? 56 : 71
+      const x = side * (68 + f * 12 + 2 * j)
+      const depth = 47 - f * 51
+      lock(
+        [
+          [x, h + 6, depth],
+          [x + side * 5, h - 7, depth + 3],
+          [x + side * (4 + 2 * j), h - 24, depth + 9],
+          [x + side * 1.6, h - 37 + j * 9, depth + 12 + 4 * j],
+        ],
+        0.56 + 0.24 * j,
+        0.37,
+        1.22 + 0.28 * j,
+        5,
+      )
+    }
+    if (!cap)
+      for (let i = 0; i < 34; i++) {
+        const u = 0.47 + 0.51 * (0.5 + 0.5 * sin(i * 78.47)),
+          j = sin(i * 23 + side),
+          x = side * (u * 66 + 2 * j)
+        const y = 97 - 34 * u * u + 4 * j
+        const z = 88 - 35 * u * u
+        lock(
+          [
+            [x * 0.86, y + 24, z - 12],
+            [x + 3 * side, y + 12, z + 4],
+            [x + 2 * j, y - 1, z + 3],
+            [x + side * (6 + j * 3), y - 3 + j * 6, z - 6],
+          ],
+          0.32,
+          0.26,
+          1.06 + 0.41 * j,
+          5,
+        )
+      }
+  }
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i],
       y = p[i + 1] - 1.6,

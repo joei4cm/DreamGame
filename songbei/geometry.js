@@ -98,7 +98,7 @@ export function batch(scene, materials, dynamic = false) {
     if (type.startsWith('visage')) {
       const extra = Math.floor(c / 16777216)
       color.setRGB(
-        ((c >>> 16) & 255) * 256 + (extra >>> 16),
+        ((c >>> 16) & 255) * 256 + ((extra >>> 16) & 255) + (extra >>> 24) * 65536,
         ((c >> 8) & 255) * 256 + ((extra >> 8) & 255),
         (c & 255) * 256 + (extra & 255),
       )

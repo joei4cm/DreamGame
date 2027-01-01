@@ -53,6 +53,9 @@ skinMaterial.onBeforeCompile = (shader) => {
   #ifdef USE_INSTANCING_COLOR
    signal=instanceColor;
   #endif
+  float lips3D=floor(signal.r/65536.);
+  float spread=mod(lips3D,8.)/7.,advance=floor(lips3D/8.)/3.;
+  signal.r=mod(signal.r,65536.);
   vec3 raw=mod(signal,256.);
   vec3 high=(floor(raw/16.)-8.)/7.;
   vec3 low=(mod(raw,16.)-8.)/7.;
@@ -83,7 +86,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   transformed.y+=aroundMouth*(rest.y<-.734?.00095:-.00034)*(1.-smoothstep(.0,.19,jaw));
   // Keep the resting lid off the pupil. The capture tracks closure from rest.
   float squint=(mood==1.||mood==4.)?.126:.0;
-  float restLid=clamp(.149+.05*low.y+.046*high.x+squint-.076*high.y,.05,.31);
+  float restLid=clamp(.078+.045*low.y+.041*high.x+squint-.06*high.y,.016,.27);
   transformed+=delta*restLid*(1.-shut)*step(-.27,rest.y);
   if(mood==1.)transformed+=tension.xyz;
   if(mood==2.)transformed+=alarmed.xyz;
@@ -104,7 +107,10 @@ skinMaterial.onBeforeCompile = (shader) => {
   // Let cheek tension feed the lower lid, with one corner leading the other.
   transformed.y+=corners*low.z*sign(rest.x)*.0024*(1.-jaw);
   transformed.y+=cheekRise*(.0034*shut+.002*jaw+.0041*low.y)+corners*(.003*jaw+.002*rest.x);
-  transformed.x+=sign(rest.x)*corners*(.0048*jaw-.0016*floor(pucker));
+  transformed.x+=sign(rest.x)*corners*(.0038*jaw-.0016*floor(pucker)+.0038*spread);
+  transformed.z+=advance*aroundMouth*.0035;
+  transformed.y+=spread*corners*.0015;
+  transformed.y+=high.x*lid*(1.-shut)*.0007;
  `,
     )
   shader.fragmentShader =
@@ -113,11 +119,11 @@ skinMaterial.onBeforeCompile = (shader) => {
  uniform sampler2D pores,complexion,castMap,reliefMap;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
- vec3 skin(){
+ vec3 skin(vec3 viewDirection){
   float x=abs(uvw.x),y=uvw.y,z=uvw.z;
   vec2 eye=vec2(x-.294,y);
   if(features.x>.5){
-    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.009*action.z,-.002+.007*action.w);
+    vec2 a=vec2(uvw.x-sign(uvw.x)*.294,y)-vec2(.010*action.z-.0021*sign(uvw.x),-.001+.009*action.w);
     float d=length(a);
     vec3 white=mix(vec3(.445,.409,.39),vec3(.32,.168,.132),smoothstep(.065,.131,abs(a.x)));
     float fibre=cos(atan(a.y,a.x)*44.+sin(d*215.));
@@ -133,7 +139,11 @@ skinMaterial.onBeforeCompile = (shader) => {
     vec3 sclera=mix(iris,white,smoothstep(.049,.057,d));
     sclera*=1.-.32*smoothstep(.065,.12,abs(eye.x));
     float shadow=1.-.73*smoothstep(-.039,.037,y);
-    return sclera*shadow+vec3(.72)*gauss((a-vec2(-.018,.013))/.008)+vec3(.09)*gauss((a+vec2(.023,.014))/.006);
+    // Corneal reflection moves with the viewer, unlike the iris.
+    vec2 glint=vec2(-.016,.014)+viewDirection.xy*.019;
+    float size=.006+min(.008,fwidth(d)*.19);
+    float tear=gauss(vec2(eye.x/.105,(y+.037-.17*eye.x*eye.x)/.004));
+    return sclera*shadow+vec3(1.,.93,.8)*gauss((a-glint)/size)+vec3(.22,.29,.37)*gauss((a+glint*.92)/.007)+vec3(.086)*tear;
   }
   // The open mouth reveals the inside of the cheek mesh. Do not project
   // the portrait over it. Preserve the vermilion at the edge of the lips.
@@ -238,10 +248,11 @@ skinMaterial.onBeforeCompile = (shader) => {
    if(features.x<.5){
      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
      vec3 fill=diffuseColor.rgb*vec3(.97,.92,.93);
-     outgoingLight=mix(outgoingLight,fill,.325)+fill*vec3(.15,.064,.036)*edge*edge;
+     outgoingLight=mix(outgoingLight,fill,.239)+fill*vec3(.15,.064,.036)*edge*edge;
      vec3 wrap=mix(vec3(.036,.068,.10),vec3(.30,.082,.026),smoothstep(-.44,.62,normal.x));
      outgoingLight+=wrap*edge*edge*smoothstep(-.86,.05,normal.y);
    }
+   else outgoingLight+=diffuseColor.rgb*.16;
    #include <opaque_fragment>
    `,
       )
@@ -249,7 +260,7 @@ skinMaterial.onBeforeCompile = (shader) => {
         '#include <color_fragment>',
         `
  #include <color_fragment>
- diffuseColor.rgb*=skin();
+ diffuseColor.rgb*=skin(normalize(vViewPosition));
  `,
       )
 }

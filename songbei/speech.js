@@ -71,15 +71,30 @@ export function performanceAt(id, time) {
   const mouth = (k) => ((at(k) & 3) === 0 ? 0 : voiced(k))
   const frame = lines[id][0] * 41 + time * 30
   const sample = (index) => samples[index % samples.length]
-  const [blink, brow, look, squint] = sample(Math.floor(frame)).map(
+  const capture = sample(Math.floor(frame)).map(
     (v, j) => v + (sample(Math.floor(frame) + 1)[j] - v) * (frame % 1),
   )
+  const [blink, brow, look, squint] = capture
+  // Let the voice determine the phoneme. Scale each component of the
+  // captured performance separately so a silent frame cannot open the jaw.
+  const aperture = ratio(mouth(i), mouth(i + 1))
+  const rounded = ratio(round(at(i)), round(at(i + 1)))
+  const open = clamp((capture[12] - capture[13]) / 76)
+  const funnel = clamp((capture[14] + capture[15] - 15) / 82)
+  const wide = clamp((capture[16] - 17 + capture[23] * 0.41) / 82)
+  const roll = clamp((capture[19] + capture[20]) * 0.014)
+  const release = clamp((capture[17] + capture[18]) * 0.011)
+  const articulation = clamp(aperture * 4)
   const anticipation = (at(i + 2) >> 2) / 63
   return {
-    jaw: ratio(mouth(i), mouth(i + 1)),
-    round: ratio(round(at(i)), round(at(i + 1))),
+    jaw: Math.min(0.59, aperture * (0.944 + 0.096 * open + 0.066 * release - 0.041 * roll)),
+    spread: articulation * clamp(0.19 + wide * 0.49 + 0.34 * (1 - rounded) - funnel * 0.18 - rounded * 0.67),
+    protrude: articulation * clamp(0.52 * rounded + 0.24 * funnel + (0.38 * capture[22]) / 39),
+    captureTime: time,
+
+    round: clamp(rounded * (0.93 + 0.21 * funnel)),
     emphasis: strength,
-    blink: clamp((blink - 6) * 0.026 + squint * 0.003),
+    blink: clamp((blink - 6) * 0.026 + squint * 0.003 - capture[21] * 0.00048),
     brow: clamp(0.31 + brow * 0.005 + strength * 0.16 + anticipation * 0.13),
     look: Math.round((look + 8) * 0.064),
   }

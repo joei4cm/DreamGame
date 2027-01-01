@@ -50,7 +50,7 @@ export function makeSky(scene, noise) {
     cloud: { value: 0 },
     mist: { value: 0 },
     clock: { value: 0 },
-    azimuth: { value: 0 },
+    solar: { value: new T.Vector3() },
     flash: { value: 0 },
     storm: { value: 0 },
   }
@@ -64,15 +64,15 @@ export function makeSky(scene, noise) {
     void main(){ bearing=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `
     varying vec3 bearing;
-    uniform sampler2D horizon,grain; uniform vec3 fogTint;
-    uniform float light,dusk,cloud,mist,clock,azimuth,flash,storm;
+    uniform sampler2D horizon,grain; uniform vec3 fogTint,solar;
+    uniform float light,dusk,cloud,mist,clock,flash,storm;
     void main(){
       vec3 ray=normalize(bearing);
       float h=max(.0,ray.y);
       float ring=atan(ray.x,ray.z)/6.283185+.5;
-      vec3 sunsetDir=normalize(vec3(cos(azimuth),.12,sin(azimuth)));
+      vec3 sunsetDir=normalize(vec3(solar.x,.09,solar.z));
       float facing=max(.0,dot(ray,sunsetDir));
-      vec3 solar=normalize(vec3(sin(azimuth-3.14159),.76,.55));
+
       float sun=length(ray-solar);
       vec3 low=mix(vec3(.03,.083,.125),vec3(.68,.79,.9),light);
       vec3 high=mix(vec3(.004,.012,.042),vec3(.068,.26,.56),light);
@@ -83,6 +83,21 @@ export function makeSky(scene, noise) {
       float band=smoothstep(.46,.724,billow+.345*(cloud-.43));
       vec3 vapor=mix(vec3(.033,.067,.11),vec3(.72,.78,.83),light)*(1.25-billow*.57)*(1.-storm*.56);
       sky=mix(sky,vapor,band*smoothstep(0.,.18,h));
+      // Silver lining on thin edges of clouds, amber at low elevations.
+      sky+=mix(vec3(1.,.82,.65),vec3(1.,.38,.12),dusk)*band*(1.-band)*light*(1.-storm)*exp(-3.3*sun)*1.9;
+      if(flash>.005 && h>.026 && h<.62){
+        // A strike keeps its bearing through the flash and afterglow.
+        float cycle=floor((clock+5.2)/17.);
+        float dx=fract(ring-.27-cycle*.38197+.5)-.5;
+        float branch=h-.31;
+        float jag=(texture2D(grain,vec2(h*2.8,.42)).r-.5)*.046+
+              (texture2D(grain,vec2(h*.36,.63)).r-.5)*.11;
+        float strike=dx+jag+.039*branch;
+        float side=strike-branch*.127+.003*sin(h*160.);
+        float glow=exp(-abs(strike)*124.)*.37+exp(-abs(strike)*1470.)*2.7;
+        glow+=exp(-abs(side)*1800.)*smoothstep(.11,.25,h)*(1.-smoothstep(.28,.32,h));
+        sky+=vec3(.56,.72,1.)*flash*glow*(1.-smoothstep(.32,.62,h));
+      }
       sky+=vec3(.35,.54,.79)*flash*(.35+band)*(.32+.68*facing);
       sky+=vec3(1.,.62,.24)*dusk*pow(facing,31.)*(1.-band*.76);
       sky+=vec3(1.,.84,.56)*light*(1.-.98*cloud)*(1.-band)*(.58*exp(-9.*sun)+1.-smoothstep(.033,.036,sun));
@@ -102,7 +117,7 @@ export function makeSky(scene, noise) {
   )
   sky.renderOrder = -1
   scene.add(sky)
-  return (camera, g, t, state, day, dusk) => {
+  return (camera, solar, t, state, day, dusk) => {
     sky.position.copy(camera.position)
     const u = uniforms
     u.light.value = day
@@ -112,7 +127,7 @@ export function makeSky(scene, noise) {
     u.flash.value = state.flash
     u.storm.value = state.storm
     u.clock.value = t
-    u.azimuth.value = ((g.minutes || 0) / 1440) * 2 * Math.PI
+    u.solar.value.copy(solar)
   }
 }
 

@@ -75,3 +75,15 @@ export function doorstep() {
       .filter((m) => m.scale > 0.08)
   }
 }
+
+// Solar noon falls at 12:00, matching the extended summer day in clock.js.
+// Keep a small positive grazing angle while the sun fades at the horizon.
+export function solarPath(minutes, seasonIndex) {
+  const extra = [0, 1, 2, 0.6][seasonIndex]
+  const u = Math.max(0, Math.min(1, ((minutes % 1440) / 60 - 5.5 + extra) / (13 + 2 * extra)))
+  const arc = u * Math.PI
+  const y = 0.115 + [0.54, 0.94, 1.68, 0.81][seasonIndex] * Math.sin(arc)
+  const x = -Math.cos(arc)
+  const scale = 1 / Math.hypot(x, y, 0.6)
+  return [x * scale, y * scale, 0.6 * scale]
+}

@@ -1,3 +1,4 @@
+import { designFor, dressRoom } from './roomDesign.js'
 import { attention } from './socialMotion.js'
 import { shopGlass } from './shopGlass.js'
 import { conditions, doorstep } from './climate.js'
@@ -28,14 +29,17 @@ const ink = 0x25212b,
   jade = 0x20615c
 const inventory = [red, brass, steel, paper, jade, 0xdb5626]
 const pi = Math.PI
-function furnish(put, sign, obj, b, t, on) {
+function furnish(put, sign, obj, b, t, on, minutes) {
   const p = furniture(put, obj)
   const block = (...args) =>
     p(args[6] === oak || args[6] === 0xb16b39 || args[6] === 0xb47642 ? 'ashwood' : 'box', ...args)
   const round = (...args) => p('round', ...args)
   const pipe = (...args) => p('pole', ...args)
   const label = (s, x, y, z, w, h, bg = '#88301c') => sign(p, s, x, y, z, w, h, bg, '#fff4bc')
-  const type = obj.kind
+  const watch = designFor(b).family === '表行'
+  const type = watch
+    ? ({ 油桶: '修表台', 轮胎: '表柜', 工具墙: '钟墙', 机床: '座钟' }[obj.kind] ?? obj.kind)
+    : obj.kind
   p('shade', 0, 0.028, 0, obj.w * 3.07, obj.l * 3.16, 1, 0x281626, 0, 0, -pi / 2)
   function desk(w = 2.21, d = 1.13) {
     for (const s of [-1, 1])
@@ -157,12 +161,44 @@ function furnish(put, sign, obj, b, t, on) {
           pipe(s * (2.76 - i * 0.263), 1.87, 0.272, 0.341, 3.521, 0.346, i % 2 ? red : 0x841918)
       block(0, 0.226, 0.134, 5.635, 0.452, 0.62, oak)
       break
+    case '沙发': {
+      if (designFor(b).family === '宿舍') {
+        // Two-seat wooden bench with an enamel basin, towel and a thermos.
+        for (let i = 0; i < 5; i++) block(0, 0.573, i * 0.166 - 0.35, 2.48, 0.074, 0.15, 0xad673a)
+        for (const x of [-0.98, 0.98])
+          for (const z of [-0.32, 0.32]) block(x, 0.293, z, 0.112, 0.582, 0.106, oak)
+        for (const x of [-1.12, 1.12]) block(x, 0.786, -0.4, 0.074, 0.921, 0.073, oak)
+        for (let j = 0; j < 3; j++) block(0, 0.826 + j * 0.153, -0.4, 2.434, 0.122, 0.067, 0xb47044)
+        pipe(-0.61, 0.726, 0.027, 0.653, 0.216, 0.653, paper)
+        pipe(-0.61, 0.838, 0.027, 0.697, 0.033, 0.697, 0x284577)
+        pipe(-0.61, 0.859, 0.027, 0.631, 0.015, 0.631, 0x99c7bd)
+        for (let i = -2; i <= 2; i++)
+          block(0.1 + i * 0.102, 0.433, 0.409, 0.094, 0.56, 0.035, i % 2 ? 0x547a75 : paper)
+        pipe(0.82, 0.943, 0, 0.327, 0.678, 0.327, red)
+        for (const y of [0.637, 1.231]) pipe(0.82, y, 0, 0.345, 0.061, 0.345, steel)
+        pipe(0.82, 1.3, 0, 0.186, 0.086, 0.186, cream)
+      } else {
+        const hue = [jade, 0x7f372c, 0x33516c, 0x655237][b.key % 4]
+        for (const x of [-1.1, 1.1])
+          for (const z of [-0.534, 0.534]) block(x, 0.128, z, 0.152, 0.256, 0.151, oak)
+        round(0, 0.347, 0, 2.57, 0.364, 1.325, hue)
+        for (const dir of [-1, 1]) {
+          round(dir * 0.548, 0.61, 0, 1.084, 0.239, 1.226, hue)
+          round(dir * 0.548, 1.01, -0.491, 1.089, 0.917, 0.301, hue)
+          for (const dx of [-0.23, 0.23])
+            pipe(dir * 0.548 + dx, 1.075, -0.343, 0.057, 0.038, 0.057, brass, 0, 0, pi / 2)
+          round(dir * 1.196, 0.724, 0, 0.297, 0.536, 1.291, hue)
+          round(dir * 1.197, 1.003, 0, 0.289, 0.083, 0.619, cream)
+          round(dir * 0.752, 0.967, -0.122, 0.522, 0.521, 0.223, dir > 0 ? brass : 0x9d4031, 0, dir * 0.227)
+        }
+      }
+      break
+    }
     case '长椅':
-    case '沙发':
     case '座椅':
       for (let j = 0; j < (type === '座椅' ? 2 : 1); j++) {
         const z = j * 1.06 - 0.478,
-          c = type === '长椅' ? 0xb66a32 : type === '沙发' ? jade : red
+          c = type === '长椅' ? 0xb66a32 : red
         for (let i = -1; i <= 1; i++) {
           block(i * 0.871, 0.258, z, 0.625, 0.488, 0.579, ink)
           round(i * 0.871, 0.539, z, 0.836, 0.243, 0.812, c)
@@ -176,7 +212,7 @@ function furnish(put, sign, obj, b, t, on) {
     case '菜牌':
     case '时刻表':
       if (type === '窗户') {
-        for (const x of [-1.166, 1.166]) p('cold', x, 2, 0.067, 2.316, 2.36, 1, paper)
+        for (const x of [-1.166, 1.166]) p('paneWeather', x, 2, 0.067, 2.316, 2.36, 1, 0xffffff)
         for (const x of [-2.389, 2.389])
           for (let i = 0; i < 3; i++) pipe(x + i * 0.224, 1.889, 0.19, 0.306, 3.2, 0.275, red)
       } else {
@@ -186,7 +222,7 @@ function furnish(put, sign, obj, b, t, on) {
           top = cafe ? 2.77 : 2.736
         block(0, top - gap, 0, width, gap * 3 + 0.25, 0.22, oak)
         if (cafe) {
-          p('slate', 0, top - gap, 0.116, width - 0.17, 1.486, 1, paper)
+          p(b.key === 39 ? 'slate' : 'noodle', 0, top - gap, 0.116, width - 0.17, 1.486, 1, paper)
           for (const x of [-1.745, 1.745]) {
             pipe(x, 3.12, -0.016, 0.018, 0.35, 0.018, ink)
             for (const y of [1.585, 3.007]) p('ball', x, y, 0.134, 0.039, 0.039, 0.02, brass)
@@ -204,13 +240,48 @@ function furnish(put, sign, obj, b, t, on) {
       }
       break
     case '病床':
-    case '床铺':
-      block(0, 0.398, 0, 2.625, 0.733, 1.609, type === '病床' ? steel : oak)
-      round(0, 0.817, 0, 2.592, 0.267, 1.602, paper)
-      round(0.44, 1.003, 0, 1.69, 0.243, 1.622, type === '病床' ? 0x75c9ce : 0x416187)
-      round(-0.883, 0.987, 0, 0.625, 0.278, 1.31, cream)
-      for (const s of [-1, 1]) block(1.29 * s, 0.699, 0, 0.091, 1.274, 1.69, steel)
+    case '床铺': {
+      const bunk = designFor(b).family === '宿舍',
+        hospital = type === '病床'
+      const frame = bunk ? 0x304439 : hospital ? steel : oak
+      const height = bunk ? 2.45 : hospital ? 1.24 : 1.16
+      for (const x of [-1.25, 1.25])
+        for (const z of [-0.744, 0.744]) {
+          pipe(x, height * 0.5, z, 0.082, height, 0.082, frame)
+          round(x, height, z, 0.118, 0.11, 0.118, frame)
+        }
+      for (const y of bunk ? [0.47, 1.798] : [0.632]) {
+        block(0, y, 0, 2.628, 0.156, 1.563, frame)
+        round(0, y + 0.173, 0, 2.548, 0.209, 1.524, paper)
+        round(-0.906, y + 0.342, 0, 0.558, 0.191, 1.124, cream)
+        const hue = hospital
+          ? 0x7cb8ba
+          : bunk
+            ? y > 1
+              ? 0x456251
+              : 0x416187
+            : [0x913849, 0x276485, 0x466358][b.key % 3]
+        round(0.391, y + 0.326, 0, 1.711, 0.182, 1.592, hue)
+        round(-0.376, y + 0.399, 0, 0.223, 0.117, 1.533, paper)
+        for (let i = 0; i < 7; i++) {
+          const x = -0.149 + i * 0.21
+          block(x, y + 0.418, 0, 0.023, 0.009, 1.453, cream)
+          block(x, y + 0.305, 0.797, 0.023, 0.107, 0.01, cream)
+        }
+        for (let k = -2; k <= 2; k++)
+          block(0.48, y + 0.422, 0.265 * k, 1.369, 0.008, 0.028, hospital ? paper : brass)
+        for (const s of [-1, 1]) {
+          block(s * 1.25, y + 0.521, 0, 0.078, 0.083, 1.542, frame)
+          for (let k = -3; k <= 3; k++) pipe(s * 1.25, y + 0.272, k * 0.201, 0.038, 0.489, 0.038, frame)
+        }
+      }
+      if (bunk) {
+        for (const x of [0.617, 1.077]) pipe(x, 1.02, 0.854, 0.053, 2.04, 0.053, frame)
+        for (let k = 1; k < 7; k++) block(0.852, k * 0.29, 0.854, 0.47, 0.052, 0.069, frame)
+        block(-0.425, 2.326, 0.745, 1.622, 0.079, 0.07, frame)
+      }
       break
+    }
     case '书架':
     case '药柜':
     case '货架':
@@ -320,6 +391,72 @@ function furnish(put, sign, obj, b, t, on) {
       block(0, 0.748, 0, 2.393, 0.059, 1.721, 0x4db6c2)
       for (const x of [-0.675, 0.621]) steam(x, 0.756, 0)
       break
+    case '钟墙':
+    case '座钟':
+    case '表柜': {
+      const large = type === '钟墙'
+      const single = type === '座钟'
+      const w = large ? 4.74 : single ? 1.71 : 2.33
+      desk(w, large ? 0.71 : 1.08)
+      if (!single) {
+        block(0, 1.01, 0, w - 0.08, 0.05, large ? 0.66 : 1.02, jade)
+        block(0, 0.49, 0, w - 0.18, 0.91, 0.61, oak)
+        for (let j = 0; j < 3; j++) {
+          block((j - 1) * w * 0.303, 0.54, 0.314, w * 0.277, 0.61, 0.052, 0xad6435)
+          round((j - 1) * w * 0.303, 0.54, 0.36, 0.074, 0.072, 0.067, brass)
+        }
+      }
+      if (large) {
+        block(0, 2.046, -0.21, w, 2.24, 0.15, 0x432319)
+        for (const y of [2.02, 3.15]) block(0, y, 0, w + 0.12, 0.075, 0.68, oak)
+      }
+      const cols = single ? 1 : large ? 4 : 3
+      for (let j = 0; j < cols * (large ? 2 : 1); j++) {
+        const x = (((j % cols) - (cols - 1) / 2) * w) / cols
+        const y = 1.05 + Math.floor(j / cols) * 1.055
+        const size = (single ? 0.8 : large ? 0.715 : 0.46) * (1 - 0.136 * ((j + b.key) % 3))
+        const hue = [0xab4434, 0x95723a, 0x364746, 0x803b2a][(j + b.key) % 4]
+        round(x, y + size * 0.61, 0.05, size * 1.27, size * 1.23, 0.337, hue)
+        block(x, y + 0.04, 0.05, size * 1.35, 0.085, 0.362, brass)
+        const cy = y + size * 0.63
+        p('dial', x, cy, 0.225, size, size, 1, paper)
+        for (const hour of [true, false]) {
+          const a = (minutes * pi) / (hour ? 360 : 30)
+          const span = size * (hour ? 0.241 : 0.36)
+          block(
+            x + (Math.sin(a) * span) / 2,
+            cy + (Math.cos(a) * span) / 2,
+            hour ? 0.252 : 0.271,
+            hour ? 0.029 : 0.019,
+            span,
+            0.012,
+            hour ? ink : red,
+            0,
+            -a,
+          )
+        }
+        for (const dir of [-1, 1])
+          round(x + dir * size * 0.41, y + size * 1.24, 0.034, size * 0.32, 0.112, 0.208, brass)
+      }
+      break
+    }
+    case '修表台': {
+      desk(2.52, 1.56)
+      block(0, 1.02, 0, 2.34, 0.03, 1.36, jade)
+      for (let i = 0; i < 5; i++) {
+        const x = i * 0.382 - 0.7
+        block(x, 1.05, 0.19, 0.127, 0.028, 0.774, i % 2 ? ink : oak)
+        pipe(x, 1.078, 0.19, 0.247, 0.042, 0.247, brass)
+        pipe(x, 1.104, 0.19, 0.197, 0.017, 0.197, paper)
+        block(x, 1.118, 0.195, 0.02, 0.012, 0.14, ink, 1.14 * i)
+      }
+      pipe(-0.93, 1.463, -0.47, 0.041, 0.86, 0.041, brass)
+      block(-0.702, 1.89, -0.47, 0.49, 0.045, 0.04, brass)
+      p('tip', -0.46, 1.823, -0.47, 0.51, 0.31, 0.51, ink)
+      p('glow', -0.46, 1.68, -0.47, 0.39, 0.037, 0.39, cream)
+      p('pool', -0.46, 1.046, -0.26, 1.91, 1.95, 1, 0xffca6a, 0, 0, -pi / 2)
+      break
+    }
     case '轮胎':
     case '油桶':
       for (const s of [-1, 1]) {
@@ -355,8 +492,20 @@ function furnish(put, sign, obj, b, t, on) {
     default:
       desk()
       if (b.gate && type === b.stamp) machine(p, type, on, t)
-      else if (type === '机床' || type === '放映机') {
-        block(0, 1.346, 0, 1.342, 0.705, 0.684, type === '机床' ? jade : ink)
+      else if (type === '机床') {
+        // Belt-driven lathe with a chuck, tailstock, tool post and handwheel.
+        block(0, 1.12, 0, 2, 0.24, 0.76, jade)
+        block(-0.66, 1.5, 0, 0.628, 0.612, 0.734, 0x346e68)
+        block(0.71, 1.44, 0, 0.407, 0.429, 0.594, jade)
+        p('pole', -0.261, 1.53, 0, 0.382, 0.219, 0.382, steel, 0, pi / 2)
+        p('pole', 0.188, 1.53, 0, 0.105, 0.83, 0.105, brass, 0, pi / 2)
+        block(0.133, 1.415, 0.26, 0.334, 0.378, 0.236, steel)
+        p('wheel', 0.133, 1.323, 0.405, 0.382, 0.382, 0.382, ink)
+        for (let j = 0; j < 3; j++) p('box', 0.133, 1.323, 0.41, 0.364, 0.022, 0.028, steel, 0, (j * pi) / 3)
+        for (const s of [-1, 1])
+          p('pole', -0.68 + s * 0.14, 1.467, 0.393, 0.12, 0.113, 0.12, s === 1 ? red : ink, 0, 0, pi / 2)
+      } else if (type === '放映机') {
+        block(0, 1.346, 0, 1.342, 0.705, 0.684, ink)
         for (const x of [-0.427, 0.427]) {
           p('wheel', x, 1.884, 0.068, 0.776, 0.776, 0.751, brass)
           for (let i = 0; i < 3; i++)
@@ -451,7 +600,6 @@ export function interior(art, photograph) {
     updateGlass(t, air, sun)
     art.materials.terrazzo[1].userData.window.set((g.minutes % 1440) / 1440, sun, 1 - air.cloud, air.flash)
     skyFill.intensity = 0.39 + sun * (1.57 - air.cloud * 0.68) + air.flash * 1.39
-    lamp.intensity = 1.16 + 0.35 * sun
     const camera = g.inside.overhead ? top : follow
     let focal = 0,
       rear = true,
@@ -473,20 +621,21 @@ export function interior(art, photograph) {
     const shop = !!targets.driver
     const home = homeRoom(g),
       style = home ? g.block.decor[b.id] || 0 : 0
+    const design = designFor(b)
     const wall = b.gate
       ? { 绞车: 0x789593, 调频台: 0xb88761, 台秤: 0x9e7248, 舵轮: 0x66818e, 航灯: 0x609690 }[b.stamp]
       : home
         ? [0xe1b17a, 0x809e8c, 0x98abcc][style]
-        : [0xc9995e, 0xb1b594, 0xdea779, 0xd6ba83][b.key % 4]
+        : design.wall
     const box = (...args) => put(args[6] === wall ? 'plaster' : args[6] === oak ? 'ashwood' : 'box', ...args)
-    const sign = (s, x, y, z, w, h) => art.sign(put, s, x, y, z, w, h)
+    const sign = (...args) => art.sign(put, ...args)
     box(0, -0.264, 0, 10.4, 0.483, 8.371, 0x3f2525)
     for (let i = 0; i < 24; i++)
       box(0, -0.052, -4 + (i + 0.5) / 3, 10, 0.102, 0.327, [0xb37b51, 0xa9704a, 0xb87c4f][(i + b.key) % 3])
     box(0, 1.991, -4.058, 10.34, 4, 0.223, wall)
     box(0, 4.009, -4.057, 10.564, 0.178, 0.344, oak)
     box(0, 1.112, -3.89, 10, 0.091, 0.156, oak)
-    if (b.outer) {
+    if (b.outer && !design.industrial) {
       for (let n = -5; n <= 5; n++) {
         const x = n * 0.873
         box(
@@ -551,35 +700,30 @@ export function interior(art, photograph) {
         }
       }
     }
-    if (shop) {
+    const threshold = home || ['家属楼', '宿舍', '水饺', '阅读', '面馆'].includes(design.family)
+    const runner = !shop && !design.industrial && !['诊室', '澡堂'].includes(design.family)
+    if (shop && !design.vintage) {
       box(0, 0.024, 3.46, 2.29, 0.027, 0.97, 0x58332d)
       for (let k = -8; k <= 8; k++) box(k * 0.124, 0.04, 3.46, 0.066, 0.012, 0.791, 0x996c42)
-    } else box(0, 0.012, 0.24, 2.413, 0.021, 6.74, carpet)
+    } else if (runner)
+      box(0, 0.012, threshold ? -0.496 : 0.24, 2.413, 0.021, threshold ? 5.268 : 6.74, carpet)
     for (const s of [-1, 1]) {
       box(s * 5.013, 1.117, 0, 0.18, 2.235, 8.15, wall)
       box(s * 5.013, 2.273, 0, 0.241, 0.132, 8.22, oak)
       if (camera === top) box(s * 5.013, 3, -3.025, 0.18, 1.899, 2.018, wall)
-      if (!shop) box(s * 1.096, 0.027, 0.24, 0.038, 0.013, 6.65, brass)
-      put(
-        s === 1 ? 'movie' : 'poster',
-        (s === Math.sign(host.x) ? 3.58 : 4.015) * s,
-        2.573,
-        -3.914,
-        1.02,
-        1.559,
-        1,
-        paper,
-      )
+      if (runner)
+        box(s * 1.096, 0.027, threshold ? -0.496 : 0.24, 0.038, 0.013, threshold ? 5.209 : 6.65, brass)
       put('pole', 3.047 * s, 3.398, -3.468, 0.627, 0.355, 0.627, brass)
       put('glow', 3.047 * s, 3.182, -3.468, 0.361, 0.171, 0.361, 0xffeda8)
       put('halo', 3.047 * s, 3.021, -3.281, 3.55, 3.55, 1, 0xffaf46)
       put('pool', s * 2.941, 0.029, -2.234, 5.028, 5.055, 1, 0xe78735, 0, 0, -pi / 2)
     }
-    if (b.gate) {
+    if (b.gate || design.industrial) {
       for (let k = -4; k <= 4; k++)
         for (const dir of [-1, 1]) box(dir * 1.365, 0.027, k * 0.692, 0.399, 0.019, 0.121, brass, -dir * 0.63)
-    } else if (!shop)
-      for (let i = 0; i < 9; i++) box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
+    } else if (runner)
+      for (let i = threshold ? 2 : 0; i < 9; i++)
+        box(0, 0.028, 3.331 - i * 0.717, 0.397, 0.011, 0.397, brass, pi / 4)
     if (home) {
       const newlywed = g.block.family?.married != null
       sign(newlywed ? '囍' : g.block.owned.includes(b.id) ? '福' : '春', 0, 2.15, -3.29, 1.04, 1.04)
@@ -591,7 +735,14 @@ export function interior(art, photograph) {
       }
       if (room.guest != null) sign(identity({ id: room.guest }) + ' 来串门', host.x, 2.34, host.z, 1.9, 0.418)
     }
-    sign(home ? '我的家 · ' + b.name : b.name, 0, 3.652, -3.459, 4.463, 0.746)
+    const bg = '#' + design.trim.toString(16).padStart(6, '0')
+    sign(home ? '我的家 · ' + b.name : b.name, 0, 3.652, -3.459, 4.463, 0.746, bg)
+    dressRoom(put, b, t, g.minutes, camera === top, home)
+    lamp.color.setHex(design.light)
+    lamp.intensity = (design.industrial ? 0.86 : 1.12) + sun * 0.32 + air.flash * 0.67
+    skyFill.position.x = 7 * Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720)
+    skyFill.intensity *= 0.83 + 0.37 * sun
+
     if (!shop)
       for (const side of [-1, 1]) {
         for (let j = 0; j < 4; j++) {
@@ -618,16 +769,27 @@ export function interior(art, photograph) {
       const x = table?.x ?? side * 2.25,
         z = table?.z ?? -0.24
       bulb.position.set(x, 2.69, z)
-      bulb.intensity = (table ? 7 : 4.3) - 1.5 * sun
+      bulb.color.setHex(design.light)
+      bulb.intensity =
+        ((table ? 7 : 4.3) - 1.5 * sun) * (design.industrial ? 0.94 + 0.042 * Math.sin(t * 18) : 1)
+      if (!design.vintage && !home) continue
       put('pole', x, 3.52, z, 0.018, 0.9, 0.018, 0x362728)
       put('pole', x, 3.13, z, 0.093, 0.16, 0.093, 0xb6864a)
-      put('shadeLamp', x, 2.86, z, 1, 1, 1, home ? 0xb38043 : 0x23524c)
+      put('shadeLamp', x, 2.86, z, 1, 1, 1, home ? 0xb38043 : design.trim)
       put('glow', x, 2.858, z, 0.542, 0.019, 0.542, 0xffedab)
       put('glow', x, 2.804, z, 0.133, 0.14, 0.133, 0xfff4c7)
       put('halo', x, 2.779, z, 1.03, 1.03, 1, 0xffb952)
     }
     for (const obj of objects)
-      furnish(put, art.sign, obj, b, b.gate && t ? Math.max(0, t - (room.started ?? 0)) : t, room.active)
+      furnish(
+        put,
+        art.sign,
+        obj,
+        b,
+        b.gate && t ? Math.max(0, t - (room.started ?? 0)) : t,
+        room.active,
+        g.minutes,
+      )
     if (b.outer) {
       sign(b.host, host.x, 2.38, host.z, 2.15, 0.431)
       const focus = roomOf[b.key].focus
@@ -650,7 +812,7 @@ export function interior(art, photograph) {
           o.x,
           o.z,
           o.angle,
-          3,
+          coat === 3 ? 5 : 3,
           (o.walk * Math.PI) / 0.94,
           t,
           true,
@@ -666,7 +828,12 @@ export function interior(art, photograph) {
         )
       if (!scanned) guest(driver, driverVoice, 7)
       else put('shade', driver.x, 0.036, driver.z, 1.07, 0.76, 1, 0x21151c, 0, 0, -pi / 2)
-      if (b.kind !== '饭馆') guest(patron, guestVoice, patron.request === 'fitter' ? 11 : 14)
+      if (b.kind !== '饭馆')
+        guest(
+          patron,
+          guestVoice,
+          patron.request === 'fitter' ? (localFace === 11 ? 8 : 11) : [6, 14].includes(localFace) ? 17 : 14,
+        )
     }
     const clerk = targets.host
     if (!home || room.guest != null)

@@ -37,7 +37,7 @@
 ## 三案访谈的头部扫描与表演
 
 - 头部扫描和切线空间法线来自 [Lee Perry-Smith / Infinite-Realities](https://www.ir-ltd.net/infinite-3d-head-scan-released/)，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名使用。取 [Three.js 示例](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) 的 `LeePerrySmith.glb` 与 `Infinite-Level_02_Tangent_SmoothUV.jpg`，将后者保存为游戏目录的 `skin.jpg`。同一来源的 `Map-COL.jpg` 原样保存为 `complexion.jpg`，许可随附在 [LeePerrySmith_License.txt](LeePerrySmith_License.txt)。投影时避开独立的眼球和口腔 UV，运行时与程序肤色及法线混合。在 GLB 所在目录用 Python 3、NumPy 和 SciPy 运行 `python3 /仓库路径/songbei/tools/scan.py` 生成 `skinScan.js`。把额头、颧骨、鼻唇和下巴的深度差及 UV 拟合到已有网格，眼睑和唇缝保留原有形变。角色仍共享这一层细节，正脸分别使用下文的八份纹理。
-- [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。从同一段表演提取十个通道，包含眨眼、眉毛、水平与垂直视线、眯眼、脸颊、微笑与皱眉的差值、嘴角侧移、左右眉差和抿唇。不同角色错开使用这个片段，未分发原 GLB。
+- [Face Cap](https://www.bannaflak.com/face-cap/) 作者提供给 Three.js 示例的[面捕片段](https://github.com/mrdoob/three.js/blob/777a4be00245694c971ff4307685795baec9263f/examples/models/gltf/facecap.glb)，来源见 [PR 22514](https://github.com/mrdoob/three.js/pull/22514)。Three.js 仓库的 [MIT 许可](https://github.com/mrdoob/three.js/blob/dev/LICENSE) 随打包脚本附带，示例未见独立素材许可声明。在游戏目录运行 `node tools/capture.mjs /素材路径/facecap.glb` 生成 `capture.json`。从同一段表演提取 24 条控制轨，覆盖双眼视线、左右眼睑差、眉毛、脸颊、鼻翼、下颌、嘴角牵拉、抿唇、卷唇、噘嘴等。不同角色错开使用这个片段，未分发原 GLB。
 - 小乔、小孟、卢师傅、宋晓梅和小周使用 [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 通用合成声线，模型许可为 Apache-2.0。东北口语写在 `voices.json`，发音偏普通话。要重新生成，在工作目录解压 [sherpa-onnx 语音包](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2)，保留 `kokoro-multi-lang-v1_1` 子目录。安装 Python 3、NumPy、ONNX Runtime 和 FFmpeg，运行 `python3 /仓库路径/songbei/tools/dub.py`。输出 `speech/*.mp3` 和 `speech.json`，客户端无需语音模型。
 - `speech.js` 以实际音频时间定位音素，用每 600 个采样点的响度控制下颌和重音，按声韵切换闭唇、圆唇和张口。眉眼融合通用面捕和台词情绪，点头与注视由程序补间。重听会从第一帧开始。没有为每句台词分别录制真人表演。
 
@@ -102,15 +102,34 @@
 
 - 民警使用 Eric 的躯干和四肢（9,042 面），宋晓梅使用 Sophia（7,302 面）。按剧情需要换用原游戏头部及手部。保留来源网格的纹理坐标与左右差异。
 - 出租车司机使用 Dennis 的裤装和鞋（37,532 面），分开原静态站姿中贴在一起的鞋，重建髋部权重，搭配 Kristen Appleby 的 AGC Jacket Asset（9,891 面）。机修工使用 Nathan（7,272 面）搭配 zacharykozak 的 Leather Jacket（4,428 面）。两件夹克单独设定肩肘、袖口和染色。
-- 每件衣装使用 11 根骨骼，每个顶点最多 4 个权重。用现有 [CMU 动捕](GAIT.md) 的步态和游戏内的关节目标驱动各段，重新定位落脚点和袖口。并未新增面部动捕。换风衣、倒地、资源未就绪或失败时回退到原服装，普通远景用简模。大幅度弯身和持械时仍可能穿插。
+- 每件衣装使用 11 根骨骼，每个顶点最多 4 个权重。用现有 [CMU 动捕](GAIT.md) 的步态和游戏内的关节目标驱动各段，重新定位落脚点和袖口。面部动捕另见下文。换风衣、倒地、资源未就绪或失败时回退到原服装，普通远景用简模。大幅度弯身和持械时仍可能穿插。
 - 用 `node --test wardrobe.test.js` 检查导出索引、权重和关节位置，覆盖站立、行走、冲刺时裤腿及衣袖的局部拉伸。贴图、材质和场景遮挡仍需在游戏中检查。
 
 ### 备用服装与其他角色的可动网格
 
 1. `tools/scanTailor.py` 读取原始 GLTF 顶点与明度。在每条肩肘腕和髋膝踝骨链的局部坐标中展开衣料，过滤落到其他肢体的点。按各自的采样位置做 Delaunay 三角化，补上被遮挡的区域，合拢接缝。调整领口、腰带、关节和袖口以容纳冬装。扫描表面的起伏与衣料明暗保留在 `scanData.js` 中。
 2. 每人有独立的衣身、袖管、裤管和肘膝混合权重。同一角色的左右肢体复用自身裁片。手、鞋、帽子等配件仍在角色间复用。游戏用 `legSkin.js` 同步更新可见表面和投影。普通远景行人保留简化模型。
-3. `tools/scanFaces.mjs` 使用 MPFB2 的离线表情网格，按肖像坐标和各自的头形数据调整轮廓，细分后锁定眼睑和唇缝再分别减面。输出到 `faceStreams.js` 的九组几何中有八名主要角色和一款老年女性。每颗头常规 13,200 个三角面，近景 52,800 个。五官取自虚构肖像，头发用曲线生成，没有还原扫描对象本人的长相。
+3. `tools/registerHeads.py` 将扫描表面转到眼线水平的局部坐标，用鼻尖、下巴和颧骨约束俯仰、偏转与尺度，输出每人一张 169 × 211 的米制面部深度场。`tools/scanFaces.mjs` 在 MPFB2 表情网格上重采样并限制位移，保留眼睑、眼球、唇缝、发根和颈部接缝。主要角色各 18,900 个三角面，近景平滑细分到 75,600 面。老年女性通用款保留 13,200 面。细分只改善轮廓，不增加原扫描的信息量。
 4. `scanBinding.test.js` 从实际人物装配函数中读取头、发、衣和四肢，检查各自的来源、几何差异、关节权重和动捕轨迹。三位主角和五名案件人物在同一套运动逻辑上按自身比例绑定。
+
+### 面部扫描与说话表演
+
+| 角色 | 面部几何来源 | 输入 |
+| --- | --- | --- |
+| 民警 | Lee Perry-Smith，见上方 CC BY 3.0 署名 | lee.glb |
+| 出租车司机 | Renderpeople 的 Dennis | 9a27e |
+| 机修工 | FletchTech 的 Ryan | 0f89f |
+| 宋晓梅 | Renderpeople 的 Sophia | 6f3bc |
+| 小乔 | Thunk3D scanner 的 Human | e842d |
+| 小孟 | deep3dstudio 的 Athletic African man walking 223 | 9a6e9 |
+| 卢师傅 | tojek_vfx 的 Jon Tojek 头部摄影测量 | jon.glb |
+| 赵丹 | Renderpeople 的 Fabienne 成人一侧脸颊，镜像补形，叠加在 Human 的基础表面 | 8d279 和 e842d |
+
+除 Lee 外各项按 CC BY 4.0 署名，原题、作者及链接见 [cast-LICENSE.txt](cast-LICENSE.txt)。[Ryan 的输入目录](https://github.com/alokatechnologies/VitaWise/tree/d12ce24fad809ee769581312529fbc546a5272b9/public/assets/body-wise-3d/human/body-wise-male)及 [Jon 的 GLB](https://github.com/Gotcha26/DoF-simulator/blob/5c6828d8bdc144f16205794a7e842013fe6b874f/public/assets/models/portrait/portrait.glb) 需按表中名称存放。Lee 的 GLB 见上方 Three.js 来源。
+
+部分输入来自全身素材，面部的采样密度和遮挡情况不同。最终面孔混合了各自的扫描起伏、虚构肖像和原角色的轮廓，后脑、头发、眼口活动区仍由游戏生成或绑定。远处路人使用简模。夜班司机保留独立全身扫描和闭合的唇面，跟随对白做下颌、眉弓和口周形变。
+
+面捕共用一段 Face Cap 样本。对白由实际播放进度查找音频能量与口型标记，面捕调制下颌、唇宽和唇部前伸。停顿时归零，目光、眉毛和脸颊另行混合。没有逐人逐句同步录制演员表演。身体继续使用 [CMU 动捕](GAIT.md)。
 
 ### 离线重建
 
@@ -119,8 +138,9 @@
 ```sh
 python3 tools/castBodies.py /path/to/sources
 python3 tools/scanTailor.py /path/to/sources
-node tools/scanFaces.mjs
-node --test scanBinding.test.js portrait.test.js humanPose.test.js
+python3 tools/registerHeads.py /path/to/sources /tmp/registered
+node tools/scanFaces.mjs /tmp/registered
+node --test scanBinding.test.js portrait.test.js humanPose.test.js roomDesign.test.js
 ```
 
 `castBodies.js` 只用于离线头形拟合，表内数组保持旧采样顺序，由 `contour` 单独映射。四肢动捕来源和重建见 [GAIT.md](GAIT.md)。

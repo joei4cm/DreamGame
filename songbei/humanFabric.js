@@ -196,7 +196,11 @@ export function tailor(material, shapes) {
   if(abs(fabric-3.)<.4){
     // Break the broad specular lobe of the underlying Phong material.
     float fibreEnd=pow(max(0.,normal.y*.7+normal.z*.67),9.);
-    outgoingLight*=.62+.18*upper;
+    vec2 gradient=vec2(dFdx(flow),dFdy(flow));
+    vec2 strand=normalize(vec2(-gradient.y,gradient.x)+vec2(.0001));
+    float highlight=pow(max(0.,1.-abs(dot(strand,normalize(vViewPosition).xy+vec2(-.13,.32)))),7.);
+    outgoingLight*=.58+.16*upper;
+    outgoingLight+=mix(vec3(.029,.020,.013),vec3(.024,.034,.052),upper)*highlight*(.76+.24*thread(flow*1.23));
     outgoingLight+=vec3(.017,.016,.014)*fibreEnd;
   }
   if ((abs(flow-11.)<.1&&abs(fabric-4.)<.1)||(abs(flow-21.)<.1&&abs(fabric-5.)<.1)){

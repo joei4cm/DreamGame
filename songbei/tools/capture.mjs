@@ -29,6 +29,18 @@ const frames = Array.from(track.times, (_, i) => {
     pair('mouthPress'),
     read('eyeBlink_L') - read('eyeBlink_R'),
     pair('noseSneer'),
+    read('jawOpen'),
+    read('mouthClose'),
+    read('mouthFunnel'),
+    read('mouthPucker'),
+    pair('mouthStretch'),
+    pair('mouthUpperUp'),
+    pair('mouthLowerDown'),
+    read('mouthRollUpper'),
+    read('mouthRollLower'),
+    pair('eyeWide'),
+    read('jawForward'),
+    pair('mouthDimple'),
   ].map((v) => Math.round(v * 100))
 })
 fs.writeFileSync(new URL('../capture.json', import.meta.url), JSON.stringify(frames) + '\n')

@@ -321,14 +321,50 @@ const references = {
 import { refine } from '../surface.js'
 import { createRequire } from 'node:module'
 import { deflateSync } from 'node:zlib'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 const S = createRequire(import.meta.url)('meshoptimizer').MeshoptSimplifier
 await S.ready
+// Retopologize each registered facial scan over the muscle cage. Keep
+// separate eyeballs, mobile lid margins, inner lips and scalp attachment.
+function register(key, g) {
+  if (key === 'visageElder') return
+  const raw = readFileSync(process.argv[2] + '/' + key + '.f32')
+  const grid = new Float32Array(raw.buffer, raw.byteOffset, 211 * 169)
+  const { position: p, rest: r, cells } = g.attributes
+  const fade = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
+  for (let i = 0; i < p.count; i++) {
+    if (cells.getX(i)) continue
+    const x = r.getX(i),
+      y = r.getY(i),
+      z = r.getZ(i),
+      u = Math.abs(x)
+    if (u >= 0.655 || y >= 0.67 || y <= -1.1 || z < -0.21) continue
+    const a = x * 100 + 84,
+      b = 85 - y * 100,
+      j = Math.floor(a),
+      k = Math.floor(b)
+    const row = (n) => T.MathUtils.lerp(grid[n * 169 + j], grid[n * 169 + j + 1], a - j)
+    const depth = T.MathUtils.lerp(row(k), row(k + 1), b - k)
+    const eye = Math.hypot((u - 0.294) / 0.163, y / 0.081)
+    const seal = Math.hypot(u / 0.236, (y + 0.725) / 0.086)
+    const guard = fade(0.99, 1.69, eye) * fade(1, 1.91, seal)
+    const cover =
+      fade(-0.21, 0.086, z) * (1 - fade(0.425, 0.655, u)) * (1 - fade(0.4, 0.67, y)) * fade(-1.1, -0.94, y)
+    const confidence = key === 'visageM' ? 1 - 0.82 * fade(0.46, 0.65, -y) : 1
+    const h = guard * cover * confidence
+    const target = 0.091 + depth
+    const d = target - p.getZ(i)
+    // Continuous limit at open scans (ear edge, hair, lower jaw).
+    p.setZ(i, p.getZ(i) + h * 0.014 * Math.tanh(d / 0.014))
+  }
+  g.computeVertexNormals()
+}
 const heads = {}
 for (const [key, params] of Object.entries(references)) {
   // Fit the individual sculpt before remeshing. Preserve the animated
   // creases at the lips, eye rims and the open boundary under the collar.
   const dense = refine(visage(...params))
+  register(key, dense)
   const { position, rest, cells, normal } = dense.attributes
   const lock = new Uint8Array(position.count)
   for (let i = 0; i < position.count; i++) {
@@ -350,7 +386,7 @@ for (const [key, params] of Object.entries(references)) {
     3,
     [0.008, 0.008, 0.008],
     lock,
-    3 * 13200,
+    3 * (key === 'visageElder' ? 13200 : 18900),
     0.006,
     ['LockBorder', 'RegularizeLight'],
   )

@@ -146,11 +146,13 @@ export function pavement(scene) {
   })
   const winter = (asphalt.userData.frost = { value: 1 })
   const wet = (asphalt.userData.wet = { value: 0 })
+  const rainPulse = (asphalt.userData.rainPulse = { value: new T.Vector2() })
   asphalt.onBeforeCompile = (shader) => {
+    shader.uniforms.rainPulse = rainPulse
     shader.uniforms.wet = wet
     shader.uniforms.frost = winter
     shader.fragmentShader =
-      'uniform float frost,wet;\n' +
+      'uniform float frost,wet;uniform vec2 rainPulse;\n' +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -186,6 +188,25 @@ export function pavement(scene) {
       `,
         )
         .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      // Rain stops before the road dries. Phase is world-locked; fade rings
+      // once a pixel covers the crest to avoid shimmering down the street.
+      float resolve=1.-smoothstep(.03,.17,length(fwidth(vMapUv*92.)));
+      if(film*rainPulse.y*resolve>.01){
+        vec2 cell=vMapUv*92.;
+        vec2 seed=fract(sin(mat2(23.1,6.2,69.2,46.1)*mod(floor(cell),93.))*471.7);
+        vec2 dv=fract(cell)-.5-(seed-.5)*.31;
+        float age=fract(rainPulse.x*1.37+seed.y);
+        float r=length(dv)-age*.3;
+        float wave=sin(r*95.)*exp(-abs(r)*33.)*(1.-age)*film*rainPulse.y*resolve;
+        normal=normalize(normal+mat3(viewMatrix)*vec3(dv.x,0.,-dv.y)*wave*2.6);
+        diffuseColor.rgb+=vec3(.04,.062,.08)*abs(wave);
+      }
+      `,
+        )
+        .replace(
           '#include <specularmap_fragment>',
           `
       #include <specularmap_fragment>
@@ -214,6 +235,13 @@ export function roomFinishes(materials) {
       ['今 日 供 应', '酸菜馅饺子　 3 元', '手擀面　　　2 元'].map((line) => localized(line)),
     ),
   )
+  const noodle = paint(1152, 456, (ctx) =>
+    blackboard(
+      ctx,
+      ['今 日 供 应', '手擀面　　　2 元', '酸菜馅饺子　 3 元'].map((line) => localized(line)),
+    ),
+  )
+  materials.noodle = ['pane', new T.MeshBasicMaterial({ map: noodle })]
   materials.slate = ['pane', new T.MeshBasicMaterial({ map: slate })]
   for (const name of ['ashwood', 'terrazzo', 'plaster']) {
     const wood = name === 'ashwood'
@@ -553,23 +581,27 @@ export function surfaces() {
       }),
     )
   }
-  materials.clock = pane(
-    paint(256, 256, (c) => {
-      rect(c, '#312332', 0, 0, 256, 256)
-      c.translate(128, 128)
-      c.beginPath()
-      c.arc(0, 0, 121, 0, Math.PI * 2)
-      c.fillStyle = '#ffe4a3'
-      c.fill()
-      for (let i = 0; i < 12; i++) {
-        c.rotate(Math.PI / 6)
-        rect(c, '#452d29', -5, -113, 10, 22)
-      }
-      c.rotate(Math.PI / 3)
-      rect(c, '#321e28', -5, -85, 10, 90)
-      c.rotate(-Math.PI)
-      rect(c, '#321e28', -8, -67, 16, 74)
-    }),
-  )
+  const clockFace = (hands) =>
+    pane(
+      paint(256, 256, (c) => {
+        rect(c, '#312332', 0, 0, 256, 256)
+        c.translate(128, 128)
+        c.beginPath()
+        c.arc(0, 0, 121, 0, Math.PI * 2)
+        c.fillStyle = '#ffe4a3'
+        c.fill()
+        for (let i = 0; i < 12; i++) {
+          c.rotate(Math.PI / 6)
+          rect(c, '#452d29', -5, -113, 10, 22)
+        }
+        if (!hands) return
+        c.rotate(Math.PI / 3)
+        rect(c, '#321e28', -5, -85, 10, 90)
+        c.rotate(-Math.PI)
+        rect(c, '#321e28', -8, -67, 16, 74)
+      }),
+    )
+  materials.clock = clockFace(true)
+  materials.dial = clockFace(false)
   return { materials, sign, daylight }
 }

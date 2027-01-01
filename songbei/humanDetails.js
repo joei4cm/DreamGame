@@ -12,14 +12,16 @@ export function expressionCode(time, v, role, blink, talk, tense, acting) {
   const speech = talk ? Math.max(0, 0.7 + 0.7 * sin(t * 3.9) + 0.45 * sin(t * 7.7)) : 0
   const jaw = acting?.jaw ?? Math.min(0.41, speech * (0.17 + 0.09 * sin(19 * t) + 0.048 * cos(27 * t)))
   const mood = tense ? 1 : (acting?.mood ?? 0)
-  const gaze = tense ? 0 : (acting?.look ?? Math.round(1.6 * sin(t * 1.9) + 0.38 * sin(t * 2.68)))
+  const gaze = tense ? 0 : (acting?.look ?? 0)
   const flags = 32 * mood + 4 * (3 + max(-3, min(3, gaze))) + ((v + role) % 4)
   const flinch = acting?.flinch || 0
   const lids =
-    Math.round(31 * (acting?.still ? 0 : max(acting?.blink ?? 0, blink, muscle.blink, 0.56 * flinch))) +
+    Math.round(31 * (acting?.still ? 0 : max(acting?.blink ?? max(blink, muscle.blink), 0.56 * flinch))) +
     32 * Math.round(7 * max(0, (acting?.brow ?? 0.43) - flinch * 0.29))
   const lips = Math.round(jaw * 100) + 64 * Math.round(3 * (acting?.round ?? 0))
-  return muscle.extra * 16777216 + ((lids << 16) | (lips << 8) | flags)
+  // Five more exact bits fit above the legacy 48-bit controls.
+  const lips3D = Math.round(7 * (acting?.spread ?? 0)) + 8 * Math.round(3 * (acting?.protrude ?? 0))
+  return lips3D * 2 ** 48 + muscle.extra * 16777216 + ((lids << 16) | (lips << 8) | flags)
 }
 export function portrait(
   f,

@@ -1,6 +1,6 @@
 import { attention, greeting } from './socialMotion.js'
 import { groves } from './foliage.js'
-import { conditions } from './climate.js'
+import { conditions, solarPath } from './climate.js'
 import { makeSky, rainField } from './atmosphere.js'
 import { garmentWeather } from './humanFabric.js'
 import { streetPerformance } from './speech.js'
@@ -69,6 +69,7 @@ export function street(canvas) {
   scene.fog = new T.FogExp2('#62779c', 0.021)
   const sun = new T.DirectionalLight('#ffd1a7', 2.09),
     rim = new T.DirectionalLight('#a7d9ff', 1.75)
+  const solar = new T.Vector3()
   sun.position.set(-38, 39, 28)
   rim.position.set(39, 24, -38)
   scene.add(sun, rim, new T.HemisphereLight('#bfd3ef', '#867769', 1.16))
@@ -174,6 +175,7 @@ export function street(canvas) {
     art.daylight.value = day
     road.specular.setScalar(month === 0 ? 0.134 : 0.017 + 0.36 * air.water)
     road.userData.wet.value = air.water
+    road.userData.rainPulse.value.set(t, air.wet)
     shower(t, air)
     scene.fog.color
       .copy(nightFog)
@@ -183,11 +185,14 @@ export function street(canvas) {
       0.02 - 0.005 * day + 0.035 * air.fog + 0.01 * air.wet + 0.005 * air.snow + 0.006 * air.storm
     if (z > 120) scene.fog.density *= 0.63
     sun.target.position.set(Math.round(x), 0, Math.round(z))
-    sun.position.set(
-      (menu ? -38 : Math.sin((((g.minutes % 1440) - 720) * Math.PI) / 720) * 51) + sun.target.position.x,
-      39,
-      28 + sun.target.position.z,
-    )
+    solar.fromArray(solarPath(g.minutes || 0, month))
+    sun.position
+      .set(-0.31, 0.254, -0.89)
+      .normalize()
+      .lerp(solar, menu ? 0 : Math.min(1, daylight(g) * 2))
+      .normalize()
+      .multiplyScalar(54)
+      .add(sun.target.position)
     const front = buildings.reduce((a, b) =>
       Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
     )
@@ -475,7 +480,39 @@ export function street(canvas) {
     }
     if (!menu) {
       for (const b of buildings) {
-        if (b.outer || Math.hypot(x - b.x, z - b.z) > 32 || business(g, b).open) continue
+        if (b.outer || Math.hypot(x - b.x, z - b.z) > 32) continue
+        // Runoff follows the striped canvas and the longer kiosk roofs.
+        const cloth = [1, 2, 8].includes(b.id)
+        if (rain && !budget.lowPower && (cloth || [9, 10, 12].includes(b.id))) {
+          const lip = cloth ? 2.67 : 2.904
+          for (let i = 0; i < 13; i++) {
+            const age = (t * 1.51 + i * 0.617 + b.key * 0.43) % 1
+            const u = b.x + 3.85 * Math.sin(i * 11.264 + b.key) + age * 0.14 * air.wind
+            const v = b.z + b.face * (cloth ? 1.357 : 1.449)
+            const y = lip * (1 - age * age)
+            put('box', u, y, v, 0.014 * air.wet, 0.032 + age * 0.19, 0.014 * air.wet, 0x9eb6c2)
+            if (age < 0.22) put('mist', u, 0.088, v, 0.21 + age, 0.128 * (1 - age), 1, 0xd1e1ed, yaw)
+          }
+        }
+        if (business(g, b).open) {
+          if (b.kind === '饭馆' && !air.summer) {
+            for (let i = 0; i < 4; i++) {
+              const age = (t * 0.47 + i * 0.25) % 1
+              put(
+                'mist',
+                b.x + 0.58 + age * air.wind,
+                1.68 + age * 1.13,
+                b.z + b.face * (0.37 + age * 0.76),
+                0.36 + age * 0.82,
+                0.28 + age * 0.52,
+                1,
+                0xffebc7,
+                yaw,
+              )
+            }
+          }
+          continue
+        }
         const angle = b.face > 0 ? 0 : Math.PI
         const front = b.z + b.face * 0.51
         put('box', b.x, 1.36, front, 1.96, 2.73, 0.09, 0x485462)
@@ -1021,7 +1058,7 @@ export function street(canvas) {
       }
       flakes.attributes.position.needsUpdate = true
     }
-    sky(camera, g, t, air, day, twilight)
+    sky(camera, solar, t, air, day, twilight)
     if (portraitQuality !== (casting || stud === 1) || (!menu && budget.frame(performance.now()))) {
       portraitQuality = casting || stud === 1
       const scale = pixelRatio()
