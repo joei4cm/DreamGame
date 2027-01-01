@@ -109,7 +109,7 @@ export function person(
   const slide = player && (aiming || box) && walk ? player.strafe : 0
   const tuck = min(1, lift * 1.29) * (vault ? 0.65 : 1)
   // Compression peaks after contact, never in the first airborne frame.
-  const land = sin(PI * (player?.landing || 0))
+  const land = sin(PI * (player?.landing || 0)) * (0.42 + 0.58 * (player?.strike ?? 1))
   const pattern = costume(variant, role)
   const binding = pattern?.id ?? (variant || role) % rigs.length
   const poses = walk
@@ -144,6 +144,17 @@ export function person(
   const air = motion?.air
   const summer = air?.summer
   const umbrella = motion?.umbrella && !down && !aiming && !brawl && !ride && !vault
+  // Keep both hands on the weapon, vehicle or prop during contact.
+  const free =
+    player && !arms?.drawn && !down && !vault && !ride && !brawl && !gesture && !umbrella && !dining
+  const impulse = free && !tuck ? min(1, max(0, player.brace || 0)) * (1 - crouch) : 0
+  // The collision solver reports peak force on the very first frame. Take
+  // a few frames to catch ourselves instead of teleporting palms to the wall.
+  const age = impulse && player.bracedAt != null ? actor.time - player.bracedAt : 1
+  const catchUp = Number.isFinite(age) ? min(1, max(0, age / 0.065)) : 1
+  const brace = min(1, impulse * 1.18 * catchUp * catchUp * (3 - 2 * catchUp))
+  const balanceArms = free ? land * (1 - brace) : 0
+  const lookAhead = free ? (player.bank || 0) * walk * (1 - brace) : 0
   const wind = outfit === 'wind'
   const coat = wind
     ? 0x207c7d
@@ -177,7 +188,7 @@ export function person(
   const rise = 0.019 * legs * (1 - run) * cos(step + 0.21) ** 2 * (1 - crouch)
   const transfer = legs * (1 - tuck) * (1 - crouch) * (1 - ready) * (ride || down || box || skate ? 0 : 1)
   const fire = aiming ? shotLayer(arms.kick || 0) : null
-  const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch
+  const depth = (box?.depth || 0) - 0.044 * recoil - 0.126 * crouch - 0.061 * brace
   const bob = down
     ? -0.657
     : dining
@@ -189,6 +200,7 @@ export function person(
           legs * ((gait?.bob || 0) - 0.039) +
           transfer * (0.04 - 0.033 * run) -
           0.138 * land -
+          0.04 * brace -
           0.072 * tuck -
           0.133 * roll +
           (box?.drop || 0) -
@@ -207,6 +219,7 @@ export function person(
         (player?.driveLean || 0) * (1 - 0.56 * ready) +
         0.092 * tuck +
         0.281 * land +
+        0.136 * brace +
         ready * (0.149 - 0.115 * recoil + 0.073 * reload) +
         0.343 * crouch +
         roll * 0.486 +
@@ -221,6 +234,8 @@ export function person(
       ? -0.146 * ready + 0.082 * recoil - 0.109 * reload + 0.06 * walk * sin(step) + 0.041 * fire.drift
       : (motion?.acting?.turn || 0) * 0.31 -
         0.084 * idle +
+        0.118 * brace +
+        0.4 * lookAhead +
         (gait?.twist || 0) * walk -
         0.157 * door * (ride?.side || 0)
   const tilt =
@@ -278,11 +293,21 @@ export function person(
       nod: (acting?.nod || 0) + 0.117 * squint + 0.065 * reflex,
     }
   }
+  if (brace || balanceArms) {
+    const impact = max(brace, 0.58 * balanceArms)
+    acting = {
+      ...acting,
+      blink: max(acting?.blink || 0, impact ** 3),
+      flinch: max(acting?.flinch || 0, 0.73 * impact),
+      nod: (acting?.nod || 0) + 0.135 * impact,
+      turn: (acting?.turn || 0) - 0.154 * brace,
+    }
+  }
   const face = frame(
     p,
     [0, 1.485, 0.016],
     pivot,
-    glance + (acting?.turn || 0),
+    glance + 1.86 * lookAhead + (acting?.turn || 0),
     tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
     (gait?.nod || 0) * walk + lean * (0.24 - 0.63 * walk) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
@@ -375,6 +400,8 @@ export function person(
     const shoulder = torso.at(
       s * (rigs[binding][0] - (pattern ? 0.007 : 0)),
       1.351 +
+        brace * (0.056 + 0.011 * s) +
+        0.027 * balanceArms +
         walk * (pose?.shoulder || 0) +
         (fire?.shoulder || 0) * (s > 0 ? 0.024 : 0.009) +
         (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
@@ -397,6 +424,9 @@ export function person(
       ride,
       acting,
       prop,
+      brace,
+      balanceArms,
+      rigs[binding],
     )
     const thickness = summer ? 0.116 : wind || female ? 0.124 : 0.135
     const type = detail ? 'sleeve' : 'limb'
@@ -412,7 +442,8 @@ export function person(
       if (!role || wind) {
         const badge = shoulder.map((v, i) => v + 0.33 * (elbow[i] - v))
         // Align the sewn badge to the upper sleeve, even with the arm raised.
-        const side = (shoulder[0] - elbow[0]) / 0.311
+        const side =
+          (shoulder[0] - elbow[0]) / max(0.001, Math.hypot(...shoulder.map((v, i) => v - elbow[i])))
         const patch = frame(
           p,
           [0, 0, 0],
@@ -497,7 +528,7 @@ export function person(
         aiming,
         detail,
         variant || summer ? skin : leather,
-        { vault, ride, brawl, relax: gesture ? 0 : idle, jogging: !gesture && run * walk > 0.48 },
+        { vault, ride, brawl, brace, relax: gesture ? 0 : idle, jogging: !gesture && run * walk > 0.48 },
       )
   }
   if (dressed) dressed({ sides, body: [sway, 0.946 + bob, depth], turn: twist, tilt, lean })
@@ -518,6 +549,9 @@ export function person(
     variant,
     air,
     dressed,
+    walk,
+    brace,
+    land,
   )
   if (motion?.apron) {
     torso('apron', 0, 0, 0, 1, 1, 1, 0x206059)

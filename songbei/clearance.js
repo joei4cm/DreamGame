@@ -1,3 +1,4 @@
+import { glance } from './chassis.js'
 import { bump, getMotion } from './motion.js'
 import { taxi, overlap } from './life.js'
 import { feedback, manifold, strikeCar } from './crash.js'
@@ -107,7 +108,9 @@ function glide(g, dx, dz, h, blocked, parked) {
   g.z += Math.cos(tangent) * distance
   motion.impact = Math.max(motion.impact, Math.min(0.4, strike * 0.06))
   motion.yawRate = 0
-  motion.slip *= Math.exp(-18 * h)
-  g.speed *= Math.exp(-(0.65 + Math.abs(offset) * 3) * h)
+  if (parked || !glance(motion, g, tangent, length / h, offset, h)) {
+    motion.slip *= Math.exp(-18 * h)
+    g.speed *= Math.exp(-(0.65 + Math.abs(offset) * 3) * h)
+  }
   return true
 }

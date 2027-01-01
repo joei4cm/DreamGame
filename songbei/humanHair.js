@@ -376,14 +376,18 @@ export function haircut(style, tucked = false, cut = '') {
       const a = i * 0.026,
         f = sin(i * 42.56),
         g = cos(i * 13.55)
-      const h = -42 + 34 * sin(a) ** 4 + f * 2 + 3 * g
+      // Taper the driver's cut at the nape. Leave a broken, asymmetric
+      // transition around the crown instead of a hard horizontal shelf.
+      const sweepBack = cut === 'driver' ? 1 - sin(a) ** 2 : 0
+      const wisp = sweepBack * (4.5 * sin(19 * a + 0.7) + 2.9 * f + 1.7 * g)
+      const h = -42 + 34 * sin(a) ** 4 + f * 2 + 3 * g - 12 * sweepBack + wisp
       const path = [
         [41 * sin(a - 0.26), 147, -15 - 53 * cos(a - 0.26)],
-        [75 * sin(a - 0.21), 117, -17 - 92 * cos(a - 0.21)],
-        [83 * sin(a - 0.15), 64, -16 - 106 * cos(a - 0.15)],
+        [75 * sin(a - 0.21), 117 + wisp, -17 - (92 + wisp * 0.47) * cos(a - 0.21)],
+        [83 * sin(a - 0.15), 64, -16 - (106 + wisp) * cos(a - 0.15)],
         [86 * sin(a - 0.04), 24 + 10 * g, -13 - 111 * cos(a - 0.04)],
         [77 * sin(a + 0.04), h + 18, -13 - 96 * cos(a + 0.04)],
-        [68 * sin(a + 0.08), h, -12 - 78 * cos(a + 0.08)],
+        [68 * sin(a + 0.08), h, -12 - (78 - wisp) * cos(a + 0.08)],
       ]
       // Under a uniform cap only the hair below the band is exposed.
       lock(cap ? path.slice(2) : path, 3.1 + 1.04 * f, 1.31 + 0.42 * g, 1.18 + 0.25 * f, cap ? 6 : 12)

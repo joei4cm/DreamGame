@@ -24,7 +24,7 @@ export function frame(put, origin, pivot, yaw, roll, pitch) {
   return emit
 }
 
-export function joint(a, b, dir, len, knee = false) {
+export function joint(a, b, dir, len, knee = false, distal = len) {
   const vx = b[0] - a[0],
     vy = b[1] - a[1],
     vz = b[2] - a[2]
@@ -36,7 +36,10 @@ export function joint(a, b, dir, len, knee = false) {
   // A hard clamp at full extension amplifies millimetres of ankle travel
   // into a visible knee snap. Join the straight and bent solutions with
   // a quadratic tangent on both sides. Preserve exact elbow IK.
-  const offset = len ** 2 - length ** 2 * 0.25
+  // The elbow lies at the intersection of spheres centred on the
+  // shoulder and wrist. The upper arm is longer for most of this cast.
+  const midpoint = 0.5 + (len ** 2 - distal ** 2) / max(0.00001, 2 * length ** 2)
+  const offset = len ** 2 - length ** 2 * midpoint ** 2
   const zone = 0.005
   const span =
     knee && abs(offset) < zone
@@ -45,7 +48,7 @@ export function joint(a, b, dir, len, knee = false) {
         ? 0.00016 + max(0, offset)
         : max(0.00016, offset)
   const bend = Math.sqrt(span) / max(0.0001, hypot(x, y, z))
-  return [a[0] + vx * 0.5 + x * bend, a[1] + vy * 0.5 + y * bend, a[2] + vz * 0.5 + z * bend]
+  return [a[0] + vx * midpoint + x * bend, a[1] + vy * midpoint + y * bend, a[2] + vz * midpoint + z * bend]
 }
 export function link(p, part, a, b, w, d, c, pad = 0.083) {
   const x = a[0] - b[0],
@@ -258,6 +261,9 @@ export function armPose(
   ride,
   acting,
   prop,
+  brace = 0,
+  landing = 0,
+  rig,
 ) {
   const t = time
   const offset = [
@@ -419,10 +425,36 @@ export function armPose(
     wrist = [-0.221 - 0.014 * sin(t * 1.87), 1.216 + 0.014 * sin(step * 2) * walk, 0.251]
     pole = [-0.51, -1, -0.26]
   }
+  // Crouch into a landing with arms out for balance. A hard stop instead
+  // catches the wall with one hand leading, still solving both elbows by IK.
+  if (landing) {
+    wrist = blend(wrist, [s * 0.439, shoulder[1] - 0.36, shoulder[2] + 0.199 + 0.078 * s], landing)
+    pole = blend(pole, [0.6 * s, -0.35, -1], landing)
+  }
+  if (brace) {
+    const weight = brace + s * 0.42 * brace * (1 - brace)
+    wrist = blend(wrist, [s * 0.226, 1.327 + 0.064 * s, 0.403], weight)
+    pole = blend(pole, [s * 0.78, -1, -0.21], weight)
+  }
   const length = hypot(...wrist.map((v, i) => v - shoulder[i]))
-  // Do not let an early jump or a distant door handle stretch the upper arm.
-  if (length > 0.618 && !gesture && !aim) wrist = blend(shoulder, wrist, 0.618 / length)
-  const elbow = joint(shoulder, wrist, pole, 0.311)
+  // Keep the captured limb lengths through standing, walking and running.
+  // Grips and authored reaches have their own contact targets.
+  const natural =
+    rig &&
+    !gesture &&
+    !aim &&
+    !box &&
+    !down &&
+    !vault &&
+    !ride &&
+    !acting?.umbrella &&
+    !acting?.exchange &&
+    !acting?.speaking
+  const upper = natural ? rig[1] : 0.311
+  const lower = natural ? rig[2] : 0.311
+  const reach = upper + lower - 0.004
+  if (length > reach && !gesture && !aim) wrist = blend(shoulder, wrist, reach / length)
+  const elbow = joint(shoulder, wrist, pole, upper, false, lower)
   return { wrist, elbow }
 }
 

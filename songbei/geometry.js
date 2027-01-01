@@ -200,7 +200,7 @@ export function batch(scene, materials, dynamic = false) {
     // changes the collision or ballistic geometry of the street.
     streetProp(type, x, y, z, w, h, d, ...rest) {
       put(type, x, y, z, w, h, d, ...rest)
-      if ((type === 'pole' && h > 1 && y < 4.3) || (type === 'box' && y > 1 && y < 2.4 && w < 0.3)) {
+      if (type === 'poplar' || (type === 'pole' && h > 1 && y < 4.3) || (type === 'box' && y > 1 && y < 2.4 && w < 0.3)) {
         const g = groups.get(type)
         roadside.push({ x, y, z, g, index: 16 * (g.count - 1) + 13, hidden: false })
       }

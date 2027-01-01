@@ -1,3 +1,5 @@
+import { integrateAxles } from './chassis.js'
+import { footStep, absorbContact } from './footPhysics.js'
 import { stepDistance } from './stance.js'
 import { spec } from './vehicles.js'
 import { roadDistance } from './outskirts.js'
@@ -78,35 +80,48 @@ export function stride(g, x, z, h, input, ice) {
               ? 0.202
               : 0.25)) /
     Math.max(1, Math.hypot(x, z))
-  const accel = m.height ? 6 : ice ? 14 : active ? (sprint ? 17 : 14) : 23
+  const reversing = x * m.vx + z * m.vz < -0.5
+  // Carry momentum through a landing. Dig the leading foot in to pivot on
+  // pavement, but coast farther on the river's ice.
+  const grip = 1 - 0.34 * m.landing
+  const accel = m.height ? 6 : ice ? (active ? 14 : 9) :
+    (reversing ? 24 : active ? (sprint ? 17 : 14) : 23) * grip
   const ax = x * target - m.vx,
     az = z * target - m.vz
   const fraction = Math.min(1, (accel * h) / Math.max(0.0001, Math.hypot(ax, az)))
-  m.vx += ax * fraction
-  m.vz += az * fraction
+  m.brace = Math.max(0, (m.brace || 0) - h * 2.8)
   m.landing = Math.max(0, m.landing - h * 5)
-  if (input.jump && !m.hold && !m.height && m.landing < 0.6) {
-    m.vertical = 5.94
-    m.takeoff++
-  }
+  const jump = input.jump && !m.hold && !m.height && !m.vertical && m.landing < 0.6
+  if (jump) m.takeoff++
   m.hold = !!input.jump
-  if (m.vertical || m.height) {
-    m.height += h * (m.vertical - 9.7 * h)
-    m.vertical -= 19.4 * h
-    if (m.height <= 0) {
-      m.landing = 1
-      m.height = m.vertical = 0
-      m.touchdown++
+  if (!footStep(m, ax * fraction, az * fraction, jump, h)) {
+    m.vx += ax * fraction
+    m.vz += az * fraction
+    m.travelX = m.vx
+    m.travelZ = m.vz
+    if (jump) m.vertical = 5.94
+    if (m.vertical || m.height) {
+      m.height += h * (m.vertical - 9.7 * h)
+      m.vertical -= 19.4 * h
+      if (m.height <= 0) {
+        m.landing = 1
+        m.height = m.vertical = 0
+        m.touchdown++
+      }
     }
   }
   const blend = Math.min(1, Math.max(0, (Math.hypot(m.vx, m.vz) - 1.95) / 3.48))
   m.run = follow(m.run, ice ? 0 : blend, 19, h)
-  return { dx: m.vx, dz: m.vz }
+  return { dx: m.travelX, dz: m.travelZ }
 }
 
 export function stepPose(g, travel, h, manual) {
   const m = getMotion(g)
-  if (!manual) {
+  if (manual) {
+    absorbContact(g, m, h, travel)
+    if (m.landing === 1) m.footfall = { time: g.time, x: g.x, z: g.z }
+  } else {
+    m.brace = 0
     m.vx = m.vz = m.height = m.vertical = m.landing = 0
     m.hold = false
     m.run = follow(m.run, travel / h > 5 ? 1 : 0, 13, h)
@@ -152,7 +167,7 @@ export function bump(g) {
   const m = getMotion(g)
   m.impact = Math.max(m.impact, Math.min(1, Math.hypot(g.speed, m.slip) / 14))
   if (Math.abs(g.speed) > 1) m.pitch = Math.sign(g.speed) * m.impact * 0.057
-  m.slip = m.spin = m.yawRate = m.rollRate = m.pitchRate = m.throttle = 0
+  m.roadYaw = m.slideRecovery = m.slip = m.spin = m.yawRate = m.rollRate = m.pitchRate = m.throttle = 0
   g.speed = 0
 }
 
@@ -287,17 +302,24 @@ export function drive(g, input, h, max, sky = '晴') {
   const reserve = Math.sqrt(1 - 0.46 * brakeLoad ** 2)
   const da = steering(m, turn, car, traction * reserve, forward, h)
   // Inertia preserves the previous world heading. The contact patches pull it back.
-  const lateral = m.slip * Math.cos(da) - forward * Math.sin(da)
-  forward = forward * Math.cos(da) + m.slip * Math.sin(da)
   const grip = car.grip * traction * reserve * (m.handbrake ? 4.4 : 19.5)
-  m.slip = approach(lateral, 0, grip * h)
+  m.slideRecovery = m.handbrake && Math.abs(m.slip) > 1 ? 1 : Math.max(0, (m.slideRecovery || 0) - h * 4)
+  const integrated = integrateAxles(g, m, car, h, before, forward, da, grip, traction)
+  if (integrated) {
+    forward = integrated.forward
+    m.slip = integrated.slip
+  } else {
+    const lateral = m.slip * Math.cos(da) - forward * Math.sin(da)
+    forward = forward * Math.cos(da) + m.slip * Math.sin(da)
+    m.slip = approach(lateral, 0, grip * h)
+  }
   g.speed = forward
-  const yaw = g.angle + da
+  const yaw = integrated?.yaw ?? g.angle + da
   // Damped sprung mass. A tall body settles more slowly on the outside
   // suspension and dips more heavily during braking than a low coupe.
   const spring = 168 / car.roll
   const damping = 1.27 * Math.sqrt(spring)
-  const lean = clamp(m.yawRate * forward * 0.0033 * car.roll, 0.086)
+  const lean = clamp((m.roadYaw ?? m.yawRate) * forward * 0.0033 * car.roll, 0.086)
   const dive = clamp(((before - forward) / Math.max(h, 0.001)) * 0.0021 * car.roll, 0.067)
   m.rollRate += h * ((lean - m.roll) * spring - m.rollRate * damping)
   m.pitchRate += h * ((dive - m.pitch) * spring - m.pitchRate * damping)
@@ -314,8 +336,8 @@ export function drive(g, input, h, max, sky = '晴') {
   }
   m.rpm = follow(m.rpm, Math.min(6200, 850 + 430 * m.throttle + amount * ratios[m.gear]), 10, h)
   return {
-    dx: Math.sin(yaw) * forward + Math.cos(yaw) * m.slip,
-    dz: Math.cos(yaw) * forward - Math.sin(yaw) * m.slip,
+    dx: integrated?.dx ?? Math.sin(yaw) * forward + Math.cos(yaw) * m.slip,
+    dz: integrated?.dz ?? Math.cos(yaw) * forward - Math.sin(yaw) * m.slip,
     yaw,
   }
 }

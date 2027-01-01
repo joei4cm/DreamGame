@@ -219,9 +219,13 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
         }
       } else {
         const snow = sky === '雪'
+        if (motion.bracedAt !== previous.bracedAt && motion.brace > 0) {
+          sound(124, 0.14 * motion.brace, 0.12, 0, true)
+          sound(603, 0.095 * motion.brace, 0.21, 0.026)
+        }
         const landing = motion.touchdown !== previous.touchdown
         if (landing || previous.footsteps !== motion.footsteps) {
-          const accent = landing ? 1.65 : 0.78 + motion.run * 0.42
+          const accent = landing ? 1 + (motion.strike ?? 1) * 0.65 : 0.78 + motion.run * 0.42
           sound(182, 0.058 * accent, 0.115, 0, true)
           sound(
             (snow ? 2080 : 1290) * (motion.footsteps % 2 ? 0.94 : 1.08),
@@ -237,6 +241,7 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
     previous = {
       motion,
       crash: motion.crash,
+      bracedAt: motion.bracedAt,
       braking: motion.braking,
       touchdown,
       takeoff,

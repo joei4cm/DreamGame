@@ -10,6 +10,7 @@ export function tailor(material, shapes) {
       key.startsWith('lapel') || key === 'collar' || key === 'visor' || key === 'flatCap'
         ? 7
         : key === 'knitCuff' ||
+            key === 'driverRib' ||
             key === 'knitCap' ||
             key === 'muffler' ||
             key === 'scarfTail' ||
@@ -200,7 +201,10 @@ export function tailor(material, shapes) {
     vec2 gradient=vec2(dFdx(flow),dFdy(flow));
     vec2 strand=normalize(vec2(-gradient.y,gradient.x)+vec2(.0001));
     float highlight=pow(max(0.,1.-abs(dot(strand,normalize(vViewPosition).xy+vec2(-.13,.32)))),7.);
-    outgoingLight*=.58+.16*upper;
+    float nape=smoothstep(.026,.10,-garment.z)*(1.-smoothstep(1.536,1.624,garment.y));
+    float comb=thread(garment.x*203.+garment.y*46.+garment.z*64.+1.3*sin(garment.y*74.));
+    outgoingLight*=(.58+.16*upper)*(1.-.26*nape+.124*comb);
+    highlight*=.86+.14*comb;
     outgoingLight+=mix(vec3(.029,.020,.013),vec3(.024,.034,.052),upper)*highlight*(.76+.24*thread(flow*1.23));
     outgoingLight+=vec3(.017,.016,.014)*fibreEnd;
   }

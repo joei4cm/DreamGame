@@ -160,7 +160,7 @@ export function glove(
   aiming,
   detail,
   color,
-  { vault, ride, brawl, relax = 0, jogging = false } = {},
+  { vault, ride, brawl, brace = 0, relax = 0, jogging = false } = {},
 ) {
   const [x, y, z] = wrist
   const [dx, dy, dz] = wrist.map((v, i) => v - elbow[i])
@@ -172,6 +172,24 @@ export function glove(
   const name = s === 1 ? 'L' : 'R'
   const pitch = Math.atan2(-dz, -dy)
   const roll = Math.atan2(dx, Math.hypot(dy, dz))
+  if (brace) {
+    const turn = brace * brace * (3 - 2 * brace)
+    const angle = pitch > 1.57 ? pitch - 2 * Math.PI : pitch
+    p(
+      (brace > 0.28 ? 'spread' : 'rest') + name,
+      x,
+      y,
+      z,
+      1,
+      1,
+      1,
+      color,
+      -s * (0.37 + 1.1 * turn),
+      roll * (1 - turn) + s * 0.085 * turn,
+      angle * (1 - turn) - 3.04 * turn,
+    )
+    return
+  }
   if (vault && s === vault.side) {
     const plant = min(1, max(0, (sin(Math.PI * vault.phase) - 0.16) * 1.59))
     p(
@@ -238,6 +256,9 @@ export function winterCoat(
   v,
   air,
   dressed,
+  walk = 0,
+  brace = 0,
+  land = 0,
 ) {
   const summer = air?.summer
   const padded = !summer && !wind && role > 2 && (v % 4 === 3 || v % 5 === 1)
@@ -356,9 +377,15 @@ export function winterCoat(
     }
   }
   if (!police && wrap && !bag && !vest && v % 5 !== 1) {
-    const breeze = run + 0.33 * tuck + 0.27 * (air?.wind || 0)
-    const angle = 0.045 + breeze * (0.55 + 0.154 * sin(step * 1.67)) + 0.024 * sin(time * 2.8)
-    const flick = 0.088 + 0.27 * (air?.wind || 0) * sin(time * 1.77) + 0.125 * sin(step - 0.5) * breeze
+    const breeze = walk * (0.29 + 0.71 * run) + 0.33 * tuck + 0.27 * (air?.wind || 0)
+    const angle =
+      0.045 +
+      breeze * (0.55 + 0.154 * sin(step * 1.67)) +
+      0.024 * sin(time * 2.8) +
+      0.21 * land +
+      0.11 * brace
+    const flick =
+      0.088 + 0.27 * (air?.wind || 0) * sin(time * 1.77) + 0.167 * sin(step - 0.5) * breeze - 0.32 * brace
     const tailColor = v === 2 ? 0x9e3930 : scarf
     const tail = frame(torso, [0, 0, 0.064], [-0.03, 1.468, -0.119], 0, flick, angle)
     tail('scarfTail', 0, 0, 0, 1, 1, 1, tailColor)

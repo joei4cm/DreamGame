@@ -172,6 +172,33 @@ function makePart(data) {
       // Subpixel flecks converge to a soft snow cover. Keep the coat's
       // creases and stitched shoulder line readable from the chase camera.
       float detail=1.-smoothstep(.0015,.006,length(fwidth(cloth)));
+      ${
+        normalMap || key === 'eric'
+          ? `
+      // Work coats are cut with a joined shoulder panel, and two darts
+      // that let the fabric expand over the shoulder blades. These widths
+      // are in metres in the unposed scan. Integrate the stitching as the
+      // player recedes, rather than letting the contrast flicker.
+      float ax=abs(cloth.x);
+      float panel=smoothstep(.024,.084,-cloth.z)*(1.-smoothstep(.16,.202,ax))*smoothstep(.944,1.04,y);
+      float yoke=y-${key === 'work' ? '1.274' : '1.314'}+.193*ax+.004*sin(43.*cloth.x);
+      float dart=ax-.106-.181*(y-1.12)+.005*sin(22.*y);
+      float border=min(abs(yoke),abs(dart)+max(0.,yoke));
+      float aa=max(.0008,.65*fwidth(border));
+      float seam=1.-smoothstep(.001,.004+aa,border);
+      float hem=1.-smoothstep(.001,.003+aa,abs(border-.006));
+      float thread=.66+.34*detail*cos(871.*(y+cloth.x));
+      float fold=exp(-760.*dart*dart)*(1.-smoothstep(-.035,.002,yoke));
+      float raised=smoothstep(-.01,.012,yoke);
+      diffuseColor.rgb*=1.+panel*(.14*raised-.24*fold-.49*seam+.31*hem*thread)*min(1.,.007/aa);
+      diffuseColor.rgb+=panel*vec3(.025,.016,.008)*hem*thread*min(1.,.005/aa);
+      // Soft wear on the crook of the arm and pressure folds behind the elbow.
+      float elbow=1.-smoothstep(.014,.108,abs(ax-${key === 'eric' ? '.361' : '.413'}));
+      float cuff=elbow*smoothstep(.8,.93,y);
+      diffuseColor.rgb*=1.+cuff*(.18+.12*cos(126.*ax+23.*y+12.*cloth.z));
+      `
+          : ''
+      }
       float drift=.82+.18*sin(86.*cloth.x+34.*cloth.z+11.*y);
       float dust=smoothstep(.39,.97,sky)*mix(.18,smoothstep(.61,.96,grit),detail)*drift;
       float boot=1.-smoothstep(.095,.2,y);
@@ -181,6 +208,15 @@ function makePart(data) {
       diffuseColor.rgb+=climate.y*dust*vec3(.38,.43,.48);
     `,
       )
+    if (normalMap) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        // A worn leather shoulder has a lower roughness than cotton drill.
+        roughnessFactor=clamp(${key === 'hide' ? '.57' : '.79'}+.10*(grit-.5)*detail
+          -.09*raised*panel-.21*climate.x*(.4+.6*sky)+.16*climate.y*dust,.25,.94);`,
+      )
+    }
   }
   const rig = new T.SkinnedMesh(mesh, material)
   rig.frustumCulled = false

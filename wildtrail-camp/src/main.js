@@ -1,3 +1,5 @@
+import { reel, reelMeter, fishJournal } from './angling.js';
+import { makeTrail, followClue, route, trailState, trails, claimCache, closeToClue } from './trails.js';
 import { orbit } from './orbit.js';
 import { takePhoto, photoURL } from './postcard.js';
 import * as THREE from 'three';
@@ -234,6 +236,64 @@ let activePrompt = null;
 let lastCampId = 'base_camp';
 let fishing = { active: false, phase: 'idle', timer: 0, biteWindow: 0 };
 let stickState = null;
+const drawTrail = makeTrail(scene, explorer);
+let dig = null;
+const trackButton = document.getElementById('btnTrack');
+
+function toggleTrack() {
+  if (!state.started || currentModal || fishing.active || dig) return;
+  const v = trailState(state);
+  v.active = !v.active;
+  if (v.active) {
+    document.getElementById('campBanner').classList.add('hidden');
+    stickState = null;
+    stickMesh.visible = false;
+    state.pet.sleeping = false;
+    sfx.petSound(state.pet.type);
+    setPetBubble('闻到了，跟我来！', 1.6);
+  } else showToast('已暂停寻宝，爪印已记下');
+  saveGame();
+  updateHUD();
+}
+trackButton.addEventListener('click', toggleTrack);
+
+function startDig() {
+  const point = route(state.trail);
+  // Flank the chest on opposite sides, even if the player stood directly over it.
+  const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+  const side = (state.player.x-point.x)*rightX + (state.player.z-point.z)*rightZ < -.35 ? -1 : 1;
+  dig = {
+    point, age: 0, paid: false,
+    standX: point.x + side*rightX*1.72, standZ: point.z + side*rightZ*1.72,
+    petX: point.x - side*rightX*1.17, petZ: point.z - side*rightZ*1.17,
+  };
+  stickState = null;
+  stickMesh.visible = false;
+  state.pet.sleeping = false;
+  state.pet.bubbleTimer = 0;
+  state.pet.jump = 0;
+  state.player.rotY = Math.atan2(point.x-state.player.x, point.z-state.player.z);
+  sfx.petSound(state.pet.type);
+}
+
+function advanceDig(dt) {
+  const old = dig.age;
+  dig.age += dt;
+  if (old < 1.24 && Math.floor(old*7)!==Math.floor(dig.age*7)) sfx.tone(240,.078,'triangle',.07,62);
+  if (!dig.paid && dig.age >= 1.8) {
+    const win=claimCache(state);
+    if (!win) { dig=null; return; }
+    dig.paid=true;
+    const {trail, xp} = win;
+    const item = ITEMS[trail.item];
+    sfx.discover();
+    state.pet.jump=1;
+    showToast(`${trail.icon} ${trail.name} · ${item.icon} ${item.name} +1 · EXP +${xp}`, '#ffe399');
+    setPetBubble('宝藏到手！', 1.6);
+    addXP(xp);
+  }
+  if (dig.age >= 3.4) dig=null;
+}
 
 function saveGame() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {
@@ -317,6 +377,8 @@ function getBiomeName() {
 }
 
 function getObjectiveText() {
+  if (dig) return dig.paid ? '打开手账查看宝藏' : '伙伴正在挖掘…';
+  if (state.trail?.active) return state.trail.step === 2 ? '找到土堆，和伙伴一起挖掘' : `追踪金色爪印 · ${state.trail.step}/2`;
   if (state.stats.petted < 1) return '按 P 或点击伙伴，和它打个招呼';
   if (state.stats.gathered < 2) return `在附近采集 2 份物资（${state.stats.gathered}/2）`;
   if (state.discovered.length < 3) return `跟随指南针打卡风景地标（${state.discovered.length}/5）`;
@@ -331,7 +393,7 @@ function updateHUD() {
   const pt = PET_TYPES[p.type];
   document.getElementById('biomeName').textContent = getBiomeName();
   document.getElementById('objectiveText').textContent =
-    state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText();
+    !dig && !state.trail?.active && state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText();
   document.getElementById('clockText').textContent = formatClock(state.time);
   document.getElementById('dayText').textContent = `D${state.day}`;
   const isNight = state.time < 340 || state.time > 1200;
@@ -354,7 +416,9 @@ function updateHUD() {
   document.getElementById('petAccHint').textContent = `EXP ${p.xp}/${p.xpNext}`;
 
   // Compass bearing relative to current camera yaw
-  const target = LANDMARKS.find(l => !state.discovered.includes(l.id)) || LANDMARKS[4];
+  const pressed = String(!!state.trail?.active);
+  if (trackButton.getAttribute('aria-pressed') !== pressed) trackButton.setAttribute('aria-pressed', pressed);
+  const target = state.trail?.active ? route(state.trail) : LANDMARKS.find(l => !state.discovered.includes(l.id)) || LANDMARKS[4];
   const dx = target.x - state.player.x;
   const dz = target.z - state.player.z;
   const meters = Math.round(Math.hypot(dx, dz) * 1.4);
@@ -414,6 +478,7 @@ function feedBestItem(specificKey = null) {
 }
 
 function throwStick() {
+  if (dig) return;
   const pl = state.player;
   const tx = Math.max(-WORLD_HALF + 6, Math.min(WORLD_HALF - 6, pl.x + Math.sin(pl.rotY) * 6.5));
   const tz = Math.max(-WORLD_HALF + 6, Math.min(WORLD_HALF - 6, pl.z + Math.cos(pl.rotY) * 6.5));
@@ -426,6 +491,8 @@ function throwStick() {
 }
 
 function findInteractable() {
+  if (dig) return null;
+  if (state.trail?.step===2 && closeToClue(state)) return { kind:'cache',label:'🐾 一起挖宝' };
   const pl = state.player;
   for (const c of collectibles) {
     if (c.picked) continue;
@@ -455,6 +522,7 @@ function triggerInteract() {
   if (fishing.active) { pullFishingRod(); return; }
   activePrompt = findInteractable();
   if (!activePrompt) return;
+  if (activePrompt.kind === 'cache') { startDig(); return; }
   if (activePrompt.kind === 'collect') {
     const c = activePrompt.obj;
     c.picked = true; c.mesh.visible = false; c.respawn = 45;
@@ -493,6 +561,7 @@ function startFishing() {
     timer: Math.max(1.2, (2.2 + Math.random() * 2.2) * (1 - PET_TYPES[state.pet.type].fishBonus * 0.4)),
     biteWindow: 0,
   };
+  reelMeter(0);
   bobber.visible = true;
   bobber.position.set(DOCK.x + 3.4, -0.25, DOCK.z);
   document.getElementById('fishingPanel').classList.remove('hidden');
@@ -509,9 +578,12 @@ function pullFishingRod() {
     const count = lucky ? 2 : 1;
     state.inv.fish = (state.inv.fish || 0) + count;
     state.stats.fished += 1;
-    showToast(`🐟 钓到溪流鲜鱼 ×${count}` + (lucky ? '（云朵猫好运！）' : ''), '#b8f2ff');
-    setPetBubble('有烤鱼吃啦！', 2.6);
-    addXP(26);
+    const result = reel(state, fishing.biteWindow);
+    const label = window.dreamLanguage?.t?.(result.name) || result.name;
+    showToast(`${result.perfect?'★':'🎣'} ${label} · ${result.cm} cm　🐟 ×${count}　+${result.xp} XP`, '#b8f2ff');
+    setPetBubble(result.perfect ? '漂亮！正中金区！' : '有烤鱼吃啦！', 2.6);
+    if (result.complete) showToast('鱼谱收齐！获得星光野餐盒');
+    addXP(result.xp);
     saveGame();
   } else {
     showToast('太早拉竿啦，鱼儿游走了~', '#d7e3fc');
@@ -656,6 +728,7 @@ window.cookRecipe = (id) => {
 
 window.openJournalModal = () => {
   const p = state.pet, pt = PET_TYPES[p.type];
+  const trophies=trailState(state).count;
   const unlocked = ACCESSORIES.filter(a => p.lv >= a.lv).map(a => a.name).join('、') || '暂无（Lv.2 解锁红丝巾）';
   const html = `
     <div class="modal-tile highlight" style="display:flex;align-items:center;gap:12px;">
@@ -665,6 +738,11 @@ window.openJournalModal = () => {
         <div style="font-size:12px;opacity:.82;margin-top:2px;">${pt.trait}</div>
         <div style="font-size:11px;color:#ffe399;margin-top:2px;">3D 配饰：${unlocked}</div>
       </div>
+    </div>
+    <div class="modal-tile treasure-page">
+      <strong>🐾 伙伴寻宝 · ${trophies}</strong>
+      <div>${trails.map((r,i)=>`<span>${i<trophies?r.icon+' '+r.name:'🔒'}</span>`).join('')}</div>
+      <small>点指南针旁的爪印追踪宝藏。集齐三枚，回程还能再找！</small>
     </div>
     <div class="modal-grid-4">
       <div class="modal-tile"><div style="font-size:18px;font-weight:800;color:#ffe399;">${state.stats.gathered}</div><div style="font-size:10px;opacity:.72;">采集</div></div>
@@ -686,7 +764,7 @@ window.openJournalModal = () => {
       }).join('')}
     </div>
   `;
-  openModal('📖 山野旅途手账', html);
+  openModal('📖 山野旅途手账', html + fishJournal(state));
 };
 
 document.getElementById('modalBody').addEventListener('click', (e) => {
@@ -726,7 +804,8 @@ window.addEventListener('keydown', e => {
   if (!state.started) return;
   if (k === 'escape' && currentModal) { closeModal(); return; }
   if (currentModal) return;
-  if (k === ' ' || k === 'r') triggerInteract();
+  if ((k === ' ' || k === 'r') && !e.repeat) triggerInteract();
+  else if (k === 't' && !e.repeat) toggleTrack();
   else if (k === 'p') petCompanion();
   else if (k === 'f') feedBestItem();
   else if (k === 'c') window.openBagModal();
@@ -802,6 +881,7 @@ function enterGame() {
 document.getElementById('btnStartNew').addEventListener('click', () => {
   const name = document.getElementById('petNameInput').value.trim();
   state = createDefaultState(activePetChoice, name);
+  camYaw = Math.PI * .25;
   state.started = true;
   rebuildPetModel(state.pet.type);
   saveGame();
@@ -911,12 +991,12 @@ function animate(now) {
   }
 
   // Fishing logic
-  if (fishing.active) {
+  if (fishing.active && !currentModal) {
     if (fishing.phase === 'waiting') {
       fishing.timer -= dt;
       bobber.position.y = -0.25 + Math.sin(elapsed * 4) * 0.05;
       if (fishing.timer <= 0) {
-        fishing.phase = 'bite'; fishing.biteWindow = 2.6; sfx.splash();
+        fishing.phase = 'bite'; fishing.biteWindow = 2.6; reelMeter(2.6); sfx.splash();
         document.getElementById('fishIcon').textContent = '❗';
         document.getElementById('fishStatus').textContent = '鱼儿咬钩了！快收竿！';
         setPetBubble('上钩啦！！', 1.5);
@@ -924,6 +1004,7 @@ function animate(now) {
     } else if (fishing.phase === 'bite') {
       bobber.position.y = -0.25 + Math.sin(elapsed * 18) * 0.16;
       fishing.biteWindow -= dt;
+      reelMeter(fishing.biteWindow);
       if (fishing.biteWindow <= 0) {
         fishing.active = false; fishing.phase = 'idle'; bobber.visible = false;
         document.getElementById('fishingPanel').classList.add('hidden');
@@ -935,7 +1016,7 @@ function animate(now) {
   // Player Movement (camera-relative so 45° controls feel intuitive!)
   const pl = state.player;
   let ix = 0, iz = 0;
-  if (state.started && !currentModal && !fishing.active) {
+  if (state.started && !currentModal && !fishing.active && !dig) {
     if (keys['w'] || keys['arrowup'] || touchDirs.up) iz -= 1;
     if (keys['s'] || keys['arrowdown'] || touchDirs.down) iz += 1;
     if (keys['a'] || keys['arrowleft'] || touchDirs.left) ix -= 1;
@@ -960,10 +1041,23 @@ function animate(now) {
     if (sfx.stepTimer <= 0) { sfx.step(); sfx.stepTimer = 0.28; }
   }
 
+  if (dig && !currentModal) {
+    const dx = dig.standX - pl.x, dz = dig.standZ - pl.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > .01) {
+      const stride = Math.min(1, dt * 5 / distance);
+      pl.x += dx * stride;
+      pl.z += dz * stride;
+      pl.walkCycle += dt * 11;
+      pl.moving = true;
+      pl.rotY = Math.atan2(dig.point.x - pl.x, dig.point.z - pl.z);
+    }
+  }
+
   // Update Explorer 3D transform & limb swing
   explorer.root.position.set(pl.x, getTerrainHeight(pl.x, pl.z), pl.z);
   explorer.root.rotation.y = pl.rotY;
-  const sw = moving ? Math.sin(pl.walkCycle) * 0.55 : 0;
+  const sw = pl.moving ? Math.sin(pl.walkCycle) * 0.55 : 0;
   explorer.parts.leftLeg.rotation.x = sw;
   explorer.parts.rightLeg.rotation.x = -sw;
   explorer.parts.leftArm.rotation.x = -sw * 0.7;
@@ -1004,16 +1098,33 @@ function animate(now) {
     }
   }
 
+  const tracking=trailState(state);
+  if (state.started && !currentModal && !fishing.active && !stickState && !dig && followClue(state)) {
+    sfx.gather();
+    setPetBubble(tracking.step===2 ? '前面有宝藏！' : '还有一串爪印！',1.3);
+    saveGame();
+  }
+  const clue = dig?.point || route(tracking);
+  // From a distance the pet stays with the explorer, then leads the last few metres.
+  const lead = !stickState && !fishing.active && (dig || (tracking.active && Math.hypot(pl.x-clue.x,pl.z-clue.z)<6.8));
+  if (lead) {
+    targetX = dig?.petX ?? clue.x - .95;
+    targetZ = dig?.petZ ?? clue.z + .45;
+    p.sleeping = false;
+  }
   const pdx = targetX - p.x, pdz = targetZ - p.z;
   const pd = Math.hypot(pdx, pdz);
-  const petMoving = pd > 0.7;
+  const petMoving = pd > (lead ? .15 : .7);
   if (petMoving) {
     p.sleeping = false;
     const sp = Math.min(9.5, Math.max(3.8, pd * 2.4)) * PET_TYPES[p.type].speedBonus;
-    p.x += (pdx / pd) * sp * dt;
-    p.z += (pdz / pd) * sp * dt;
+    p.x += (pdx / pd) * Math.min(pd,sp * dt);
+    p.z += (pdz / pd) * Math.min(pd,sp * dt);
     p.rotY = Math.atan2(pdx, pdz);
     p.walkCycle += dt * 13;
+  } else if (lead) {
+    p.rotY=Math.atan2(clue.x-p.x,clue.z-p.z);
+    if (dig && !currentModal) advanceDig(dt);
   } else if (nightAmt > 0.7 && CAMPSITES.some(c => Math.hypot(p.x - c.x, p.z - c.z) < 6) && !moving) {
     p.sleeping = true;
   }
@@ -1027,6 +1138,15 @@ function animate(now) {
     leg.rotation.x = petMoving ? Math.sin(p.walkCycle + (i % 2 === 0 ? 0 : Math.PI)) * 0.5 : 0;
   });
   petModel.parts.bodyPivot.position.y = p.sleeping ? -0.14 : (petMoving ? Math.abs(Math.sin(p.walkCycle)) * 0.06 : 0);
+  const pawing=dig && !petMoving && dig.age<1.4;
+  const beat=dig ? Math.sin(dig.age*22) : 0;
+  petModel.parts.bodyPivot.rotation.x = pawing ? .34+.075*beat : 0;
+  if (pawing) {
+    petModel.parts.legs[0].rotation.x = -.58+beat*.68;
+    petModel.parts.legs[1].rotation.x = -.58-beat*.68;
+    petModel.parts.tailPivot.rotation.y = beat*.51;
+  }
+  drawTrail(tracking,clue,camYaw,elapsed,dig);
   // Unlockable 3D accessories visibility
   petModel.parts.scarf.visible = p.lv >= 2;
   petModel.parts.hat.visible = p.lv >= 3;
@@ -1047,10 +1167,15 @@ function animate(now) {
     camYaw = Math.PI * 0.25 + Math.sin(elapsed * 0.22) * 0.25;
     camTarget.set(-16, 0.9, 13.5);
   } else {
-    camTarget.lerp(new THREE.Vector3(pl.x, getTerrainHeight(pl.x, pl.z) + 0.9, pl.z), Math.min(1, dt * 6));
+    // Reframe the whole party while unearthing a cache, even in portrait.
+    const focus = dig?.point ?? pl;
+    camTarget.lerp(new THREE.Vector3(focus.x, getTerrainHeight(focus.x, focus.z) + 0.9, focus.z), Math.min(1, dt * 6));
   }
-  const hDist = Math.cos(CAM_PITCH) * camDist;
-  const vDist = Math.sin(CAM_PITCH) * camDist;
+  const reveal = dig ? THREE.MathUtils.smoothstep(dig.age,0,.8) *
+    (1-THREE.MathUtils.smoothstep(dig.age,2.6,3.4)) : 0;
+  const frame = THREE.MathUtils.lerp(camDist, Math.max(11, 3.1 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360))), reveal);
+  const hDist = Math.cos(CAM_PITCH) * frame;
+  const vDist = Math.sin(CAM_PITCH) * frame;
   camera.position.set(
     camTarget.x + Math.sin(camYaw) * hDist,
     camTarget.y + vDist,

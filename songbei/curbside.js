@@ -3,6 +3,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { getMotion } from './motion.js'
+import { loadPhysics } from './physics.js'
+export { loadPhysics }
 import { freightSound } from './motor.js'
 
 const step = 1 / 60
@@ -29,14 +31,6 @@ const goods = sites.flatMap(([x, z], i) => {
     })),
   ]
 })
-
-let ready
-export function loadPhysics() {
-  return (ready ??= import('@dimforge/rapier3d-compat').then(async (R) => {
-    await R.init()
-    return R
-  }))
-}
 
 const rotation = (angle) => ({ x: 0, y: Math.sin(angle * 0.5), z: 0, w: Math.cos(angle * 0.5) })
 const mass = { crate: 5, barrel: 13, bottle: 0.51 }

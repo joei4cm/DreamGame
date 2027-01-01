@@ -3,9 +3,8 @@
 // Kinetic state is transient. Saving a knocked car preserves its displaced
 // position, orientation and damage, never a stale velocity after a load.
 import { getMotion } from './motion.js'
+import { driverMass, mass, vehicleContact } from './chassis.js'
 const { abs, min, max, hypot, cos, sin } = Math
-const masses = { coupe: 1090, sedan: 1280, wagon: 1480, van: 1690, pickup: 2050, police: 1490 }
-const mass = (style) => masses[style] ?? 1280
 const clamp = (n, bound) => max(-bound, min(bound, n))
 const bodies = new WeakMap()
 
@@ -110,7 +109,7 @@ export function strikeCar(g, a, b, contact, vx, vz, parked) {
   const { nx, nz, lever, other } = contact
   const m = getMotion(g)
   const v = bodies.get(b) || { vx: 0, vz: 0 }
-  const ma = mass(g.car.style || (g.block.car === 1 ? 'wagon' : g.role === 0 ? 'police' : 'sedan'))
+  const ma = driverMass(g)
   const mb = mass(b.style)
   const ia = (ma * (a.w * a.w + a.l * a.l)) / 3
   const ib = (mb * (b.w * b.w + b.l * b.l)) / 3
@@ -120,10 +119,12 @@ export function strikeCar(g, a, b, contact, vx, vz, parked) {
   const closing = max(0, -forward + lever * m.spin - other * (v.spin || 0))
   const scrape = closing < 3.4 || (closing < 4.8 && abs(tangent) > closing * 2)
   const rebound = closing > 4 ? 0.14 : 0.02
-  const impulse = ((1 + rebound) * closing) / (1 / ma + 1 / mb + lever ** 2 / ia + other ** 2 / ib)
+  const solved = closing > 0.12 ? vehicleContact(a, b, contact, ma, mb, vx, vz, m.spin, v, rebound) : null
+  const impulse =
+    solved?.impulse ?? ((1 + rebound) * closing) / (1 / ma + 1 / mb + lever ** 2 / ia + other ** 2 / ib)
   const friction = clamp(-tangent / (1 / ma + 1 / mb), impulse * 0.2)
-  const jx = impulse * nx + friction * nz,
-    jz = impulse * nz - friction * nx
+  const jx = solved?.jx ?? impulse * nx + friction * nz,
+    jz = solved?.jz ?? impulse * nz - friction * nx
   const delta = impulse / ma
   const c = cos(g.angle),
     s = sin(g.angle)
@@ -131,8 +132,9 @@ export function strikeCar(g, a, b, contact, vx, vz, parked) {
     pz = vz + jz / ma
   g.speed = px * s + pz * c
   m.slip = px * c - pz * s
-  m.yawRate = 0
-  m.spin = clamp((m.spin || 0) - (impulse * lever) / ia, 2.75)
+  m.roadYaw = m.yawRate = 0
+  m.contactSolver = solved ? 'rapier' : 'sat'
+  m.spin = clamp(solved?.spinA ?? (m.spin || 0) - (impulse * lever) / ia, 2.75)
   m.rollRate = clamp(m.rollRate + ((jx * c - jz * s) / ma) * 0.17, 1.9)
   m.pitchRate = clamp(m.pitchRate - ((jx * s + jz * c) / ma) * 0.16, 1.5)
   if (delta > 1.75) m.throttle = 0
@@ -140,7 +142,7 @@ export function strikeCar(g, a, b, contact, vx, vz, parked) {
     bodies.set(b, {
       vx: v.vx - jx / mb,
       vz: v.vz - jz / mb,
-      spin: clamp((impulse * other) / ib, 2.7),
+      spin: clamp(solved?.spinB ?? (impulse * other) / ib, 2.7),
       coast: true,
       drag: parked ? 13 : 10,
     })

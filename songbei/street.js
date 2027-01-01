@@ -411,7 +411,11 @@ export function street(canvas) {
     const closeup = investigation?.reading && !investigation.raid
     const freight = curb(g, menu || !!closeup || !!investigation?.raid, yaw)
     celebrate(g, effects && !investigation, t, yaw, air)
-    if(effects)scatter(put, freight, t, air, yaw)
+    if (effects) {
+      scatter(put, freight, t, air, yaw)
+      if (!g.drive && (air.winter || air.water > 0.1))
+        scatter(put, moving.footfall, g.time, air, yaw)
+    }
     // Past the fog line only the industrial skyline remains visible.
     showIndustrial(put, x, z, t, yaw)
     const resetSight = menu || high || closeup || investigation?.raid
