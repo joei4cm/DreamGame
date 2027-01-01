@@ -11,6 +11,7 @@ export function actorTextures(ready) {
     weave.wrapS = weave.wrapT = RepeatWrapping
     textures = {
       weave,
+      fibres: loader.load(mediaURL('./wardrobe/fibres.webp')),
       castMap: loader.load(mediaURL('./cast.webp')),
       reliefMap: loader.load(mediaURL('./tailoring.webp')),
       pores: loader.load(mediaURL('./skin.jpg')),

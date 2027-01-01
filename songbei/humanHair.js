@@ -1,3 +1,4 @@
+import { crownOffset } from './fibreShape.js'
 // A salon style is one opaque instanced mesh, including its silhouette wisps.
 // Control points are millimetres relative to the ear line. The B channel runs
 // across each lock so the fibre highlights bend with its path, even on the bun.
@@ -29,7 +30,10 @@ export function haircut(style, tucked = false, cut = '') {
         p.push(
           x * fit * 0.001,
           1.6 + (y - max(0, y - 95) * (tucked ? 0.38 : 0.22)) * 0.001,
-          depth * fit * 0.001,
+          depth * fit * 0.001 -
+            (long || tucked || cap
+              ? 0
+              : crownOffset(x * 0.001, 1.6 + (y - max(0, y - 95) * 0.22) * 0.001, depth * 0.001)),
         )
         c.push(shade, 3, flow)
         if (!j) continue

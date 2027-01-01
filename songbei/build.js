@@ -10,7 +10,7 @@ await build({
   outfile: 'dist/game.js',
   banner: {
     js: `/* ${readFileSync('node_modules/three/LICENSE', 'utf8')}
-Body surfaces from Renderpeople, Arion Digital, deep3dstudio, Thunk3D scanner. Jackets by Kristen Appleby and zacharykozak. Registered relief from FletchTech, tojek_vfx and Artyom Tarakanov. CC BY 4.0, see ./cast-LICENSE.txt.
+Body surfaces from Renderpeople, Arion Digital, deep3dstudio, Thunk3D scanner. Jackets by Kristen Appleby and zacharykozak. Registered relief from FletchTech, restore50, tojek_vfx and Artyom Tarakanov. CC BY 4.0, see ./cast-LICENSE.txt.
 Adapted head scan, diffuse and normal maps by Lee Perry-Smith / Infinite-Realities (CC BY 3.0).
 https://www.ir-ltd.net/infinite-3d-head-scan-released/
 https://creativecommons.org/licenses/by/3.0/

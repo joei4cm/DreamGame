@@ -37,6 +37,7 @@ export function tailor(material, shapes) {
   material.onBeforeCompile = (s) => {
     s.uniforms.garmentWeather = { value: garmentWeather }
     s.uniforms.reliefMap = { value: actorTextures().reliefMap }
+    s.uniforms.fibres = { value: actorTextures().fibres }
     s.uniforms.weave = { value: actorTextures().weave }
     const vars = 'varying vec3 garment; varying float fabric; varying float flow;\n'
     s.vertexShader =
@@ -56,7 +57,7 @@ export function tailor(material, shapes) {
     s.fragmentShader =
       vars +
       `
-  uniform sampler2D weave, reliefMap;
+  uniform sampler2D weave, reliefMap, fibres;
   uniform vec2 garmentWeather;
   float spun(vec2 p){
    vec3 q=fract(p.xyx*vec3(.103,.113,.097));
@@ -178,7 +179,19 @@ export function tailor(material, shapes) {
     normal=normalize(normal+w*(locks?.77:sleeve?1.39:2.23)*scale*(a*slope.x+b*slope.y));
   }
   if(abs(fabric-3.)<.4){
-    float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    // The orthographic back projection follows the rest head rather than
+    // the view. Fade at the ears and at the transition to the parting.
+    if(textureSize(fibres,0).x>1){
+      vec2 occiput=vec2(.5+garment.x*3.47,.5+(garment.y-1.65)*3.06);
+      vec3 napeScan=texture2D(fibres,vec2(0.,.5)+.5*clamp(occiput,.12,.89)).rgb-.5;
+      float coverage=smoothstep(.052,.104,-garment.z)*smoothstep(.18,.34,occiput.y)
+        *(1.-smoothstep(.733,.85,occiput.y))*(1.-smoothstep(.191,.28,abs(occiput.x-.5)));
+      diffuseColor.rgb*=1.+coverage*clamp(napeScan.x*3.,-.57,.68);
+      // Use the existing tangent frame of the hair surface so light follows
+      // the direction of the comb even when turning away from the camera.
+      normal=normalize(normal+coverage*.51*(U*napeScan.y+V*napeScan.z)*inversesqrt(max(1e-12,max(dot(U,U),dot(V,V)))));
+    }
+    float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
     diffuseColor.rgb+=vec3(.016,.015,.015)*rim*(.7+.3*cos(flow*.72));
   }
   `,

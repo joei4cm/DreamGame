@@ -262,6 +262,9 @@ function opponent(g, p, dt, walkable) {
       p.pace = 0.8
     }
   }
+  // This opponent was struck during the current step. Advancing its new
+  // recoil by the entire step would put the head behind the fist at contact.
+  if (p.impact === g.time && p.brawl?.move === 'hit') return
   const a = progress(p, dt)
   if (a?.move === 'windup' && a.phase === 1) {
     pose(p, 'cross', 0.41, a.side)

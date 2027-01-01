@@ -55,3 +55,9 @@ node --test neighbours.test.js gait.test.js humanPose.test.js boarding.test.js
 ## 步态中的重心转移
 
 将上表新增四个 BVH 按文件名放在同一目录。从 songbei 执行 `python3 tools/weightShift.py /path/to/bvh > weightData.js`，脚本会核验 SHA-256。去掉初始 T 姿势后，以右脚相对骨盆前伸的峰值对齐一整个步态周期。每段保留 48 个采样点，走、跑各用两组肩髋与手臂同步的动作。按人物体型混合四段记录和原有手臂轨迹。脚掌前后位移沿用游戏内的距离计时，保证踏雪、落脚音效和角色移动使用同一相位。
+
+## 转肩、稳头与格斗轨迹
+
+沿用上面的 CMU Graphics Lab 与 cgspeed 授权及固定版本。新增 [08_02](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/008/08_02.bvh) 步行的第 70–193 帧、[09_05](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/009/09_05.bvh) 跑动的第 33–123 帧。根据相邻两次右脚前伸峰值划分周期，分离锁骨相对胸廓的滑动、头部侧倾和肩髋对转。步速由游戏中的移动距离决定。
+
+重新采样 13_17 上表的三次出拳，提取出拳手横移、抬肘、非出拳手护脸和头部闪避。去掉起手、接触、回防三点之间的线性分量，让左右手共用一套击中时刻。放入上述三份原始 BVH，执行 `python3 -B tools/carry.py /资料目录 > carryData.js`，再执行 `node --test carry.test.js brawl.test.js contactGait.test.js`。

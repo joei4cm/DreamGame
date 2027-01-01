@@ -116,3 +116,14 @@ test('辅助瞄准时车厢也会挡住玩家的弹道', () => {
   assert.equal(g.condition, 91)
   assert.equal(g.patrol.health, undefined)
 })
+
+test('刺拳命中时陪练仍在拳面，下一步才开始后仰', () => {
+  const g = street()
+  start(g)
+  punch(g)
+  for (let n = 0; n < 24 && g.spar.health === 100; n++) wait(g, 0.01)
+  assert.equal(g.spar.brawl.move, 'hit')
+  assert.equal(g.spar.brawl.phase, 0)
+  wait(g, 0.02)
+  assert.ok(g.spar.brawl.phase > 0)
+})

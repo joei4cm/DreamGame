@@ -1,3 +1,5 @@
+import { fitPanels } from './fibreShape.js'
+import { actorTextures } from './actorTextures.js'
 import { mediaURL } from './media.js'
 // Meshes use original UV islands and rest joints. Each performer owns their
 // skeleton; the immutable source geometry and textures are shared between rooms.
@@ -57,6 +59,7 @@ async function fetchSource(key) {
     jacket ? load(name + '-n.webp') : null,
   ])
   map.colorSpace = T.SRGBColorSpace
+  fitPanels(model.mesh)
   return { ...model, key, map, normalMap }
 }
 function sources(id) {
@@ -118,6 +121,7 @@ function makePart(data) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.dye = dye
     shader.uniforms.climate = exposure
+    shader.uniforms.fibres = { value: actorTextures().fibres }
     shader.vertexShader =
       'varying vec3 cloth;varying float sky;\n' +
       shader.vertexShader
@@ -127,7 +131,7 @@ function makePart(data) {
           '#include <defaultnormal_vertex>\n sky=max(0.,dot(normalize(transformedNormal),viewMatrix[1].xyz));',
         )
     shader.fragmentShader =
-      'uniform vec3 dye; uniform vec2 climate; varying float sky;varying vec3 cloth;\n' +
+      'uniform sampler2D fibres; uniform vec3 dye; uniform vec2 climate; varying float sky;varying vec3 cloth;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -198,6 +202,21 @@ function makePart(data) {
       diffuseColor.rgb*=1.+cuff*(.18+.12*cos(126.*ax+23.*y+12.*cloth.z));
       `
           : ''
+      }
+      // Retarget relief from the two garment panels to the undeformed
+      // shoulder and seat. Restrict the pocket seam to the back of the jeans.
+      if(textureSize(fibres,0).x>1) {
+        float clothX=abs(cloth.x);
+        float backPanel=smoothstep(.015,.091,-cloth.z);
+        vec2 torsoUV=vec2(.5+cloth.x*2.14,.5+(y-1.173)*1.96);
+        vec2 denimUV=vec2(.5+cloth.x*1.96,.5+(y-.721)*2.05);
+        float torsoMask=backPanel*smoothstep(.939,1.053,y)*(1.-smoothstep(1.292,1.389,y))
+          *(1.-smoothstep(.118,.179,clothX));
+        float jeanMask=backPanel*smoothstep(.539,.704,y)*(1.-smoothstep(.838,.93,y))
+          *(1.-smoothstep(.159,.2,clothX));
+        vec2 fitting=mix(vec2(.5,0.)+.5*clamp(denimUV,.079,.93),.5*clamp(torsoUV,.079,.93),step(.94,y));
+        vec3 wrinkles=texture2D(fibres,fitting).rgb-.5;
+        diffuseColor.rgb*=1.+(torsoMask+jeanMask)*clamp(1.88*wrinkles.r+.32*wrinkles.g,-.39,.49);
       }
       float drift=.82+.18*sin(86.*cloth.x+34.*cloth.z+11.*y);
       float dust=smoothstep(.39,.97,sky)*mix(.18,smoothstep(.61,.96,grit),detail)*drift;

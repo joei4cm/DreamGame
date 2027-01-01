@@ -1,3 +1,4 @@
+import { walkCarry, runCarry, jabArc, crossArc, hookArc } from './carryData.js'
 import { streetWalk, slowWalk, streetRun, easyRun } from './weightData.js'
 import { regular, relaxed, pace, sprint } from './reachData.js'
 
@@ -39,13 +40,22 @@ export function strideLayer(g, step, run, side, id) {
     e = track(easyRun, t, true)
   const stroke = (i) =>
     (w(i) * (1 - walkMix) + r(i) * walkMix) * (1 - run) + (j(i) * (1 - runMix) + e(i) * runMix) * run
+  // Scapulae slide relative to the rib cage. Sample both sides at the
+  // same clock position to retain the actor's asymmetry as speed changes.
+  const loose = track(walkCarry, t, true)
+  const hard = track(runCarry, t, true)
+  const carry = (i) => loose(i) * (1 - run) + hard(i) * run
   const shoulder = side > 0 ? 7 : 14
+  const clavicle = side > 0 ? 4 : 5
+  g.reach = carry(clavicle) * 0.69
+  g.headBank = -0.69 * carry(0)
+  g.headOffset = 0.57 * carry(8)
   g.lean = 0.4 * read(0) + 0.6 * stroke(5)
-  g.nod = 0.32 * read(1) + 0.42 * stroke(6)
-  g.shoulder = 0.27 * read(k) + 0.73 * stroke(shoulder)
+  g.nod = 0.32 * read(1) + 0.42 * stroke(6) + 0.34 * carry(1)
+  g.shoulder = 0.21 * read(k) + 0.62 * stroke(shoulder) + 0.32 * carry(clavicle + 2)
   g.sway = (0.38 * g.sway + 0.62 * stroke(0)) * travel
-  g.pelvis = (0.34 * g.pelvis + 0.66 * stroke(2)) * rotation
-  g.twist = (0.41 * g.twist + 0.77 * stroke(3)) * rotation
+  g.pelvis = (0.31 * g.pelvis + 0.51 * stroke(2) + 0.18 * carry(3)) * rotation
+  g.twist = (0.38 * g.twist + 0.6 * stroke(3) + 0.2 * carry(2)) * rotation
   g.bank = 0.32 * g.bank + 0.68 * stroke(4)
   g.bob = 0.31 * g.bob + 0.17 * read(2) + 0.52 * stroke(1)
   // Reconstruct each wrist from the recorded segment directions. All four
@@ -82,4 +92,19 @@ export function carTransfer(enter, phase) {
 export function shotLayer(kick) {
   const read = track(settle, 1 - kick)
   return { lift: read(0), drift: read(1), elbow: read(2), shoulder: read(3) }
+}
+
+// These are offsets from the guard-to-contact line, in metres. The
+// corresponding glove passes through the existing hit frame at t=.45.
+export function punchArc(move, phase) {
+  const take = track(move === 'jab' ? jabArc : move === 'cross' ? crossArc : hookArc, phase)
+  return {
+    lateral: 0.61 * take(0),
+    lift: 0.4 * take(1),
+    elbow: 1.56 * take(2),
+    cover: 0.55 * take(3),
+    parry: 0.46 * take(4),
+    slip: 0.64 * take(5),
+    dip: 0.71 * take(6),
+  }
 }

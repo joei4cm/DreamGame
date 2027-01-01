@@ -1,5 +1,6 @@
 // Joint positions in metres, +Z is forward. Solve an elbow or knee along the
 // plane specified by its bend direction, including when limbs cross the body.
+import { punchArc } from './performance.js'
 import { explain } from './shopTake.js'
 import * as T from 'three'
 import { samplePunch, sampleGait, sampleDraw, sampleLeap } from './gait.js'
@@ -103,6 +104,7 @@ export function boxingPose(action) {
     cross = move === 'cross'
   const throwing = hook || cross || move === 'jab'
   const { extension, turn } = throwing ? samplePunch(move, phase, side) : { extension: 0, turn: 0 }
+  const arc = throwing ? punchArc(move, phase) : null
   const block = move === 'block' ? 1 : 0
   const load =
     move === 'windup'
@@ -110,10 +112,11 @@ export function boxingPose(action) {
       : throwing
         ? ease(0, 0.08, phase) * (1 - ease(0.08, 0.24, phase)) * 0.32
         : 0
-  const hit = move === 'hit' ? ease(0, 0.15, phase) * (1 - ease(0.15, 1, phase)) : 0
+  const hit = move === 'hit' ? ease(0, 0.32, phase) * (1 - ease(0.32, 1, phase)) : 0
   return {
     side,
     hook,
+    arc,
     cross,
     extension,
     turn,
@@ -137,14 +140,23 @@ function boxingArm(s, box, shoulder) {
     shoulder[1] + 0.109 + 0.092 * raised - 0.163 * hit,
     0.31 + 0.032 * s - 0.103 * hit,
   ]
-  if (!fist) return guard
+  if (!fist) {
+    guard[1] += box.arc?.cover || 0
+    guard[2] += box.arc?.parry || 0
+    return guard
+  }
   const wind = [s * 0.344, shoulder[1] + 0.038, 0.129]
   const strike = [
     s * (0.012 + 0.26 * (hook ? 1 - extension : 0)),
-    1.448 + (hook ? 0.02 : 0.068) * extension,
+    1.43 + (hook ? 0.018 : 0.043) * extension,
     hook ? 0.849 : 0.947,
   ]
-  return blend(blend(guard, wind, load), strike, extension)
+  const wrist = blend(blend(guard, wind, load), strike, extension)
+  if (box.arc) {
+    wrist[0] += s * box.arc.lateral
+    wrist[1] += box.arc.lift
+  }
+  return wrist
 }
 
 // Capture curves have been retargeted to a forward-facing actor. The last
@@ -308,7 +320,8 @@ export function armPose(
     pole = [s * 0.46, -1, -0.37]
   } else if (box) {
     wrist = boxingArm(s, box, shoulder)
-    pole = [s * (box.hook ? 0.47 + 0.37 * box.extension : 0.24), -1, -0.17]
+    const arc = box.side === s && box.arc ? box.arc.elbow : 0
+    pole = [s * ((box.hook ? 0.47 + 0.37 * box.extension : 0.24) + arc), -1, -0.17]
   } else
     switch (gesture) {
       case 'call':

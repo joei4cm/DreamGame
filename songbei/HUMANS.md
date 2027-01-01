@@ -164,3 +164,9 @@ node --test scanBinding.test.js portrait.test.js humanPose.test.js roomDesign.te
 在本目录执行 `python3 tools/fieldScans.py /path/to/portrait.glb /path/to/ryan /path/to/jacket` 可离线重建 `combData.js` 与 `tailoring.webp`。依赖 NumPy、SciPy 和 Pillow。后两个目录分别放入对应的 scene.gltf、scene.bin 和 glTF 指定的纹理文件。脚本只读取上面固定版本中使用的网格格式。衣片深度随关节变化的部分另由 `legSkin.js` 控制，阴影和着色共用相同的弯曲计算。
 
 街景在水平视距 5.6 米内切换到细分脸部，超过 6.25 米才退回基础精度。两档网格共用一套表情权重。当前策略按实例批次选择精度，附近有同一脸型的路人时，整批会一起提升精度。
+
+### 近景胡茬和第三人称背面
+
+- [Casual Grocery Run · restore50](https://sketchfab.com/3d-models/casual-grocery-run-b91ed1b0154744ddbdece2ed96c217c8) 的 glTF 元数据声明 CC BY 4.0。来源有 221,512 个三角面，未注明人物采集工艺。保留衣背褶皱、牛仔裤后袋和胡茬的局部信息。不同脸型使用不同的胡茬强度，唇缝和眼睛继续由原来的表情网格控制。
+- 从 [Ryan · FletchTech](https://sketchfab.com/3d-models/ryan-full-body-scan-d0b560123d06492aa7bf9e5361642811) 的真人全身扫描重新提取后脑起伏与发丝纹理。低频起伏在生成短发网格时应用，长发、帽子和发髻保持原轮廓。衣装和短发的最大几何偏移均为 3.7 毫米。
+- 以上两份素材按 [署名与固定版本](cast-LICENSE.txt) 放进同一目录下的 0f89f 和 ffc80 子目录。运行 `python3 -B tools/fibres.py /素材目录`，生成 `fibreData.js` 和 `wardrobe/fibres.webp`。运行时使用游戏原有骨架与身份设定，不加载两套全身源文件。用 `node --test carry.test.js wardrobe.test.js portrait.test.js` 检查形变。

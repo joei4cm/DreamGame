@@ -24,6 +24,10 @@ export function visage(name) {
     }
     g.setAttribute(attr, new T.BufferAttribute(values, size))
   }
+  // Both UVs are otherwise zero except on Dan's blended portrait.
+  // Encode facial hair density per actor without another vertex stream.
+  const beard = { visageSilver: 0.84, visageMature: 0.54, visageLean: 0.28 }[name]
+  if (beard) for (let i = 0; i < count; i++) g.attributes.uv.setX(i, -beard)
   g.computeVertexNormals()
   return g
 }
@@ -34,7 +38,7 @@ export const skinMaterial = new T.MeshPhongMaterial({
 })
 skinMaterial.onBeforeCompile = (shader) => {
   const maps = actorTextures()
-  for (const name of ['reliefMap', 'castMap', 'pores', 'complexion'])
+  for (const name of ['reliefMap', 'castMap', 'pores', 'complexion', 'fibres'])
     shader.uniforms[name] = { value: maps[name] }
   const vars =
     'varying vec3 reliefUV; varying vec3 uvw,features; varying vec4 action; varying vec2 delivery,accentUV;\n'
@@ -117,7 +121,7 @@ skinMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader =
     vars +
     `
- uniform sampler2D pores,complexion,castMap,reliefMap;
+ uniform sampler2D pores,complexion,castMap,reliefMap,fibres;
  float gauss(vec2 v){return exp(-dot(v,v));}
  float grain(vec2 p){vec3 h=fract(p.xyx*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  vec3 skin(vec3 viewDirection){
@@ -216,6 +220,17 @@ skinMaterial.onBeforeCompile = (shader) => {
   // Contact shadow below the jaw and over the neck's two lateral planes.
   float submental=smoothstep(.65,1.,-y-.36*smoothstep(-.39,.06,z));
   tint*=1.-.29*submental*(1.-.53*smoothstep(1.16,1.53,-y));
+  // Register the beard at the corners of the mouth. Sample only the
+  // high-frequency luminance, with a bare strip over the moving lips.
+  if(accentUV.x<0. && textureSize(fibres,0).x>1){
+    vec2 beardUV=vec2(.488+uvw.x*.58,.605+lip*.52);
+    vec3 filaments=texture2D(fibres,.5+.5*clamp(beardUV,.06,.94)).rgb-.5;
+    float jawBand=smoothstep(.46,.63,-y+.28*x)*(1.-smoothstep(1.,1.22,-y));
+    float cutout=smoothstep(.067,.127,abs(lip)+.73*max(0.,x-.17));
+    float density=jawBand*cutout*(1.-smoothstep(.49,.653,x))*front*(-accentUV.x);
+    tint*=1.+density*clamp(1.85*filaments.r-.254,-.72,.39);
+    tint.b+=.011*density;
+  }
   // Warm cheek and ear blood flow, with finer detail fading at street scale.
   float flesh=gauss((vec2(x,y)-vec2(.39,-.34))/vec2(.23,.21));
   tint*=vec3(1.+.043*flesh,1.-.021*flesh,1.-.018*flesh);
