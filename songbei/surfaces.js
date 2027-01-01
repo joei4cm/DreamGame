@@ -1,3 +1,4 @@
+import { roadLighting } from './roadLight.js'
 import { transmittedLight } from './craft.js'
 import { stonework, varnish, silkLantern, blackboard } from './craft.js'
 import { shells } from './coachwork.js'
@@ -147,7 +148,9 @@ export function pavement(scene) {
   const winter = (asphalt.userData.frost = { value: 1 })
   const wet = (asphalt.userData.wet = { value: 0 })
   const rainPulse = (asphalt.userData.rainPulse = { value: new T.Vector2() })
+  const light = roadLighting(asphalt)
   asphalt.onBeforeCompile = (shader) => {
+    light(shader)
     shader.uniforms.rainPulse = rainPulse
     shader.uniforms.wet = wet
     shader.uniforms.frost = winter

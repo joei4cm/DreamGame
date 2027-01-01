@@ -197,6 +197,10 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
         if (motion.braking && !previous.braking && Math.abs(speed) > 2.3) {
           sound(motion.handbrake ? 2210 : 850, 0.063, 0.128)
         }
+        if (motion.rumble > 0.29 && previous.rumble <= 0.29) {
+          sound(118 * spec(g).note, 0.15 * motion.rumble, 0.114, 0, true)
+          sound(539, 0.06 * motion.rumble, 0.091, 0.018)
+        }
         const crash = motion.crash
         if (crash && previous.crash !== crash && g.time - crash.time < 0.23 && t - lastImpact > 0.13) {
           lastImpact = t
@@ -241,6 +245,7 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
     previous = {
       motion,
       crash: motion.crash,
+      rumble: motion.rumble || 0,
       bracedAt: motion.bracedAt,
       braking: motion.braking,
       touchdown,

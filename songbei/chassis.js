@@ -50,13 +50,17 @@ export function integrateAxles(g, m, car, h, before, forward, da, grip, traction
   const sine = Math.sin(da),
     cosine = Math.cos(da)
   const lateral = m.slip * cosine - forward * sine
-  const recovery = m.handbrake ? 1 : 1 - 0.24 * m.slideRecovery
+  // Turn into the slide to let the front tyres regain their grip sooner.
+  // Taper the recovery help off smoothly as slip approaches zero.
+  const counter = Math.max(0, Math.min(1, (m.steer * lateral) / 0.42))
+  const recovery = m.handbrake ? 1 : 1 - (0.32 - 0.45 * counter) * m.slideRecovery
   const correction = clamp(-lateral, grip * recovery * h)
   const yawChange = da / h - body.angvel().y
   const couple = (body.principalInertia().y * yawChange) / (car.wheelbase * kg)
   const budget = h * traction * car.grip
-  const front = clamp(correction * 0.5 + couple, budget * (m.handbrake ? 35 : 43))
-  const back = clamp(correction * 0.5 - couple, budget * (m.handbrake ? 25 : 43))
+  const load = clamp(((before - forward) * Math.sign(before)) / h, 24) * 0.31
+  const front = clamp(correction * 0.5 + couple, budget * ((m.handbrake ? 35 : 43) + load))
+  const back = clamp(correction * 0.5 - couple, budget * ((m.handbrake ? 25 : 43) - load))
   body.applyImpulseAtPoint(xyz(kg * front * cosine, -kg * front * sine), xyz(0, car.wheelbase * 0.5), true)
   body.applyImpulseAtPoint(xyz(kg * back * cosine, -kg * back * sine), xyz(0, -car.wheelbase * 0.5), true)
   world.step()

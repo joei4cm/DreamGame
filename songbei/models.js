@@ -255,7 +255,11 @@ export function person(
     !down &&
     put.fit?.(pattern.id, x, lift, z, yaw, girth, stature, coat, air?.wet, air?.snow)
   const sides = []
-  const pivot = torso.at(0, 1.473, 0.023)
+  const pivot = torso.at(
+    box?.arc ? box.side * box.arc.slip : (gait?.headOffset || 0) * transfer,
+    1.473 + (box?.arc?.dip || 0),
+    0.023,
+  )
   const nod = aiming
     ? -(arms.pitch || 0) * 0.679 - 0.068 * kick + 0.226 * reload
     : box?.hit
@@ -308,7 +312,7 @@ export function person(
     [0, 1.485, 0.016],
     pivot,
     glance + 1.86 * lookAhead + (acting?.turn || 0),
-    tilt * 0.34 + (acting?.bank || 0) + rest.shrug * idle,
+    tilt * 0.34 + (gait?.headBank || 0) * transfer + (acting?.bank || 0) + rest.shrug * idle,
     (gait?.nod || 0) * walk + lean * (0.24 - 0.63 * walk) + nod + (acting?.nod || 0) + idle * rest.drop,
   )
   if (dining) acting = { ...acting, mouth: face.at(0, 1.546, 0.114) }
@@ -405,7 +409,7 @@ export function person(
         walk * (pose?.shoulder || 0) +
         (fire?.shoulder || 0) * (s > 0 ? 0.024 : 0.009) +
         (acting?.lift || 0) * (s === acting?.gestureSide ? 1 : 0.3),
-      -0.006,
+      -0.006 + transfer * (pose?.reach || 0),
     )
     const { wrist, elbow } = armPose(
       s,
@@ -615,7 +619,7 @@ export function chassis(put, x, z, yaw, pose) {
   const draw = local(put, x, z, yaw)
   if (!pose) return draw
   const { roll, pitch, impact } = pose
-  const bump = 0.042 * impact * Math.sin(impact * 11.4)
+  const bump = (pose.roadLift || 0) + 0.042 * impact * Math.sin(impact * 11.4)
   return (type, u, y, v, w, h, d, c, a = 0, r = 0, b = 0) => {
     if (['shade', 'pool', 'reflection'].includes(type)) return draw(type, u, y, v, w, h, d, c, a, r, b)
     const dx = y - 0.39

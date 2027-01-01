@@ -1,3 +1,4 @@
+import { wheelContact } from './wheelContact.js'
 import { integrateAxles } from './chassis.js'
 import { footStep, absorbContact } from './footPhysics.js'
 import { stepDistance } from './stance.js'
@@ -286,13 +287,15 @@ export function drive(g, input, h, max, sky = '晴') {
   const outer = Math.abs(g.x) > 80 || g.z < -80
   const verge = outer ? Math.min(1, Math.max(0, (roadDistance(g.x, g.z) - 5.65) / 1.85)) : 0
   const loose = outer ? verge * Math.min(1, (Math.max(Math.abs(g.x), -g.z) - 80) / 5) : 0
-  const traction = tyre * (1 - loose * (wet ? 0.34 : 0.23))
+  const car = spec(g)
+  const traction = tyre * (1 - loose * (wet ? 0.34 : 0.23)) * wheelContact(g, m, car, h, sky)
+  m.surfaceGrip = Math.min(1, traction)
   m.verge = loose
   const before = g.speed || 0
-  const car = spec(g)
   const turn = axis(input.turn, 0.07)
   let forward = longitudinal(g, m, input, turn, h, max, traction, car)
-  if (loose > 0) forward = approach(forward, 0, h * loose * (1.2 + 0.009 * forward ** 2))
+  const resistance = loose + 0.86 * m.grit * Math.min(1, Math.abs(before) * 0.28)
+  if (resistance > 0) forward = approach(forward, 0, h * resistance * (1.2 + 0.009 * forward ** 2))
   // A tyre braking hard has less lateral grip available. A locked rear
   // axle still allows the front to pull into the turn and start a slide.
   const brakeLoad =
@@ -321,8 +324,8 @@ export function drive(g, input, h, max, sky = '晴') {
   const damping = 1.27 * Math.sqrt(spring)
   const lean = clamp((m.roadYaw ?? m.yawRate) * forward * 0.0033 * car.roll, 0.086)
   const dive = clamp(((before - forward) / Math.max(h, 0.001)) * 0.0021 * car.roll, 0.067)
-  m.rollRate += h * ((lean - m.roll) * spring - m.rollRate * damping)
-  m.pitchRate += h * ((dive - m.pitch) * spring - m.pitchRate * damping)
+  m.rollRate += h * ((lean + m.camber - m.roll) * spring - m.rollRate * damping)
+  m.pitchRate += h * ((dive + m.grade - m.pitch) * spring - m.pitchRate * damping)
   m.roll = clamp(m.roll + h * m.rollRate, 0.097)
   m.pitch = clamp(m.pitch + h * m.pitchRate, 0.078)
   m.impact = Math.max(0, m.impact - 3.4 * h)

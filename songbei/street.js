@@ -1,3 +1,5 @@
+import { bodyRecoil } from './crash.js'
+import { tyreTrail } from './tyreTrail.js'
 import { attention, greeting } from './socialMotion.js'
 import { nightShow, scatter } from './winterShow.js'
 import { curbside } from './curbside.js'
@@ -117,6 +119,7 @@ export function street(canvas) {
   })
   const drawRoom = interior(art, photograph)
   const road = pavement(scene)
+  const trace = tyreTrail(scene, lightMode)
   const sky = makeSky(scene, road.bumpMap),
     shower = rainField(scene, lightMode)
   const showIndustrial = industrial(scene, art, road, lightMode || innerWidth < 760)
@@ -136,11 +139,16 @@ export function street(canvas) {
     coords = new Float32Array(lightMode ? 4914 : 8136)
   const seeds = coords.map(() => rand())
   flakes.setAttribute('position', new T.BufferAttribute(coords, 3))
+  // One extra vertex stream on the existing flakes. Only nearby snow
+  // should catch the warm beams or the red flash at the rear wheels.
+  const flecks = new T.BufferAttribute(new Float32Array(coords.length), 3).setUsage(T.DynamicDrawUsage)
+  flakes.setAttribute('color', flecks)
   const snow = new T.Points(
     flakes,
     new T.PointsMaterial({
       map: art.materials.halo[1].map,
       color: 0xf7fcff,
+      vertexColors: true,
       size: 0.136,
       transparent: true,
       opacity: 0.74,
@@ -437,14 +445,18 @@ export function street(canvas) {
         put('mist', v.x + a * 0.763, v.h + a, v.z, size * 1.87, size, 1, 0xa194a7, menu ? -0.48 : yaw)
       }
     const subject = investigation?.raid?.car || (!menu && noirCar(g))
-    const light = menu ? 0.8 : (1 - day) * (g.drive ? 1 : 0)
+    const light = menu ? 0.8 : g.drive ? Math.max(1 - day, 0.37 * (air.fog + air.wet + air.snow)) : 0
     const fwdX = Math.sin(car.angle || 0),
       fwdZ = Math.cos(car.angle || 0)
     headlight.position.set(car.x + 2.28 * fwdX, 0.85, car.z + 2.28 * fwdZ)
-    headlight.target.position.set(car.x + 14 * fwdX, -0.15, car.z + 14 * fwdZ)
+    const dip = menu ? 0 : moving.pitch * 8.5
+    headlight.target.position.set(car.x + 14 * fwdX, -0.15 - dip, car.z + 14 * fwdZ)
     headlight.intensity = light * 98
     tailLight.position.set(car.x - 2.47 * fwdX, 0.62, car.z - 2.47 * fwdZ)
-    tailLight.intensity = light * (moving.braking ? 5 : 1.15)
+    const reversing = g.drive && g.speed < -0.05
+    tailLight.intensity = light * (moving.braking ? 5 : reversing ? 4 : 1.15)
+    tailLight.color.setHex(reversing && !moving.braking ? 0xffead2 : 0xff2414)
+    road.userData.lightStreet(car, menu ? 0 : light, moving.braking, reversing, g.condition, shopLamp)
     // While walking, let the nearest approaching headlights sweep the
     // pedestrian. Reuse the driving lights instead of adding a lamp per car.
     if (!g.drive && !menu && day < 1) {
@@ -659,7 +671,7 @@ export function street(canvas) {
         spin,
         false,
         false,
-        null,
+        effects ? bodyRecoil(b, g.time) : null,
         t,
         d * (lightMode ? 1 : 0.77),
       )
@@ -856,7 +868,8 @@ export function street(canvas) {
       skid = []
     }
     // A pair of short fans behind the driven wheels, reversed when backing up.
-    const spray = air.water * T.MathUtils.smoothstep(Math.abs(v), 2, 13)
+    const powder = !month ? 0.23 + air.snow * 0.43 + (moving.grit || 0) * 0.48 : 0
+    const spray = Math.min(1, Math.max(air.water, powder)) * T.MathUtils.smoothstep(Math.abs(v), 2, 13)
     if (t > 0 && spray > 0.05) {
       const sa = Math.sin(car.angle),
         ca = Math.cos(car.angle)
@@ -865,8 +878,9 @@ export function street(canvas) {
           const age = (t * 2.83 + j * 0.618) % 1
           const out = side * (0.824 + age * (0.74 + 0.16 * Math.cos(j)) * spray)
           const back = -Math.sign(v) * (1.35 + age * Math.abs(v) * 0.26)
-          const px = car.x + ca * out + sa * back,
-            pz = car.z - sa * out + ca * back
+          const drift = age * (0.31 * (moving.slip || 0) - air.wind * 0.57)
+          const px = car.x + ca * (out - drift) + sa * back,
+            pz = car.z - sa * (out - drift) + ca * back
           const h = age * (1 - age) * spray
           if (j % 3 === 0)
             put('mist', px, 0.092 + h * 0.65, pz, 0.48 + 1.94 * h, 0.27 + 2 * h, 1, 0xd7dfec, yaw)
@@ -879,7 +893,7 @@ export function street(canvas) {
               0.025 * spray,
               0.028 * spray,
               0.026 * spray,
-              0x9db6c1,
+              powder > air.water ? 0xe7f2ff : 0x9db6c1,
             )
         }
     }
@@ -888,6 +902,9 @@ export function street(canvas) {
       dist = Math.hypot(dx, dz)
     const braking = !menu && g.drive && (!!g.contact || moving.braking)
     const turn = Math.abs(Math.sin(car.angle - wheels.angle))
+    const scrub = Math.max(braking ? 0.89 : 0, Math.min(1, Math.abs(moving.slip) * 0.34))
+    const track = Math.max(powder ? 0.41 + powder * .23 : air.water * .27, scrub * .82)
+    trace(!menu && g.drive ? car : null, t, track)
     const spin = wheels.spin + (dx * Math.sin(car.angle) + dz * Math.cos(car.angle)) / 0.332
     if (
       dist > 0.025 &&
@@ -905,31 +922,15 @@ export function street(canvas) {
           x: (a + lastX) * 0.5,
           z: (b + lastZ) * 0.5,
           t,
-          angle: Math.atan2(a - lastX, b - lastZ),
-          size: Math.hypot(a - lastX, b - lastZ),
         })
       }
     }
     wheels = { x: car.x, z: car.z, t, v, spin, angle: car.angle }
-    skid = skid.filter((m) => t - m.t < 7).slice(-108)
+    skid = skid.filter((m) => t - m.t < 0.41).slice(-40)
     for (const m of skid) {
-      put(
-        'shade',
-        m.x,
-        0.031,
-        m.z,
-        0.27 * (1 - (t - m.t) / 8),
-        m.size * 1.84,
-        1,
-        0x111519,
-        m.angle,
-        0,
-        -Math.PI / 2,
-      )
-      if (t - m.t < 0.41) {
-        const age = t - m.t
-        put('mist', m.x, 0.14 + age, m.z, 0.57 + age, age + 0.38, 1, rain ? 0x90a5ad : 0xbfbcb5, yaw)
-      }
+      const age = t - m.t
+      const tint = powder ? 0xe1eaff : rain ? 0x90a5ad : 0xbfbcb5
+      put('mist', m.x, 0.14 + age, m.z, 0.57 + age, age + 0.38, 1, tint, yaw)
     }
     const alloy = !menu && g.gear?.wear?.tires === 'slick'
     if (!menu && g.gear?.wear?.motor === 'guard') {
@@ -1069,6 +1070,7 @@ export function street(canvas) {
       const gust = air.wind * (1.38 + 0.73 * Math.sin(t * 1.36) + 0.39 * Math.sin(t * 3.5))
       flurry = (flurry + Math.min(0.15, Math.max(0, delta)) * gust) % 32
       const wrap = (v) => v - 32 * Math.floor((v + 16) / 32)
+      const ambient = month ? 1 : .38 + .62 * day
       for (let i = 0; i < coords.length; i += 3) {
         const drift = flurry + t * (0.15 + seeds[i + 1] * 0.36) + 0.29 * Math.sin(t * 0.71)
         const fall = (seeds[i + 1] * 13 + t * (0.81 + seeds[i] * 1.18)) % 13
@@ -1078,8 +1080,25 @@ export function street(canvas) {
         coords[i + 2] = z + wrap(seeds[i + 2] * 32 + (0.37 + eddy * 0.24) * Math.sin(t * 0.6 + i) - z)
         if ((coords[i] - camera.position.x) ** 2 + (coords[i + 2] - camera.position.z) ** 2 < 0.82)
           coords[i + 1] = -3
+        let glow = 0, ruby = 0
+        if (!month && light && coords[i + 1] < 3.4) {
+          const u = coords[i] - car.x, w = coords[i + 2] - car.z
+          const front = u * fwdX + w * fwdZ
+          const side = Math.abs(u * fwdZ - w * fwdX)
+          const up = coords[i + 1] - .73
+          if (front > 2.25) {
+            const radius = .44 + .22 * (front - 2.25)
+            glow = light * Math.max(0, 1 - ((side - .6) ** 2 + up * up * 2.6) / (radius * radius)) *
+              Math.max(0, 2.45 - .126 * front)
+          } else if (front < -2.25 && front > -5.5) {
+            const k = Math.max(0, 1 - ((side - .61) ** 2 + up * up + (front + 2.25) ** 2 * .26) * .63)
+            if (reversing) glow = k * light
+            ruby = k * light * (braking ? 1.75 : .65)
+          }
+        }
+        flecks.setXYZ(i / 3, ambient + glow + ruby, ambient + .74 * glow, ambient + .41 * glow)
       }
-      flakes.attributes.position.needsUpdate = true
+      flecks.needsUpdate = flakes.attributes.position.needsUpdate = true
     }
     sky(camera, solar, t, air, day, twilight)
     if (portraitQuality !== (casting || stud === 1) || (!menu && budget.frame(performance.now()))) {
