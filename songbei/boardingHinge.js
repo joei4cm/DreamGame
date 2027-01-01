@@ -8,6 +8,11 @@ export function doorLimits(id) {
         ? [-0.482, 0.807]
         : [-0.098, 0.885]
 }
+// The nickel insert and the hand IK share the same unrotated hardpoint.
+export function doorHandle(style, base, inner = false) {
+  const [back, front] = doorLimits(style)
+  return inner ? [0.716, base - 0.124, front - 0.412] : [0.922, base - 0.112, back + 0.182]
+}
 // The front edge stays fixed. Everything else, down to the exterior handle,
 // rotates around the same vertical pin.
 export function hinged(door, u, z) {

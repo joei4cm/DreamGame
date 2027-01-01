@@ -1,7 +1,7 @@
 // Seat changes commit immediately in town.js. Only the visual hand-off lives
 // here: a reload, another seat change, or moving away cancels it cleanly.
 import { carTransfer } from './performance.js'
-import { doorLimits, hinged } from './boardingHinge.js'
+import { doorHandle, doorLimits, hinged } from './boardingHinge.js'
 import * as T from 'three'
 import { shells } from './coachwork.js'
 import { cameraLimit } from './followCamera.js'
@@ -26,9 +26,9 @@ export function beginBoarding(g, before) {
   const side = u < 0 ? -1 : 1
   const style = car.style || (g.block.car === 1 ? 'wagon' : 'sedan')
   const shape = shells[style] ?? shells.sedan
-  const [rear, hinge] = doorLimits(style)
+  const [, hinge] = doorLimits(style)
   const seat = style === 'van' ? 1.085 : style === 'pickup' ? 0.428 : 0.247
-  const handle = rear + 0.182
+  const [shapeHandle, , handle] = doorHandle(style, shape.base)
   const length = hypot(u - 1.45 * side, v - handle)
   const lead = max(0, length - 0.65) / 3.6
   transitions.set(g, {
@@ -49,7 +49,14 @@ export function beginBoarding(g, before) {
     z: g.z,
     from: cameras.get(g),
   })
-  return g.drive ? { latch: lead + 0.279, close: lead + 1.352 } : { latch: 0.103, close: 1.17 }
+  const dxLatch = side * shapeHandle * cos(a) + handle * sin(a)
+  const dzLatch = handle * cos(a) - side * shapeHandle * sin(a)
+  return {
+    xLatch: car.x + dxLatch,
+    zLatch: car.z + dzLatch,
+    latch: g.drive ? lead + 0.279 : 0.103,
+    close: g.drive ? lead + 1.352 : 1.17,
+  }
 }
 export function sampleBoarding(g) {
   const state = transitions.get(g)
@@ -74,21 +81,24 @@ export function sampleBoarding(g) {
   const toDoor = ease(0, 0.2, phase),
     open = ease(0.19, 0.45, phase) * (1 - ease(0.745, 0.93, phase))
   const reach =
-    ease(0.06, 0.21, phase) * (1 - ease(0.435, 0.54, phase)) +
+    ease(0.06, 0.21, phase) * (1 - ease(0.318, 0.402, phase)) +
     ease(0.65, 0.76, phase) * (1 - ease(0.895, 0.98, phase))
   const transfer = carTransfer(enter, phase)
   const sit = 0.48 * ease(0.39, 0.79, phase) + 0.52 * transfer.weight
-  const bend = 0.39 * ease(0.31, 0.57, phase) * (1 - ease(0.61, 0.9, phase)) + 0.61 * transfer.fold
+  // Lower the shoulder to the handle, release the latch as the door
+  // swings past the elbow, then transfer body weight to the seat.
+  const dip = ease(0.02, 0.2, phase) * (1 - ease(0.25, 0.4, phase))
+  const bend =
+    (0.17 + max(0, 1 - shape.base)) * dip +
+    0.39 * ease(0.31, 0.57, phase) * (1 - ease(0.61, 0.9, phase)) +
+    0.61 * transfer.fold
   const lift = ease(0.4, 0.74, phase)
   const swing = style === 'coupe' ? 0.99 : 1.12
   const door = { side, hinge, yaw: -side * swing * open, open }
-  const [hx, hz] = hinged(
-    door,
-    side * mix(0.936, 0.692, sit),
-    mix(handle, hinge - 0.42, ease(0.52, 0.63, phase)),
-  )
-  const along = mix(v, handle - 0.12, toDoor) - 0.171 * ease(0.21, 0.43, phase)
-  const out = mix(u, side * 1.406, toDoor) + side * 0.146 * ease(0.23, 0.41, phase)
+  const [gx, gy, gz] = doorHandle(style, shape.base, phase > 0.59)
+  const [hx, hz] = hinged(door, side * gx, gz)
+  const along = mix(v, handle - 0.127, toDoor) - 0.164 * ease(0.32, 0.44, phase)
+  const out = mix(u, side * 1.274, toDoor) + side * 0.315 * ease(0.21, 0.41, phase)
   const over = ease(0.422, 0.757, phase)
   const localX =
     mix(out, 0.402 * side, over) +
@@ -96,8 +106,10 @@ export function sampleBoarding(g) {
     side * 0.144 * ease(0.6, 0.744, phase) * (1 - ease(0.825, 0.928, phase))
   const localZ = mix(along, seat, over)
   const a = car.angle || 0
-  const aim = turn(angle, -1.22 * side, toDoor)
-  const facing = turn(aim, -0.29 * side, ease(0.18, 0.45, phase)) * (1 - ease(0.44, 0.73, phase))
+  // Anchor the shortest approach to the door's angle. Multiplying an
+  // unwrapped world heading by a fading weight could add a complete spin.
+  const aim = turn(-1.22 * side, angle, 1 - toDoor)
+  const facing = turn(aim, -0.29 * side, ease(0.2, 0.45, phase)) * (1 - ease(0.45, 0.73, phase))
   const handleX = hx - localX,
     handleZ = hz - localZ
   const height = shape.roof - 0.985
@@ -112,7 +124,7 @@ export function sampleBoarding(g) {
     reach,
     handle: [
       handleX * cos(facing) - handleZ * sin(facing),
-      shape.base - 0.106,
+      gy,
       handleX * sin(facing) + handleZ * cos(facing),
     ],
   }

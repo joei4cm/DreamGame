@@ -316,8 +316,13 @@ export function armPose(
       wrist[2] += 0.071 * ride.transfer.handPush
       wrist[0] += s * 0.078 * ride.transfer.fold
     }
-    if (hand) wrist = blend(wrist, ride.handle, ride.reach)
     pole = [s * 0.46, -1, -0.37]
+    if (hand && ride.reach > 0) {
+      // Place the centre of the curled fingers, not the wrist, at the
+      // rotating latch. Keep the elbow plane of the ordinary arm solve.
+      const grasp = joint(shoulder, ride.handle, pole, 0.311, false, 0.387)
+      wrist = blend(wrist, blend(ride.handle, grasp, 0.076 / 0.387), ride.reach)
+    }
   } else if (box) {
     wrist = boxingArm(s, box, shoulder)
     const arc = box.side === s && box.arc ? box.arc.elbow : 0

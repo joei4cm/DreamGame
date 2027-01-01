@@ -19,6 +19,7 @@ import { holds, heldProp, presentEvidence } from './handRig.js'
 import { directedGait, shoulderKick } from './stance.js'
 import { glove, portrait, winterCoat } from './humanDetails.js'
 const women = new Set([2, 5, 6, 9, 10, 14, 17, 18, 20, 22, 26, 29, 30, 34])
+import { support } from './sole.js'
 import { getMotion } from './motion.js'
 import { local } from './geometry.js'
 const black = 0x18191d,
@@ -343,9 +344,13 @@ export function person(
       // The street NPC clock divides travel by stature. Restore that
       // scale on the floor axis so shorter walkers do not slide backwards.
       foot.heel[2] *= (motion?.strideScale ?? 1) / girth
+      foot.heel[0] /= girth
+      if (free && !lift && !crouch && !ready) {
+        support(foot, player, s, x, z, yaw, step, run, legs, girth)
+      }
       foot.ankle[2] = foot.heel[2] + 0.102 * sin(foot.toe)
       foot.ankle[1] = foot.heel[1] + 0.102 * cos(foot.toe)
-      foot.ankle[0] = foot.heel[0] /= girth
+      foot.ankle[0] = foot.heel[0]
       foot.yaw += 0.32 * sin(slide)
     }
     if (dining) {
@@ -367,7 +372,11 @@ export function person(
       : joint(
           hip,
           foot.ankle,
-          [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
+          // In a low seat the ankles rise above the hips. Raise the
+          // bend pole with the feet to keep the knees above the floor.
+          ride
+            ? [0.12 * s, ride.lift ?? seat, 1]
+            : [(0.12 + 0.447 * crouch) * s + 0.32 * sin(slide) - 0.69 * roll * (vault?.side || 0), 0, 1],
           0.409,
           true,
         )

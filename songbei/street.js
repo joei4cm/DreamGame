@@ -716,9 +716,9 @@ export function street(canvas) {
       if (!moving.height && moving.footsteps !== lastStep) {
         const side = moving.footsteps % 2 ? 0.131 : -0.131
         footprints.push({
-          x: x + side * Math.cos(heading),
-          z: z - side * Math.sin(heading),
-          heading,
+          x: moving.sole?.x ?? x + side * Math.cos(heading),
+          z: moving.sole?.z ?? z - side * Math.sin(heading),
+          heading: moving.sole?.heading ?? heading,
           time: t,
         })
       }

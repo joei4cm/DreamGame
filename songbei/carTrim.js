@@ -1,4 +1,4 @@
-import { doorLimits, doorTrim, swingPanel } from './boardingHinge.js'
+import { doorHandle, doorLimits, doorTrim, swingPanel } from './boardingHinge.js'
 import { shells } from './coachwork.js'
 const black = 0x12161c
 const rubber = 0x24252a
@@ -95,7 +95,8 @@ function doorCard(draw, door, id, body, color) {
       black,
     )
   p('box', s * 0.725, base - 0.178, z, 0.055, 0.049, span - 0.075, 0x382e2b)
-  p('nickel', s * 0.716, base - 0.124, z + 0.124, 0.023, 0.023, 0.143, chrome)
+  const [x, y, grip] = doorHandle(id, base, true)
+  p('nickel', s * x, y, grip, 0.023, 0.023, 0.143, chrome)
   p('round', s * 0.699, base - 0.259, z, 0.128, 0.059, 0.39, black)
   p('pole', s * 0.665, base - 0.223, z, 0.038, 0.221, 0.038, 0x292929, 0, 0, half)
   p('nickelCap', s * 0.703, base - 0.283, z + 0.259, 0.053, 0.041, 0.047, chrome, 0, half)
@@ -206,9 +207,9 @@ function doors(p, s, body, style, color) {
     const low = van && j === 2 ? 0.739 : 0.319
     p('box', s * 0.904, (low + base) / 2, z, 0.014, base - low, 0.012, 0x1f1919)
     if (j === limits.length - 1) continue
-    const pos = z + 0.192
+    const [x, y, pos] = j === limits.length - 2 ? doorHandle(style, base) : [0.922, base - 0.112, z + 0.192]
     p('round', s * 0.908, base - 0.122, pos, 0.019, 0.083, 0.213, 0x2e2423)
-    p('nickel', s * 0.922, base - 0.112, pos, 0.018, 0.031, 0.179, sport ? chrome : 0x635b52)
+    p('nickel', s * x, y, pos, 0.018, 0.031, 0.179, sport ? chrome : 0x635b52)
   }
   const trim = van ? 0x247577 : pickup ? 0xbcad83 : 0x202125
   p('box', s * 0.904, 0.527, 0, 0.031, 0.052, 1.842, trim)

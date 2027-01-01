@@ -1,7 +1,8 @@
 import { conditions } from './climate.js'
 import { spec } from './vehicles.js'
 import { getMotion } from './motion.js'
-import { weather } from './seasons.js'
+import { stereoOffset, shoeContact } from './contactAudio.js'
+import { weather, frozen } from './seasons.js'
 import { voiceFor, harmonics, engineMix, passBy, guidedSpeed } from './engineMix.js'
 
 // One audio graph per page, unlocked only from a gesture. Keeping both
@@ -120,7 +121,15 @@ function engineGraph() {
   return update
 }
 
-function sound(hz, level, len, delay = 0, tone = false) {
+function localized(pan) {
+  if (Math.abs(pan) < 0.015) return ctx.destination
+  const output = ctx.createStereoPanner()
+  output.pan.value = pan
+  output.connect(ctx.destination)
+  return output
+}
+
+function sound(hz, level, len, delay = 0, tone = false, output = ctx.destination) {
   const t = ctx.currentTime + delay
   const gain = ctx.createGain()
   const source = tone ? ctx.createOscillator() : ctx.createBufferSource()
@@ -133,7 +142,7 @@ function sound(hz, level, len, delay = 0, tone = false) {
   gain.gain.setValueAtTime(0.0001, t)
   gain.gain.exponentialRampToValueAtTime(level, t + 0.006)
   gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  gain.connect(ctx.destination)
+  gain.connect(output)
   if (tone) source.start(t)
   else source.start(t, Math.random() * 2)
   source.stop(t + len)
@@ -143,7 +152,7 @@ const doors = new WeakMap()
 export function doorSounds(g, timing) {
   if (timing) doors.set(g, { ...timing, start: g.time, enter: g.drive, x: g.x, z: g.z })
 }
-function listenForDoors(g) {
+function listenForDoors(g, yaw) {
   const d = doors.get(g)
   if (!d) return
   const t = g.time - d.start
@@ -152,16 +161,21 @@ function listenForDoors(g) {
     return
   }
   const cut = Math.hypot(g.x - d.x, g.z - d.z) > 0.18 || Math.abs(g.speed) > 0.65
+  let output
+  const atDoor = (hz, gain, len, delay, tone) => {
+    output ??= localized(stereoOffset((d.xLatch ?? g.x) - g.x, (d.zLatch ?? g.z) - g.z, yaw))
+    sound(hz, gain, len, delay, tone, output)
+  }
   if (!d.opened && t >= d.latch) {
     d.opened = true
-    sound(2300, 0.2, 0.066)
-    sound(930, 0.13, 0.14, 0.042)
+    atDoor(2300, 0.2, 0.066)
+    atDoor(930, 0.13, 0.14, 0.042)
   }
   if (cut || t >= d.close) {
     doors.delete(g)
-    sound(119, 0.23, 0.205, 0, true)
-    sound(606, 0.21, 0.21, 0.017)
-    sound(2441, 0.083, 0.061, 0.066)
+    atDoor(119, 0.23, 0.205, 0, true)
+    atDoor(606, 0.21, 0.21, 0.017)
+    atDoor(2441, 0.083, 0.061, 0.066)
   }
 }
 let audibleStreet = false
@@ -178,7 +192,7 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
   } else rig(g, on ? (motion ?? {}) : null, speed, gas, sky, yaw, t)
   if (g && !g.inside && !g.block.boat) {
     const staged = doors.has(g)
-    listenForDoors(g)
+    listenForDoors(g, yaw)
     if (previous && previous.driving !== g.drive) {
       // Latch, cabin thump, then starter. Tones follow the actual drivetrain.
       if (!staged) sound(1650, 0.186, 0.055)
@@ -222,21 +236,18 @@ export function motor(on, speed = 0, gas = false, g = null, yaw = 0) {
           sound(602, 0.29 * force, 0.34 * force, 0.042)
         }
       } else {
-        const snow = sky === '雪'
         if (motion.bracedAt !== previous.bracedAt && motion.brace > 0) {
           sound(124, 0.14 * motion.brace, 0.12, 0, true)
           sound(603, 0.095 * motion.brace, 0.21, 0.026)
         }
         const landing = motion.touchdown !== previous.touchdown
         if (landing || previous.footsteps !== motion.footsteps) {
-          const accent = landing ? 1 + (motion.strike ?? 1) * 0.65 : 0.78 + motion.run * 0.42
-          sound(182, 0.058 * accent, 0.115, 0, true)
-          sound(
-            (snow ? 2080 : 1290) * (motion.footsteps % 2 ? 0.94 : 1.08),
-            0.194 * accent,
-            snow ? 0.208 : 0.137,
-          )
-          sound(604, 0.18 * accent, 0.153, 0.048)
+          const step = shoeContact(g, motion, yaw, sky, frozen(g), landing)
+          const out = localized(step.pan)
+          sound(182, 0.058 * step.force, 0.115, 0, true, out)
+          sound(step.hz, 0.194 * step.force, step.decay, 0, false, out)
+          sound(step.toe, 0.14 * step.force, 0.128, step.delay, false, out)
+          if (step.surface === 'wet') sound(3260, 0.056 * step.force, 0.09, 0.08, false, out)
         }
         if (previous.takeoff !== motion.takeoff) sound(2360, 0.139, 0.32)
       }

@@ -1,6 +1,7 @@
 import { wheelContact } from './wheelContact.js'
 import { integrateAxles } from './chassis.js'
 import { footStep, absorbContact } from './footPhysics.js'
+import { plant } from './sole.js'
 import { stepDistance } from './stance.js'
 import { spec } from './vehicles.js'
 import { roadDistance } from './outskirts.js'
@@ -128,7 +129,7 @@ export function stepPose(g, travel, h, manual) {
     m.run = follow(m.run, travel / h > 5 ? 1 : 0, 13, h)
   }
   m.pace = follow(m.pace, Math.min(1, travel / h / (g.arms?.drawn ? 1.48 : 1.84)), 17, h)
-  if (travel && !g.brawl && !g.arms?.drawn) {
+  if ((travel || (m.heading != null && m.pace > 0.001)) && !g.brawl && !g.arms?.drawn) {
     const facing = g.angle ?? Math.atan2(m.vx, m.vz)
     const delta = facing - (m.heading ?? facing)
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
@@ -156,13 +157,17 @@ export function stepPose(g, travel, h, manual) {
   m.sideLean = follow(m.sideLean, clamp((lateral - m.lateral) * impulse, 0.095), 12, h)
   m.advance = advance
   m.lateral = lateral
-  if (m.height) return
+  if (m.height) {
+    m.sole = null
+    return
+  }
   const old = m.phase
   const step = stepDistance(aiming ? 0 : m.run, m.strafe)
   // A partly tilted stick shortens both stride and distance between contacts.
   // Keep the first fraction of a step long enough to settle into a slow walk.
-  m.phase += (travel * Math.PI) / (g.z >= 128 ? 2.35 : step * Math.max(0.45, m.pace))
-  if (Math.floor((m.phase + 1.57) / Math.PI) !== Math.floor((old + 1.57) / Math.PI)) m.footsteps++
+  m.phase += (travel * Math.PI) / (g.z >= 128 ? 2.35 : step * Math.max(0.17, m.pace))
+  plant(g, m, old, travel)
+  if (Math.floor(m.phase / Math.PI + 0.5) !== Math.floor(old / Math.PI + 0.5)) m.footsteps++
 }
 export function bump(g) {
   const m = getMotion(g)
