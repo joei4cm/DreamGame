@@ -77,3 +77,7 @@
 #partCamp {
   color: #ffbca1;
 }
+.room-actions, .team-album {display:flex; gap:8px}
+.room-actions button, .team-album button {flex:1; min-width:0}
+.team-album {margin-top:8px}
+.room-actions button:disabled {opacity:.53;cursor:default}

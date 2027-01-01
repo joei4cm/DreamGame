@@ -1,3 +1,4 @@
+import { outfit } from './trailKit.js';
 import * as THREE from 'three';
 import { PET_TYPES } from './data.js';
 
@@ -33,17 +34,17 @@ export function createExplorer(jacket = 0x3b7660) {
   });
 
   // Torso
-  const torso = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 10), jacketMat));
+  const torso = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.331, 0.36, 0.72, 16), jacketMat));
   torso.position.y = 0.86;
   bodyPivot.add(torso);
 
   // Arms
-  const leftArm = new THREE.Group(); leftArm.position.set(-0.4, 1.14, 0);
-  const rightArm = new THREE.Group(); rightArm.position.set(0.4, 1.14, 0);
-  const armGeo = new THREE.CylinderGeometry(0.09, 0.085, 0.52, 8);
+  const leftArm = new THREE.Group(); leftArm.position.set(-0.368, 1.105, 0);
+  const rightArm = new THREE.Group(); rightArm.position.set(0.368, 1.105, 0);
+  const armGeo = new THREE.CapsuleGeometry(.104,.386,3,9);
   [leftArm, rightArm].forEach(arm => {
-    const a = shadow(new THREE.Mesh(armGeo, jacketMat)); a.position.y = -0.24; arm.add(a);
-    const h = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), skinMat)); h.position.y = -0.5; arm.add(h);
+    const a = shadow(new THREE.Mesh(armGeo, jacketMat)); a.position.y = -0.188; arm.add(a);
+    const h = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), skinMat)); h.position.y = -0.493; arm.add(h);
     bodyPivot.add(arm);
   });
 
@@ -62,7 +63,8 @@ export function createExplorer(jacket = 0x3b7660) {
   bodyPivot.add(head);
 
   const hair = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.435), hairMat));
-  hair.position.set(0, 1.52, -0.02);
+  hair.position.set(0, 1.522, -0.012);
+  hair.rotation.z=.075;
   bodyPivot.add(hair);
 
   // Eyes
@@ -103,6 +105,7 @@ export function createExplorer(jacket = 0x3b7660) {
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 1.22;
   bodyPivot.add(scarf);
+  outfit(bodyPivot,jacketMat);
 
   return {
     root,

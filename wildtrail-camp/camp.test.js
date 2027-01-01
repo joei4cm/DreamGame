@@ -57,3 +57,37 @@ test('旧存档补齐天气计时，四种天气可以循环', () => {
     assert.ok(state.weatherTimer>0);
   }
 });
+
+test('四人合影暂时隐藏名牌和前景采集物，渲染失败也不改变联机站位', () => {
+  const scene = new Scene(), pickup = new Group(), distant = new Group();
+  const spot = {x:5, z:7, yaw:Math.PI / 2};
+  pickup.position.set(6,0,7);
+  distant.position.set(5,0,12);
+  scene.add(pickup, distant);
+  const [me, ...friends] = Array.from({length:4}, (_,i) => {
+    const person = createExplorer(), pet = createPetModel('fox'), badge = new Group();
+    scene.add(person.root,pet.root,badge);
+    person.root.position.set(5+i,0,7);
+    badge.visible = i !== 2;
+    return {person,pet,badge};
+  });
+  const snapshot = () => {
+    const all = [];
+    scene.traverse(o=>all.push([...o.position,...o.quaternion,o.visible]));
+    return all;
+  };
+  const before = snapshot();
+  const renderer = {
+    getSize:v=>v.set(390,844), getPixelRatio:()=>1.5, setSize(){},
+    render() {
+      assert.ok(friends.every(f=>!f.badge.visible));
+      assert.equal(pickup.visible,false);
+      assert.equal(distant.visible,true);
+      assert.equal(new Set([me,...friends].map(m=>m.person.root.position.z)).size,4);
+      throw new Error('offline');
+    }
+  };
+  assert.throws(()=>takePhoto(renderer,scene,me.person,me.pet,[],spot,{},friends,
+    [{mesh:pickup},{mesh:distant}]),/offline/);
+  assert.deepEqual(snapshot(),before);
+});

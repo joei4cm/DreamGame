@@ -1,3 +1,4 @@
+import { displayBudget } from './display.js';
 import { reel, reelMeter, fishJournal } from './angling.js';
 import { makeTrail, followClue, route, trailState, trails, claimCache, closeToClue } from './trails.js';
 import { orbit } from './orbit.js';
@@ -30,7 +31,13 @@ const sfx = new SoundEngine();
 // =========================================================================
 const canvas = document.getElementById('gameCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const compactShadows = Math.min(innerWidth,innerHeight) <= 540 || matchMedia('(pointer:coarse)').matches;
+const budget = displayBudget(compactShadows);
+function tuneDisplay(){
+  const next = budget.ratio(innerWidth,innerHeight,devicePixelRatio);
+  if (Math.abs(renderer.getPixelRatio()-next) > .01) renderer.setPixelRatio(next);
+}
+tuneDisplay();
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -56,7 +63,7 @@ const sunLight = new THREE.DirectionalLight(0xfff1cc, 1.85);
 sunLight.position.set(28, 38, 22);
 sunLight.castShadow = true;
 // Keep the same texel density around a traveller on smaller displays.
-const compactShadows = Math.min(innerWidth,innerHeight) <= 540 || matchMedia('(pointer:coarse)').matches;
+
 const shadowSize = compactShadows ? 1024 : 2048;
 sunLight.shadow.mapSize.set(shadowSize,shadowSize);
 sunLight.shadow.camera.near = 5;
@@ -257,7 +264,7 @@ const party = createParty({
   toast:showToast, change:()=>room.update(),
 });
 const room = roomPanel({
-  party, clearSpot:builder.clearSpot, get:()=>state, open:openModal, close:closeModal, toast:showToast,
+  party, portrait:teamPortrait, clearSpot:builder.clearSpot, get:()=>state, open:openModal, close:closeModal, toast:showToast,
   visible:()=>currentModal, locked:()=>!!(builder.focus || dig || fishing.active),
 });
 builder.setNetwork(()=>party.active,party.submit);
@@ -756,6 +763,29 @@ window.cookRecipe = (id) => {
   saveGame(); window.openBagModal(); updateHUD();
 };
 
+const teamCards=Array.from({length:3},(_,n)=>({
+  id:'party'+n, name:'伙伴合影',desc:'手账会保留最近三张伙伴合影'
+}));
+function teamPortrait(){
+  drawFriends(0,elapsed);
+  const friends=drawFriends.nearby(state.player);
+  if(!friends.length)return showToast('请先与伙伴会合');
+  const spot={...state.player,name:getBiomeName(),yaw:camYaw};
+  let image;
+  try {image=takePhoto(renderer,scene,explorer,petModel,landmarkObjects,spot,state,friends,collectibles)}
+  catch {return showToast('合影失败，请重试')}
+  if(!photoURL(image))return showToast('合影失败，请重试');
+  const album=state.photos??={};
+  for(let i=teamCards.length-1;i>0;i--){
+    const previous=photoURL(album[teamCards[i-1].id]);
+    if(previous)album[teamCards[i].id]=previous;
+  }
+  album.party0=image;
+  saveGame();
+  sfx.discover();
+  openPostcardModal(teamCards[0]);
+}
+
 window.openJournalModal = () => {
   const p = state.pet, pt = PET_TYPES[p.type];
   const trophies=trailState(state).count;
@@ -769,6 +799,10 @@ window.openJournalModal = () => {
         <div style="font-size:11px;color:#ffe399;margin-top:2px;">3D 配饰：${unlocked}</div>
       </div>
     </div>
+    ${photoURL(state.photos?.party0)?`<div class="modal-tile"><strong>📸 伙伴合影</strong><div class="team-album">${teamCards.map(({id})=>{
+        const url=photoURL(state.photos[id]);
+        return url?`<button class="photo-thumb" data-shot="${id}"><img src="${url}" alt="伙伴合影"></button>`:'';
+    }).join('')}</div></div>`:''}
     <div class="modal-tile treasure-page">
       <strong>🐾 伙伴寻宝 · ${trophies}</strong>
       <div>${trails.map((r,i)=>`<span>${i<trophies?r.icon+' '+r.name:'🔒'}</span>`).join('')}</div>
@@ -800,7 +834,7 @@ window.openJournalModal = () => {
 document.getElementById('modalBody').addEventListener('click', (e) => {
   const id=e.target.closest('[data-shot]')?.dataset.shot;
   if (!id) return;
-  const l=LANDMARKS.find(s=>s.id===id);
+  const l=LANDMARKS.find(s=>s.id===id) || teamCards.find(s=>s.id===id);
   if (l && photoURL(state.photos?.[id])) openPostcardModal(l,false,true);
 });
 
@@ -824,6 +858,7 @@ window.addEventListener('pagehide', () => { if(state.started) saveGame(); });
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  tuneDisplay();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
@@ -960,6 +995,7 @@ const valleyWeather = makeValleyWeather(scene, water, sunLight, hemiLight);
 
 function animate(now) {
   requestAnimationFrame(animate);
+  if (state.started && !currentModal && !document.hidden && budget.observe(now-prevTime)) tuneDisplay();
   const dt = Math.min(0.05, (now - prevTime) / 1000);
   prevTime = now;
   elapsed += dt;

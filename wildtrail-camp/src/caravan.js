@@ -60,7 +60,7 @@ function wave(parts, on, t) {
 export function visitors(scene, player, party) {
   const list = new Map();
   let slot = 0;
-  return (dt, t) => {
+  function update(dt, t) {
     if (slot !== party.slot) {
       slot = party.slot;
       player.parts.jacketMat.color.set(slot ? inks[slot] : 0x3b7660);
@@ -89,6 +89,9 @@ export function visitors(scene, player, party) {
       const k = 1 - Math.exp(-dt * 15);
       ease(person.root, m.x, m.z, m.a, k);
       ease(pet.root, m.u, m.v, m.b, k);
+      pet.parts.scarf.visible=m.gear>=2;
+      pet.parts.hat.visible=m.gear>=3;
+      pet.parts.starBadge.visible=m.gear>=4;
       const sw = m.moving ? Math.sin(t * 11) * 0.53 : 0;
       const a = person.parts;
       a.leftLeg.rotation.x = sw;
@@ -101,9 +104,12 @@ export function visitors(scene, player, party) {
       pet.parts.tailPivot.rotation.y = Math.sin(t * 8) * 0.37;
       pet.parts.legs.forEach((leg, i) => (leg.rotation.x = (i % 2 === 0 ? 1 : -1) * sw));
     }
-  };
+  }
+  update.nearby = (at) => party.members.filter(m=>m.slot!==party.slot && Math.hypot(at.x-m.x,at.z-m.z)<=8)
+    .sort((a,b)=>a.slot-b.slot).map(m=>list.get(m.slot)).filter(Boolean);
+  return update;
 }
-export function roomPanel({ get, party, clearSpot, open, close, visible, toast, locked }) {
+export function roomPanel({ get, party, portrait, clearSpot, open, close, visible, toast, locked }) {
   const button = $('btnParty');
   const title = '🏕️ 一起露营';
   let arriving = false;
@@ -138,7 +144,8 @@ export function roomPanel({ get, party, clearSpot, open, close, visible, toast, 
       <div class="room-head"><b>${mode}</b><strong>${party.members.length} / 4</strong></div>
       <div class="room-list"></div>
       <div class="room-invite"><input id="inviteURL" readonly aria-label="邀请链接"><button id="shareRoom" class="btn-warm">复制邀请链接</button></div>
-      <button id="wave" class="btn-soft">👋 挥手打招呼</button>`
+      <div class="room-actions"><button id="wave" class="btn-soft">👋 挥手打招呼</button>
+      <button id="portrait" class="btn-warm" ${party.members.length<2?'disabled':''}>📸 伙伴合影</button></div>`
       : party.active
         ? `<strong>${party.status}</strong>`
         : `
@@ -163,6 +170,7 @@ export function roomPanel({ get, party, clearSpot, open, close, visible, toast, 
           $('shareRoom').textContent = '请手动复制';
         }
       };
+      $('portrait').onclick = portrait;
       $('wave').onclick = () => {
         party.wave();
         close();
