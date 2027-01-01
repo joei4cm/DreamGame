@@ -78,7 +78,7 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
 }
 
 if (!games.length) throw Error('未发现可发布游戏')
-for (const file of ['style.css', 'app.js', 'stats.js'])
+for (const file of ['style.css', 'app.js', 'stats.js', 'CNAME'])
   publish(join(root, 'lobby', file), join(output, file))
 const page = read(join(root, 'lobby/index.html')).replace('/*CATALOG*/', () =>
   JSON.stringify(games).replaceAll('<', '\\u003c'),
