@@ -172,3 +172,8 @@ If you use this 3D model in your project be sure to copy paste this credit where
 This work is based on "Leather Jacket" (https://sketchfab.com/3d-models/leather-jacket-c9e54b0c51a8424e8f05b774d42c7f80) by zacharykozak (https://sketchfab.com/zacharykozak) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
 Songbei wardrobe adaptations: recut and refitted body and garment meshes, new skin weights, rescaled textures, jacket normal maps, winter recolouring, and motion retargeting.
+
+ffc80  https://raw.githubusercontent.com/markuu-exe/KART/fdaee605dc49e37347719ab9ab32ec2826956b36/src/assets/Objects/3D_Grocery_Man/
+This work is based on "Casual Grocery Run" (https://sketchfab.com/3d-models/casual-grocery-run-b91ed1b0154744ddbdece2ed96c217c8) by restore50 (https://sketchfab.com/restore50), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Source: scene.gltf asset.extras (author, license, source and title).
+Songbei adaptation: reprojected beard and garment regions, extracted local luminance and depth, converted to texture and displacement grids. Used together with FletchTech's "Ryan full body scan" (0f89f, credited above) for the back of the head. Changes are ours. Neither author endorses this adaptation.
