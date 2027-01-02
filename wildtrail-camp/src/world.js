@@ -1,3 +1,4 @@
+import { fieldTexture } from './grove.js';
 import * as THREE from 'three';
 import { WORLD_HALF, CAMPSITES } from './data.js';
 
@@ -102,43 +103,17 @@ export function buildTerrainMesh() {
     const y = landHeight(x, z);
     pos.setY(i, y);
 
-    // Biome tinting
-    const dCamp = Math.hypot(x + 16, z - 12);
-    const dMeadow = Math.hypot(x + 4, z + 16);
-    const dSummit = Math.hypot(x - 21, z + 18);
-    const dLake = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
-
-    if (y < -0.25) {
-      color.setHex(0xbba275); // sandy bed
-    } else if (dLake < 1.2 || distToRiver(x, z) < 2.8) {
-      color.setHex(0xcab688); // shoreline sand
-    } else if (dCamp < 6.2) {
-      color.setHex(0xc9b082); // camp dirt clearing
-    } else if (dSummit < 9.5) {
-      color.setHex(0x8ea672); // alpine grass
-    } else if (dMeadow < 12) {
-      color.setHex(0x81bc5e); // lush flower meadow
-    } else if (Math.abs(z - 10) < 1.6 && x > -16 && x < 12) {
-      color.setHex(0xcab286); // dirt trail
-    } else if (Math.abs(x + 8) < 1.5 && z > -16 && z < 11) {
-      color.setHex(0xcab286); // trail to meadow
-    } else if (Math.abs(z + 16) < 1.6 && x > -5 && x < 20) {
-      color.setHex(0xcab286); // trail to summit
-    } else {
-      const n = (Math.sin(x * 0.23) * Math.cos(z * 0.23)) * 0.04;
-      color.setRGB(0.23 + n, 0.50 + n, 0.14 + n * 0.5);
-    }
+    const shade=.95+.045*Math.cos(x*1.8+Math.sin(z))*Math.sin(z*1.9);
+    if(y<-.18||distToRiver(x,z)<2.64)color.setHex(0xffd9a9);
+    else color.setScalar(shade);
     colors.push(color.r, color.g, color.b);
   }
 
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.94,
-    metalness: 0.02,
-    flatShading: false,
+  const mat = new THREE.MeshLambertMaterial({
+    map:fieldTexture(), vertexColors: true,
   });
 
   const mesh = new THREE.Mesh(geo, mat);

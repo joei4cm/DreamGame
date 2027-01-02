@@ -1,3 +1,9 @@
+import {vegetableGarden,grow,field} from './patch.js';
+import {village} from './neighbors.js';
+import {hosting} from './hosting.js';
+import {lodge} from './lodge.js';
+import {forest,treeNursery,plantMeadow} from './grove.js';
+import { expression } from './camper.js';
 import { filterGroundShadows } from './softSun.js';
 import { displayBudget } from './display.js';
 import { reel, reelMeter, fishJournal } from './angling.js';
@@ -12,16 +18,17 @@ import { createParty } from './party.js';
 import { invitation } from './circle.js';
 import { roomPanel, visitors } from './caravan.js';
 import './party.css';
+import './cozy.css';
 import { createBuilder, applyBuild, validLayout } from './builder.js';
 import {
   WORLD_HALF, PET_TYPES, ITEMS, RECIPES, BIOMES, CAMPSITES, LANDMARKS, WEATHERS, ACCESSORIES,
 } from './data.js';
 import { SoundEngine } from './audio.js';
 import {
-  buildTerrainMesh, buildWaterAndStructures, getTerrainHeight, isInWater, distToRiver, LAKE, DOCK,
+  buildTerrainMesh, buildWaterAndStructures, getTerrainHeight, isInWater, distToRiver, LAKE, DOCK, isOnDock, isOnBridge,
 } from './world.js';
 import {
-  createExplorer, createPetModel, createCampSite, createTree, createCollectibleMesh, createLandmarkPedestal,
+  createExplorer, createPetModel, createCampSite, createCollectibleMesh, createLandmarkPedestal,
 } from './models.js';
 
 const SAVE_KEY = 'wildtrail_3d_save_v1';
@@ -49,14 +56,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x90ccf0);
 scene.fog = new THREE.FogExp2(0x9ed2f2, 0.0115);
 
-// 45° Elevated Camera (classic 3D diorama / 3/4 isometric adventure view)
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 220);
-let camYaw = Math.PI * 0.25;   // 45° diagonal angle
-let camDist = 20;              // zoom distance
-const CAM_PITCH = Math.PI / 4; // true 45° downward pitch
-const camTarget = new THREE.Vector3(-16, 0.8, 12);
-
-// Lights
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.22, 220);
+let camYaw = 0;
+let camDist = 10.8;
+let cameraLift=0;
+const camTarget = new THREE.Vector3(-16, 1.7, 16.5);
+const fillLight=new THREE.DirectionalLight(0xffebc9,1.28);
+scene.add(fillLight);
 const hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x567d46, 0.85);
 scene.add(hemiLight);
 
@@ -69,7 +75,7 @@ const shadowSize = compactShadows ? 1024 : 2048;
 sunLight.shadow.mapSize.set(shadowSize,shadowSize);
 sunLight.shadow.camera.near = 5;
 sunLight.shadow.camera.far = 110;
-const sc = 36;
+const sc = 21;
 sunLight.shadow.camera.left = -sc;
 sunLight.shadow.camera.right = sc;
 sunLight.shadow.camera.top = sc;
@@ -91,11 +97,16 @@ scene.add(waterGroup);
 let seed = 7331;
 const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
+const lodges=[[-21,3],[-8,-24],[28,-14]].map(([x,z],i)=>({
+  x,z,r:2.04,object:lodge(scene,x,z,getTerrainHeight(x,z),i)
+}));
+const createTree=treeNursery();
+const sway=plantMeadow(scene,getTerrainHeight,(x,z)=>isInWater(x,z)||isOnDock(x,z)||isOnBridge(x,z));
 const trees = [];
-for (let i = 0; i < 115; i++) {
+for (let i = 0; i < 302; i++) {
   const x = (rand() - 0.5) * (WORLD_HALF * 1.85);
   const z = (rand() - 0.5) * (WORLD_HALF * 1.85);
-  if (isInWater(x, z) || distToRiver(x, z) < 3.6) continue;
+  if (isOnDock(x,z)||isInWater(x, z) || distToRiver(x, z) < 3.6) continue;
   if (CAMPSITES.some(c => Math.hypot(x - c.x, z - c.z) < 7.2)) continue;
   if (LANDMARKS.some(l => Math.hypot(x - l.x, z - l.z) < 3.6)) continue;
   if (Math.abs(z - 10) < 2.8 && x > -18 && x < 14) continue;
@@ -103,14 +114,19 @@ for (let i = 0; i < 115; i++) {
   if (Math.abs(z + 16) < 2.8 && x > -6 && x < 22) continue;
   if (Math.hypot(x - DOCK.x, z - DOCK.z) < 4.5) continue;
 
-  const type = z < -5 && x < 8 ? 'oak' : (x > 9 || z < -8 ? 'pine' : 'birch');
+  if(z>15 && z<26 && Math.abs(x+16)<5 || Math.hypot(x+13,z-6)<4)continue;
+  if(lodges.some(t=>Math.hypot(x-t.x,z-t.z)<5))continue;
+  if(trees.some(t=>(x-t.x)**2+(z-t.z)**2<7))continue;
+  const type = z < -9 && x < 4 ? 'oak' : (x > 9 || i%3===0 ? 'pine' : i%2?'cedar':'birch');
   const scale = 0.85 + rand() * 0.55;
   const t = createTree(type, scale);
-  t.position.set(x, getTerrainHeight(x, z) - 0.08, z);
   t.rotation.y = rand() * Math.PI * 2;
-  scene.add(t);
-  trees.push({ x, z, r: 0.72 * scale });
+  if(Math.abs(x-field.x)<1.8&&Math.abs(z-field.z)<3.5)continue;
+  t.position.set(x, getTerrainHeight(x, z) - 0.08, z);
+  trees.push({ x:t.position.x, z, r: 0.72 * scale, object:t });
 }
+
+const packTrees=forest(scene,trees);
 
 // Boulders
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x878b86, roughness: 0.92, flatShading: true });
@@ -118,7 +134,9 @@ for (let i = 0; i < 28; i++) {
   const x = (rand() - 0.5) * (WORLD_HALF * 1.8);
   const z = (rand() - 0.5) * (WORLD_HALF * 1.8);
   if (isInWater(x, z) || CAMPSITES.some(c => Math.hypot(x - c.x, z - c.z) < 7)) continue;
+  if(Math.hypot(x+16,z-16)<7)continue;
   const r = 0.48 + rand() * 0.6;
+  if(Math.abs(x-field.x)<2&&Math.abs(z-field.z)<3.6)continue;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
   rock.castShadow = true; rock.receiveShadow = true;
   rock.position.set(x, getTerrainHeight(x, z) + r * 0.3, z);
@@ -134,6 +152,10 @@ const campObjects = CAMPSITES.map(c => {
   return { ...c, ...obj };
 });
 
+const occluders=[...trees,...lodges,...campObjects.map(c=>({x:c.x-2.5,z:c.z-1.15,r:1.08,object:c.tent}))];
+function walkable(x,z){
+  return !isInWater(x,z) && !lodges.some(c=>Math.abs(c.x-x)<3 && Math.abs(c.z-z)<2.5);
+}
 // Landmarks
 const landmarkObjects = LANDMARKS.map(l => {
   const obj = createLandmarkPedestal();
@@ -151,12 +173,17 @@ function spawnCollectibleBatch(type, cx, cz, spread, count) {
     const a = rand() * Math.PI * 2;
     const dist = 2.6 + rand() * spread;
     const x = cx + Math.cos(a) * dist;
-    const z = cz + Math.sin(a) * dist;
+    let z = cz + Math.sin(a) * dist;
+    // Leave the invitation clearing free and validate the final position.
+    if(Math.abs(x+16)<3.5 && z>16 && z<19)z+=2.25;
     if (Math.abs(x) > WORLD_HALF - 5 || Math.abs(z) > WORLD_HALF - 5) continue;
-    if (isInWater(x, z)) continue;
+    if(Math.abs(x-field.x)<1.65&&Math.abs(z-field.z)<2.7)continue;
+    if (isInWater(x, z)||lodges.some(t=>Math.hypot(x-t.x,z-t.z)<4.2)||trees.some(t=>Math.hypot(x-t.x,z-t.z)<1.05)) continue;
+    if (CAMPSITES.some(c=>Math.hypot(c.x-x,c.z-z)<5.2))continue;
     if (collectibles.some(c => Math.hypot(c.x - x, c.z - z) < 2.2)) continue;
     const mesh = createCollectibleMesh(type);
     const y = getTerrainHeight(x, z);
+    mesh.scale.setScalar(.81);
     mesh.position.set(x, y, z);
     scene.add(mesh);
     collectibles.push({ type, x, z, y, mesh, picked: false, respawn: 0, phase: rand() * 6.28 });
@@ -215,11 +242,11 @@ function createDefaultState(petType = 'fox', petName = '橘宝') {
     time: 8.6 * 60, // minutes
     weatherIdx: 0,
     weatherTimer: 90,
-    player: { x: -16, z: 16.5, rotY: Math.PI, walkCycle: 0, moving: false },
+    player: { x: -16, z: 16.5, rotY: .12, walkCycle: 0, moving: false },
     pet: {
       type: petType,
       name: petName || PET_TYPES[petType].name,
-      x: -17.6, z: 16.2, rotY: Math.PI, walkCycle: 0,
+      x: -17.6, z: 16.2, rotY: .12, walkCycle: 0,
       lv: 1, xp: 0, xpNext: 60,
       hunger: 86, energy: 92, bond: 30,
       bubble: '', bubbleTimer: 0, jump: 0, sleeping: false,
@@ -260,6 +287,16 @@ const builder = createBuilder({
   companions: () => party.members.filter(m => m.slot !== party.slot),
   canEdit: () => state.started && (!party.active || ['host','guest'].includes(party.role)) && !currentModal && !fishing.active && !dig,
 });
+const plots=vegetableGarden(scene,{read:()=>state,modal:openModal,save:saveGame,sfx});
+const animateVillage=village(scene);
+let takeSupperPhoto=false;
+const friendsClub=hosting({
+  read:()=>state,items:collectibles,modal:openModal,close:closeModal,sfx,save:saveGame,addXP,
+  portrait:()=>{takeSupperPhoto=true},remote:()=>party.remote,refresh:()=>{camYaw=0;updateHUD()}
+});
+document.getElementById('btnMap').onclick=()=>{
+  if(!builder.focus&&!currentModal&&!fishing.active&&!dig)friendsClub.map();
+};
 const drawTrail = makeTrail(scene, explorer);
 let dig = null;
 const party = createParty({
@@ -411,9 +448,10 @@ function getBiomeName() {
   return best.name;
 }
 
-function getObjectiveText() {
+function getObjectiveText(goal) {
   if (dig) return dig.paid ? '打开手账查看宝藏' : '伙伴正在挖掘…';
   if (state.trail?.active) return state.trail.step === 2 ? '找到土堆，和伙伴一起挖掘' : `追踪金色爪印 · ${state.trail.step}/2`;
+  if(goal)return goal.hint;
   if (state.stats.petted < 1) return '按 P 或点击伙伴，和它打个招呼';
   if (state.stats.gathered < 2) return `在附近采集 2 份物资（${state.stats.gathered}/2）`;
   if (state.discovered.length < 3) return `跟随指南针打卡风景地标（${state.discovered.length}/5）`;
@@ -435,7 +473,8 @@ function updateHUD() {
   const p = state.pet;
   const pt = PET_TYPES[p.type];
   setLabel('biomeName', getBiomeName());
-  setLabel('objectiveText', !dig && !state.trail?.active && state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText());
+  const goal=state.trail?.active?null:friendsClub.target();
+  setLabel('objectiveText',getObjectiveText(goal));
   setLabel('clockText', formatClock(state.time));
   setLabel('dayText', `D${state.day}`);
   const isNight = state.time < 340 || state.time > 1200;
@@ -460,7 +499,7 @@ function updateHUD() {
   // Compass bearing relative to current camera yaw
   const pressed = String(!!state.trail?.active);
   if (trackButton.getAttribute('aria-pressed') !== pressed) trackButton.setAttribute('aria-pressed', pressed);
-  const target = state.trail?.active ? route(state.trail) : LANDMARKS.find(l => !state.discovered.includes(l.id)) || LANDMARKS[4];
+  const target = state.trail?.active ? route(state.trail) : goal || LANDMARKS.find(l => !state.discovered.includes(l.id)) || LANDMARKS[4];
   const dx = target.x - state.player.x;
   const dz = target.z - state.player.z;
   const meters = Math.round(Math.hypot(dx, dz) * 1.4);
@@ -533,13 +572,20 @@ function findInteractable() {
   if (dig || builder.focus) return null;
   if (state.trail?.step===2 && closeToClue(state)) return { kind:'cache',label:'🐾 一起挖宝' };
   const pl = state.player;
+  const resident=friendsClub.prompt();
+  if(resident?.kind==='neighbor')return resident;
   const facility = builder.prompt();
+  if(plots.prompt(pl)&&(!facility||facility.dist>=1.35))return {kind:'plant',label:'🌱 '+field.name};
   if (facility && facility.dist < 1.35) return facility;
+  let nearest, distance=2.6**2;
   for (const c of collectibles) {
-    if (c.picked) continue;
-    if (Math.hypot(pl.x - c.x, pl.z - c.z) < 2.6) {
-      return { kind: 'collect', obj: c, label: `采集 ${ITEMS[c.type].icon} ${ITEMS[c.type].name}` };
-    }
+    if(c.picked)continue;
+    const d=(pl.x-c.x)**2+(pl.z-c.z)**2;
+    if(d<distance){distance=d;nearest=c}
+  }
+  if(nearest){
+    const item=ITEMS[nearest.type];
+    return {kind:'collect',obj:nearest,label:`采集 ${item.icon} ${item.name}`};
   }
   for (const l of landmarkObjects) {
     if (state.discovered.includes(l.id) && state.photos?.[l.id]) continue;
@@ -550,13 +596,13 @@ function findInteractable() {
   if (Math.hypot(pl.x - DOCK.x, pl.z - DOCK.z) < 3.2) {
     return { kind: 'fish', obj: DOCK, label: '🎣 在松林瀑布湖垂钓' };
   }
-  if (facility) return facility;
+  if (facility && state.campDaily?.[facility.obj.type]!==state.day) return facility;
   for (const cp of campObjects) {
     if (Math.hypot(pl.x - cp.x, pl.z - cp.z) < 4.5) {
       return { kind: 'camp', obj: cp, label: `⛺ 进入「${cp.name}」` };
     }
   }
-  return null;
+  return facility;
 }
 
 function triggerInteract() {
@@ -564,6 +610,9 @@ function triggerInteract() {
   if (fishing.active) { pullFishingRod(); return; }
   activePrompt = findInteractable();
   if (!activePrompt) return;
+  if(activePrompt.kind==='plant'){plots.open();return}
+  if(activePrompt.kind==='neighbor'){friendsClub.talk(activePrompt.obj);return}
+
   if (activePrompt.kind === 'facility') { builder.use(activePrompt.obj); return; }
   if (activePrompt.kind === 'cache') { startDig(); return; }
   if (activePrompt.kind === 'collect') {
@@ -688,11 +737,14 @@ function openCampModal(camp) {
       ${CAMPSITES.map(c => `<button type="button" class="btn-soft btn-sm" onclick="window.travelToCamp('${c.id}')">⛺ ${c.name}</button>`).join('')}
     </div>
   `;
-  openModal(`⛺ ${camp.name}`, html);
+  const invite=camp.id==='base_camp'&&friendsClub.prompt()?.kind==='supper';
+  openModal(`⛺ ${camp.name}`,(invite?'<button class="btn-warm btn-lg" id="banquet">点亮星灯</button>':'')+html);
+  if(invite)document.getElementById('banquet').onclick=friendsClub.light;
 }
 
 window.restAtCamp = (targetTime) => {
   if (party.remote) { closeModal(); showToast('由房主调整营地时间');return; }
+  grow(state,targetTime-state.time+(targetTime<=state.time?1440:0));
   if (targetTime <= state.time) state.day += 1;
   state.time = targetTime;
   state.pet.energy = 100;
@@ -770,6 +822,7 @@ window.cookRecipe = (id) => {
   saveGame(); window.openBagModal(); updateHUD();
 };
 
+const mealCard={id:'supper',name:'星灯晚餐',desc:'山谷里的第一张全家福。'};
 const teamCards=Array.from({length:3},(_,n)=>({
   id:'party'+n, name:'伙伴合影',desc:'手账会保留最近三张伙伴合影'
 }));
@@ -806,6 +859,7 @@ window.openJournalModal = () => {
         <div style="font-size:11px;color:#ffe399;margin-top:2px;">3D 配饰：${unlocked}</div>
       </div>
     </div>
+    ${photoURL(state.photos?.supper)?`<button class="photo-thumb" data-shot="supper"><img src="${photoURL(state.photos.supper)}" alt="星灯晚餐"></button>`:''}
     ${photoURL(state.photos?.party0)?`<div class="modal-tile"><strong>📸 伙伴合影</strong><div class="team-album">${teamCards.map(({id})=>{
         const url=photoURL(state.photos[id]);
         return url?`<button class="photo-thumb" data-shot="${id}"><img src="${url}" alt="伙伴合影"></button>`:'';
@@ -841,7 +895,7 @@ window.openJournalModal = () => {
 document.getElementById('modalBody').addEventListener('click', (e) => {
   const id=e.target.closest('[data-shot]')?.dataset.shot;
   if (!id) return;
-  const l=LANDMARKS.find(s=>s.id===id) || teamCards.find(s=>s.id===id);
+  const l=id==='supper'?mealCard:LANDMARKS.find(s=>s.id===id) || teamCards.find(s=>s.id===id);
   if (l && photoURL(state.photos?.[id])) openPostcardModal(l,false,true);
 });
 
@@ -876,13 +930,17 @@ window.addEventListener('keydown', e => {
   keys[k] = true;
   if (!state.started) return;
   if (k === 'escape' && currentModal) { closeModal(); return; }
-  if (currentModal) return;
+  if (currentModal) {
+    if (!e.repeat && (k===' '||k==='r'))document.getElementById('serve')?.click();
+    return;
+  }
   if (builder.focus) {
     if (!e.repeat) builder.key(k);
     if (k === 'enter') e.preventDefault();
     return;
   }
-  if (k === 'n' && !e.repeat) document.getElementById('btnParty').click();
+  if(k==='g'&&!e.repeat)document.getElementById('btnMap').click();
+  else if (k === 'n' && !e.repeat) document.getElementById('btnParty').click();
   else if (k === 'b' && !e.repeat) builder.toggle();
   else if ((k === ' ' || k === 'r') && !e.repeat) triggerInteract();
   else if (k === 't' && !e.repeat) toggleTrack();
@@ -895,7 +953,7 @@ window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
 // Right-drag / middle-drag camera orbit & wheel zoom
 orbit(canvas, angle => { camYaw += angle; }, factor => {
-  camDist = Math.max(11, Math.min(32,camDist*factor));
+  camDist = Math.max(6, Math.min(32,camDist*factor));
 });
 window.addEventListener('blur', () => {
   for (const key of Object.keys(keys)) keys[key] = false;
@@ -903,7 +961,7 @@ window.addEventListener('blur', () => {
   document.querySelectorAll('.dpad-btn').forEach(btn=>btn.classList.remove('active'));
 });
 canvas.addEventListener('wheel', e => {
-  camDist = Math.max(11, Math.min(32, camDist + e.deltaY * 0.015));
+  camDist = Math.max(6, Math.min(32, camDist + e.deltaY * 0.015));
 }, { passive: true });
 
 // Touch D-Pad
@@ -930,7 +988,7 @@ document.getElementById('btnJournal').addEventListener('click', window.openJourn
 document.getElementById('btnModalClose').addEventListener('click', closeModal);
 document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') closeModal(); });
 document.getElementById('btnFishPull').addEventListener('click', pullFishingRod);
-document.getElementById('btnCamReset').addEventListener('click', () => { camYaw = Math.PI * 0.25; camDist = 20; });
+document.getElementById('btnCamReset').addEventListener('click', () => { camYaw = 0; camDist = 10.8; });
 document.getElementById('btnAudio').addEventListener('click', () => {
   sfx.muted = !sfx.muted;
   document.getElementById('btnAudio').textContent = sfx.muted ? '🔇' : '🔊';
@@ -950,10 +1008,18 @@ document.querySelectorAll('.pet-choice').forEach(btn => {
 });
 
 function enterGame() {
+  // A previous save can place a traveller inside a newly built lodge.
+  for(const c of lodges){
+    if(Math.abs(state.player.x-c.x)<3&&Math.abs(state.player.z-c.z)<2.5){
+      state.player.z=c.z+3.65;
+      state.pet.z=c.z+3.7;
+    }
+  }
   document.getElementById('titleScreen').classList.add('hidden');
   document.getElementById('hudRoot').classList.remove('hidden');
   document.getElementById('touchControls').classList.remove('hidden');
-  showCampBanner('BASE CAMP', '休整、烹饪并陪伴你的伙伴');
+  camYaw = 0;
+  lastCampId = CAMPSITES.find(c=>Math.hypot(state.player.x-c.x,state.player.z-c.z)<6.5)?.id;
   room.enter();
   updateHUD();
   sfx.discover();
@@ -962,7 +1028,7 @@ function enterGame() {
 document.getElementById('btnStartNew').addEventListener('click', () => {
   const name = document.getElementById('petNameInput').value.trim();
   state = createDefaultState(activePetChoice, name);
-  camYaw = Math.PI * .25;
+  camYaw = 0;
   state.started = true;
   rebuildPetModel(state.pet.type);
   saveGame();
@@ -1043,7 +1109,13 @@ function animate(now) {
     sunLight.intensity = 0.35 + t * 1.5;
     hemiLight.intensity = 0.34 + t * 0.51;
   }
+  fillLight.position.set(Math.sin(camYaw),.4,Math.cos(camYaw));
+  fillLight.intensity=1.14-nightAmt*(state.supperDay===state.day?.13:.56);
+
   const wet = valleyWeather(state, state.started && !currentModal && !party.remote ? dt : 0, elapsed, nightAmt, tmpSky);
+  const daylight=(1-.858*nightAmt)*(1-.38*wet);
+  createTree.light(daylight);
+  sway(elapsed,daylight);
   scene.background.copy(tmpSky);
   scene.fog.color.copy(tmpSky);
   fireflyMat.opacity = Math.max(0, nightAmt * 0.9) * (1 - wet);
@@ -1106,7 +1178,7 @@ function animate(now) {
     }
   }
 
-  // Player Movement (camera-relative so 45° controls feel intuitive!)
+  // Camera-relative movement
   const pl = state.player;
   let ix = 0, iz = 0;
   if (state.started && !currentModal && !fishing.active && !dig && !builder.focus) {
@@ -1126,8 +1198,8 @@ function animate(now) {
     const speed = 7.4 * PET_TYPES[state.pet.type].speedBonus;
     const nx = Math.max(-WORLD_HALF + 3, Math.min(WORLD_HALF - 3, pl.x + wx * speed * dt));
     const nz = Math.max(-WORLD_HALF + 3, Math.min(WORLD_HALF - 3, pl.z + wz * speed * dt));
-    if (!isInWater(nx, pl.z)) pl.x = nx;
-    if (!isInWater(pl.x, nz)) pl.z = nz;
+    if (walkable(nx, pl.z)) pl.x = nx;
+    if (walkable(pl.x, nz)) pl.z = nz;
     pl.rotY = Math.atan2(wx, wz);
     pl.walkCycle += dt * 11;
     sfx.stepTimer -= dt;
@@ -1149,12 +1221,19 @@ function animate(now) {
 
   // Update Explorer 3D transform & limb swing
   explorer.root.position.set(pl.x, getTerrainHeight(pl.x, pl.z), pl.z);
-  explorer.root.rotation.y = pl.rotY;
+  const greeting=currentModal && friendsClub.prompt()?.obj;
+  const look=greeting?Math.atan2(greeting.x-pl.x,greeting.z-pl.z):pl.rotY;
+  const facing=look-explorer.root.rotation.y;
+  explorer.root.rotation.y+=Math.atan2(Math.sin(facing),Math.cos(facing))*(1-Math.exp(-dt*18));
   const sw = pl.moving ? Math.sin(pl.walkCycle) * 0.55 : 0;
+  explorer.parts.bodyPivot.rotation.z=sw*.082;
+  explorer.parts.bodyPivot.rotation.x=pl.moving?.087:0;
   explorer.parts.leftLeg.rotation.x = sw;
+  expression(explorer.parts,elapsed,sw,pl.moving);
   explorer.parts.rightLeg.rotation.x = -sw;
   explorer.parts.leftArm.rotation.x = -sw * 0.7;
   explorer.parts.rightArm.rotation.x = sw * 0.7;
+  explorer.parts.leftArm.rotation.z=THREE.MathUtils.damp(explorer.parts.leftArm.rotation.z,greeting?-2+.25*Math.sin(elapsed*6):0,11,dt);
   explorer.parts.bodyPivot.position.y = moving ? Math.abs(Math.sin(pl.walkCycle)) * 0.08 : Math.sin(elapsed * 2.5) * 0.02;
 
   // Pet AI & Stick Fetch
@@ -1168,6 +1247,10 @@ function animate(now) {
 
   let targetX = pl.x - Math.sin(pl.rotY) * 2.0 + Math.cos(pl.rotY) * 0.6;
   let targetZ = pl.z - Math.cos(pl.rotY) * 2.0 - Math.sin(pl.rotY) * 0.6;
+  if (!moving && !stickState) {
+    targetX = pl.x - 1.38*Math.cos(camYaw);
+    targetZ = pl.z + 1.38*Math.sin(camYaw) + .18;
+  }
   if (stickState) {
     if (stickState.t < 1) {
       stickState.t = Math.min(1, stickState.t + dt * 2.2);
@@ -1222,6 +1305,9 @@ function animate(now) {
     p.sleeping = true;
   }
 
+  if (!petMoving && !lead && !stickState && !moving) p.rotY += Math.sin(camYaw+.27-p.rotY)*dt*5;
+  petModel.parts.head.rotation.z=Math.sin(elapsed*1.9)*.071;
+  petModel.parts.head.rotation.x=petMoving?Math.sin(p.walkCycle)*.068:Math.cos(elapsed*1.4)*.056;
   const pScale = 0.92 + Math.min(0.32, (p.lv - 1) * 0.09);
   petModel.root.position.set(p.x, getTerrainHeight(p.x, p.z) + Math.sin(p.jump * Math.PI) * 0.85, p.z);
   petModel.root.rotation.y = p.rotY;
@@ -1255,31 +1341,51 @@ function animate(now) {
     lastCampId = null;
   }
 
-  // Smooth 45° Camera Follow (gentle diorama orbit on Title Screen)
+  const portrait = camera.aspect < .95;
   if (!state.started) {
-    camYaw = Math.PI * 0.25 + Math.sin(elapsed * 0.22) * 0.25;
-    camTarget.set(-16, 0.9, 13.5);
+    camYaw = -.1 + Math.sin(elapsed * .22) * .13;
+    camTarget.set(portrait ? -16.53 : -17.45, portrait ? .27 : 1.65, 16.45);
   } else {
     // Reframe the whole party while unearthing a cache, even in portrait.
     const focus = builder.focus ?? dig?.point ?? pl;
-    camTarget.lerp(new THREE.Vector3(focus.x, getTerrainHeight(focus.x, focus.z) + 0.9, focus.z), Math.min(1, dt * 6));
+    camTarget.lerp(new THREE.Vector3(focus.x, getTerrainHeight(focus.x, focus.z) + 1.28, focus.z), Math.hypot(focus.x-camTarget.x,focus.z-camTarget.z)>8 ? 1 : Math.min(1, dt * 8));
   }
   const reveal = dig ? THREE.MathUtils.smoothstep(dig.age,0,.8) *
     (1-THREE.MathUtils.smoothstep(dig.age,2.6,3.4)) : 0;
-  const frame = builder.focus ? Math.max(23, 18 / camera.aspect) : THREE.MathUtils.lerp(camDist, Math.max(11, 3.1 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360))), reveal);
-  const hDist = Math.cos(CAM_PITCH) * frame;
-  const vDist = Math.sin(CAM_PITCH) * frame;
+  const frame = !state.started ? (portrait ? 7.6 : 5.65) : builder.focus ? Math.max(23, 18 / camera.aspect) : THREE.MathUtils.lerp(camDist, Math.max(11, 3.1 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360))), reveal);
+  // Raise the view to see over the cooking tripod when circling the fire.
+  const sx=Math.sin(camYaw),sz=Math.cos(camYaw);
+  let lift=0;
+  if(state.started&&!builder.focus&&nearCamp){
+    const dx=nearCamp.x+1.1-pl.x,dz=nearCamp.z+.6-pl.z;
+    const across=Math.abs(dx*sz-dz*sx),depth=dx*sx+dz*sz;
+    lift=.48*(1-THREE.MathUtils.smoothstep(across,.21,1.22))*
+      THREE.MathUtils.smoothstep(depth,0,.85)*(1-THREE.MathUtils.smoothstep(depth,2.4,4.6));
+  }
+  cameraLift=THREE.MathUtils.damp(cameraLift,lift,9,dt);
+  const pitch = !state.started ? (portrait?.159:.078) : builder.focus ? Math.PI/4 :
+    THREE.MathUtils.lerp(.172+cameraLift+reveal*.26,.79,THREE.MathUtils.smoothstep(frame,10,26));
+  const hDist = Math.cos(pitch) * frame;
+  const vDist = Math.sin(pitch) * frame;
   camera.position.set(
     camTarget.x + Math.sin(camYaw) * hDist,
     camTarget.y + vDist,
     camTarget.z + Math.cos(camYaw) * hDist
   );
   camera.lookAt(camTarget);
+  for (const tree of occluders) {
+    const x=tree.x-camTarget.x,z=tree.z-camTarget.z;
+    const depth=x*sx+z*sz;
+    if(tree.object.coarse)tree.object.geometry=x*x+z*z>18*18?tree.object.coarse:tree.object.full;
+    tree.object.visible=depth<0 || depth>hDist+2 || depth*Math.tan(pitch)>7 ||
+      Math.abs(x*sz-z*sx)>tree.r*2.65+.7;
+  }
 
-  // Follow sun shadow frustum smoothly
+  // Keep the shadow frustum centred on the current view.
+  packTrees(camera,camTarget,sunLight.shadow.camera.right);
   sunLight.position.set(camTarget.x + 24, camTarget.y + 34, camTarget.z + 20);
   sunLight.target.position.copy(camTarget);
-  if (compactShadows) {
+  {
     // Expand only when zoomed out, especially for the portrait building view.
     const span = Math.min(36,Math.max(18,Math.ceil(frame*Math.max(.85,camera.aspect*.54))));
     const frustum=sunLight.shadow.camera;
@@ -1308,8 +1414,19 @@ function animate(now) {
     updateHUD();
   }
 
+  plots.update(state,state.started&&!currentModal?dt*1.5:0);
+  animateVillage(state,elapsed);
   builder.sync(dt, elapsed, nightAmt);
   drawFriends(dt,elapsed);
+  if(takeSupperPhoto){
+    takeSupperPhoto=false;
+    state.photos??={};
+    try{
+      state.photos.supper=takePhoto(renderer,scene,explorer,petModel,landmarkObjects,
+        {...mealCard,x:-16,z:17.28,yaw:0},state,[],collectibles);
+      saveGame();showToast('星灯合影已收入手账');
+    }catch{showToast('无法保存合影')}
+  }
   renderer.render(scene, camera);
 }
 

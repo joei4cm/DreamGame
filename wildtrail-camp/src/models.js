@@ -1,4 +1,6 @@
-import { outfit } from './trailKit.js';
+import {tentAt} from './lodge.js';
+import {craft,contact} from './workshop.js';
+export { createExplorer } from "./camper.js";
 import * as THREE from 'three';
 import { PET_TYPES } from './data.js';
 
@@ -6,111 +8,6 @@ function shadow(mesh, receive = false) {
   mesh.castShadow = true;
   mesh.receiveShadow = receive;
   return mesh;
-}
-
-export function createExplorer(jacket = 0x3b7660) {
-  const root = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  root.add(bodyPivot);
-
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d6b5, roughness: 0.72 });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: jacket, roughness: 0.78 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4b4036, roughness: 0.85 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: 0x613e25, roughness: 0.82 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: 0xe6b65c, roughness: 0.75 });
-  const bandMat = new THREE.MeshStandardMaterial({ color: 0xb84c35, roughness: 0.7 });
-  const bagMat = new THREE.MeshStandardMaterial({ color: 0xc97b36, roughness: 0.82 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x4a3122, roughness: 0.88 });
-
-  // Legs
-  const leftLeg = new THREE.Group(); leftLeg.position.set(-0.18, 0.52, 0);
-  const rightLeg = new THREE.Group(); rightLeg.position.set(0.18, 0.52, 0);
-  const legGeo = new THREE.CylinderGeometry(0.11, 0.1, 0.44, 8);
-  const bootGeo = new THREE.BoxGeometry(0.22, 0.16, 0.3);
-  [leftLeg, rightLeg].forEach(leg => {
-    const l = shadow(new THREE.Mesh(legGeo, pantsMat)); l.position.y = -0.22; leg.add(l);
-    const b = shadow(new THREE.Mesh(bootGeo, bootMat)); b.position.set(0, -0.44, 0.05); leg.add(b);
-    bodyPivot.add(leg);
-  });
-
-  // Torso
-  const torso = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.331, 0.36, 0.72, 16), jacketMat));
-  torso.position.y = 0.86;
-  bodyPivot.add(torso);
-
-  // Arms
-  const leftArm = new THREE.Group(); leftArm.position.set(-0.368, 1.105, 0);
-  const rightArm = new THREE.Group(); rightArm.position.set(0.368, 1.105, 0);
-  const armGeo = new THREE.CapsuleGeometry(.104,.386,3,9);
-  [leftArm, rightArm].forEach(arm => {
-    const a = shadow(new THREE.Mesh(armGeo, jacketMat)); a.position.y = -0.188; arm.add(a);
-    const h = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), skinMat)); h.position.y = -0.493; arm.add(h);
-    bodyPivot.add(arm);
-  });
-
-  // Backpack + rolled sleeping pad
-  const pack = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.32), bagMat));
-  pack.position.set(0, 0.92, -0.34);
-  bodyPivot.add(pack);
-  const pad = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 10), new THREE.MeshStandardMaterial({ color: 0xe8d8a8, roughness: 0.85 })));
-  pad.rotation.z = Math.PI / 2;
-  pad.position.set(0, 1.3, -0.34);
-  bodyPivot.add(pad);
-
-  // Head
-  const head = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 12), skinMat));
-  head.position.y = 1.5;
-  bodyPivot.add(head);
-
-  const hair = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.435), hairMat));
-  hair.position.set(0, 1.522, -0.012);
-  hair.rotation.z=.075;
-  bodyPivot.add(hair);
-
-  // Eyes
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x241812, roughness: 0.25 });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat); eyeL.position.set(-0.11, 1.5, 0.29);
-  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat); eyeR.position.set(0.11, 1.5, 0.29);
-  bodyPivot.add(eyeL, eyeR);
-
-  // Fine face details read best when the journal camera comes close.
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(.059,.009,5,14,Math.PI*.73),eyeMat);
-  smile.rotation.z=1.135*Math.PI;
-  smile.position.set(0,1.435,.315);
-  bodyPivot.add(smile);
-  const blush=new THREE.MeshStandardMaterial({color:0xed9476});
-  for (const sign of [-1,1]){
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(.041,8,6),blush);
-    cheek.scale.set(1,.55,.46);
-    cheek.position.set(.184*sign,1.444,.267);
-    bodyPivot.add(cheek);
-    const glint=new THREE.Mesh(new THREE.SphereGeometry(.013,6,4),new THREE.MeshBasicMaterial({color:0xfff5db}));
-    glint.position.set(.11*sign-.009,1.512,.326);
-    bodyPivot.add(glint);
-  }
-
-  // Safari Hat
-  const brim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.06, 16), hatMat));
-  brim.position.y = 1.72;
-  bodyPivot.add(brim);
-  const crown = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.26, 14), hatMat));
-  crown.position.y = 1.86;
-  bodyPivot.add(crown);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.06, 14), bandMat);
-  band.position.y = 1.78;
-  bodyPivot.add(band);
-
-  // Scarf accent
-  const scarf = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 8, 14), bandMat));
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 1.22;
-  bodyPivot.add(scarf);
-  outfit(bodyPivot,jacketMat);
-
-  return {
-    root,
-    parts: { bodyPivot, leftLeg, rightLeg, leftArm, rightArm, jacketMat },
-  };
 }
 
 export function createPetModel(type) {
@@ -191,6 +88,21 @@ export function createPetModel(type) {
   const earR = shadow(new THREE.Mesh(earGeo, earMat)); earR.position.set(0.18, 0.3, 0.02); earR.rotation.z = -0.25;
   head.add(earL, earR);
 
+  head.scale.setScalar(1.28);
+  head.position.y=.819;
+  const face=craft();
+  for(const s of [-1,1]){
+    face.ball(cfg.bellyColor,.139*s,-.088,.218,.146,.104,.061,.22*s);
+    face.ball(0xfd9872,.181*s,-.031,.273,.058,.026,.013);
+    face.ball(0xffb19a,.18*s,.273,.089,.043,.099,.019,-s*.25);
+    face.line(0x612d21,.009,[0,-.079,.424],[s*.04,-.105,.424],[s*.079,-.083,.406]);
+  }
+  face.mesh(head);
+  const collar=craft();
+  collar.ball(0xc53e28,0,.565,.287,.339,.093,.3);
+  collar.ball(0xffbe36,0,.49,.58,.073);
+  collar.mesh(bodyPivot);
+  contact(root,.61,.75);
   // Tail
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0.52, -0.44);
@@ -254,30 +166,7 @@ function cluster(geometry, material, count, place) {
 export function createCampSite(camp) {
   const g = new THREE.Group();
 
-  // Tent
-  const tent = new THREE.Group();
-  tent.position.set(-2.3, 0, -1.2);
-  tent.rotation.y = 0.42;
-  const tentMat = new THREE.MeshStandardMaterial({ color: camp.tentColor, roughness: 0.8, flatShading: true });
-  const tentGeo = new THREE.ConeGeometry(2.15, 2.5, 4);
-  const tentMesh = shadow(new THREE.Mesh(tentGeo, tentMat), true);
-  tentMesh.rotation.y = Math.PI / 4;
-  tentMesh.scale.set(1.0, 1.0, 1.25);
-  tentMesh.position.y = 1.22;
-  tent.add(tentMesh);
-  const flap = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.35), new THREE.MeshStandardMaterial({ color: 0x2b1d14, side: THREE.DoubleSide }));
-  flap.position.set(0, 0.68, 1.62);
-  flap.rotation.x = -0.35;
-  tent.add(flap);
-  // Warm tent lantern
-  const lantern = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0xffdf80, emissive: 0xffaa33, emissiveIntensity: 0.9 })
-  );
-  lantern.position.set(1.3, 0.52, 1.6);
-  tent.add(lantern);
-  g.add(tent);
-
+  const tent=tentAt(g,camp);
   // Campfire ring
   const fireGroup = new THREE.Group();
   fireGroup.position.set(1.1, 0, 0.6);
@@ -334,50 +223,12 @@ export function createCampSite(camp) {
   bench.position.set(1.2, 0.25, 2.9);
   g.add(bench);
 
-  // Wooden signpost
-  const post = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 7), logMat));
-  post.position.set(-0.2, 0.9, 2.9);
-  const board = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.08), new THREE.MeshStandardMaterial({ color: 0xc89862, roughness: 0.85 })));
-  board.position.set(-0.2, 1.55, 2.95);
-  board.rotation.y = 0.2;
-  g.add(post, board);
-
-  return { group: g, flameOuter, flameInner, fireLight };
-}
-
-export function createTree(type, scale = 1) {
-  const g = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({
-    color: type === 'birch' ? 0xebe5d8 : 0x714b2e,
-    roughness: 0.92,
-  });
-
-  if (type === 'pine') {
-    const trunk = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.8, 7), trunkMat));
-    trunk.position.y = 0.9;
-    g.add(trunk);
-    const colors = [0x2f6845, 0x3b7e53, 0x4b9460];
-    colors.forEach((c, i) => {
-      const cone = shadow(new THREE.Mesh(new THREE.ConeGeometry(1.65 - i * 0.36, 2.1, 7), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true })), true);
-      cone.position.y = 2.0 + i * 1.15;
-      g.add(cone);
-    });
-  } else {
-    const trunk = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.1, 7), trunkMat));
-    trunk.position.y = 1.05;
-    g.add(trunk);
-    const leafCol = type === 'birch' ? 0x8bc462 : 0x4c944c;
-    const leafMat = new THREE.MeshStandardMaterial({ color: leafCol, roughness: 0.85, flatShading: true });
-    const c1 = shadow(new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), leafMat), true);
-    c1.position.set(0, 2.9, 0);
-    const c2 = shadow(new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), leafMat), true);
-    c2.position.set(0.75, 2.6, 0.35);
-    const c3 = shadow(new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), leafMat), true);
-    c3.position.set(-0.68, 2.55, -0.3);
-    g.add(c1, c2, c3);
-  }
-  g.scale.setScalar(scale);
-  return g;
+  const hanger=craft();
+  hanger.line(0x3f3531,.028,[0,2,0],[0,1.61,0]);
+  hanger.line(0x43362a,.028,[-.29,1.19,0],[0,1.61,0],[.29,1.19,0]);
+  hanger.shape(new THREE.CylinderGeometry(.347,.33,.09,14),0x91654a,0,1.23,0);
+  hanger.mesh(fireGroup);
+  return { group: g, tent, flameOuter, flameInner, fireLight };
 }
 
 export function createCollectibleMesh(type) {
@@ -431,15 +282,19 @@ export function createCollectibleMesh(type) {
 
 export function createLandmarkPedestal() {
   const g = new THREE.Group();
-  const base = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0xa8a298, roughness: 0.9, flatShading: true })), true);
-  base.position.y = 0.17;
-  const pillar = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xc8c2b4, roughness: 0.85, flatShading: true })));
-  pillar.position.y = 0.85;
+  const sign=craft();
+  sign.box(0x805433,0,.66,0,.16,1.47,.16);
+  sign.box(0xac6733,0,1.18,0,1.13,.79,.24,.065);
+  sign.box(0xffedba,0,1.16,.13,.73,.408,.044,.02);
+  sign.box(0xffedba,0,1.37,.13,.31,.128,.04);
+  sign.ball(0x23504d,0,1.16,.17,.158,.158,.03);
+  sign.ball(0x74beb9,0,1.16,.21,.088,.088,.014);
+  sign.mesh(g);
   const orb = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.38, 0),
     new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffb703, emissiveIntensity: 0.85, roughness: 0.2 })
   );
   orb.position.y = 1.9;
-  g.add(base, pillar, orb);
+  orb.scale.setScalar(.45);g.add(orb);
   return { group: g, orb };
 }

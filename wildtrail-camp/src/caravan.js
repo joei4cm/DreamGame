@@ -1,3 +1,4 @@
+import { expression } from './camper.js';
 import * as T from 'three';
 import { createExplorer, createPetModel } from './models.js';
 import { getTerrainHeight, isInWater } from './world.js';
@@ -95,6 +96,7 @@ export function visitors(scene, player, party) {
       const sw = m.moving ? Math.sin(t * 11) * 0.53 : 0;
       const a = person.parts;
       a.leftLeg.rotation.x = sw;
+      expression(a,t,sw,m.moving);
       a.rightLeg.rotation.x = -sw;
       a.leftArm.rotation.x = -sw * 0.72;
       a.rightArm.rotation.x = sw * 0.72;

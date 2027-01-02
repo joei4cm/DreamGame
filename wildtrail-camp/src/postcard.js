@@ -71,10 +71,10 @@ export function takePhoto(renderer, scene, explorer, pet, markers, spot, state, 
       }
     }
     const group = cast.length > 1;
-    const distance = group ? 5.25 + (cast.length - 2) * 0.64 : 4.9;
+    const distance = spot.id==='supper'?8.9:group ? 5.25 + (cast.length - 2) * 0.64 : 4.9;
     const camera = new PerspectiveCamera(36, 1.6, group ? distance - 2.04 : 0.08, 145);
-    camera.position.set(x + Math.sin(a) * distance, y + (group ? 2.72 : 2.15), z + Math.cos(a) * distance);
-    camera.lookAt(x, y + (group ? 0.99 : 1.15), z);
+    camera.position.set(x + Math.sin(a) * distance, y + (spot.id==='supper'?2.6:group ? 2.72 : 2.15), z + Math.cos(a) * distance);
+    camera.lookAt(x, y + (spot.id==='supper'?1.77:group ? 0.99 : 1.15), z);
     cast.forEach(({ person: actor, pet: companion }, index) => {
       const offset = (index - (cast.length - 1) / 2) * 1.36;
       const side = index < cast.length / 2 ? 1 : -1;
@@ -83,7 +83,7 @@ export function takePhoto(renderer, scene, explorer, pet, markers, spot, state, 
         [actor.root, false],
         [companion.root, true],
       ]) {
-        const lateral = group ? offset + (isPet ? -0.26 * side : 0) : isPet ? 0.77 : -0.48;
+        const lateral = group ? offset + (isPet ? -0.26 * side : 0) : spot.id==='supper'?(isPet?-1.29:0):isPet ? 0.77 : -0.48;
         const p = poseAt(spot, lateral);
         const step = group ? (isPet ? 0.86 : 0) + Math.abs(offset) * 0.095 : 0;
         const px = p.x + Math.sin(a) * step,

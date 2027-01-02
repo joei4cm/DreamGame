@@ -30,6 +30,14 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
+  greeting(index) {
+    const pitch = [380, 515, 214][index];
+    for (const [i, vowel] of [1, 1.38, 1.13].entries()) {
+      const f = pitch * vowel;
+      this.tone(f, .113, 'triangle', .054, f * .83, .121 * i);
+      this.tone(f * 2.03, .069, 'sine', .014, f * 2.2, .121 * i);
+    }
+  }
   step() { this.tone(130 + Math.random() * 30, 0.05, 'triangle', 0.03, 72); }
   gather() {
     this.tone(520, 0.09, 'sine', 0.08, 740);

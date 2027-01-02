@@ -1,0 +1,237 @@
+#titleScreen {
+  background: linear-gradient(90deg, #1b392b50, transparent 55%);
+  backdrop-filter: none;
+  justify-content: flex-start;
+  padding: 4vw;
+}
+.title-card {
+  max-width: min(39vw, 410px);
+  gap: 14px;
+  padding: 24px;
+  background: repeating-linear-gradient(45deg, #97613205 0 2px, transparent 2px 5px), #fff6dfee;
+  border: 3px solid #fff7df;
+  outline: 1px dashed #be9557;
+  outline-offset: -10px;
+  box-shadow:
+    0 6px #b98452,
+    0 18px 38px #382b2066;
+  transform: rotate(-1deg);
+}
+.title-card :is(.pet-name, .pet-perk, .title-hint, .name-row, label, input, .title-sub, .picker-label) {
+  color: #69543a;
+}
+.title-card .pet-choice,
+.title-card input {
+  border: 1px solid #decdab;
+  background: #fffaf0;
+}
+.title-card .pet-choice.selected {
+  background: #ffe3a1;
+  border-color: #c78138;
+  box-shadow: 0 3px #dfad65;
+}
+.title-card .title-badge {
+  background: none;
+  border: 0;
+  color: #b75a28;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  padding: 0;
+}
+.title-card h1 {
+  color: #245d50;
+  font-family: serif;
+  font-size: clamp(30px, 4vw, 49px);
+  text-shadow: 0 3px #e6ce96;
+}
+.title-card .btn-warm,
+.modal-card .btn-warm {
+  background: #247565;
+  box-shadow: 0 4px #164438;
+}
+.title-card .btn-soft {
+  background: #ffd792;
+  color: #633a1c;
+  box-shadow: 0 4px #b77432;
+}
+#hudRoot :is(.glass-panel, .glass-pill) {
+  background: #173e36db;
+  border: 1px solid #fff1bc78;
+  box-shadow:
+    0 3px #143c2d80,
+    0 7px 14px #412a131a;
+}
+#hudRoot button.util-btn {
+  background: #fff4d8;
+  color: #314e3e;
+  box-shadow: 0 3px #b8844d;
+}
+@media (max-aspect-ratio: 19/20) {
+  #titleScreen {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+  }
+  .title-card {
+    max-width: 440px;
+    padding: 18px;
+    gap: 8px;
+    transform: none;
+    max-height: 56dvh;
+  }
+  .title-card :is(.picker-label, .title-badge, .title-sub) {
+    display: none;
+  }
+  .title-card .pet-choice {
+    padding: 6px 0;
+  }
+}
+@media (max-height: 550px) {
+  .title-card {
+    padding: 14px;
+    gap: 8px;
+    overflow: auto;
+    max-height: 93dvh;
+    max-width: 44vw;
+  }
+  .title-card :is(.title-badge, .picker-label, .title-sub, .title-hint, .pet-perk) {
+    display: none;
+  }
+  .title-card .pet-choice {
+    padding: 4px;
+  }
+}
+#btnMap {
+  border: 0;
+  color: #553717;
+  background: #ffdf92;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 22px;
+  padding: 7px 12px;
+  font-weight: bold;
+}
+#modalOverlay:has(.chat) {
+  align-items: flex-end;
+  background: transparent;
+  backdrop-filter: none;
+}
+#modalOverlay:has(.chat, .pocket) .modal-card {
+  background: #fff7df;
+  color: #47311c;
+  border: 4px solid #ffebbe;
+  border-radius: 28px;
+  width: min(660px, 96vw);
+  box-shadow:
+    0 7px #97673f,
+    0 16px 30px #381e0e66;
+}
+#modalOverlay:has(.chat, .pocket) :is(#modalTitle, #btnModalClose) {
+  color: #315740;
+}
+#modalOverlay:has(.chat, .pocket) .modal-header {
+  border-color: #dec799;
+}
+.chat p {
+  margin: 0;
+  line-height: 1.55;
+}
+.chat {
+  display: grid;
+  gap: 12px;
+}
+.order {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 14px;
+  gap: 4px 8px;
+  background: #f4e6c2;
+  border-radius: 16px;
+  padding: 11px;
+  margin: 4px 0;
+}
+.order strong {
+  color: #c04c2f;
+  letter-spacing: 2px;
+  text-align: right;
+}
+.ingredients {
+  display: flex;
+  gap: 7px;
+  font-size: 13px;
+  color: #126442;
+}
+.ingredients .missing {
+  color: #b0301c;
+  font-weight: bold;
+}
+.heat {
+  height: 20px;
+  background: linear-gradient(90deg, #7aac93 32%, #ffc343 32% 68%, #ef7652 68%);
+  border-radius: 30px;
+  position: relative;
+  margin: 10px;
+}
+.heat i {
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  width: 8px;
+  border-radius: 9px;
+  background: #573b23;
+  border: 2px solid white;
+  transform: translateX(-50%);
+}
+.mapSpread {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.pocket {
+  width: 100%;
+  display: block;
+}
+.trailHint {
+  font-size: 15px;
+  text-align: center;
+  font-weight: bold;
+  color: #236552;
+}
+@media (max-width: 650px) {
+  .mapSpread {
+    display: block;
+  }
+  .pocket {
+    max-height: 32dvh;
+    margin: auto;
+  }
+  .order {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #btnMap {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+.crop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.crop b {
+  color: #ffd995;
+  margin-right: auto;
+}
+.crop button {
+  padding: 9px 7px;
+}
+.pocket [data-stop] {
+  cursor: pointer;
+}
+.pocket [data-stop]:is(:focus, :hover) circle {
+  fill: #ffcf72;
+}

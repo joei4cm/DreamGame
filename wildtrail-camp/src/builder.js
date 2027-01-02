@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMPSITES, LANDMARKS, ITEMS } from './data.js';
 import { isInWater, getTerrainHeight } from './world.js';
 import { trails } from './trails.js';
+import {field} from './patch.js';
 import { makeFurniture } from './furniture.js';
 
 const plans = {
@@ -185,6 +186,11 @@ export function createBuilder({
     // Ground props use the same deterministic placement on every client.
     return (
       campsite(q) === home &&
+      // Only constrain new placements. Older layouts must still load and be movable.
+      !(Math.abs(q.x-field.x)<plans[q.type].r+.7&&Math.abs(q.z-field.z)<plans[q.type].r+2.1) &&
+      ![[1.77,3.85,.64],[3.35,.36,.78],[1,-.8,.9],[-4.4,1.8,.5]].some(
+        ([x,z,r])=>within(q,{x:home.x+x,z:home.z+z},plans[q.type].r+r)
+      ) &&
       !collectibles.some((c) => within(c, q, plans[q.type].r + 0.38)) &&
       (q.op === 'move' || layout().length < limit) &&
       fits(

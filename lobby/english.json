@@ -166,11 +166,12 @@
   "wildtrail-camp": {
     "title": "WildTrail Camp",
     "subtitle": "Cozy 3D camping adventure",
-    "description": "Explore the valley with a fox, shiba or cat. Build a camp solo or invite friends to grow herbs, hang lights and open a jam stall.",
+    "description": "Pitch camp with an animal companion. Grow herbs, fish at the lake and invite three neighbors to a lantern supper.",
     "tags": ["Camping", "Companion", "1–4 players", "3D"],
     "instructions": [
       "Choose between Red-Ear Fox (foraging bonus), Sunny Shiba (speed bonus) or Cloud Cat (fishing bonus) and name your companion.",
-      "Move with WASD or arrow keys. Orbit the 45° camera with Q/E or right-click drag, and scroll to zoom.",
+      "Move with WASD or arrow keys. Orbit with Q/E or right-click drag, and scroll to zoom.",
+      "Press Space near a neighbor. Serve in the gold zone. Press G for the map and lantern supper progress.",
       "Press Space near berries, mushrooms, firewood, herbs or starberries to forage, or fish from the dock at Pinefall Lake.",
       "Press Space near any of the three campfires to rest until morning, sunset or night, or cook meals for your companion.",
       "Press P to pet, F to feed or toss a stick. Leveling up unlocks a red scarf, straw hat and star badge.",

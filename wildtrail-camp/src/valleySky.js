@@ -275,54 +275,59 @@ function waterfall(scene, compact, uniforms, random) {
 
 // Distant faceted ridges continue the edge of the playable valley in
 // low-angle postcard photos, with cooler receding silhouettes.
-function mountainRim(scene, random) {
-  const count = 44;
-  const peaks = new T.InstancedMesh(
-    new T.ConeGeometry(1, 1, 7),
-    new T.MeshLambertMaterial({ flatShading: true }),
-    count * 2,
-  );
-  const clouds = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
-    new T.MeshLambertMaterial({ flatShading: true }),
-    78,
-  );
-  const matrix = new T.Matrix4();
-  for (let i = 0; i < count; i++) {
-    const a = i * 2.4,
-      r = i % 2 === 0 ? 81 : 68;
-    const x = r * Math.cos(a),
-      z = r * Math.sin(a);
-    const h = (i % 2 === 0 ? 15 : 9) + random() * 9;
-    const w = 11 + random() * 6;
-    const summit = i % 2 === 0 ? 0.22 : 0.13;
-    matrix.makeScale(w, h + 4, w).setPosition(x, h * 0.5 - 2, z);
-    peaks.setMatrixAt(i, matrix);
-    peaks.setColorAt(i, new T.Color([0x6492ab, 0x477e78, 0x7b9bb2, 0x447369][i % 4]));
-    matrix
-      .makeScale(w * summit, (h + 4) * summit, w * summit)
-      .setPosition(x, h - (h + 4) * summit * 0.5 + 0.14, z);
-    peaks.setMatrixAt(i + count, matrix);
-    peaks.setColorAt(i + count, new T.Color(0xe7f4ff));
-  }
-  for (let i = 0; i < 13; i++) {
-    const a = i * 2.4,
-      r = 58 + random() * 18;
-    const x = r * Math.cos(a),
-      z = r * Math.sin(a),
-      y = 12 + random() * 10;
-    for (let j = 0; j < 6; j++) {
-      const offset = (j - 2.5) * 1.92;
-      matrix
-        .makeScale(4, 1 + random() * 1.4, 3.6)
-        .setPosition(x + offset * Math.sin(a), y - Math.abs(offset) * 0.19, z - offset * Math.cos(a));
-      clouds.setMatrixAt(i * 6 + j, matrix);
+function mountainRim(scene,random){
+  // Staggered, continuous ranges. The snow line wanders across the ridges.
+  const stone=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const pos=[],tint=[],idx=[];
+  for(let j=0;j<3;j++){
+    const start=pos.length/3;
+    for(let i=0;i<272;i++){
+      const a=2*Math.PI*i/272;
+      const peak=5+j*4+Math.abs(Math.sin(6*a+j*2))*6+Math.sin(a*17+j)+random()*1.36;
+      const r=53+14*j+4*Math.sin(8*a+j);
+      for(const [k,y] of [-3,peak*.56,peak-1.4-random()*1.7,peak].entries()){
+        const d=r+(k-2)*3+random()*2;
+        pos.push(Math.cos(a)*d,y,Math.sin(a)*d);
+        const c=new T.Color([0x538875,0x6d92a0,0x7991b3][j]);
+        if(k===3&&peak>16)c.setHex(0xfffaff);
+        tint.push(c.r,c.g,c.b);
+        if(k<3){
+          const v=start+4*i+k,u=start+4*((i+1)%272)+k;
+          idx.push(v,v+1,u,u,v+1,u+1);
+        }
+      }
     }
   }
-  scene.add(peaks, clouds);
-  return (t, wet) => {
-    clouds.rotation.y = t * 0.005;
-    clouds.material.color.setScalar(1 - 0.65 * wet);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  scene.add(new T.Mesh(geo,stone));
+  const sky=new T.Mesh(new T.SphereGeometry(154,24,12),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    uniforms:{skyTint:{value:scene.background},noon:{value:1}},
+    vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}',
+    fragmentShader:`uniform vec3 skyTint; uniform float noon; varying vec3 dir;
+    void main(){
+      float h=normalize(dir).y;
+      vec3 horizon=mix(skyTint,vec3(1.,.84,.52),noon*.7);
+      vec3 zenith=mix(skyTint,vec3(.019,.38,.73),noon);
+      gl_FragColor=vec4(mix(horizon,zenith,smoothstep(-.07,.47,h)),1.);
+      #include <colorspace_fragment>
+    }`
+  }));
+  sky.renderOrder=3;scene.add(sky);
+  const clouds=new T.InstancedMesh(new T.SphereGeometry(1,9,6),new T.MeshLambertMaterial(),96);
+  const m=new T.Matrix4();
+  for(let i=0;i<96;i++){
+    const a=Math.floor(i/6)*2.4,off=(i%6-2.5)*2;
+    m.makeScale(4,1+random()*2.28,3.1).setPosition(58*Math.cos(a)+off*Math.sin(a),16+Math.sin(a*8)*4-Math.abs(off)*.41,58*Math.sin(a)-off*Math.cos(a));
+    clouds.setMatrixAt(i,m);
+  }
+  scene.add(clouds);
+  return (t,wet)=>{
+    sky.material.uniforms.noon.value=(1-wet)*Math.min(1,scene.background.b*1.14);
+    clouds.rotation.y=t*.005;clouds.material.color.setScalar(1-.65*wet);
   };
 }
 

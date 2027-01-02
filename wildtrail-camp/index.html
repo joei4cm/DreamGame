@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>山野拾光 3D · WildTrail Camp</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛺</text></svg>" />
-  <meta name="description" content="3D 45度角旅游露营探险游戏，和你的专属动物伙伴一起露营、采集、垂钓与探索山谷。" />
+  <meta name="description" content="在山谷露营、种菜、垂钓和烹饪，邀请朋友一起吃星灯晚餐。" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -16,9 +16,9 @@
   <!-- Title Screen Overlay (floats over the live 3D camp diorama!) -->
   <div id="titleScreen" class="overlay-screen">
     <div class="glass-card title-card">
-      <div class="title-badge">⛺ 3D 45° COZY CAMPING ADVENTURE</div>
-      <h1 class="title-main">山野拾光 3D</h1>
-      <p class="title-sub">带着你的专属动物伙伴，在 3D 山谷中露营、探索、垂钓与看星空</p>
+      <div class="title-badge">WILDTRAIL　✦　CAMP</div>
+      <h1 class="title-main">山野拾光</h1>
+      <p class="title-sub">去山里住几天，和新朋友围炉看星星。</p>
 
       <div class="picker-section">
         <div class="picker-label">选择你的旅途伙伴</div>
@@ -67,12 +67,12 @@
           <span class="loc-dot"></span>
           <span id="biomeName">向阳主营地</span>
         </div>
-        <div class="obj-kicker">OBJECTIVE</div>
         <div id="objectiveText" class="obj-text">靠近并抚摸你的伙伴，开始今天的露营</div>
       </div>
 
       <!-- Top-Center: Compass Bar -->
       <div class="hud-compass glass-pill" id="compassBar">
+        <button id="btnMap" type="button" title="山谷地图">地图</button>
         <span class="compass-tag" id="compassCardinal">N</span>
         <span class="compass-sep">|</span>
         <span id="compassArrow" class="compass-arrow">▲</span>
@@ -90,7 +90,7 @@
         </div>
         <div class="util-row">
           <button id="btnAudio" type="button" class="glass-pill icon-btn" title="开关音效">🔊</button>
-          <button id="btnCamReset" type="button" class="glass-pill icon-btn" title="重置45°视角">🧭</button>
+          <button id="btnCamReset" type="button" class="glass-pill icon-btn" title="重置视角">🧭</button>
           <button id="btnJournal" type="button" class="glass-pill util-btn" title="旅途手账 (M)">
             <span>📖</span><span class="hide-sm">手账</span>
             <strong id="photoBadge">0/5</strong>
