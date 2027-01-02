@@ -238,6 +238,19 @@ export function createPetModel(type) {
   };
 }
 
+// One draw per rigid cluster, in its parent's frame. Bushes still bob
+// independently, and picking up a bundle hides only that bundle.
+function cluster(geometry, material, count, place) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  const part = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    place(part, i);
+    part.updateMatrix();
+    mesh.setMatrixAt(i, part.matrix);
+  }
+  return mesh;
+}
+
 export function createCampSite(camp) {
   const g = new THREE.Group();
 
@@ -269,20 +282,17 @@ export function createCampSite(camp) {
   const fireGroup = new THREE.Group();
   fireGroup.position.set(1.1, 0, 0.6);
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7c7a74, roughness: 0.95, flatShading: true });
-  for (let i = 0; i < 9; i++) {
+  const stones = cluster(new THREE.DodecahedronGeometry(0.24, 0), stoneMat, 9, (stone, i) => {
     const a = (i / 9) * Math.PI * 2;
-    const st = shadow(new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), stoneMat), true);
-    st.position.set(Math.cos(a) * 0.82, 0.14, Math.sin(a) * 0.82);
-    fireGroup.add(st);
-  }
+    stone.position.set(Math.cos(a) * 0.82, 0.14, Math.sin(a) * 0.82);
+  });
+  fireGroup.add(shadow(stones, true));
   const logMat = new THREE.MeshStandardMaterial({ color: 0x623c20, roughness: 0.9 });
-  for (let i = 0; i < 3; i++) {
-    const log = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.3, 7), logMat));
-    log.rotation.z = Math.PI / 2.2;
-    log.rotation.y = (i / 3) * Math.PI;
+  const logs = cluster(new THREE.CylinderGeometry(0.1, 0.12, 1.3, 7), logMat, 3, (log, i) => {
+    log.rotation.set(0, (i / 3) * Math.PI, Math.PI / 2.2);
     log.position.y = 0.22;
-    fireGroup.add(log);
-  }
+  });
+  fireGroup.add(shadow(logs));
 
   // Animated flames
   const flameOuter = new THREE.Mesh(
@@ -305,14 +315,12 @@ export function createCampSite(camp) {
 
   // Cooking Tripod & Pot
   const tripodMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.9 });
-  for (let i = 0; i < 3; i++) {
+  const tripod = cluster(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), tripodMat, 3, (pole, i) => {
     const a = (i / 3) * Math.PI * 2 + 0.4;
-    const pole = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), tripodMat));
     pole.position.set(Math.cos(a) * 0.52, 0.95, Math.sin(a) * 0.52);
-    pole.rotation.z = -Math.cos(a) * 0.38;
-    pole.rotation.x = Math.sin(a) * 0.38;
-    fireGroup.add(pole);
-  }
+    pole.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
+  });
+  fireGroup.add(shadow(tripod));
   const pot = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.55, metalness: 0.45 })));
   pot.position.set(0, 1.12, 0);
   fireGroup.add(pot);
@@ -378,9 +386,10 @@ export function createCollectibleMesh(type) {
     const bush = shadow(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0x3b7a45, roughness: 0.85 })));
     bush.position.y = 0.32; g.add(bush);
     const bMat = new THREE.MeshStandardMaterial({ color: 0xe63956, emissive: 0x550818, emissiveIntensity: 0.25, roughness: 0.3 });
-    [[-0.2, 0.5, 0.28], [0.22, 0.45, 0.22], [0, 0.65, -0.1]].forEach(([x, y, z]) => {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bMat); b.position.set(x, y, z); g.add(b);
-    });
+    const fruit = [[-0.2, 0.5, 0.28], [0.22, 0.45, 0.22], [0, 0.65, -0.1]];
+    g.add(cluster(new THREE.SphereGeometry(0.11, 8, 8), bMat, fruit.length, (berry, i) => {
+      berry.position.set(...fruit[i]);
+    }));
   } else if (type === 'mushroom') {
     const stem = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.38, 8), new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.85 })));
     stem.position.y = 0.19;
@@ -389,20 +398,18 @@ export function createCollectibleMesh(type) {
     g.add(stem, cap);
   } else if (type === 'wood') {
     const mat = new THREE.MeshStandardMaterial({ color: 0x8b5a34, roughness: 0.9 });
-    for (let i = 0; i < 3; i++) {
-      const log = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.82, 7), mat));
+    const bundle = cluster(new THREE.CylinderGeometry(0.09, 0.09, 0.82, 7), mat, 3, (log, i) => {
       log.rotation.z = Math.PI / 2;
-      log.position.set(0, 0.1 + (i === 2 ? 0.15 : 0), (i === 0 ? -0.1 : i === 1 ? 0.1 : 0));
-      g.add(log);
-    }
+      log.position.set(0, i === 2 ? 0.25 : 0.1, i === 0 ? -0.1 : i === 1 ? 0.1 : 0);
+    });
+    g.add(shadow(bundle));
   } else if (type === 'herb') {
     const mat = new THREE.MeshStandardMaterial({ color: 0x45b87d, emissive: 0x155235, emissiveIntensity: 0.25, roughness: 0.75 });
-    for (let i = 0; i < 4; i++) {
-      const blade = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.65, 5), mat));
+    const leaves = cluster(new THREE.ConeGeometry(0.12, 0.65, 5), mat, 4, (blade, i) => {
       blade.position.set(Math.cos(i * 1.57) * 0.16, 0.32, Math.sin(i * 1.57) * 0.16);
       blade.rotation.z = (Math.random() - 0.5) * 0.45;
-      g.add(blade);
-    }
+    });
+    g.add(shadow(leaves));
   } else {
     const star = shadow(new THREE.Mesh(
       new THREE.OctahedronGeometry(0.32, 0),

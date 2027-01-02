@@ -1,3 +1,4 @@
+import { filterGroundShadows } from './softSun.js';
 import { displayBudget } from './display.js';
 import { reel, reelMeter, fishJournal } from './angling.js';
 import { makeTrail, followClue, route, trailState, trails, claimCache, closeToClue } from './trails.js';
@@ -80,7 +81,9 @@ scene.add(sunLight.target);
 // =========================================================================
 //  World Building
 // =========================================================================
-scene.add(buildTerrainMesh());
+const terrain = buildTerrainMesh();
+filterGroundShadows(sunLight.shadow, terrain.material);
+scene.add(terrain);
 const { group: waterGroup, water } = buildWaterAndStructures();
 scene.add(waterGroup);
 
@@ -420,32 +423,39 @@ function getObjectiveText() {
   return '自由露营中！陪伴伙伴解锁全部 3D 配饰 ✨';
 }
 
+// Keep the existing text node when its displayed value is unchanged.
+// Write source text on changes so the shared language switch can translate it back.
+function setLabel(id, value) {
+  const el = document.getElementById(id);
+  const text = String(value);
+  if (el.textContent !== (window.dreamLanguage?.t(text) ?? text)) el.textContent = text;
+}
+
 function updateHUD() {
   const p = state.pet;
   const pt = PET_TYPES[p.type];
-  document.getElementById('biomeName').textContent = getBiomeName();
-  document.getElementById('objectiveText').textContent =
-    !dig && !state.trail?.active && state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText();
-  document.getElementById('clockText').textContent = formatClock(state.time);
-  document.getElementById('dayText').textContent = `D${state.day}`;
+  setLabel('biomeName', getBiomeName());
+  setLabel('objectiveText', !dig && !state.trail?.active && state.stats.petted < 1 && matchMedia('(pointer:coarse)').matches ? '轻触伙伴卡片，和它打个招呼' : getObjectiveText());
+  setLabel('clockText', formatClock(state.time));
+  setLabel('dayText', `D${state.day}`);
   const isNight = state.time < 340 || state.time > 1200;
   const weather = WEATHERS[state.weatherIdx];
-  document.getElementById('weatherIcon').textContent = isNight && weather.id !== 'rain' ? '🌙' : weather.icon;
-  document.getElementById('weatherText').textContent = isNight && weather.id !== 'rain' ? '星空' : weather.name;
-  document.getElementById('photoBadge').textContent = `${state.discovered.length}/${LANDMARKS.length}`;
+  setLabel('weatherIcon', isNight && weather.id !== 'rain' ? '🌙' : weather.icon);
+  setLabel('weatherText', isNight && weather.id !== 'rain' ? '星空' : weather.name);
+  setLabel('photoBadge', `${state.discovered.length}/${LANDMARKS.length}`);
 
-  document.getElementById('petAvatar').textContent = pt.emoji;
-  document.getElementById('petNameHud').textContent = p.name;
-  document.getElementById('petLvHud').textContent = `Lv.${p.lv}`;
-  document.getElementById('petMoodHud').textContent = p.sleeping ? '💤 正在打盹' : p.hunger < 28 ? '🥺 肚子饿了' : p.energy < 25 ? '😪 有点累了' : p.bond >= 70 ? '🥰 超级粘你' : '😊 心情愉快';
+  setLabel('petAvatar', pt.emoji);
+  setLabel('petNameHud', p.name);
+  setLabel('petLvHud', `Lv.${p.lv}`);
+  setLabel('petMoodHud', p.sleeping ? '💤 正在打盹' : p.hunger < 28 ? '🥺 肚子饿了' : p.energy < 25 ? '😪 有点累了' : p.bond >= 70 ? '🥰 超级粘你' : '😊 心情愉快');
   document.getElementById('barHunger').style.width = `${Math.round(p.hunger)}%`;
-  document.getElementById('valHunger').textContent = Math.round(p.hunger);
+  setLabel('valHunger', Math.round(p.hunger));
   document.getElementById('barEnergy').style.width = `${Math.round(p.energy)}%`;
-  document.getElementById('valEnergy').textContent = Math.round(p.energy);
+  setLabel('valEnergy', Math.round(p.energy));
   document.getElementById('barBond').style.width = `${Math.round(p.bond)}%`;
-  document.getElementById('valBond').textContent = Math.round(p.bond);
+  setLabel('valBond', Math.round(p.bond));
   document.getElementById('barXp').style.width = `${Math.min(100, Math.round((p.xp / p.xpNext) * 100))}%`;
-  document.getElementById('petAccHint').textContent = `EXP ${p.xp}/${p.xpNext}`;
+  setLabel('petAccHint', `EXP ${p.xp}/${p.xpNext}`);
 
   // Compass bearing relative to current camera yaw
   const pressed = String(!!state.trail?.active);
@@ -457,19 +467,16 @@ function updateHUD() {
   const worldAngle = Math.atan2(dx, -dz);
   const relDeg = ((worldAngle + camYaw) * 180) / Math.PI;
   document.getElementById('compassArrow').style.transform = `rotate(${relDeg}deg)`;
-  document.getElementById('compassLabel').textContent = `${target.name} · ${meters}m`;
+  setLabel('compassLabel', `${target.name} · ${meters}m`);
 
   const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const cIdx = Math.round((((-camYaw * 180) / Math.PI) % 360 + 360) % 360 / 45) % 8;
-  document.getElementById('compassCardinal').textContent = cardinals[cIdx];
+  setLabel('compassCardinal', cardinals[cIdx]);
 
   const banner = document.getElementById('interactBanner');
-  if (activePrompt && !currentModal && !fishing.active) {
-    banner.classList.remove('hidden');
-    document.getElementById('interactText').textContent = activePrompt.label;
-  } else {
-    banner.classList.add('hidden');
-  }
+  const showPrompt = activePrompt && !currentModal && !fishing.active;
+  banner.classList.toggle('hidden', !showPrompt);
+  if (showPrompt) setLabel('interactText', activePrompt.label);
 }
 
 // =========================================================================
@@ -1285,17 +1292,16 @@ function animate(now) {
 
   // Project 3D pet speech bubble to screen
   const bubbleEl = document.getElementById('petBubble3D');
-  if (state.started && p.bubbleTimer > 0 && p.bubble) {
+  const showBubble = state.started && p.bubbleTimer > 0 && p.bubble;
+  if (showBubble) {
     bubbleVec.set(p.x, getTerrainHeight(p.x, p.z) + 1.85, p.z).project(camera);
     const sx = (bubbleVec.x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-bubbleVec.y * 0.5 + 0.5) * window.innerHeight;
     bubbleEl.style.left = `${sx}px`;
     bubbleEl.style.top = `${sy}px`;
-    bubbleEl.textContent = p.bubble;
-    bubbleEl.classList.remove('hidden');
-  } else {
-    bubbleEl.classList.add('hidden');
+    setLabel('petBubble3D', p.bubble);
   }
+  bubbleEl.classList.toggle('hidden', !showBubble);
 
   if (state.started) {
     activePrompt = findInteractable();
